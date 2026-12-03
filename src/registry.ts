@@ -55,6 +55,23 @@ export const expr = z.string().superRefine((src, c) => {
   }
 });
 
+const SLOT = /\{([^{}]*)\}/g;
+
+/** Text shown to the player; `{expression}` parts are filled in when it is said: "You found {gold} gold." */
+export const template = z.string().superRefine((text, c) => {
+  for (const [, src] of text.matchAll(SLOT)) {
+    const result = expr.safeParse(src);
+    if (!result.success) for (const issue of result.error.issues) c.addIssue({ code: "custom", message: issue.message });
+  }
+});
+
+export function fill(ctx: Ctx, text: string, scope: Scope): string {
+  return text.replace(SLOT, (_all, src: string) => {
+    const value = evalExpr(ctx, src, scope);
+    return value === null || value === undefined ? "" : String(value);
+  });
+}
+
 /** An action: an object with exactly one key, the action's name; the value is its parameters. */
 export const actionSchema: z.ZodType<Action> = z.lazy(() =>
   z.record(z.string(), z.unknown()).superRefine((value, c) => {
@@ -84,6 +101,8 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
     lookup(name) {
       if (Object.hasOwn(scope, name)) return scope[name];
       if (Object.hasOwn(ctx.state.vars, name)) return ctx.state.vars[name];
+      // The game's own tables (foes, prices): read-only, declared under `data`.
+      if (name === "data") return ctx.game.data ?? {};
       const names = [...Object.keys(scope), ...Object.keys(ctx.state.vars)].join(", ");
       throw new GameScriptError(`unknown name '${name}' — names available here: ${names || "none"}. Write text in quotes, e.g. 'left'.`);
     },

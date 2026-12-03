@@ -1,0 +1,1170 @@
+{
+  "format": "gamescript/0",
+  "id": "dawn-bell",
+  "title": "The Dawn Bell",
+  "description": "The village bell has been carried off to the Hollow. Talk, trade, fight and bring it home.",
+  "howToPlay": "Arrow keys to walk; hold one to keep walking. Walk into people to talk, into chests to open them. Enter or Space reads on; in a menu, Up and Down choose and Enter decides. H uses a herb. The spring in the village heals you. R starts over.",
+  "kits": ["grid"],
+  "camera": {
+    "follow": "hero",
+    "view": {
+      "width": 15,
+      "height": 11
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "herb": {
+        "label": "Use herb",
+        "keys": ["h"]
+      }
+    }
+  },
+  "state": {
+    "hp": 22,
+    "maxHp": 22,
+    "atk": 5,
+    "def": 1,
+    "level": 1,
+    "exp": 0,
+    "gold": 0,
+    "herbs": 1,
+    "keys": 0,
+    "sword": 0,
+    "quest": 0,
+    "fighting": 0,
+    "foeId": 0,
+    "foeName": "",
+    "foeHp": 0,
+    "foeAtk": 0,
+    "foeDef": 0,
+    "foeExp": 0,
+    "foeGold": 0,
+    "foeBoss": 0
+  },
+  "data": {
+    "foes": [
+      {
+        "name": "Bramble Rat",
+        "hp": 7,
+        "atk": 4,
+        "def": 0,
+        "exp": 2,
+        "gold": 4
+      },
+      {
+        "name": "Marsh Wisp",
+        "hp": 9,
+        "atk": 5,
+        "def": 0,
+        "exp": 3,
+        "gold": 5
+      },
+      {
+        "name": "Cave Shrike",
+        "hp": 14,
+        "atk": 8,
+        "def": 1,
+        "exp": 6,
+        "gold": 9
+      },
+      {
+        "name": "Stone Grub",
+        "hp": 18,
+        "atk": 7,
+        "def": 2,
+        "exp": 7,
+        "gold": 10
+      }
+    ],
+    "boss": {
+      "name": "Gloom Warden",
+      "hp": 48,
+      "atk": 11,
+      "def": 2,
+      "exp": 40,
+      "gold": 60
+    },
+    "prices": {
+      "blade": 30,
+      "herb": 8
+    }
+  },
+  "archetypes": {
+    "grass": {
+      "components": {
+        "danger": 5,
+        "tier": 0
+      },
+      "view": {
+        "shape": "square",
+        "color": "#5a9a4e",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "road": {
+      "view": {
+        "shape": "square",
+        "color": "#c9b27c",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "forest": {
+      "components": {
+        "danger": 14,
+        "tier": 0
+      },
+      "view": {
+        "shape": "square",
+        "color": "#3f7d3f",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "circle",
+          "color": "#2b5a2e",
+          "size": 0.62
+        }
+      }
+    },
+    "mountain": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#7a6a58",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "diamond",
+          "color": "#a39382",
+          "size": 0.8
+        }
+      }
+    },
+    "water": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#3d7fc4",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "bar",
+          "color": "#6fa5dc",
+          "size": 0.6
+        }
+      }
+    },
+    "bridge": {
+      "view": {
+        "shape": "square",
+        "color": "#a07848",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "ladder",
+          "color": "#7a5a34",
+          "size": 1
+        }
+      }
+    },
+    "wall": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#454a66",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "rounded",
+          "color": "#565c7d",
+          "size": 0.8
+        }
+      }
+    },
+    "ground": {
+      "view": {
+        "shape": "square",
+        "color": "#a9b86f",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "cave": {
+      "components": {
+        "danger": 10,
+        "tier": 1
+      },
+      "view": {
+        "shape": "square",
+        "color": "#6b6258",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "stone": {
+      "view": {
+        "shape": "square",
+        "color": "#857b6f",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "portal": {
+      "components": {
+        "to": "",
+        "tx": 0,
+        "ty": 0,
+        "look": "door"
+      },
+      "view": {
+        "shape": "rounded",
+        "layer": 1,
+        "size": 0.9,
+        "color": {
+          "by": "look",
+          "map": {
+            "village": "#d98c5f",
+            "cave": "#16161e",
+            "door": "#c9b27c"
+          }
+        },
+        "inner": {
+          "shape": "diamond",
+          "size": 0.36,
+          "color": {
+            "by": "look",
+            "map": {
+              "village": "#f6d9b8",
+              "cave": "#3b4261",
+              "door": "#8a7748"
+            }
+          }
+        }
+      }
+    },
+    "spring": {
+      "view": {
+        "shape": "ring",
+        "color": "#7dcfff",
+        "size": 0.8,
+        "layer": 1,
+        "inner": {
+          "shape": "circle",
+          "color": "#b4f9f8",
+          "size": 0.3
+        }
+      }
+    },
+    "chest": {
+      "components": {
+        "solid": true,
+        "gold": 0,
+        "herbs": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#e0af68",
+        "size": 0.7,
+        "layer": 2,
+        "inner": {
+          "shape": "square",
+          "color": "#8a6d3b",
+          "size": 0.24
+        }
+      }
+    },
+    "gate": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#8a5a34",
+        "size": 0.98,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#e0af68",
+          "size": 0.2
+        }
+      }
+    },
+    "villager": {
+      "components": {
+        "solid": true,
+        "name": "Villager",
+        "says": "..."
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#ff9e64",
+        "size": 0.72,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#5a3a1a",
+          "size": 0.2
+        }
+      }
+    },
+    "elder": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#bb9af7",
+        "size": 0.78,
+        "layer": 2,
+        "inner": {
+          "shape": "diamond",
+          "color": "#f2e9ff",
+          "size": 0.3
+        }
+      }
+    },
+    "merchant": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#e0af68",
+        "size": 0.78,
+        "layer": 2,
+        "inner": {
+          "shape": "square",
+          "color": "#5a3a1a",
+          "size": 0.24
+        }
+      }
+    },
+    "warden": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#8c2f39",
+        "size": 1.2,
+        "layer": 3,
+        "inner": {
+          "shape": "circle",
+          "color": "#ffd34d",
+          "size": 0.22
+        }
+      }
+    },
+    "hero": {
+      "components": {
+        "solid": true,
+        "travels": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#f7f7ff",
+        "size": 0.74,
+        "layer": 4,
+        "inner": {
+          "shape": "circle",
+          "color": "#2f5fd0",
+          "size": 0.4
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": "grass",
+    ",": "road",
+    "f": "forest",
+    "^": "mountain",
+    "~": "water",
+    "=": "bridge",
+    "#": "wall",
+    "_": "ground",
+    ":": "cave",
+    ";": "stone"
+  },
+  "rules": [
+    {
+      "on": "input.move",
+      "when": "fighting == 0",
+      "do": [
+        {
+          "grid.step": {
+            "entity": "'hero'",
+            "dir": "event.dir"
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.moved",
+      "let": {
+        "zone": "first(filter(at(event.to), it.danger != null))"
+      },
+      "when": "zone != null && size(at(event.to, 'portal')) == 0 && random(100) < zone.danger",
+      "do": [
+        {
+          "set": {
+            "foeId": "zone.tier * 2 + random(2)",
+            "foeName": "data.foes[foeId].name",
+            "foeHp": "data.foes[foeId].hp",
+            "foeAtk": "data.foes[foeId].atk",
+            "foeDef": "data.foes[foeId].def",
+            "foeExp": "data.foes[foeId].exp",
+            "foeGold": "data.foes[foeId].gold",
+            "foeBoss": "0",
+            "fighting": "1"
+          }
+        },
+        {
+          "sound": "foe"
+        },
+        {
+          "say": "A {foeName} bars the way!"
+        },
+        {
+          "emit": "battle.menu"
+        }
+      ]
+    },
+    {
+      "on": "grid.moved",
+      "do": [
+        {
+          "each": {
+            "in": "at(event.to, 'portal')",
+            "do": [
+              {
+                "sound": "door"
+              },
+              {
+                "travel": {
+                  "to": "it.to",
+                  "at": "cell(it.tx, it.ty)"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "size(at(event.to, 'spring')) > 0 && hp < maxHp",
+            "then": [
+              {
+                "set": {
+                  "hp": "maxHp"
+                }
+              },
+              {
+                "sound": "heal"
+              },
+              {
+                "say": "The spring water closes your wounds. You are whole again."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "let": {
+        "b": "event.blocker"
+      },
+      "when": "b != null && is(b, 'villager')",
+      "do": [
+        {
+          "sound": "talk"
+        },
+        {
+          "say": {
+            "who": "{b.name}",
+            "text": "{b.says}"
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "event.blocker != null && is(event.blocker, 'elder')",
+      "do": [
+        {
+          "sound": "talk"
+        },
+        {
+          "if": {
+            "when": "quest == 0",
+            "then": [
+              {
+                "say": {
+                  "who": "Elder Maren",
+                  "text": "You came. Since the Gloom Warden carried our bell into the Hollow, no morning has felt like one."
+                }
+              },
+              {
+                "say": {
+                  "who": "Elder Maren",
+                  "text": "The Hollow lies east, over the river. Take this key to its inner gate, and bring the Dawn Bell home."
+                }
+              },
+              {
+                "set": {
+                  "keys": "keys + 1",
+                  "quest": "1"
+                }
+              },
+              {
+                "say": "You received the Hollow key."
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "quest == 1",
+                  "then": [
+                    {
+                      "say": {
+                        "who": "Elder Maren",
+                        "text": "Do not hurry into the Hollow. Grow strong in the fields first, and see Tobin about a blade."
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "say": {
+                        "who": "Elder Maren",
+                        "text": "The bell! You carried it all this way. Ring it — let the whole valley hear."
+                      }
+                    },
+                    {
+                      "set": {
+                        "quest": "3"
+                      }
+                    },
+                    {
+                      "sound": "bell"
+                    },
+                    {
+                      "say": "The Dawn Bell rings out over the village."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "event.blocker != null && is(event.blocker, 'merchant')",
+      "do": [
+        {
+          "sound": "talk"
+        },
+        {
+          "ask": {
+            "who": "Tobin the Smith",
+            "text": "Steel and remedies. You have {gold} gold.",
+            "choices": [
+              {
+                "label": "A blade ({data.prices.blade} gold)",
+                "emit": "shop.blade"
+              },
+              {
+                "label": "A herb ({data.prices.herb} gold)",
+                "emit": "shop.herb"
+              },
+              {
+                "label": "Nothing today",
+                "emit": "shop.leave"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "shop.blade",
+      "do": [
+        {
+          "if": {
+            "when": "sword == 1",
+            "then": [
+              {
+                "say": {
+                  "who": "Tobin the Smith",
+                  "text": "You already carry my best work."
+                }
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "gold < data.prices.blade",
+                  "then": [
+                    {
+                      "say": {
+                        "who": "Tobin the Smith",
+                        "text": "That is not enough gold. The fields outside pay, if you can stand the company."
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "set": {
+                        "gold": "gold - data.prices.blade",
+                        "sword": "1",
+                        "atk": "atk + 4"
+                      }
+                    },
+                    {
+                      "sound": "coin"
+                    },
+                    {
+                      "say": "You bought the blade. Attack rises by 4."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "shop.herb",
+      "do": [
+        {
+          "if": {
+            "when": "gold < data.prices.herb",
+            "then": [
+              {
+                "say": {
+                  "who": "Tobin the Smith",
+                  "text": "Not enough gold for that."
+                }
+              }
+            ],
+            "else": [
+              {
+                "set": {
+                  "gold": "gold - data.prices.herb",
+                  "herbs": "herbs + 1"
+                }
+              },
+              {
+                "sound": "coin"
+              },
+              {
+                "say": "You bought a herb."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "shop.leave",
+      "do": [
+        {
+          "say": {
+            "who": "Tobin the Smith",
+            "text": "Mind the woods."
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "let": {
+        "b": "event.blocker"
+      },
+      "when": "b != null && is(b, 'chest')",
+      "do": [
+        {
+          "set": {
+            "gold": "gold + b.gold",
+            "herbs": "herbs + b.herbs"
+          }
+        },
+        {
+          "sound": "coin"
+        },
+        {
+          "say": "The chest holds {b.gold} gold{b.herbs > 0 ? ' and ' + b.herbs + ' herbs' : ''}."
+        },
+        {
+          "destroy": "b"
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "let": {
+        "b": "event.blocker"
+      },
+      "when": "b != null && is(b, 'gate')",
+      "do": [
+        {
+          "if": {
+            "when": "keys > 0",
+            "then": [
+              {
+                "set": {
+                  "keys": "keys - 1"
+                }
+              },
+              {
+                "destroy": "b"
+              },
+              {
+                "sound": "door"
+              },
+              {
+                "say": "The Hollow key turns. The gate grinds open."
+              }
+            ],
+            "else": [
+              {
+                "say": "An iron gate. It is locked."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "event.blocker != null && is(event.blocker, 'warden')",
+      "do": [
+        {
+          "set": {
+            "foeName": "data.boss.name",
+            "foeHp": "data.boss.hp",
+            "foeAtk": "data.boss.atk",
+            "foeDef": "data.boss.def",
+            "foeExp": "data.boss.exp",
+            "foeGold": "data.boss.gold",
+            "foeBoss": "1",
+            "fighting": "1"
+          }
+        },
+        {
+          "sound": "foe"
+        },
+        {
+          "say": {
+            "who": "Gloom Warden",
+            "text": "The bell is mine. Its silence is mine. Turn back."
+          }
+        },
+        {
+          "emit": "battle.menu"
+        }
+      ]
+    },
+    {
+      "on": "battle.menu",
+      "do": [
+        {
+          "ask": {
+            "text": "{foeName}: {foeHp} HP.   You: {hp} / {maxHp} HP.",
+            "choices": [
+              {
+                "label": "Fight",
+                "emit": "battle.fight"
+              },
+              {
+                "label": "Herb ({herbs})",
+                "emit": "battle.herb"
+              },
+              {
+                "label": "Run",
+                "emit": "battle.run"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "battle.fight",
+      "let": {
+        "d": "max(1, atk + random(3) - foeDef)"
+      },
+      "do": [
+        {
+          "set": {
+            "foeHp": "max(0, foeHp - d)"
+          }
+        },
+        {
+          "sound": "hit"
+        },
+        {
+          "say": "You strike the {foeName} for {d}."
+        },
+        {
+          "if": {
+            "when": "foeHp == 0",
+            "then": [
+              {
+                "emit": "battle.won"
+              }
+            ],
+            "else": [
+              {
+                "emit": "battle.foe"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "battle.herb",
+      "do": [
+        {
+          "if": {
+            "when": "herbs > 0",
+            "then": [
+              {
+                "set": {
+                  "herbs": "herbs - 1",
+                  "hp": "min(maxHp, hp + 15)"
+                }
+              },
+              {
+                "sound": "heal"
+              },
+              {
+                "say": "You chew a herb. HP is now {hp}."
+              },
+              {
+                "emit": "battle.foe"
+              }
+            ],
+            "else": [
+              {
+                "say": "You have no herbs."
+              },
+              {
+                "emit": "battle.menu"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "battle.run",
+      "let": {
+        "r": "random(3)"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "foeBoss == 1",
+            "then": [
+              {
+                "say": "The Warden's shadow closes the way behind you."
+              },
+              {
+                "emit": "battle.foe"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "r > 0",
+                  "then": [
+                    {
+                      "set": {
+                        "fighting": "0"
+                      }
+                    },
+                    {
+                      "say": "You slip away."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "say": "You cannot get past it!"
+                    },
+                    {
+                      "emit": "battle.foe"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "battle.foe",
+      "let": {
+        "d": "max(1, foeAtk + random(3) - def)"
+      },
+      "do": [
+        {
+          "set": {
+            "hp": "max(0, hp - d)"
+          }
+        },
+        {
+          "sound": "hurt"
+        },
+        {
+          "say": "The {foeName} hits you for {d}."
+        },
+        {
+          "if": {
+            "when": "hp == 0",
+            "then": [
+              {
+                "set": {
+                  "fighting": "0"
+                }
+              },
+              {
+                "say": "Your strength gives out, and the world goes dark."
+              }
+            ],
+            "else": [
+              {
+                "emit": "battle.menu"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "battle.won",
+      "do": [
+        {
+          "set": {
+            "exp": "exp + foeExp",
+            "gold": "gold + foeGold",
+            "fighting": "0"
+          }
+        },
+        {
+          "sound": "win"
+        },
+        {
+          "say": "The {foeName} is beaten. You gain {foeExp} experience and {foeGold} gold."
+        },
+        {
+          "if": {
+            "when": "foeBoss == 1",
+            "then": [
+              {
+                "destroy": "'warden'"
+              },
+              {
+                "set": {
+                  "quest": "2",
+                  "foeBoss": "0"
+                }
+              },
+              {
+                "say": "Where the Warden stood lies the Dawn Bell, cold and quiet. You lift it onto your back."
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "exp >= level * level * 5",
+            "then": [
+              {
+                "set": {
+                  "level": "level + 1",
+                  "maxHp": "maxHp + 6",
+                  "hp": "hp + 6",
+                  "atk": "atk + 2",
+                  "def": "def + 1"
+                }
+              },
+              {
+                "sound": "heal"
+              },
+              {
+                "say": "You reach level {level}. You feel stronger."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'herb' && fighting == 0",
+      "do": [
+        {
+          "if": {
+            "when": "herbs > 0 && hp < maxHp",
+            "then": [
+              {
+                "set": {
+                  "herbs": "herbs - 1",
+                  "hp": "min(maxHp, hp + 15)"
+                }
+              },
+              {
+                "sound": "heal"
+              },
+              {
+                "say": "You chew a herb. HP is now {hp}."
+              }
+            ],
+            "else": [
+              {
+                "say": "{herbs > 0 ? 'You are not hurt.' : 'You have no herbs.'}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "quest == 3",
+      "message": "Morning comes back to the valley."
+    },
+    {
+      "result": "lose",
+      "when": "hp <= 0",
+      "message": "You fell before the bell could ring."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('hero') == 1",
+      "message": "The starting map needs exactly one hero, placed in 'things'."
+    }
+  ],
+  "hud": [
+    {
+      "label": "HP",
+      "value": "hp + ' / ' + maxHp"
+    },
+    {
+      "label": "Lv",
+      "value": "level"
+    },
+    {
+      "label": "Gold",
+      "value": "gold"
+    },
+    {
+      "label": "Herbs",
+      "value": "herbs"
+    },
+    {
+      "label": "Keys",
+      "value": "keys"
+    }
+  ],
+  "sounds": {
+    "talk": {
+      "tone": {
+        "freq": 520,
+        "ms": 40,
+        "wave": "square"
+      }
+    },
+    "door": {
+      "tone": {
+        "freq": 200,
+        "ms": 160,
+        "wave": "triangle",
+        "slideTo": 320
+      }
+    },
+    "foe": {
+      "tone": {
+        "freq": 300,
+        "ms": 220,
+        "wave": "sawtooth",
+        "slideTo": 110
+      }
+    },
+    "hit": {
+      "tone": {
+        "freq": 180,
+        "ms": 70,
+        "wave": "square"
+      }
+    },
+    "hurt": {
+      "tone": {
+        "freq": 110,
+        "ms": 120,
+        "wave": "sawtooth"
+      }
+    },
+    "win": {
+      "tone": {
+        "freq": 520,
+        "ms": 260,
+        "wave": "triangle",
+        "slideTo": 1040
+      }
+    },
+    "heal": {
+      "tone": {
+        "freq": 440,
+        "ms": 260,
+        "wave": "sine",
+        "slideTo": 880
+      }
+    },
+    "coin": {
+      "tone": {
+        "freq": 900,
+        "ms": 90,
+        "wave": "triangle",
+        "slideTo": 1350
+      }
+    },
+    "bell": {
+      "tone": {
+        "freq": 660,
+        "ms": 1400,
+        "wave": "sine"
+      }
+    }
+  },
+  "theme": {
+    "background": "#16161e",
+    "board": "#16161e",
+    "cell": "#16161e"
+  }
+}

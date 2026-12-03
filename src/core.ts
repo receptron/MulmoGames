@@ -11,11 +11,13 @@ import {
   evalExpr,
   evalNode,
   expr,
+  fill,
   runActions,
+  template,
   type Ctx,
   type Scope,
 } from "./registry.ts";
-import { GameScriptError, isCell, isEntity, randomInt, type Cell, type Entity, type GameState } from "./types.ts";
+import { cloneEntities, GameScriptError, isCell, isEntity, randomInt, type Cell, type Entity, type GameState } from "./types.ts";
 import type { Game } from "./schema.ts";
 
 export function createEntity(game: Game, state: GameState, type: string, pos: Cell | undefined, overrides: Record<string, unknown> = {}): Entity {
@@ -119,6 +121,56 @@ defineAction("sound", z.string(), (ctx, params) => {
   if (!ctx.game.sounds?.[params])
     throw new GameScriptError(`unknown sound '${params}' — sounds: ${Object.keys(ctx.game.sounds ?? {}).join(", ") || "none declared"}`);
   ctx.sounds.push(params);
+});
+
+// Messages: the one piece of interface a game can raise from its rules. Talk, shops and
+// turn-based fights are all a message, or a message with choices.
+defineAction("say", z.union([template, z.object({ who: template.optional(), text: template }).strict()]), (ctx, params, scope) => {
+  const message = typeof params === "string" ? { text: params } : params;
+  const who = message.who === undefined ? "" : fill(ctx, message.who, scope);
+  ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope) });
+});
+
+const choice = z.object({ label: template, emit: z.string() }).strict();
+defineAction("ask", z.object({ who: template.optional(), text: template, choices: z.array(choice).min(1).max(6) }).strict(), (ctx, params, scope) => {
+  const who = params.who === undefined ? "" : fill(ctx, params.who, scope);
+  ctx.state.messages.push({
+    ...(who ? { who } : {}),
+    text: fill(ctx, params.text, scope),
+    choices: params.choices.map((c) => ({ label: fill(ctx, c.label, scope), event: c.emit })),
+  });
+});
+
+/** Moves every entity with `travels: true` to another map of the level; the map left behind is kept as it is. */
+defineAction("travel", z.object({ to: expr, at: expr }).strict(), (ctx, params, scope) => {
+  const state = ctx.state;
+  const to = evalExpr(ctx, params.to, scope);
+  const at = evalExpr(ctx, params.at, scope);
+  if (!isCell(at)) throw new GameScriptError(`'travel.at' must be a cell, e.g. cell(3, 4); got ${JSON.stringify(at)}`);
+  if (typeof to !== "string" || (to !== state.map && !state.stash[to])) {
+    throw new GameScriptError(
+      `'travel.to' names the map ${JSON.stringify(to)}, which this level does not have — maps: ${[state.map, ...Object.keys(state.stash)].join(", ")}`,
+    );
+  }
+  const travellers = state.entities.filter((e) => e.c.travels === true);
+  if (to !== state.map) {
+    const arriving = state.stash[to]!;
+    const left = { entities: state.entities.filter((e) => e.c.travels !== true), width: state.width, height: state.height };
+    const stash = Object.fromEntries([...Object.entries(state.stash).filter(([name]) => name !== to), [state.map, left]]);
+    state.stash = stash;
+    state.entities = [...cloneEntities(arriving.entities), ...travellers];
+    state.width = arriving.width;
+    state.height = arriving.height;
+    state.map = to;
+  }
+  if (at.x < 0 || at.y < 0 || at.x >= state.width || at.y >= state.height)
+    throw new GameScriptError(`'travel.at' ${at.x},${at.y} is outside the map '${to}' (${state.width} × ${state.height})`);
+  for (const entity of travellers) {
+    entity.c.pos = { x: at.x, y: at.y };
+    ctx.warped.push(entity.id);
+  }
+  emit(ctx, { type: "map.entered", map: to });
+  beat(ctx);
 });
 
 defineAction("undo", z.literal(true), (ctx) => {

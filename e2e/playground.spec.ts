@@ -3,7 +3,16 @@
 // positions land on the right cells, and the win screen leads to the next level.
 import { expect, test, type Page } from "@playwright/test";
 
-type Summary = { level: number; vars: Record<string, number>; outcome: { result: string } | null; width: number; height: number; entities: number };
+type Summary = {
+  map: string;
+  messages: number;
+  level: number;
+  vars: Record<string, number>;
+  outcome: { result: string } | null;
+  width: number;
+  height: number;
+  entities: number;
+};
 
 const summary = async (page: Page): Promise<Summary> => JSON.parse((await page.locator(".gs-player").getAttribute("data-state")) ?? "null");
 
@@ -71,12 +80,58 @@ async function open(page: Page, id: string, title: string): Promise<void> {
 
 test("the playground lists every game and draws the first one", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#games button strong")).toHaveText(["Glowroot", "Lantern Keeper", "Mosaic Drop", "Pebble Pop"]);
-  await expect(page.locator("#games button.active strong")).toHaveText("Glowroot");
-  expect(await coloursDrawn(page), "the canvas should show soil, vines, tendrils, seeds and the sprite").toBeGreaterThanOrEqual(5);
+  await expect(page.locator("#games button strong")).toHaveText(["The Dawn Bell", "Glowroot", "Lantern Keeper", "Mosaic Drop", "Pebble Pop"]);
+  await expect(page.locator("#games button.active strong")).toHaveText("The Dawn Bell");
+  expect(await coloursDrawn(page), "the canvas should show ground, walls, villagers and the hero").toBeGreaterThanOrEqual(5);
   await page.locator("#games button", { hasText: "Pebble Pop" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Pebble Pop");
   await expect(page).toHaveURL(/#pebble-pop$/);
+});
+
+test("The Dawn Bell: the map scrolls with the hero, talk opens a message, and a door leads to another map", async ({ page }) => {
+  await open(page, "dawn-bell", "The Dawn Bell");
+  expect(await summary(page)).toMatchObject({ map: "village", width: 20, height: 14, messages: 0 });
+  const canvas = (await page.locator(".gs-canvas").boundingBox())!;
+  expect(canvas.width / canvas.height, "the page must be wide enough for this check").toBeGreaterThan(15 / 11);
+
+  // The camera shows 15 × 11 cells of a 20 × 14 village: the hero, at the bottom, is drawn below the middle.
+  const heroOnScreen = () =>
+    page.evaluate(() => {
+      const state = JSON.parse(document.querySelector<HTMLElement>(".gs-player")!.dataset.state!);
+      return state.follow as { x: number; y: number };
+    });
+  expect(await heroOnScreen()).toEqual({ x: 9, y: 10 });
+
+  // Up to the square, left to the elder: walking into her opens the talk.
+  for (const key of ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp"]) await page.keyboard.press(key);
+  for (const key of ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"]) await page.keyboard.press(key);
+  await expect(page.locator(".gs-dialog")).toBeVisible();
+  await expect(page.locator(".gs-who")).toHaveText("Elder Maren");
+  await page.keyboard.press("ArrowRight");
+  expect(await heroOnScreen(), "no walking while a message shows").toEqual({ x: 6, y: 6 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".gs-text")).toHaveText("You received the Hollow key.");
+  await page.locator(".gs-dialog").click();
+  await expect(page.locator(".gs-dialog")).toBeHidden();
+  await expect(page.locator(".gs-hud")).toContainText("Keys1");
+
+  // The smith asks a question: Down then Enter picks the second choice, which the hero cannot afford.
+  for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown"])
+    await page.keyboard.press(key);
+  await expect(page.locator(".gs-choice")).toHaveText(["A blade (30 gold)", "A herb (8 gold)", "Nothing today"]);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".gs-picked")).toHaveText("A herb (8 gold)");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".gs-text")).toHaveText("Not enough gold for that.");
+  await page.keyboard.press("Enter");
+
+  // Out of the south gate: another, larger map.
+  for (const key of ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown"]) await page.keyboard.press(key);
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"map":"valley"/);
+  expect(await summary(page)).toMatchObject({ map: "valley", width: 36, height: 24 });
+  expect(await heroOnScreen()).toEqual({ x: 6, y: 8 });
+  expect(await coloursDrawn(page)).toBeGreaterThanOrEqual(4);
 });
 
 test("Glowroot: the clock waits for the first key, then a held key keeps the sprite running", async ({ page }) => {
@@ -162,11 +217,11 @@ test("Mosaic Drop: dragging slides a tile; the last pair vanishes and the level 
 });
 
 test("every level of every game opens from the level picker", async ({ page }) => {
-  for (const id of ["glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]) {
+  for (const id of ["dawn-bell", "glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]) {
     await page.goto(`/#${id}`);
     await page.reload();
     const count = await page.locator(".gs-levels option").count();
-    expect(count).toBeGreaterThanOrEqual(4);
+    expect(count).toBeGreaterThanOrEqual(1);
     for (let i = 0; i < count; i++) {
       await page.locator(".gs-levels").selectOption(String(i));
       await expect(page.locator(".gs-player")).toHaveAttribute("data-state", new RegExp(`"level":${i},`));

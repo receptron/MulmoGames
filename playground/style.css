@@ -160,6 +160,70 @@ main {
 .gs-overlay.gs-show {
   display: flex;
 }
+.gs-dialog {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(620px, calc(100% - 32px));
+  display: none;
+  padding: 14px 18px 16px;
+  border: 2px solid #c0caf5;
+  border-radius: 10px;
+  background: rgba(22, 22, 30, 0.94);
+  font-size: 16px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.gs-dialog.gs-show {
+  display: block;
+}
+.gs-who {
+  color: #e0af68;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.gs-text {
+  white-space: pre-wrap;
+}
+.gs-more {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  color: #7982a9;
+  font-size: 12px;
+}
+.gs-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.gs-choice {
+  text-align: left;
+  padding: 5px 12px 5px 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+}
+.gs-choice:hover {
+  background: #24283b;
+}
+.gs-picked {
+  background: #24283b;
+}
+.gs-picked::before {
+  content: "▶";
+  position: absolute;
+  left: 8px;
+  color: #e0af68;
+  font-size: 12px;
+  top: 9px;
+}
 .gs-result {
   font-size: 30px;
   font-weight: 700;

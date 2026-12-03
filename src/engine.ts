@@ -71,11 +71,26 @@ export function loadLevel(game: Game, doc: unknown): Level {
   if (level.game !== game.id) problems.push({ path: "game", message: `this level is for '${level.game}', not '${game.id}'` });
   const legend = Object.keys(game.legend);
   const allowed = (char: string) => char === " " || Object.hasOwn(game.legend, char);
-  level.map?.forEach((row, y) => {
-    [...row].forEach((char, x) => {
-      if (!allowed(char)) problems.push({ path: `map.${y}`, message: `'${char}' (column ${x + 1}) is not in the game's legend — legend: ${legend.join(" ")}` });
+  const parts = level.maps
+    ? Object.entries(level.maps).map(([name, part]) => ({ path: `maps.${name}.`, ...part }))
+    : [{ path: "", map: level.map ?? [], things: level.things }];
+  for (const part of parts) {
+    part.map.forEach((row, y) => {
+      [...row].forEach((char, x) => {
+        if (!allowed(char))
+          problems.push({ path: `${part.path}map.${y}`, message: `'${char}' (column ${x + 1}) is not in the game's legend — legend: ${legend.join(" ")}` });
+      });
     });
-  });
+    const width = Math.max(0, ...part.map.map((row) => [...row].length));
+    part.things?.forEach((thing, i) => {
+      const at = `${part.path}things.${i}`;
+      if (!game.archetypes[thing.type])
+        problems.push({ path: `${at}.type`, message: `unknown archetype '${thing.type}' — archetypes: ${Object.keys(game.archetypes).join(", ")}` });
+      if (!level.generate && (thing.at[0] >= width || thing.at[1] >= part.map.length)) {
+        problems.push({ path: `${at}.at`, message: `${thing.at[0]},${thing.at[1]} is outside the map (${width} × ${part.map.length})` });
+      }
+    });
+  }
   for (const char of level.generate?.symbols ?? "") {
     if (!allowed(char)) problems.push({ path: "generate.symbols", message: `'${char}' is not in the game's legend — legend: ${legend.join(" ")}` });
   }
@@ -114,6 +129,8 @@ function drain(ctx: Ctx): void {
 }
 
 function settleOutcome(ctx: Ctx): void {
+  // The last message is read before the level ends.
+  if (ctx.state.messages.length > 0) return;
   for (const outcome of ctx.game.outcomes) {
     if (truthy(evalExpr(ctx, outcome.when, {}))) {
       ctx.state.outcome = { result: outcome.result, message: outcome.message };
@@ -132,6 +149,9 @@ export function startLevel(game: Game, level: Level): GameState {
     height: 0,
     rng: level.seed ?? hashSeed(`${game.id}/${level.title}`),
     outcome: null,
+    map: "main",
+    stash: {},
+    messages: [],
   };
   let rows = level.map ?? [];
   if (level.generate) {
@@ -141,18 +161,31 @@ export function startLevel(game: Game, level: Level): GameState {
       Array.from({ length: level.generate!.width }, () => symbols[randomInt(generator, symbols.length)]!).join(""),
     );
   }
-  state.height = rows.length;
-  state.width = Math.max(...rows.map((row) => [...row].length));
-  rows.forEach((row, y) => {
-    [...row].forEach((char, x) => {
-      const entry = game.legend[char];
-      if (entry === undefined) return;
-      for (const item of Array.isArray(entry) ? entry : [entry]) {
-        if (typeof item === "string") createEntity(game, state, item, { x, y });
-        else createEntity(game, state, item.type, { x, y }, item.with);
-      }
+  // Builds one map into state.entities and returns its size; ids keep counting across maps.
+  const build = (map: string[], things: Level["things"]) => {
+    state.entities = [];
+    map.forEach((row, y) => {
+      [...row].forEach((char, x) => {
+        const entry = game.legend[char];
+        if (entry === undefined) return;
+        for (const item of Array.isArray(entry) ? entry : [entry]) {
+          if (typeof item === "string") createEntity(game, state, item, { x, y });
+          else createEntity(game, state, item.type, { x, y }, item.with);
+        }
+      });
     });
-  });
+    for (const thing of things ?? []) createEntity(game, state, thing.type, { x: thing.at[0], y: thing.at[1] }, thing.with);
+    return { entities: state.entities, width: Math.max(...map.map((row) => [...row].length)), height: map.length };
+  };
+  if (level.maps) {
+    for (const [name, part] of Object.entries(level.maps)) state.stash[name] = build(part.map, part.things);
+    state.map = level.start!;
+  } else state.stash.main = build(rows, level.things);
+  const first = state.stash[state.map]!;
+  state.stash = Object.fromEntries(Object.entries(state.stash).filter(([name]) => name !== state.map));
+  state.entities = first.entities;
+  state.width = first.width;
+  state.height = first.height;
   const ctx = newCtx(game, state);
   ctx.queue.push({ type: "start" });
   drain(ctx);
@@ -187,7 +220,14 @@ const ALWAYS = new Set(["input.undo", "input.restart"]);
 export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
   if (state.outcome && !ALWAYS.has(input.type)) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
   const ctx = newCtx(game, cloneState(state), options.frames);
-  ctx.queue.push(input);
+  // While a message is showing, the only input that counts is the answer to it.
+  const message = ctx.state.messages[0];
+  if (message && !ALWAYS.has(input.type)) {
+    const chosen = input.type === "input.choose" && typeof input.index === "number" ? message.choices?.[input.index] : undefined;
+    if (!(chosen || (input.type === "input.confirm" && !message.choices))) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
+    ctx.state.messages.shift();
+    if (chosen) ctx.queue.push({ type: chosen.event });
+  } else ctx.queue.push(input);
   try {
     drain(ctx);
     if (ctx.request) return { state, changed: false, sounds: ctx.sounds, warped: [], frames: [], request: ctx.request };

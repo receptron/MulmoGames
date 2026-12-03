@@ -7,12 +7,25 @@ export type Entity = { id: number; type: string; c: Record<string, unknown> };
 
 export type Outcome = { result: "win" | "lose"; message: string };
 
+/** Something the game says to the player. With `choices`, the player answers; each choice raises an event. */
+export type Message = { who?: string; text: string; choices?: { label: string; event: string }[] };
+
+/** A map the player is not on: its entities and size, kept until someone travels there. */
+export type StashedMap = { entities: Entity[]; width: number; height: number };
+
 export type GameState = {
   vars: Record<string, unknown>;
+  /** The entities of the map being played. */
   entities: Entity[];
   nextId: number;
   width: number;
   height: number;
+  /** The name of the map being played; "main" for a level with a single map. */
+  map: string;
+  /** The other maps of the level. A stashed map is never modified in place, so states may share it. */
+  stash: Record<string, StashedMap>;
+  /** Messages waiting to be read, first one showing. While there are any, play waits for the player to answer. */
+  messages: Message[];
   /** Seeded generator state; the only source of randomness. */
   rng: number;
   outcome: Outcome | null;
@@ -52,15 +65,21 @@ function cloneValue(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
 }
 
+export function cloneEntities(entities: Entity[]): Entity[] {
+  return entities.map((e) => {
+    const c: Record<string, unknown> = {};
+    for (const key in e.c) c[key] = cloneValue(e.c[key]);
+    return { id: e.id, type: e.type, c };
+  });
+}
+
 export function cloneState(state: GameState): GameState {
   return {
     ...state,
     vars: { ...state.vars },
-    entities: state.entities.map((e) => {
-      const c: Record<string, unknown> = {};
-      for (const key in e.c) c[key] = cloneValue(e.c[key]);
-      return { id: e.id, type: e.type, c };
-    }),
+    entities: cloneEntities(state.entities),
+    stash: { ...state.stash },
+    messages: state.messages.map((m) => ({ ...m })),
     outcome: state.outcome ? { ...state.outcome } : null,
   };
 }

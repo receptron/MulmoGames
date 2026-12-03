@@ -76,6 +76,10 @@ defineFunction("neighbor", (_ctx, [cell, dir]) => {
   const d = asDir(dir);
   return { x: from.x + d.x, y: from.y + d.y };
 });
+defineFunction("cell", (_ctx, [x, y]) => {
+  if (typeof x !== "number" || typeof y !== "number") throw new GameScriptError(`cell(x, y) needs two numbers, got ${JSON.stringify([x, y])}`);
+  return { x, y };
+});
 defineFunction("inBounds", (ctx, [cell]) => inBounds(ctx.state, asCell(cell)));
 defineFunction("connected", (ctx, [start, comp]) => {
   if (typeof comp !== "string")
@@ -105,6 +109,7 @@ function step(ctx: Ctx, entity: Entity, dir: string, push: number): void {
   if (!from) throw new GameScriptError(`grid.step: the ${entity.type} is not on the grid (it has no 'pos')`);
   const chain: Entity[] = [];
   let free = false;
+  let blocker: Entity | null = null;
   let cur = { x: from.x + d.x, y: from.y + d.y };
   for (let i = 0; i <= push && inBounds(ctx.state, cur); i++) {
     const solids = entitiesAt(ctx.state, cur).filter((o) => o.c.solid === true && o.id !== entity.id);
@@ -112,11 +117,13 @@ function step(ctx: Ctx, entity: Entity, dir: string, push: number): void {
       free = true;
       break;
     }
+    blocker ??= solids[0]!;
     if (solids.some((o) => o.c.pushable !== true)) break;
     chain.push(...solids);
     cur = { x: cur.x + d.x, y: cur.y + d.y };
   }
-  if (!free) return emit(ctx, { type: "grid.blocked", entity, dir });
+  // `blocker` is what stood in the way (null at the edge of the map): bumping into someone is how a game starts a talk.
+  if (!free) return emit(ctx, { type: "grid.blocked", entity, dir, blocker });
   for (const pushed of chain.reverse()) {
     const pos = posOf(pushed)!;
     pushed.c.pos = { x: pos.x + d.x, y: pos.y + d.y };

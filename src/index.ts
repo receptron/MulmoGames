@@ -3,4 +3,4 @@ export type { Frame } from "./registry.ts";
 export { replay, Session } from "./session.ts";
 export { inputsFor, playBest, solve, stateKey, type Blur, type Playout, type Solution } from "./solve.ts";
 export { gameSchema, levelSchema, SHAPES, type Game, type Level } from "./schema.ts";
-export { GameScriptError, type Cell, type Entity, type GameEvent, type GameState, type Outcome, type Problem } from "./types.ts";
+export { GameScriptError, type Cell, type Entity, type GameEvent, type GameState, type Message, type Outcome, type Problem } from "./types.ts";
