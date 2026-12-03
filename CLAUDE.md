@@ -1,0 +1,98 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+GameScript is a script language for games that an **AI writes**, and a browser engine that plays
+it. **PLAN.md is the brief** — read it first: it holds the design principles, the format, the
+milestones (M0 done; M1–M8 ahead), the open questions (ask the user about those, don't guess) and
+a Progress section to keep up to date. Sister projects with the same conventions live beside this
+repo (`../jinglescript`, `../avatarscript`); look there when unsure about setup.
+
+## Commands
+
+Package manager is **yarn 1** (add dependencies with `yarn add`, not by editing package.json).
+TypeScript runs directly — there is no build step for the library.
+
+- `yarn test` — all tests (about 12 s; the level-solving tests dominate)
+- `yarn vitest run tests/expr.test.ts` — one file
+- `yarn vitest run -t "pushes one lantern"` — tests whose name matches
+- `yarn typecheck` — `tsc --noEmit`; covers `src`, `tests`, `playground`, `e2e` only (add a new top-level
+  folder of `.ts` to `tsconfig.json` or nothing checks it)
+- `yarn lint` — eslint; every warning is an error. It also guards determinism: no `Math.random`,
+  clock or DOM in the simulation (everything in `src/` except `src/render/` and `src/player.ts`)
+- `yarn format` / `yarn format:check` — prettier (160 columns)
+- `yarn e2e` — Playwright plays each game in Chromium against the built playground
+  (`yarn playwright install chromium` once); `yarn playwright test -g "Pebble Pop"` for one
+- `yarn check` — everything CI runs, in CI's order. Run it before committing.
+- `yarn dev` — the playground at a vite dev server; every game under `games/` is picked up
+  automatically
+
+`erasableSyntaxOnly` is on: no enums, no constructor parameter properties. Imports carry the
+`.ts` extension.
+
+## Architecture
+
+Three layers, with the **trust boundary between the second and third**:
+
+1. **Components** — plain data on entities (`pos`, `solid`, `pushable`, `falls`, anything a game
+   invents).
+2. **Kits** — trusted engine code that registers actions and functions (`src/core.ts` for every
+   game, `src/kits/grid.ts` for grid worlds). A new genre is a new kit, registered through
+   `defineAction` / `defineFunction` / `defineLazyFunction` in `src/registry.ts` and imported for
+   its side effect in `src/engine.ts`.
+3. **Rules** — GameScript JSON (`games/<id>/game.json`), untrusted: `{ on, let?, when?, do }`.
+   A rule can only call what a kit registered. There is no embedded JavaScript and there must
+   never be.
+
+Consequences that span files:
+
+- **No game-specific code in `src/`.** The three games exist to prove one engine plays them all.
+  If a game needs something new, add a general action or function to a kit — or express it in the
+  script — never a special case.
+- **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
+  `src/engine.ts` is pure: it clones the state, drains an event queue through the rules, and
+  returns the next state. No `Math.random`, no `Date.now`, no DOM in anything `dispatch` reaches;
+  randomness comes from `state.rng` (`randomInt` in `src/types.ts`). State is plain JSON. The
+  solver, undo, replay and the planned leaderboard verification all depend on this.
+- **Game and level are separate documents.** A level (`games/<id>/levels/*.json`) is a map in the
+  game's `legend` plus starting `vars`; it cannot add behaviour. `levelChecks` in the game are
+  conditions every level must meet at start.
+- **Validation is the schema plus the registry.** `src/schema.ts` (zod) defines the documents;
+  expression strings and actions validate against what is registered (`expr`, `actionSchema` in
+  `src/registry.ts`), then `loadGame` adds reference checks. Problems carry a path and list what
+  is allowed, because the reader is an LLM that must fix its own script. Names _inside_
+  expressions are still only caught at run time (planned for M1).
+- **An action is an object with exactly one key** (`{ "set": { … } }`). Fields typed `expr` are
+  expression strings, so text needs quotes inside them: `"dir": "event.dir"` but `"'keeper'"`.
+- **The renderer is a function of state** (`src/render/three.ts`, three.js with an orthographic
+  camera) and holds no game logic. `src/player.ts` is the browser shell: it maps keys, clicks and
+  drags to `input.*` events according to the game's `controls`.
+- **Frames.** Actions that change what is on screen call `beat(ctx)`; with `{ frames: true }`,
+  `dispatch` returns each visible step with the sounds belonging to it, and the player shows them
+  in order (a vanish finishes before anything falls). Timing lives in the engine; a script only
+  controls order, by the order of its actions. A new on-screen action must call `beat`.
+- **The solver is generic** (`src/solve.ts`): it derives the possible inputs from `controls` and
+  searches with `dispatch`. `countedVars` finds variables that are only counted (moves) and
+  leaves them out of the state key so searches converge.
+
+## Working on games and levels
+
+- Shipped games are **original takes on a genre** — their own names, art and levels. A well-known
+  game is a reference for a mechanic, never something to recreate, and third-party level packs
+  are not imported (PLAN.md, open question 5).
+- **Never ship a level on judgement.** `tests/games.test.ts` wins every bundled level headlessly
+  (`solve` for move-counted games, `playBest` on score otherwise) and replays the winning inputs.
+  Hand-drawn levels are often unsolvable; run the solver before adding one.
+- To check the playground for real, load it in a headless browser: the player writes a summary of
+  the current state to `data-state` on `.gs-player`, so a script can read it without touching the
+  page's JavaScript.
+
+## CI
+
+`.github/workflows/ci.yml` runs three jobs: checks (format, lint, typecheck, playground build),
+tests on Linux, macOS and Windows and on the oldest supported Node, and the browser tests.
+`tests/determinism.test.ts` holds state fingerprints as inline snapshots; CI never rewrites them.
+If one changes, the engine's behaviour changed: update it (`yarn vitest run -u`) only when that
+was the intent, and say so in the commit — recorded replays and leaderboard results depend on it.

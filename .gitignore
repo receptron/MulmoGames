@@ -4,3 +4,6 @@ out
 .DS_Store
 .agents
 .eslintcache
+playground/dist
+playwright-report
+test-results

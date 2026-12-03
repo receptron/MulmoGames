@@ -201,8 +201,10 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
   const last = frames.at(-1);
   if (last && JSON.stringify(last.state.entities) === JSON.stringify(ctx.state.entities))
     frames[frames.length - 1] = { state: ctx.state, sounds: [...last.sounds, ...rest] };
-  else if (last) (last.sounds.push(...rest), frames.push({ state: ctx.state, sounds: [] }));
-  else frames.push({ state: ctx.state, sounds: rest });
+  else {
+    last?.sounds.push(...rest);
+    frames.push({ state: ctx.state, sounds: last ? [] : rest });
+  }
   return { state: ctx.state, changed, sounds: ctx.sounds, frames: ctx.frames ? frames : [], request: null };
 }
 

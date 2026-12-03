@@ -154,12 +154,21 @@ export function parse(src: string): Node {
 /** Every node of an expression, for static checks. */
 export function walk(node: Node, visit: (n: Node) => void): void {
   visit(node);
-  if (node.k === "mem") walk(node.obj, visit);
-  else if (node.k === "idx") (walk(node.obj, visit), walk(node.index, visit));
-  else if (node.k === "un") walk(node.arg, visit);
-  else if (node.k === "bin") (walk(node.l, visit), walk(node.r, visit));
-  else if (node.k === "cond") (walk(node.c, visit), walk(node.a, visit), walk(node.b, visit));
-  else if (node.k === "call") node.args.forEach((a) => walk(a, visit));
+  const children: Node[] =
+    node.k === "mem"
+      ? [node.obj]
+      : node.k === "idx"
+        ? [node.obj, node.index]
+        : node.k === "un"
+          ? [node.arg]
+          : node.k === "bin"
+            ? [node.l, node.r]
+            : node.k === "cond"
+              ? [node.c, node.a, node.b]
+              : node.k === "call"
+                ? node.args
+                : [];
+  for (const child of children) walk(child, visit);
 }
 
 export interface Host {

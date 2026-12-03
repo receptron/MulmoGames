@@ -1,0 +1,88 @@
+// The promise the solver, replays and leaderboards rest on: the same game, level and inputs give
+// the same state on every machine. CI runs this on Linux and macOS and on each supported Node; a
+// fingerprint that differs anywhere is a bug in the engine, not in the test.
+import { createHash } from "node:crypto";
+import { expect, test } from "vitest";
+import { dispatch, inputsFor, replay, startLevel, stateKey, type GameEvent, type GameState } from "../src/index.ts";
+import { game, gameIds, levels } from "./helpers.ts";
+
+const fingerprint = (state: GameState) => createHash("sha256").update(JSON.stringify(state)).digest("hex").slice(0, 16);
+
+/** A fixed walk: at each step, the input chosen by a small counter-based generator, never by the engine's own. */
+function walk(id: string, levelIndex: number, steps: number): { inputs: GameEvent[]; state: GameState } {
+  const g = game(id);
+  const lv = levels(g)[levelIndex]!;
+  let state = startLevel(g, lv);
+  const inputs: GameEvent[] = [];
+  let seed = 12345;
+  for (let i = 0; i < steps && !state.outcome; i++) {
+    const options = inputsFor(g, state);
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    const input = options[seed % options.length]!;
+    inputs.push(input);
+    state = dispatch(g, state, input).state;
+  }
+  return { inputs, state: replay(g, lv, inputs) };
+}
+
+test("fixed inputs reach a fixed state, bit for bit", () => {
+  const reached = Object.fromEntries(
+    gameIds.sort().flatMap((id) => [0, 3].map((levelIndex) => [`${id}/${levelIndex + 1}`, fingerprint(walk(id, levelIndex, 60).state)])),
+  );
+  expect(reached).toMatchInlineSnapshot(`
+    {
+      "lantern-keeper/1": "04fa4909d5edc020",
+      "lantern-keeper/4": "acd8c873e073e864",
+      "mosaic-drop/1": "0b7375880750534b",
+      "mosaic-drop/4": "6defa25c44f390b8",
+      "pebble-pop/1": "ff8cb6d8ffd88ea5",
+      "pebble-pop/4": "257c5e23c2937376",
+    }
+  `);
+});
+
+test("a generated board is a fixed board", () => {
+  const g = game("pebble-pop");
+  const boards = levels(g)
+    .filter((lv) => lv.generate)
+    .map((lv) => [lv.title, fingerprint(startLevel(g, lv))]);
+  expect(Object.fromEntries(boards)).toMatchInlineSnapshot(`
+    {
+      "Handful": "2732fa538b95bbe9",
+      "Riverbed": "fa33d8ba0af2bc21",
+      "Shoreline": "fc4610a6b1384eaf",
+      "Tide Pool": "efebbd742333f79e",
+    }
+  `);
+});
+
+test("dispatch never modifies the state it is given, with or without frames", () => {
+  for (const id of gameIds) {
+    const g = game(id);
+    const start = startLevel(g, levels(g)[1]!);
+    const frozen = JSON.stringify(start);
+    for (const input of inputsFor(g, start)) {
+      const plain = dispatch(g, start, input);
+      const framed = dispatch(g, start, input, { frames: true });
+      expect(JSON.stringify(start)).toBe(frozen);
+      expect(framed.state).toEqual(plain.state);
+      expect(framed.sounds).toEqual(plain.sounds);
+      // An input that changes nothing (a bump into a wall) has sounds but no steps to show.
+      if (!plain.changed) expect(framed.frames).toEqual([]);
+      else {
+        expect(framed.frames.flatMap((f) => f.sounds)).toEqual(plain.sounds);
+        expect(framed.frames.at(-1)!.state).toEqual(plain.state);
+      }
+    }
+  }
+});
+
+test("two states with the same key play the same; counted variables are not part of the key", () => {
+  const g = game("lantern-keeper");
+  const start = startLevel(g, levels(g)[1]!);
+  const move = (state: GameState, dir: string) => dispatch(g, state, { type: "input.move", dir }).state;
+  const there = move(move(start, "left"), "right");
+  expect(there.vars.moves).toBe(2);
+  expect(stateKey(g, there)).toBe(stateKey(g, start));
+  expect(stateKey(g, move(start, "left"))).not.toBe(stateKey(g, start));
+});
