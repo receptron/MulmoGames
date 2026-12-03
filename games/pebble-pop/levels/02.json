@@ -1,0 +1,15 @@
+{
+  "format": "gamescript-level/0",
+  "game": "pebble-pop",
+  "title": "Handful",
+  "author": "GameScript",
+  "generate": {
+    "width": 6,
+    "height": 5,
+    "symbols": "RGB",
+    "seed": 3
+  },
+  "vars": {
+    "goal": 120
+  }
+}

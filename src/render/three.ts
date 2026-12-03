@@ -1,0 +1,211 @@
+// Draws a grid game's state with three.js. It holds no game logic: give it a state and it shows
+// it, easing each entity from where it was to where it is now. 2D is an orthographic camera
+// looking straight down, so a 3D game changes the camera and the meshes, not this structure.
+import * as THREE from "three";
+import { resolveView, type ResolvedView } from "../engine.ts";
+import type { Game } from "../schema.ts";
+import { posOf, type Cell, type GameState } from "../types.ts";
+
+type Visual = { group: THREE.Group; signature: string; target: THREE.Vector3; scale: number; dying: boolean; dyingFor: number };
+
+/** How long a vanishing piece takes to pop, in seconds: it flashes and swells, then shrinks away. */
+export const VANISH_SECONDS = 0.32;
+const FLASH = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+
+function roundedRect(radius: number): THREE.ShapeGeometry {
+  const s = 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(-s + radius, -s);
+  shape.lineTo(s - radius, -s);
+  shape.quadraticCurveTo(s, -s, s, -s + radius);
+  shape.lineTo(s, s - radius);
+  shape.quadraticCurveTo(s, s, s - radius, s);
+  shape.lineTo(-s + radius, s);
+  shape.quadraticCurveTo(-s, s, -s, s - radius);
+  shape.lineTo(-s, -s + radius);
+  shape.quadraticCurveTo(-s, -s, -s + radius, -s);
+  return new THREE.ShapeGeometry(shape, 8);
+}
+
+/** The board behind the cells; it is stretched to the board size, so its corners start small. */
+const BOARD = roundedRect(0.04);
+
+const diamond = new THREE.PlaneGeometry(0.72, 0.72);
+diamond.rotateZ(Math.PI / 4);
+
+/** Unit-sized geometry for each shape a view may name. */
+const GEOMETRY: Record<ResolvedView["shape"], THREE.BufferGeometry> = {
+  square: new THREE.PlaneGeometry(1, 1),
+  rounded: roundedRect(0.2),
+  circle: new THREE.CircleGeometry(0.5, 48),
+  diamond,
+  ring: new THREE.RingGeometry(0.34, 0.5, 48),
+};
+
+export class GridRenderer {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  private readonly materials = new Map<string, THREE.MeshBasicMaterial>();
+  private readonly visuals = new Map<number, Visual>();
+  private readonly board = new THREE.Group();
+  private readonly observer: ResizeObserver;
+  private width = 1;
+  private height = 1;
+  private frame = 0;
+  private last = 0;
+
+  private readonly canvas: HTMLCanvasElement;
+  private readonly game: Game;
+
+  constructor(canvas: HTMLCanvasElement, game: Game) {
+    this.canvas = canvas;
+    this.game = game;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.camera.position.z = 50;
+    this.scene.add(this.board);
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas);
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  private material(color: string): THREE.MeshBasicMaterial {
+    let material = this.materials.get(color);
+    if (!material) this.materials.set(color, (material = new THREE.MeshBasicMaterial({ color })));
+    return material;
+  }
+
+  private worldOf(cell: Cell, layer: number): THREE.Vector3 {
+    return new THREE.Vector3(cell.x + 0.5, this.height - cell.y - 0.5, layer);
+  }
+
+  private buildBoard(): void {
+    this.board.clear();
+    const theme = this.game.theme ?? {};
+    const back = new THREE.Mesh(BOARD, this.material(theme.board ?? "#1f2335"));
+    back.scale.set(this.width + 0.5, this.height + 0.5, 1);
+    back.position.set(this.width / 2, this.height / 2, -2);
+    this.board.add(back);
+    for (let x = 0; x < this.width; x++) {
+      for (let y = 0; y < this.height; y++) {
+        const cell = new THREE.Mesh(GEOMETRY.rounded, this.material(theme.cell ?? "#24283b"));
+        cell.scale.set(0.94, 0.94, 1);
+        cell.position.set(x + 0.5, y + 0.5, -1);
+        this.board.add(cell);
+      }
+    }
+  }
+
+  /** Shows a state. `instant` skips the easing (a new level, a restart). */
+  setState(state: GameState, instant = false): void {
+    if (state.width !== this.width || state.height !== this.height) {
+      this.width = state.width;
+      this.height = state.height;
+      this.buildBoard();
+      this.resize();
+      instant = true;
+    }
+    const alive = new Set<number>();
+    for (const entity of state.entities) {
+      const pos = posOf(entity);
+      if (!pos) continue;
+      alive.add(entity.id);
+      const view = resolveView(this.game, state, entity);
+      const signature = JSON.stringify(view);
+      const target = this.worldOf(pos, view.layer);
+      let visual = this.visuals.get(entity.id);
+      if (!visual) {
+        visual = { group: new THREE.Group(), signature: "", target, scale: instant ? 1 : 0, dying: false, dyingFor: 0 };
+        visual.group.position.copy(target);
+        this.scene.add(visual.group);
+        this.visuals.set(entity.id, visual);
+      }
+      visual.dying = false;
+      visual.target = target;
+      if (instant) visual.group.position.copy(target);
+      if (visual.signature !== signature) {
+        visual.signature = signature;
+        visual.group.clear();
+        const body = new THREE.Mesh(GEOMETRY[view.shape], this.material(view.color));
+        body.scale.setScalar(view.size);
+        visual.group.add(body);
+        if (view.inner) {
+          const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.material(view.inner.color));
+          inner.scale.setScalar(view.inner.size);
+          inner.position.z = 0.1;
+          visual.group.add(inner);
+        }
+      }
+    }
+    for (const [id, visual] of this.visuals) {
+      if (alive.has(id)) continue;
+      if (instant) {
+        this.scene.remove(visual.group);
+        this.visuals.delete(id);
+      } else if (!visual.dying) {
+        visual.dying = true;
+        visual.dyingFor = 0;
+        visual.group.position.z += 5;
+        visual.target = visual.group.position.clone();
+        visual.group.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
+      }
+    }
+  }
+
+  private readonly tick = (now: number): void => {
+    const dt = Math.min((now - this.last) / 1000, 0.05);
+    this.last = now;
+    const ease = 1 - Math.exp(-dt * 22);
+    for (const [id, visual] of this.visuals) {
+      if (visual.dying) {
+        visual.dyingFor += dt;
+        const t = visual.dyingFor / VANISH_SECONDS;
+        if (t >= 1) {
+          this.scene.remove(visual.group);
+          this.visuals.delete(id);
+          continue;
+        }
+        visual.group.scale.setScalar(t < 0.3 ? 1 + 0.25 * (t / 0.3) : Math.max(1.25 * (1 - (t - 0.3) / 0.7), 0.001));
+        continue;
+      }
+      visual.group.position.lerp(visual.target, ease);
+      visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
+      visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
+    }
+    this.renderer.render(this.scene, this.camera);
+    this.frame = requestAnimationFrame(this.tick);
+  };
+
+  resize(): void {
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    const margin = 0.6;
+    const boardW = this.width + margin * 2;
+    const boardH = this.height + margin * 2;
+    const scale = Math.max(boardW / w, boardH / h);
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    this.camera.left = cx - (w * scale) / 2;
+    this.camera.right = cx + (w * scale) / 2;
+    this.camera.top = cy + (h * scale) / 2;
+    this.camera.bottom = cy - (h * scale) / 2;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** The cell under a pointer position, or null when it is off the board. */
+  cellAt(clientX: number, clientY: number): Cell | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const point = new THREE.Vector3(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1, 0).unproject(this.camera);
+    const cell = { x: Math.floor(point.x), y: Math.floor(this.height - point.y) };
+    return cell.x >= 0 && cell.y >= 0 && cell.x < this.width && cell.y < this.height ? cell : null;
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    this.materials.forEach((m) => m.dispose());
+    this.renderer.dispose();
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "format": "gamescript-level/0",
+  "game": "pebble-pop",
+  "title": "Shoreline",
+  "author": "GameScript",
+  "generate": {
+    "width": 10,
+    "height": 8,
+    "symbols": "RGBY",
+    "seed": 7
+  },
+  "vars": {
+    "goal": 170
+  }
+}

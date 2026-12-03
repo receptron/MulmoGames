@@ -1,0 +1,274 @@
+// The engine: check a game, start a level, and turn an input into the next state. No rendering,
+// no clock, no randomness of its own — the same inputs always give the same state.
+import type { z } from "zod";
+import "./core.ts";
+import "./kits/grid.ts";
+import { createEntity } from "./core.ts";
+import { parse, truthy, walk } from "./expr.ts";
+import { evalExpr, runActions, type Action, type Ctx, type Frame } from "./registry.ts";
+import { gameSchema, levelSchema, type Game, type Level, type View } from "./schema.ts";
+import { cloneState, GameScriptError, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
+
+/** How many actions one input may run before it is stopped as runaway. */
+const ACTION_BUDGET = 20000;
+
+function problemsOf(error: z.ZodError): Problem[] {
+  return error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
+}
+
+/** Every action in a rule list, including those nested in `if` and `each`. */
+function eachAction(list: Action[], path: string, visit: (name: string, params: unknown, path: string) => void): void {
+  list.forEach((action, i) => {
+    const name = Object.keys(action)[0]!;
+    const params = action[name] as Record<string, unknown>;
+    visit(name, params, `${path}.${i}.${name}`);
+    if (name === "if") {
+      eachAction(params.then as Action[], `${path}.${i}.if.then`, visit);
+      if (params.else) eachAction(params.else as Action[], `${path}.${i}.if.else`, visit);
+    } else if (name === "each") eachAction(params.do as Action[], `${path}.${i}.each.do`, visit);
+  });
+}
+
+/** Checks a game document and returns it typed. Throws a GameScriptError listing every problem. */
+export function loadGame(doc: unknown): Game {
+  const parsed = gameSchema.safeParse(doc);
+  if (!parsed.success) throw new GameScriptError("The game document is not valid GameScript.", problemsOf(parsed.error));
+  const game = parsed.data;
+  const problems: Problem[] = [];
+  const types = Object.keys(game.archetypes);
+  const knownType = (name: string, path: string) => {
+    if (!game.archetypes[name]) problems.push({ path, message: `unknown archetype '${name}' — archetypes: ${types.join(", ")}` });
+  };
+  for (const [char, entry] of Object.entries(game.legend)) {
+    for (const item of Array.isArray(entry) ? entry : [entry]) knownType(typeof item === "string" ? item : item.type, `legend.${char}`);
+  }
+  if (typeof game.controls.pointer === "object") knownType(game.controls.pointer.on, "controls.pointer.on");
+  if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
+  game.rules.forEach((rule, r) =>
+    eachAction(rule.do, `rules.${r}.do`, (name, params, path) => {
+      if (name === "set") {
+        for (const key of Object.keys(params as object)) {
+          if (!Object.hasOwn(game.state, key))
+            problems.push({ path: `${path}.${key}`, message: `'${key}' is not declared in state — declared: ${Object.keys(game.state).join(", ") || "none"}` });
+        }
+      }
+      if (name === "sound" && !game.sounds?.[params as string])
+        problems.push({ path, message: `unknown sound '${params as string}' — sounds: ${Object.keys(game.sounds ?? {}).join(", ") || "none declared"}` });
+      if (name === "spawn") knownType((params as { type: string }).type, `${path}.type`);
+    }),
+  );
+  if (problems.length > 0) throw new GameScriptError("The game document is not valid GameScript.", problems);
+  return game;
+}
+
+/** Checks a level document against its game. */
+export function loadLevel(game: Game, doc: unknown): Level {
+  const parsed = levelSchema.safeParse(doc);
+  if (!parsed.success) throw new GameScriptError("The level document is not valid.", problemsOf(parsed.error));
+  const level = parsed.data;
+  const problems: Problem[] = [];
+  if (level.game !== game.id) problems.push({ path: "game", message: `this level is for '${level.game}', not '${game.id}'` });
+  const legend = Object.keys(game.legend);
+  const allowed = (char: string) => char === " " || Object.hasOwn(game.legend, char);
+  level.map?.forEach((row, y) => {
+    [...row].forEach((char, x) => {
+      if (!allowed(char)) problems.push({ path: `map.${y}`, message: `'${char}' (column ${x + 1}) is not in the game's legend — legend: ${legend.join(" ")}` });
+    });
+  });
+  for (const char of level.generate?.symbols ?? "") {
+    if (!allowed(char)) problems.push({ path: "generate.symbols", message: `'${char}' is not in the game's legend — legend: ${legend.join(" ")}` });
+  }
+  for (const name of Object.keys(level.vars ?? {})) {
+    if (!Object.hasOwn(game.state, name))
+      problems.push({
+        path: `vars.${name}`,
+        message: `'${name}' is not declared in the game's state — declared: ${Object.keys(game.state).join(", ") || "none"}`,
+      });
+  }
+  if (problems.length > 0) throw new GameScriptError("The level document is not valid.", problems);
+  return level;
+}
+
+function hashSeed(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h | 0;
+}
+
+function newCtx(game: Game, state: GameState, frames = false): Ctx {
+  return { game, state, queue: [], sounds: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, request: null };
+}
+
+function drain(ctx: Ctx): void {
+  for (let event = ctx.queue.shift(); event && !ctx.request; event = ctx.queue.shift()) {
+    for (const rule of ctx.game.rules) {
+      if (rule.on !== event.type) continue;
+      const scope: Record<string, unknown> = { event };
+      for (const [name, src] of Object.entries(rule.let ?? {})) scope[name] = evalExpr(ctx, src, scope);
+      if (rule.when !== undefined && !truthy(evalExpr(ctx, rule.when, scope))) continue;
+      runActions(ctx, rule.do, scope);
+      if (ctx.request) return;
+    }
+  }
+}
+
+function settleOutcome(ctx: Ctx): void {
+  for (const outcome of ctx.game.outcomes) {
+    if (truthy(evalExpr(ctx, outcome.when, {}))) {
+      ctx.state.outcome = { result: outcome.result, message: outcome.message };
+      return;
+    }
+  }
+}
+
+/** Builds the starting state of a level, runs the `start` rules, and applies the game's level checks. */
+export function startLevel(game: Game, level: Level): GameState {
+  const state: GameState = {
+    vars: { ...game.state, ...level.vars },
+    entities: [],
+    nextId: 1,
+    width: 0,
+    height: 0,
+    rng: level.seed ?? hashSeed(`${game.id}/${level.title}`),
+    outcome: null,
+  };
+  let rows = level.map ?? [];
+  if (level.generate) {
+    const generator = { ...state, rng: level.generate.seed };
+    const symbols = [...level.generate.symbols];
+    rows = Array.from({ length: level.generate.height }, () =>
+      Array.from({ length: level.generate!.width }, () => symbols[randomInt(generator, symbols.length)]!).join(""),
+    );
+  }
+  state.height = rows.length;
+  state.width = Math.max(...rows.map((row) => [...row].length));
+  rows.forEach((row, y) => {
+    [...row].forEach((char, x) => {
+      const entry = game.legend[char];
+      if (entry === undefined) return;
+      for (const item of Array.isArray(entry) ? entry : [entry]) {
+        if (typeof item === "string") createEntity(game, state, item, { x, y });
+        else createEntity(game, state, item.type, { x, y }, item.with);
+      }
+    });
+  });
+  const ctx = newCtx(game, state);
+  ctx.queue.push({ type: "start" });
+  drain(ctx);
+  const failed = (game.levelChecks ?? []).filter((c) => !truthy(evalExpr(ctx, c.check, {}))).map((c, i) => ({ path: `levelChecks.${i}`, message: c.message }));
+  if (failed.length > 0) throw new GameScriptError(`The level "${level.title}" does not satisfy the game's level checks.`, failed);
+  settleOutcome(ctx);
+  return state;
+}
+
+export type DispatchResult = {
+  state: GameState;
+  /** False when the input did nothing; `state` is then the state passed in. */
+  changed: boolean;
+  /** Names of sounds to play, in order. */
+  sounds: string[];
+  /**
+   * With `{ frames: true }`: the visible steps of this input in order, ending with the final
+   * state. Each carries the sounds that belong to it. Empty when nothing changed.
+   */
+  frames: Frame[];
+  /** A rule asked for this; the session carries it out. */
+  request: "undo" | "restart" | null;
+  /** Set when a rule failed at run time; the state is left as it was. */
+  error?: string;
+};
+
+const ALWAYS = new Set(["input.undo", "input.restart"]);
+
+/** Applies one input. Pure: the state passed in is never modified. */
+export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
+  if (state.outcome && !ALWAYS.has(input.type)) return { state, changed: false, sounds: [], frames: [], request: null };
+  const ctx = newCtx(game, cloneState(state), options.frames);
+  ctx.queue.push(input);
+  try {
+    drain(ctx);
+    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, frames: [], request: ctx.request };
+    settleOutcome(ctx);
+  } catch (error) {
+    if (error instanceof GameScriptError) return { state, changed: false, sounds: [], frames: [], request: null, error: error.message };
+    throw error;
+  }
+  const changed = JSON.stringify(ctx.state) !== JSON.stringify(state);
+  if (!changed) return { state, changed, sounds: ctx.sounds, frames: [], request: null };
+  // The last step and the final state usually differ only in variables and the outcome: show them together.
+  const frames = ctx.frames ?? [];
+  const rest = ctx.sounds.slice(ctx.framedSounds);
+  const last = frames.at(-1);
+  if (last && JSON.stringify(last.state.entities) === JSON.stringify(ctx.state.entities))
+    frames[frames.length - 1] = { state: ctx.state, sounds: [...last.sounds, ...rest] };
+  else if (last) (last.sounds.push(...rest), frames.push({ state: ctx.state, sounds: [] }));
+  else frames.push({ state: ctx.state, sounds: rest });
+  return { state: ctx.state, changed, sounds: ctx.sounds, frames: ctx.frames ? frames : [], request: null };
+}
+
+export type ResolvedView = { shape: View["shape"]; color: string; size: number; layer: number; inner?: { shape: View["shape"]; color: string; size: number } };
+
+function resolveColor(color: View["color"], entity: Entity): string {
+  if (typeof color === "string") return color;
+  return color.map[String(entity.c[color.by])] ?? color.default ?? "#ff00ff";
+}
+
+/** How an entity looks right now: its archetype's view with the `states` that currently hold. */
+export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
+  const view = game.archetypes[entity.type]!.view;
+  let { shape, color, size, inner } = view;
+  if (view.states) {
+    const ctx = newCtx(game, state);
+    for (const variant of view.states) {
+      if (!truthy(evalExpr(ctx, variant.when, { it: entity }))) continue;
+      shape = variant.shape ?? shape;
+      color = variant.color ?? color;
+      size = variant.size ?? size;
+      inner = variant.inner ?? inner;
+    }
+  }
+  return {
+    shape,
+    color: resolveColor(color, entity),
+    size: size ?? 0.9,
+    layer: view.layer ?? 1,
+    ...(inner ? { inner: { shape: inner.shape, color: resolveColor(inner.color, entity), size: inner.size ?? 0.4 } } : {}),
+  };
+}
+
+/** The HUD read-outs with their current values. */
+export function hudValues(game: Game, state: GameState): { label: string; value: string }[] {
+  const ctx = newCtx(game, state);
+  return (game.hud ?? []).map((item) => ({ label: item.label, value: String(evalExpr(ctx, item.value, {})) }));
+}
+
+/**
+ * Variables that are only ever counted — read nowhere but in their own `set`. They cannot affect
+ * play, so a search may ignore them when deciding whether two states are the same.
+ */
+export function countedVars(game: Game): string[] {
+  const read = new Set<string>();
+  const note = (src: string, except?: string) => {
+    try {
+      walk(parse(src), (n) => {
+        if (n.k === "id" && n.name !== except) read.add(n.name);
+      });
+    } catch {
+      // not an expression (a sound name, an event name)
+    }
+  };
+  const scan = (value: unknown, except?: string): void => {
+    if (typeof value === "string") note(value, except);
+    else if (Array.isArray(value)) value.forEach((v) => scan(v));
+    else if (typeof value === "object" && value !== null) {
+      for (const [key, inner] of Object.entries(value)) {
+        if (key === "set" && typeof inner === "object" && inner !== null && !("entity" in value))
+          for (const [name, src] of Object.entries(inner)) scan(src, name);
+        else scan(inner);
+      }
+    }
+  };
+  scan(game.rules);
+  scan(game.outcomes.map((o) => o.when));
+  return Object.keys(game.state).filter((name) => !read.has(name));
+}

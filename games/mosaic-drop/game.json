@@ -1,0 +1,68 @@
+{
+  "format": "gamescript/0",
+  "id": "mosaic-drop",
+  "title": "Mosaic Drop",
+  "description": "Slide glazed tiles sideways. Tiles fall, and matching tiles that touch vanish. Clear them all.",
+  "howToPlay": "Drag a tile left or right to slide it one cell. Tiles with nothing under them fall. When two or more tiles of the same glaze touch, they vanish. Z undoes a move, R restarts.",
+  "kits": ["grid"],
+  "controls": { "drag": { "on": "tile", "dirs": ["left", "right"] }, "undo": true, "restart": true },
+  "state": { "moves": 0 },
+  "archetypes": {
+    "wall": {
+      "components": { "solid": true },
+      "view": { "shape": "rounded", "color": "#3b4261", "size": 0.98, "layer": 1 }
+    },
+    "tile": {
+      "components": { "solid": true, "falls": true, "glaze": "jade" },
+      "view": {
+        "shape": "rounded",
+        "size": 0.88,
+        "layer": 2,
+        "color": { "by": "glaze", "map": { "jade": "#73daca", "coral": "#ff9e64", "indigo": "#7aa2f7", "rose": "#f7768e" } },
+        "inner": {
+          "shape": "diamond",
+          "size": 0.34,
+          "color": { "by": "glaze", "map": { "jade": "#c3f1e8", "coral": "#ffd4b8", "indigo": "#c5d5fc", "rose": "#fcc5cf" } }
+        }
+      }
+    }
+  },
+  "legend": {
+    "#": "wall",
+    ".": [],
+    "a": { "type": "tile", "with": { "glaze": "jade" } },
+    "b": { "type": "tile", "with": { "glaze": "coral" } },
+    "c": { "type": "tile", "with": { "glaze": "indigo" } },
+    "d": { "type": "tile", "with": { "glaze": "rose" } }
+  },
+  "rules": [
+    { "on": "start", "do": [{ "emit": "settle" }] },
+    { "on": "input.drag", "do": [{ "grid.step": { "entity": "at(event.cell, 'tile')", "dir": "event.dir" } }] },
+    { "on": "grid.moved", "do": [{ "set": { "moves": "moves + 1" } }, { "sound": "slide" }, { "emit": "settle" }] },
+    {
+      "on": "settle",
+      "do": [
+        { "grid.fall": { "dir": "down" } },
+        {
+          "if": {
+            "when": "size(groups('tile', 'glaze', 2)) > 0",
+            "then": [{ "destroy": "groups('tile', 'glaze', 2)" }, { "sound": "match" }, { "emit": "settle" }]
+          }
+        }
+      ]
+    },
+    { "on": "input.undo", "do": [{ "undo": true }] },
+    { "on": "input.restart", "do": [{ "restart": true }] }
+  ],
+  "outcomes": [{ "result": "win", "when": "count('tile') == 0", "message": "The mosaic is clear." }],
+  "levelChecks": [{ "check": "count('tile') >= 2", "message": "A level needs at least two tiles left after the opening settles." }],
+  "hud": [
+    { "label": "Moves", "value": "moves" },
+    { "label": "Tiles", "value": "count('tile')" }
+  ],
+  "sounds": {
+    "slide": { "tone": { "freq": 300, "ms": 50, "wave": "triangle" } },
+    "match": { "tone": { "freq": 620, "ms": 160, "wave": "sine", "slideTo": 930 } }
+  },
+  "theme": { "background": "#16161e", "board": "#1f2335", "cell": "#24283b" }
+}

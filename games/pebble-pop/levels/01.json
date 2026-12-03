@@ -1,0 +1,10 @@
+{
+  "format": "gamescript-level/0",
+  "game": "pebble-pop",
+  "title": "Stripes",
+  "author": "GameScript",
+  "map": ["RRGGBB", "RRGGBB", "BBRRGG", "BBRRGG"],
+  "vars": {
+    "goal": 100
+  }
+}

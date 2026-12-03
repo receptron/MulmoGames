@@ -1,0 +1,15 @@
+{
+  "format": "gamescript-level/0",
+  "game": "pebble-pop",
+  "title": "Tide Pool",
+  "author": "GameScript",
+  "generate": {
+    "width": 12,
+    "height": 9,
+    "symbols": "RGBYV",
+    "seed": 21
+  },
+  "vars": {
+    "goal": 180
+  }
+}

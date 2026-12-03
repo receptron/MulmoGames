@@ -1,0 +1,218 @@
+# GameScript — Plan
+
+This file is the brief for building GameScript. Read it top to bottom before writing code. What
+is genuinely undecided is listed under [Open questions](#open-questions) — ask the user about
+those instead of guessing. Keep the [Progress](#progress) section up to date.
+
+## What it is
+
+GameScript is a **script language for games that an AI writes**, and an engine that plays it in
+the browser. It belongs to the same family as MulmoScript, JingleScript, ShapeScript,
+AvatarScript and YomiScript: the script is the product, the author is an LLM, and the runtime
+exists to play the script faithfully.
+
+```
+request ─► LLM ─► game (GameScript JSON) ─► check + headless playtest ─► play in a card
+                                                                     └─► share ─► URL
+other creators ─► LLM ─► level (GameScript level JSON) ─► check ─► added to the shared game
+players (browser only) ─► URL ─► play ─► scores and times ─► leaderboards
+```
+
+- **AIs write it, not humans.** The format is judged by how often an LLM gets a game right on
+  the first try, and by how precisely the checker tells it what is wrong.
+- **2D and 3D, in the browser**, rendered with three.js / WebGL. Nothing to install to play.
+- **Created inside MulmoClaude / MulmoTerminal** through one tool, `manageGame`, offered as an
+  MCP server and as a GUI Chat Protocol plugin whose card is the playable game.
+- **Shared on a web service we run.** A shared game has a URL; players need only a browser.
+- **Every game is a mini-platform.** Other MulmoClaude / MulmoTerminal users add levels to a
+  shared game. A level is data, never behaviour.
+- **Every game is a small social network.** Players compete on high score and on speed, per
+  game and per level.
+- **Assets are scripts where they can be**: 3D models as ShapeScript, music and sound effects as
+  JingleScript, characters as AvatarScript, speech as YomiScript; images are uploaded files.
+
+### Who it is for
+
+| Role          | Needs                        | Does                                              |
+| ------------- | ---------------------------- | ------------------------------------------------- |
+| Game creator  | MulmoClaude or MulmoTerminal | Asks for a game; the AI writes GameScript; shares |
+| Level creator | MulmoClaude or MulmoTerminal | Asks for a level of an existing shared game       |
+| Player        | A browser and a URL          | Plays, appears on leaderboards                    |
+
+### Roadmap of genres
+
+Start with simple grid puzzles, and design so that the later ones are additions, not rewrites.
+
+1. **Turn-based grid puzzles** — box pushing, cluster clearing, slide-fall-match, match-3.
+2. **Real-time grid and platform action** — run, climb, dig, chase.
+3. **2D RPG** — maps, dialogue, inventory, quests, turn-based combat.
+4. **3D** — the same simulation with a third axis, a perspective camera and models.
+
+The games we ship are original takes on these genres, with their own names, art and levels. A
+well-known game is a reference for a mechanic, not something to copy.
+
+## Design principles
+
+1. **Declarative rules over a generic entity/component model.** No genre templates, no embedded
+   JavaScript. (Decided 2026-12-03.)
+2. **Three layers, with a trust boundary between the second and third.**
+   - **Components** are data on entities.
+   - **Kits** are engine code (TypeScript, trusted, shipped by us): they define the components,
+     actions, functions and events of one domain — grid movement today; physics, dialogue and
+     3D later. New genres are new kits.
+   - **Rules** are GameScript (untrusted, written by an AI): `on` an event, `when` a condition
+     holds, `do` actions. Rules can only call what the kits registered.
+3. **Game and level are separate documents.** A game declares archetypes, rules and a legend; a
+   level is a map in that legend plus starting values. A level cannot add rules, so accepting
+   levels from strangers is safe.
+4. **The simulation is deterministic and runs without a renderer.** Same game, level and inputs
+   give the same state on every machine. No `Math.random`, no clock: randomness comes from a
+   seeded generator in the state, and time (later) from fixed ticks. This is what makes
+   automatic playtesting, level solving, undo, replays and leaderboard verification possible.
+5. **State is plain JSON.** Snapshot, undo, hashing and replay are then one line each.
+6. **The renderer is a function of state.** It never holds game logic. 2D is three.js with an
+   orthographic camera, so 3D is a camera and models away, not a second renderer.
+7. **Bounded.** Each input may run a fixed budget of actions; a script that loops is stopped and
+   reported, never hangs a player's tab.
+8. **Errors are written for an LLM to act on**: the path in the document, what was found, what
+   is allowed.
+
+## The format (`gamescript/0`)
+
+A prototype format, expected to change until the first LLM evaluation. One JSON document:
+
+| Key           | What it holds                                                            |
+| ------------- | ------------------------------------------------------------------------ |
+| `format`      | `"gamescript/0"`                                                         |
+| `id`,`title`  | A slug and a display name; `description`, `howToPlay` are optional text  |
+| `kits`        | Kits the game uses, e.g. `["grid"]`                                      |
+| `controls`    | Inputs the game listens to: `dpad`, `pointer`, `drag`, `undo`, `restart` |
+| `state`       | Global variables and their starting values (`{ "moves": 0 }`)            |
+| `archetypes`  | Entity types: `components` (data) and `view` (how it is drawn)           |
+| `legend`      | One character → the archetypes a level map places there                  |
+| `rules`       | `{ on, let?, when?, do }` — the game's behaviour                         |
+| `outcomes`    | `{ result: "win" \| "lose", when, message }`, checked after every input  |
+| `levelChecks` | `{ check, message }` conditions every level must satisfy when it starts  |
+| `hud`         | `{ label, value }` read-outs                                             |
+| `sounds`      | Named sounds; a tone for now, a JingleScript score later                 |
+| `theme`       | Background and board colours                                             |
+
+**Rules.** `on` names an event. Inputs arrive as `input.move` (`dir`), `input.select` (`cell`),
+`input.drag` (`cell`, `dir`), `input.undo`, `input.restart`; a level begins with `start`; kits
+and the `emit` action raise more. `let` binds names, `when` gates the rule, `do` is a list of
+actions, each an object with exactly one key:
+
+- core: `set`, `update`, `destroy`, `spawn`, `emit`, `if`, `each`, `sound`, `undo`, `restart`
+- grid kit: `grid.step` (move one cell, optionally pushing), `grid.fall`, `grid.closeGaps`
+
+**Expressions** are strings in a small language with no assignment, no loops and no access to
+the host: literals, state variables, `it` / `event` / `let` names, member access, arithmetic,
+comparison, `&&` `||` `!`, `?:`, and calls to registered functions — `count`, `any`, `all`,
+`filter`, `size`, `first`, `is`, `random`, and from the grid kit `at`, `on`, `connected`,
+`groups`, `neighbor`. A predicate argument sees each candidate as `it`:
+`count('lantern', !on(it, 'pedestal')) == 0`.
+
+**Levels** (`gamescript-level/0`) name their game and carry either a `map` (rows of legend
+characters) or a `generate` block (size, symbols, seed), plus optional `vars` that override
+starting state (a score goal, for instance).
+
+## Engine
+
+```
+src/
+  schema.ts      zod schemas for game and level; LLM-readable problems
+  expr.ts        expression parser and evaluator
+  registry.ts    what kits register: actions, functions
+  engine.ts      load, start a level, dispatch an input → new state + effects
+  kits/grid.ts   the grid kit
+  session.ts     history for undo and restart, and the input log
+  solve.ts       generic search over inputs: prove a level solvable, measure a playout
+  render/        three.js renderer (browser only)
+  player.ts      browser shell: input, HUD, sound
+games/<id>/game.json, levels/*.json
+playground/      vite page to play the games
+tests/
+```
+
+- `dispatch(game, state, input)` is pure: it returns the next state, the sounds to play, and a
+  request (`undo` / `restart`) if a rule asked for one. The session and the solver are both
+  built on it.
+- Variables that are only ever counted (moves, pushes) are detected and left out of the solver's
+  state hash, so searches converge.
+- The checker runs in this order: schema → references (archetypes, variables, functions,
+  actions) → `levelChecks` on each level → headless playtest (solver or playouts).
+
+## Tool, sharing, levels, social
+
+**`manageGame`** (MCP server + GUI Chat Protocol plugin), actions modelled on
+`manageJingleScript`: `getGuide`, `getSchema`, `checkGame`, `playtest` (headless; reports
+solvability, solution length, score reached), `presentGame` (the card plays it), `checkLevel`,
+`shareGame`, `shareLevel`.
+
+**Sharing service.** Stores game documents, level documents and uploaded assets; serves a
+player page per game. The player page is the same engine bundle the card uses. A level is
+pinned to the game version it was checked against. The service re-runs the checker on
+everything it accepts; it never trusts the client's verdict.
+
+**Levels by others.** A level submission passes schema, `levelChecks` and the playtest before it
+is listed. Whether the game's owner must approve it is an open question.
+
+**Leaderboards.** A game declares what is ranked (`score` higher-is-better, `moves` or time
+lower-is-better), per level and overall. Because the simulation is deterministic, a player's
+result is submitted as the **input log**, and the service replays it to confirm the score before
+ranking it. Speed is measured in inputs for turn-based games and in ticks for real-time ones;
+wall-clock time is recorded but can only be trusted as far as the client.
+
+**Assets.** A game refers to assets by name; the service stores them per game. Scripts
+(JingleScript, ShapeScript, AvatarScript, YomiScript) are stored as scripts and rendered either
+at share time or in the browser — decided per type when each is integrated.
+
+## Milestones
+
+- **M0 — Prototype (now).** Engine core, grid kit, three.js renderer, playground, and three
+  original games that share one engine with no game-specific code: a box-pushing puzzle, a
+  cluster-clearing puzzle, and a slide-fall-match puzzle. Headless tests prove the levels
+  solvable.
+- **M1 — Format hardening.** Reference checks at load time (unknown names found before play),
+  JSON Schema output, authoring guide, first LLM evaluation (first-try pass rate over a set of
+  game requests). Match-3 as the fourth game.
+- **M2 — `manageGame`.** MCP server and GUI Chat Protocol plugin; the card plays the game.
+- **M3 — Sharing.** Hosting choice, game and level upload, player page, level submission.
+- **M4 — Social.** Player identity, leaderboards with replay verification.
+- **M5 — Assets.** Images, JingleScript sound and music, then ShapeScript models.
+- **M6 — Real time.** Fixed-tick loop, a movement/physics kit, a platform-action game.
+- **M7 — RPG kit.** Maps and rooms, dialogue (YomiScript, AvatarScript), inventory, quests.
+- **M8 — 3D.** Third axis in the grid and physics kits, perspective camera, models.
+
+## Open questions
+
+1. **Hosting**: Cloudflare or Firebase.
+2. **Player identity**: anonymous nickname, or sign-in; and how names on leaderboards are
+   moderated.
+3. **Level approval**: listed automatically after the checks pass, or approved by the game's
+   owner.
+4. **Moderation of uploaded assets and text.**
+5. **Existing open-source level packs** (for example the GPL packs of the slide-fall-match game
+   the user named): importing them would put those levels, and possibly a game that bundles
+   them, under their licence. The prototype uses its own levels; decide before importing any.
+6. ~~Intermediate frames~~ — decided 2026-12-03: `dispatch(…, { frames: true })` returns the
+   visible steps of an input (each action that changes what is on screen marks one), with the
+   sounds that belong to each. The player shows them in order; a vanishing piece flashes, swells
+   and shrinks before anything falls into its place. Timing belongs to the engine, never to the
+   script; a script only controls order, by the order of its actions.
+7. **Package and repository name**, licence, and whether the engine and the service live in one
+   repository.
+
+## Progress
+
+- 2026-12-03 — Plan written.
+- 2026-12-03 — **M0 done.** Engine core (`src/`), grid kit, three.js renderer, browser shell and
+  playground (`yarn dev`). Three games in `games/`, none with game-specific engine code:
+  `lantern-keeper` (box pushing, 4 levels), `pebble-pop` (cluster clearing, 5 levels),
+  `mosaic-drop` (slide-fall-match, 5 levels). `yarn test` (29 tests) wins every level headlessly
+  — by exhaustive search for the two move-counted games, by beam search on score for
+  `pebble-pop` — and replays the winning inputs to the same result. Checked in a browser: all
+  three render and take keyboard, click and drag input with no console errors.
+  Not done in M0: unknown names inside expressions are found at run time, not at load (M1);
+  chain reactions animate from first state to last only (open question 6); sounds are plain
+  tones, not JingleScript (M5).

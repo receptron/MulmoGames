@@ -1,0 +1,145 @@
+// What kits register, and what rules may therefore use: actions and functions. This is the trust
+// boundary — a GameScript document can only call what is registered here.
+import { z } from "zod";
+import { evaluate, ExprError, parse, walk, type Host, type Node } from "./expr.ts";
+import type { Game } from "./schema.ts";
+import { cloneState, GameScriptError, type GameEvent, type GameState } from "./types.ts";
+
+export type Scope = Record<string, unknown>;
+export type Action = Record<string, unknown>;
+
+/** One dispatch in progress. */
+export type Ctx = {
+  game: Game;
+  state: GameState;
+  queue: GameEvent[];
+  sounds: string[];
+  /** Steps on the way to the final state, recorded only when the caller asked for them. */
+  frames: Frame[] | null;
+  /** How many of `sounds` earlier frames already carry. */
+  framedSounds: number;
+  /** Actions left before the dispatch is stopped as runaway. */
+  budget: number;
+  request: "undo" | "restart" | null;
+};
+
+type FnDef = { lazy: false; run: (ctx: Ctx, args: unknown[]) => unknown } | { lazy: true; run: (ctx: Ctx, args: Node[], scope: Scope) => unknown };
+type ActionDef = { schema: z.ZodType; run: (ctx: Ctx, params: never, scope: Scope) => void };
+
+export const functions = new Map<string, FnDef>();
+export const actions = new Map<string, ActionDef>();
+
+export function defineFunction(name: string, run: (ctx: Ctx, args: unknown[]) => unknown): void {
+  functions.set(name, { lazy: false, run });
+}
+/** A function whose arguments are not evaluated up front (predicates that see `it`). */
+export function defineLazyFunction(name: string, run: (ctx: Ctx, args: Node[], scope: Scope) => unknown): void {
+  functions.set(name, { lazy: true, run });
+}
+export function defineAction<S extends z.ZodType>(name: string, schema: S, run: (ctx: Ctx, params: z.infer<S>, scope: Scope) => void): void {
+  actions.set(name, { schema, run: run as ActionDef["run"] });
+}
+
+/** An expression string: must parse, and may only call registered functions. */
+export const expr = z.string().superRefine((src, c) => {
+  try {
+    walk(parse(src), (n) => {
+      if (n.k === "call" && !functions.has(n.fn)) {
+        c.addIssue({ code: "custom", message: `unknown function '${n.fn}' in "${src}" — known functions: ${[...functions.keys()].sort().join(", ")}` });
+      }
+    });
+  } catch (error) {
+    c.addIssue({ code: "custom", message: `"${src}" is not a valid expression: ${(error as Error).message}` });
+  }
+});
+
+/** An action: an object with exactly one key, the action's name; the value is its parameters. */
+export const actionSchema: z.ZodType<Action> = z.lazy(() =>
+  z.record(z.string(), z.unknown()).superRefine((value, c) => {
+    const keys = Object.keys(value);
+    const known = [...actions.keys()].sort().join(", ");
+    if (keys.length !== 1) {
+      c.addIssue({
+        code: "custom",
+        message: `an action is an object with exactly one key (the action name); found ${keys.length}: ${keys.join(", ") || "none"}. Known actions: ${known}`,
+      });
+      return;
+    }
+    const name = keys[0]!;
+    const def = actions.get(name);
+    if (!def) {
+      c.addIssue({ code: "custom", message: `unknown action '${name}' — known actions: ${known}`, path: [name] });
+      return;
+    }
+    const result = def.schema.safeParse(value[name]);
+    if (!result.success) for (const issue of result.error.issues) c.addIssue({ code: "custom", message: issue.message, path: [name, ...issue.path] });
+  }),
+);
+export const actionList = z.array(actionSchema);
+
+export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
+  const host: Host = {
+    lookup(name) {
+      if (Object.hasOwn(scope, name)) return scope[name];
+      if (Object.hasOwn(ctx.state.vars, name)) return ctx.state.vars[name];
+      const names = [...Object.keys(scope), ...Object.keys(ctx.state.vars)].join(", ");
+      throw new GameScriptError(`unknown name '${name}' — names available here: ${names || "none"}. Write text in quotes, e.g. 'left'.`);
+    },
+    call(fn, args) {
+      const def = functions.get(fn);
+      if (!def) throw new GameScriptError(`unknown function '${fn}'`);
+      return def.lazy
+        ? def.run(ctx, args, scope)
+        : def.run(
+            ctx,
+            args.map((a) => evaluate(a, host)),
+          );
+    },
+  };
+  try {
+    return evaluate(node, host);
+  } catch (error) {
+    if (error instanceof ExprError) throw new GameScriptError(error.message);
+    throw error;
+  }
+}
+
+export function evalExpr(ctx: Ctx, src: string, scope: Scope): unknown {
+  try {
+    return evalNode(ctx, parse(src), scope);
+  } catch (error) {
+    if (error instanceof GameScriptError && !error.message.includes(' — in "')) throw new GameScriptError(`${error.message} — in "${src}"`);
+    throw error;
+  }
+}
+
+export function runActions(ctx: Ctx, list: Action[], scope: Scope): void {
+  for (const action of list) {
+    if (ctx.request) return;
+    if (--ctx.budget < 0)
+      throw new GameScriptError("this input ran more than the allowed number of actions; a rule is probably emitting an event that triggers itself forever");
+    const name = Object.keys(action)[0]!;
+    actions.get(name)!.run(ctx, action[name] as never, scope);
+  }
+}
+
+/** A state on the way through one input, with the sounds that belong to it. */
+export type Frame = { state: GameState; sounds: string[] };
+
+/**
+ * Marks a visible step. Actions that change what is on screen call this, so a renderer can show a
+ * chain (vanish, fall, vanish again) one step at a time instead of only its end.
+ */
+export function beat(ctx: Ctx): void {
+  if (!ctx.frames) return;
+  // Sounds raised since the last step are reactions to it (a rule answering grid.moved), so they play with it.
+  const since = ctx.sounds.slice(ctx.framedSounds);
+  ctx.framedSounds = ctx.sounds.length;
+  const previous = ctx.frames.at(-1);
+  if (previous) previous.sounds.push(...since);
+  ctx.frames.push({ state: cloneState(ctx.state), sounds: previous ? [] : since });
+}
+
+export function emit(ctx: Ctx, event: GameEvent): void {
+  ctx.queue.push(event);
+}

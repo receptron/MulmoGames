@@ -1,0 +1,113 @@
+// The shape of a game document (gamescript/0) and of a level document (gamescript-level/0).
+import { z } from "zod";
+import { actionList, expr } from "./registry.ts";
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is written #rrggbb");
+const json: z.ZodType<unknown> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(json), z.record(z.string(), json)]));
+const scalar = z.union([z.string(), z.number(), z.boolean()]);
+const direction = z.enum(["up", "down", "left", "right"]);
+
+export const SHAPES = ["square", "rounded", "circle", "diamond", "ring"] as const;
+const shape = z.enum(SHAPES);
+/** A fixed colour, or one chosen by a component's value: { "by": "color", "map": { "red": "#e5484d" } }. */
+const color = z.union([hex, z.object({ by: z.string(), map: z.record(z.string(), hex), default: hex.optional() }).strict()]);
+const size = z.number().min(0.05).max(1.5);
+const inner = z.object({ shape, color, size: size.optional() }).strict();
+
+const view = z
+  .object({
+    shape,
+    color,
+    /** Fraction of a cell, default 0.9. */
+    size: size.optional(),
+    /** Drawn above lower layers; default 1. */
+    layer: z.number().int().min(0).max(9).optional(),
+    /** A second, smaller shape drawn on top. */
+    inner: inner.optional(),
+    /** Overrides applied while `when` holds for this entity (`it`). Later entries win. */
+    states: z
+      .array(z.object({ when: expr, shape: shape.optional(), color: color.optional(), size: size.optional(), inner: inner.optional() }).strict())
+      .optional(),
+  })
+  .strict();
+
+const archetype = z.object({ components: z.record(z.string(), json).optional(), view }).strict();
+
+const legendEntry = z.union([z.string(), z.object({ type: z.string(), with: z.record(z.string(), json).optional() }).strict()]);
+
+const rule = z.object({ on: z.string(), let: z.record(z.string(), expr).optional(), when: expr.optional(), do: actionList }).strict();
+
+const controls = z
+  .object({
+    /** Arrow keys, WASD and swipes send input.move { dir }. */
+    dpad: z.literal(true).optional(),
+    /** A click or tap sends input.select { cell }; `on` limits it to cells holding that archetype. */
+    pointer: z.union([z.literal(true), z.object({ on: z.string() }).strict()]).optional(),
+    /** Dragging from a cell sends input.drag { cell, dir }. */
+    drag: z
+      .object({ on: z.string().optional(), dirs: z.array(direction).min(1).optional() })
+      .strict()
+      .optional(),
+    undo: z.literal(true).optional(),
+    restart: z.literal(true).optional(),
+  })
+  .strict();
+
+const tone = z
+  .object({
+    freq: z.number().min(40).max(4000),
+    ms: z.number().min(10).max(2000),
+    wave: z.enum(["sine", "square", "triangle", "sawtooth"]).optional(),
+    slideTo: z.number().min(40).max(4000).optional(),
+  })
+  .strict();
+
+export const gameSchema = z
+  .object({
+    $schema: z.string().optional(),
+    format: z.literal("gamescript/0"),
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "an id is lowercase words joined by dashes"),
+    title: z.string().min(1),
+    description: z.string().optional(),
+    howToPlay: z.string().optional(),
+    kits: z.array(z.enum(["grid"])).min(1),
+    controls,
+    state: z.record(z.string(), scalar).default({}),
+    archetypes: z.record(z.string(), archetype),
+    legend: z.record(z.string().length(1), z.union([legendEntry, z.array(legendEntry)])),
+    rules: z.array(rule),
+    outcomes: z.array(z.object({ result: z.enum(["win", "lose"]), when: expr, message: z.string() }).strict()),
+    levelChecks: z.array(z.object({ check: expr, message: z.string() }).strict()).optional(),
+    hud: z.array(z.object({ label: z.string(), value: expr }).strict()).optional(),
+    sounds: z.record(z.string(), z.object({ tone }).strict()).optional(),
+    theme: z.object({ background: hex.optional(), board: hex.optional(), cell: hex.optional() }).strict().optional(),
+  })
+  .strict();
+
+export type Game = z.infer<typeof gameSchema>;
+export type View = z.infer<typeof view>;
+
+export const levelSchema = z
+  .object({
+    $schema: z.string().optional(),
+    format: z.literal("gamescript-level/0"),
+    game: z.string(),
+    title: z.string().min(1),
+    author: z.string().optional(),
+    /** Rows of legend characters, top row first. Short rows are padded with spaces. */
+    map: z.array(z.string()).min(1).optional(),
+    /** A board filled at random (from `seed`) with the given legend characters. */
+    generate: z
+      .object({ width: z.number().int().min(1).max(40), height: z.number().int().min(1).max(40), symbols: z.string().min(1), seed: z.number().int() })
+      .strict()
+      .optional(),
+    /** Starting values for variables the game declared in `state`. */
+    vars: z.record(z.string(), scalar).optional(),
+    seed: z.number().int().optional(),
+  })
+  .strict()
+  .refine((level) => (level.map === undefined) !== (level.generate === undefined), {
+    message: "a level has either 'map' or 'generate', not both and not neither",
+  });
+
+export type Level = z.infer<typeof levelSchema>;
