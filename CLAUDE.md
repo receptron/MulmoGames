@@ -39,7 +39,7 @@ Three layers, with the **trust boundary between the second and third**:
 1. **Components** — plain data on entities (`pos`, `solid`, `pushable`, `falls`, anything a game
    invents).
 2. **Kits** — trusted engine code that registers actions and functions (`src/core.ts` for every
-   game, `src/kits/grid.ts` for grid worlds). A new genre is a new kit, registered through
+   game, `src/kits/grid.ts` for grid worlds, `src/kits/platform.ts` for a grid seen from the side). A new genre is a new kit, registered through
    `defineAction` / `defineFunction` / `defineLazyFunction` in `src/registry.ts` and imported for
    its side effect in `src/engine.ts`.
 3. **Rules** — GameScript JSON (`games/<id>/game.json`), untrusted: `{ on, let?, when?, do }`.
@@ -73,6 +73,9 @@ Consequences that span files:
   `dispatch` returns each visible step with the sounds belonging to it, and the player shows them
   in order (a vanish finishes before anything falls). Timing lives in the engine; a script only
   controls order, by the order of its actions. A new on-screen action must call `beat`.
+- **Real time is still turn-shaped.** A game with `clock` receives `tick` events at a fixed rate,
+  each carrying the held direction; nothing reads a clock inside the simulation. The player shell
+  owns the timer, starts it on the first input, and skips frame playback for such games.
 - **The solver is generic** (`src/solve.ts`): it derives the possible inputs from `controls` and
   searches with `dispatch`. `countedVars` finds variables that are only counted (moves) and
   leaves them out of the state key so searches converge.

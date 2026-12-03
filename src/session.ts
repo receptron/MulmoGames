@@ -21,7 +21,7 @@ export class Session {
     this.state = this.initial;
   }
 
-  send(input: GameEvent): { changed: boolean; sounds: string[]; frames: Frame[]; error?: string } {
+  send(input: GameEvent): { changed: boolean; sounds: string[]; warped: number[]; frames: Frame[]; error?: string } {
     const result = dispatch(this.game, this.state, input, { frames: true });
     if (result.request === "undo") {
       const previous = this.history.pop();
@@ -29,21 +29,22 @@ export class Session {
         this.state = previous;
         this.log.pop();
       }
-      return { changed: previous !== undefined, sounds: result.sounds, frames: [] };
+      return { changed: previous !== undefined, sounds: result.sounds, warped: [], frames: [] };
     }
     if (result.request === "restart") {
       const changed = this.state !== this.initial;
       this.state = this.initial;
       this.history = [];
       this.log = [];
-      return { changed, sounds: result.sounds, frames: [] };
+      return { changed, sounds: result.sounds, warped: [], frames: [] };
     }
     if (result.changed) {
-      this.history.push(this.state);
+      // A real-time game without undo would otherwise keep a state per tick for nothing.
+      if (this.game.controls.undo) this.history.push(this.state);
       this.log.push(input);
       this.state = result.state;
     }
-    return { changed: result.changed, sounds: result.sounds, frames: result.frames, ...(result.error ? { error: result.error } : {}) };
+    return { changed: result.changed, sounds: result.sounds, warped: result.warped, frames: result.frames, ...(result.error ? { error: result.error } : {}) };
   }
 }
 

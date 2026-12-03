@@ -30,6 +30,25 @@ function roundedRect(radius: number): THREE.ShapeGeometry {
 /** The board behind the cells; it is stretched to the board size, so its corners start small. */
 const BOARD = roundedRect(0.04);
 
+function rect(x: number, y: number, w: number, h: number): THREE.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(x, y);
+  shape.lineTo(x + w, y);
+  shape.lineTo(x + w, y + h);
+  shape.lineTo(x, y + h);
+  shape.closePath();
+  return shape;
+}
+
+/** Two rails and four rungs, reaching the cell's top and bottom so stacked ladders join. */
+const ladder = new THREE.ShapeGeometry([
+  rect(-0.36, -0.5, 0.1, 1),
+  rect(0.26, -0.5, 0.1, 1),
+  ...[-0.375, -0.125, 0.125, 0.375].map((y) => rect(-0.26, y - 0.04, 0.52, 0.08)),
+]);
+/** A rail across the top of the cell, to hang from. */
+const bar = new THREE.ShapeGeometry([rect(-0.5, 0.28, 1, 0.1)]);
+
 const diamond = new THREE.PlaneGeometry(0.72, 0.72);
 diamond.rotateZ(Math.PI / 4);
 
@@ -40,6 +59,8 @@ const GEOMETRY: Record<ResolvedView["shape"], THREE.BufferGeometry> = {
   circle: new THREE.CircleGeometry(0.5, 48),
   diamond,
   ring: new THREE.RingGeometry(0.34, 0.5, 48),
+  ladder,
+  bar,
 };
 
 export class GridRenderer {
@@ -53,6 +74,8 @@ export class GridRenderer {
   private width = 1;
   private height = 1;
   private frame = 0;
+  /** Keys for visuals that outlive their entity while they vanish; negative, so they never meet an entity id. */
+  private ghosts = 0;
   private last = 0;
 
   private readonly canvas: HTMLCanvasElement;
@@ -98,7 +121,15 @@ export class GridRenderer {
   }
 
   /** Shows a state. `instant` skips the easing (a new level, a restart). */
-  setState(state: GameState, instant = false): void {
+  /** `warped`: ids of entities that jumped rather than moved; each vanishes where it was and appears where it is. */
+  setState(state: GameState, instant = false, warped: number[] = []): void {
+    for (const id of warped) {
+      const old = this.visuals.get(id);
+      if (!old || instant) continue;
+      this.visuals.delete(id);
+      this.vanish(old);
+      this.visuals.set(--this.ghosts, old);
+    }
     if (state.width !== this.width || state.height !== this.height) {
       this.width = state.width;
       this.height = state.height;
@@ -143,14 +174,17 @@ export class GridRenderer {
       if (instant) {
         this.scene.remove(visual.group);
         this.visuals.delete(id);
-      } else if (!visual.dying) {
-        visual.dying = true;
-        visual.dyingFor = 0;
-        visual.group.position.z += 5;
-        visual.target = visual.group.position.clone();
-        visual.group.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
-      }
+      } else this.vanish(visual);
     }
+  }
+
+  private vanish(visual: Visual): void {
+    if (visual.dying) return;
+    visual.dying = true;
+    visual.dyingFor = 0;
+    visual.group.position.z += 5;
+    visual.target = visual.group.position.clone();
+    visual.group.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
   }
 
   private readonly tick = (now: number): void => {

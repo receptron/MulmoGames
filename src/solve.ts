@@ -18,8 +18,10 @@ function cellsOf(state: GameState, type?: string): Cell[] {
 /** Every input the game's controls let a player make in this state. */
 export function inputsFor(game: Game, state: GameState): GameEvent[] {
   const out: GameEvent[] = [];
-  const { dpad, pointer, drag } = game.controls;
-  if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
+  const { dpad, pointer, drag, buttons } = game.controls;
+  if (game.clock) for (const dir of dpad ? [null, ...DIRECTIONS] : [null]) out.push({ type: "tick", dir });
+  else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
+  for (const name of Object.keys(buttons ?? {})) out.push({ type: "input.button", name });
   if (pointer) for (const cell of cellsOf(state, pointer === true ? undefined : pointer.on)) out.push({ type: "input.select", cell });
   if (drag) for (const cell of cellsOf(state, drag.on)) for (const dir of drag.dirs ?? DIRECTIONS) out.push({ type: "input.drag", cell, dir });
   return out;
@@ -27,42 +29,73 @@ export function inputsFor(game: Game, state: GameState): GameEvent[] {
 
 const counted = new WeakMap<Game, string[]>();
 
-/** A string equal for two states exactly when play from them is the same. */
-export function stateKey(game: Game, state: GameState): string {
+/**
+ * What a search may treat as the same. Leaving out a variable or a component that does matter (a
+ * countdown, a phase) makes the search coarser, not wrong: every solution it returns is still a
+ * real sequence of inputs that wins. It only stops `exhausted` from proving a level unsolvable.
+ */
+export type Blur = { vars?: string[]; components?: string[] };
+
+/** A string equal for two states exactly when play from them is the same (or, with `blur`, about the same). */
+export function stateKey(game: Game, state: GameState, blur: Blur = {}): string {
   let ignore = counted.get(game);
   if (!ignore) counted.set(game, (ignore = countedVars(game)));
-  const vars = Object.entries(state.vars).filter(([name]) => !ignore.includes(name));
-  const entities = state.entities.map((e) => `${e.type}${JSON.stringify(e.c)}`).sort();
+  const vars = Object.entries(state.vars).filter(([name]) => !ignore.includes(name) && !blur.vars?.includes(name));
+  const drop = blur.components;
+  const comps = (c: Record<string, unknown>) => (drop ? Object.fromEntries(Object.entries(c).filter(([name]) => !drop.includes(name))) : c);
+  const entities = state.entities.map((e) => `${e.type}${JSON.stringify(comps(e.c))}`).sort();
   return JSON.stringify([vars, state.rng, entities]);
 }
 
+/** `exhausted`: every reachable state was tried, so (without `blur`) an unsolved level has no solution. */
 export type Solution = { solved: boolean; inputs: GameEvent[]; explored: number; exhausted: boolean };
 
-/** Breadth-first search for the shortest input sequence that wins. `exhausted` means every reachable state was tried. */
-export function solve(game: Game, start: GameState, options: { maxStates?: number } = {}): Solution {
+/**
+ * Searches for an input sequence that wins. By default breadth-first, so the solution is the
+ * shortest. With `prefer` (a state variable that grows as the player gets closer: items gathered,
+ * a score), states where it is higher are explored first — far fewer states for a game with many
+ * side-tracks, at the price of a solution that is no longer the shortest.
+ */
+export function solve(game: Game, start: GameState, options: { maxStates?: number; blur?: Blur; prefer?: string } = {}): Solution {
+  const { blur, prefer } = options;
   const maxStates = options.maxStates ?? 200000;
   const nodes: { state: GameState; parent: number; input: GameEvent | null }[] = [{ state: start, parent: -1, input: null }];
-  const seen = new Set([stateKey(game, start)]);
+  const seen = new Set([stateKey(game, start, blur)]);
   const path = (index: number) => {
     const inputs: GameEvent[] = [];
     for (let i = index; nodes[i]!.input; i = nodes[i]!.parent) inputs.unshift(nodes[i]!.input!);
     return inputs;
   };
   if (start.outcome?.result === "win") return { solved: true, inputs: [], explored: 1, exhausted: false };
-  for (let head = 0; head < nodes.length; head++) {
+  // One first-in-first-out queue per value of the preferred variable; the highest value goes first.
+  const rank = (state: GameState) => (prefer ? Number(state.vars[prefer] ?? 0) : 0);
+  const queues = new Map<number, { items: number[]; head: number }>([[rank(start), { items: [0], head: 0 }]]);
+  const next = (): number | undefined => {
+    let best: number | undefined;
+    for (const [value, queue] of queues) if (queue.head < queue.items.length && (best === undefined || value > best)) best = value;
+    if (best === undefined) return undefined;
+    const queue = queues.get(best)!;
+    return queue.items[queue.head++];
+  };
+  for (let head = next(); head !== undefined; head = next()) {
     const { state } = nodes[head]!;
     for (const input of inputsFor(game, state)) {
       const result = dispatch(game, state, input);
       if (!result.changed) continue;
-      const key = stateKey(game, result.state);
+      const key = stateKey(game, result.state, blur);
       if (seen.has(key)) continue;
       seen.add(key);
       nodes.push({ state: result.state, parent: head, input });
       if (result.state.outcome?.result === "win") return { solved: true, inputs: path(nodes.length - 1), explored: nodes.length, exhausted: false };
       if (nodes.length >= maxStates) return { solved: false, inputs: [], explored: nodes.length, exhausted: false };
+      if (result.state.outcome) continue;
+      const value = rank(result.state);
+      const queue = queues.get(value);
+      if (queue) queue.items.push(nodes.length - 1);
+      else queues.set(value, { items: [nodes.length - 1], head: 0 });
     }
   }
-  return { solved: false, inputs: [], explored: nodes.length, exhausted: true };
+  return { solved: false, inputs: [], explored: nodes.length, exhausted: !blur };
 }
 
 export type Playout = { won: boolean; inputs: GameEvent[]; best: number; state: GameState };

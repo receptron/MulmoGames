@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "glowroot",
+  "title": "Beetle Run",
+  "author": "GameScript",
+  "map": ["......^......", "......^......", ".*....^...b*.", "#####H#######", "s..*.H.....*.", "#############"]
+}
