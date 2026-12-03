@@ -73,6 +73,11 @@ export class GridRenderer {
   private readonly observer: ResizeObserver;
   private width = 1;
   private height = 1;
+  private mapName = "";
+  /** The entity the camera keeps in view, when the game declares a camera. */
+  private followId: number | null = null;
+  /** Half the width and height the camera shows, in cells. */
+  private half = { x: 1, y: 1 };
   private frame = 0;
   /** Keys for visuals that outlive their entity while they vanish; negative, so they never meet an entity id. */
   private ghosts = 0;
@@ -110,6 +115,8 @@ export class GridRenderer {
     back.scale.set(this.width + 0.5, this.height + 0.5, 1);
     back.position.set(this.width / 2, this.height / 2, -2);
     this.board.add(back);
+    // A scrolling map is covered by its own tiles; cell backgrounds would only double the meshes.
+    if (this.game.camera) return;
     for (let x = 0; x < this.width; x++) {
       for (let y = 0; y < this.height; y++) {
         const cell = new THREE.Mesh(GEOMETRY.rounded, this.material(theme.cell ?? "#24283b"));
@@ -130,13 +137,16 @@ export class GridRenderer {
       this.vanish(old);
       this.visuals.set(--this.ghosts, old);
     }
-    if (state.width !== this.width || state.height !== this.height) {
+    if (state.width !== this.width || state.height !== this.height || state.map !== this.mapName) {
+      this.mapName = state.map;
       this.width = state.width;
       this.height = state.height;
       this.buildBoard();
       this.resize();
       instant = true;
     }
+    const follow = this.game.camera?.follow;
+    this.followId = follow ? (state.entities.find((e) => e.type === follow)?.id ?? null) : null;
     const alive = new Set<number>();
     for (const entity of state.entities) {
       const pos = posOf(entity);
@@ -207,25 +217,37 @@ export class GridRenderer {
       visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
       visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
     }
+    this.aim();
     this.renderer.render(this.scene, this.camera);
     this.frame = requestAnimationFrame(this.tick);
   };
+
+  /** Points the camera: at the followed entity, held inside the map; or at the middle of a map that fits. */
+  private aim(): void {
+    const followed = this.followId === null ? undefined : this.visuals.get(this.followId);
+    const along = (centre: number, half: number, size: number) => (size <= half * 2 ? size / 2 : Math.min(Math.max(centre, half), size - half));
+    const at = followed?.group.position;
+    this.camera.position.x = along(at?.x ?? this.width / 2, this.half.x, this.width);
+    this.camera.position.y = along(at?.y ?? this.height / 2, this.half.y, this.height);
+    this.camera.updateMatrixWorld();
+  }
 
   resize(): void {
     const w = this.canvas.clientWidth || 1;
     const h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
-    const margin = 0.6;
-    const boardW = this.width + margin * 2;
-    const boardH = this.height + margin * 2;
-    const scale = Math.max(boardW / w, boardH / h);
-    const cx = this.width / 2;
-    const cy = this.height / 2;
-    this.camera.left = cx - (w * scale) / 2;
-    this.camera.right = cx + (w * scale) / 2;
-    this.camera.top = cy + (h * scale) / 2;
-    this.camera.bottom = cy - (h * scale) / 2;
+    // Without a camera the whole map shows, with a margin; with one, exactly `view` cells do.
+    const view = this.game.camera?.view;
+    const showW = view ? Math.min(view.width, this.width) : this.width + 1.2;
+    const showH = view ? Math.min(view.height, this.height) : this.height + 1.2;
+    const scale = Math.max(showW / w, showH / h);
+    this.half = { x: (w * scale) / 2, y: (h * scale) / 2 };
+    this.camera.left = -this.half.x;
+    this.camera.right = this.half.x;
+    this.camera.top = this.half.y;
+    this.camera.bottom = -this.half.y;
     this.camera.updateProjectionMatrix();
+    this.aim();
   }
 
   /** The cell under a pointer position, or null when it is off the board. */

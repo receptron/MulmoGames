@@ -234,3 +234,24 @@ at share time or in the browser — decided per type when each is integrated.
 - 2026-12-03 — Fix: a hunter stood still while its target was inside a pit (`pathDir` took the
   target's own cell for solid). Every `glowroot` level now has a beetle; the fingerprint of
   level 1 in the determinism test changed because the level did, not the engine.
+- 2026-12-03 — **RPG slice (the first part of M7).** Fifth game, `dawn-bell`: a top-down RPG with
+  a village, a valley and a cave, talk, a shop, a locked gate, chests, random encounters fought
+  through menus, levels, and a quest that ends where it began. Engine additions, none of them
+  specific to this game:
+  - **Levels of several maps** (`maps`, `start`) and the `travel` action; entities with
+    `travels: true` go along, the map left behind is kept as it was (`state.stash`).
+  - **`things`** in a level: entities with values of their own (what a villager says, where a
+    door leads). Still data, never behaviour.
+  - **Messages**: `say` and `ask` put text, or a question with choices, into `state.messages`;
+    while one shows, the only input that counts is `input.confirm` or `input.choose`. Talk,
+    shops and fights are all built from these two actions. `{expression}` parts are filled in.
+  - **Camera** (`camera: { follow, view }`): the renderer shows at least `view` cells and keeps
+    the followed entity in the middle, stopping at the map's edges.
+  - **`data`**: read-only tables for the rules (foes, prices). `grid.blocked` now carries the
+    `blocker`; `cell(x, y)`.
+    The state gained `map`, `stash` and `messages`, so every fingerprint in the determinism test
+    changed with it. The RPG is tested by a scripted hero that finishes the quest
+    (`tests/dawn-bell.test.ts`), not by search.
+    Not done: tiles are still coloured shapes (sprites are next); one tile is one entity, which is
+    simple but heavy for large maps; no saving; no party, magic or equipment beyond one blade;
+    touch has no way to walk continuously.

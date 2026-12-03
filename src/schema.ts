@@ -81,6 +81,16 @@ export const gameSchema = z
       .object({ ticksPerSecond: z.number().min(1).max(30) })
       .strict()
       .optional(),
+    /**
+     * For maps larger than the screen: show `view` cells and keep the first entity of the
+     * archetype `follow` in the middle, stopping at the map's edges. Without it the whole map shows.
+     */
+    camera: z
+      .object({ follow: z.string(), view: z.object({ width: z.number().int().min(3).max(40), height: z.number().int().min(3).max(40) }).strict() })
+      .strict()
+      .optional(),
+    /** Read-only tables the rules can look things up in, as `data.<name>`: foes, prices, lines. */
+    data: z.record(z.string(), json).optional(),
     controls,
     state: z.record(z.string(), scalar).default({}),
     archetypes: z.record(z.string(), archetype),
@@ -97,6 +107,10 @@ export const gameSchema = z
 export type Game = z.infer<typeof gameSchema>;
 export type View = z.infer<typeof view>;
 
+const thing = z
+  .object({ type: z.string(), at: z.tuple([z.number().int().min(0), z.number().int().min(0)]), with: z.record(z.string(), json).optional() })
+  .strict();
+
 export const levelSchema = z
   .object({
     $schema: z.string().optional(),
@@ -106,6 +120,11 @@ export const levelSchema = z
     author: z.string().optional(),
     /** Rows of legend characters, top row first. Short rows are padded with spaces. */
     map: z.array(z.string()).min(1).optional(),
+    /** Entities placed on top of the map, with values of their own: a villager and what they say, a door and where it leads. */
+    things: z.array(thing).optional(),
+    /** Several named maps instead of one; play begins on `start`. The `travel` action moves between them. */
+    maps: z.record(z.string(), z.object({ map: z.array(z.string()).min(1), things: z.array(thing).optional() }).strict()).optional(),
+    start: z.string().optional(),
     /** A board filled at random (from `seed`) with the given legend characters. */
     generate: z
       .object({ width: z.number().int().min(1).max(40), height: z.number().int().min(1).max(40), symbols: z.string().min(1), seed: z.number().int() })
@@ -116,8 +135,11 @@ export const levelSchema = z
     seed: z.number().int().optional(),
   })
   .strict()
-  .refine((level) => (level.map === undefined) !== (level.generate === undefined), {
-    message: "a level has either 'map' or 'generate', not both and not neither",
+  .refine((level) => [level.map, level.generate, level.maps].filter((part) => part !== undefined).length === 1, {
+    message: "a level has exactly one of 'map', 'generate' and 'maps'",
+  })
+  .refine((level) => level.maps === undefined || (level.start !== undefined && Object.hasOwn(level.maps, level.start)), {
+    message: "a level with 'maps' names one of them in 'start'",
   });
 
 export type Level = z.infer<typeof levelSchema>;

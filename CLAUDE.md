@@ -76,6 +76,13 @@ Consequences that span files:
 - **Real time is still turn-shaped.** A game with `clock` receives `tick` events at a fixed rate,
   each carrying the held direction; nothing reads a clock inside the simulation. The player shell
   owns the timer, starts it on the first input, and skips frame playback for such games.
+- **Messages are the interface a script can raise.** `say` and `ask` queue text or a question in
+  `state.messages`; `dispatch` then accepts only the answer (`input.confirm`, `input.choose`).
+  Talk, shops and menu fights are built from these in the script — there is no battle engine.
+- **Levels can hold several maps.** Only the current map's entities are in `state.entities`; the
+  rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
+- **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
+  instead; `tests/games.test.ts` skips levels that have `maps`.
 - **The solver is generic** (`src/solve.ts`): it derives the possible inputs from `controls` and
   searches with `dispatch`. `countedVars` finds variables that are only counted (moves) and
   leaves them out of the state key so searches converge.

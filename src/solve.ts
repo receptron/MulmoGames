@@ -17,6 +17,8 @@ function cellsOf(state: GameState, type?: string): Cell[] {
 
 /** Every input the game's controls let a player make in this state. */
 export function inputsFor(game: Game, state: GameState): GameEvent[] {
+  const message = state.messages[0];
+  if (message) return message.choices ? message.choices.map((_choice, index) => ({ type: "input.choose", index })) : [{ type: "input.confirm" }];
   const out: GameEvent[] = [];
   const { dpad, pointer, drag, buttons } = game.controls;
   if (game.clock) for (const dir of dpad ? [null, ...DIRECTIONS] : [null]) out.push({ type: "tick", dir });
@@ -44,7 +46,8 @@ export function stateKey(game: Game, state: GameState, blur: Blur = {}): string 
   const drop = blur.components;
   const comps = (c: Record<string, unknown>) => (drop ? Object.fromEntries(Object.entries(c).filter(([name]) => !drop.includes(name))) : c);
   const entities = state.entities.map((e) => `${e.type}${JSON.stringify(comps(e.c))}`).sort();
-  return JSON.stringify([vars, state.rng, entities]);
+  const elsewhere = Object.keys(state.stash).length > 0 ? [state.map, state.stash] : [];
+  return JSON.stringify([vars, state.rng, entities, state.messages, ...elsewhere]);
 }
 
 /** `exhausted`: every reachable state was tried, so (without `blur`) an unsolved level has no solution. */

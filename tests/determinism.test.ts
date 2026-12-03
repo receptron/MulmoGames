@@ -11,7 +11,8 @@ const fingerprint = (state: GameState) => createHash("sha256").update(JSON.strin
 /** A fixed walk: at each step, the input chosen by a small counter-based generator, never by the engine's own. */
 function walk(id: string, levelIndex: number, steps: number): { inputs: GameEvent[]; state: GameState } {
   const g = game(id);
-  const lv = levels(g)[levelIndex]!;
+  const all = levels(g);
+  const lv = all[Math.min(levelIndex, all.length - 1)]!;
   let state = startLevel(g, lv);
   const inputs: GameEvent[] = [];
   let seed = 12345;
@@ -31,14 +32,16 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
   );
   expect(reached).toMatchInlineSnapshot(`
     {
-      "glowroot/1": "da8a16f2f04fb840",
-      "glowroot/4": "7c285f410b538a0e",
-      "lantern-keeper/1": "04fa4909d5edc020",
-      "lantern-keeper/4": "acd8c873e073e864",
-      "mosaic-drop/1": "0b7375880750534b",
-      "mosaic-drop/4": "6defa25c44f390b8",
-      "pebble-pop/1": "ff8cb6d8ffd88ea5",
-      "pebble-pop/4": "257c5e23c2937376",
+      "dawn-bell/1": "99a23942f4ceac93",
+      "dawn-bell/4": "99a23942f4ceac93",
+      "glowroot/1": "e2c14f956a36a350",
+      "glowroot/4": "908ced4308679611",
+      "lantern-keeper/1": "9b032765b5a399b7",
+      "lantern-keeper/4": "8b46e68f1ea80308",
+      "mosaic-drop/1": "52c30ea33452ae12",
+      "mosaic-drop/4": "37ca175afdef0152",
+      "pebble-pop/1": "ac1411f82378f7e8",
+      "pebble-pop/4": "bf4656a3160ccbab",
     }
   `);
 });
@@ -50,10 +53,10 @@ test("a generated board is a fixed board", () => {
     .map((lv) => [lv.title, fingerprint(startLevel(g, lv))]);
   expect(Object.fromEntries(boards)).toMatchInlineSnapshot(`
     {
-      "Handful": "2732fa538b95bbe9",
-      "Riverbed": "fa33d8ba0af2bc21",
-      "Shoreline": "fc4610a6b1384eaf",
-      "Tide Pool": "efebbd742333f79e",
+      "Handful": "f8e5a73233fc8f8e",
+      "Riverbed": "ca9150905172a1d8",
+      "Shoreline": "bc8d921cdbfaf78b",
+      "Tide Pool": "9fccb1ea8f3ded7d",
     }
   `);
 });
@@ -61,7 +64,7 @@ test("a generated board is a fixed board", () => {
 test("dispatch never modifies the state it is given, with or without frames", () => {
   for (const id of gameIds) {
     const g = game(id);
-    const start = startLevel(g, levels(g)[1]!);
+    const start = startLevel(g, levels(g).at(-1)!);
     const frozen = JSON.stringify(start);
     for (const input of inputsFor(g, start)) {
       const plain = dispatch(g, start, input);

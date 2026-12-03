@@ -8,11 +8,12 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("four games share one engine", () => expect(gameIds.sort()).toEqual(["glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]));
+  test("five games share one engine", () => expect(gameIds.sort()).toEqual(["dawn-bell", "glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]));
 
   for (const id of gameIds) {
     const g = game(id);
-    for (const lv of levels(g)) {
+    // A level of several maps is an adventure, not a puzzle to search: tests/dawn-bell.test.ts plays it.
+    for (const lv of levels(g).filter((level) => !level.maps)) {
       test(`${id} — "${lv.title}" can be won, and its winning inputs replay to the same win`, () => {
         const start = startLevel(g, lv);
         expect(start.outcome).toBeNull();

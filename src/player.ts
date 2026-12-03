@@ -7,6 +7,9 @@ import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
 import { posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
+/** The pace of walking while a direction key is held, in milliseconds a step. */
+const WALK_MS = 160;
+
 /** How long a step that only moves pieces stays on screen before the next one, in milliseconds. */
 const MOVE_MS = 150;
 
@@ -55,7 +58,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const canvas = el("canvas", "gs-canvas");
   canvas.tabIndex = 0;
   const overlay = el("div", "gs-overlay");
-  stage.append(canvas, overlay);
+  const dialog = el("div", "gs-dialog");
+  stage.append(canvas, dialog, overlay);
   const footer = el("div", "gs-footer");
   const help = el("div", "gs-help", game.howToPlay ?? "");
   const buttons = el("div", "gs-buttons");
@@ -108,11 +112,71 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     timer = window.setTimeout(() => playNext(frame.state), vanished ? VANISH_SECONDS * 1000 : MOVE_MS);
   };
 
+  // The message waiting for the player, if any: text to read, or a question with choices.
+  let picked = 0;
+  let showing: unknown = null;
+  const showMessage = () => {
+    const message = session.state.messages[0];
+    dialog.classList.toggle("gs-show", message !== undefined);
+    if (!message) {
+      showing = null;
+      return;
+    }
+    if (showing !== message) picked = 0;
+    showing = message;
+    dialog.replaceChildren();
+    if (message.who) dialog.append(el("div", "gs-who", message.who));
+    dialog.append(el("div", "gs-text", message.text));
+    if (!message.choices) {
+      dialog.append(el("div", "gs-more", "▼"));
+      return;
+    }
+    const list = el("div", "gs-choices");
+    message.choices.forEach((choice, index) => {
+      const button = el("button", `gs-choice${index === picked ? " gs-picked" : ""}`, choice.label);
+      button.onclick = () => send({ type: "input.choose", index });
+      list.append(button);
+    });
+    dialog.append(list);
+  };
+  dialog.onclick = (event) => {
+    if (event.target instanceof HTMLButtonElement) return;
+    if (session.state.messages[0] && !session.state.messages[0].choices) send({ type: "input.confirm" });
+  };
+  /** Keys while a message shows: read on, or move through the choices and pick one. */
+  const answer = (key: string): void => {
+    const message = session.state.messages[0]!;
+    const confirm = key === "Enter" || key === " " || key === "z";
+    if (!message.choices) {
+      if (confirm) send({ type: "input.confirm" });
+      return;
+    }
+    const step = key === "ArrowDown" || key === "s" ? 1 : key === "ArrowUp" || key === "w" ? -1 : 0;
+    const digit = Number(key);
+    if (step !== 0) {
+      picked = (picked + step + message.choices.length) % message.choices.length;
+      showMessage();
+    } else if (confirm) send({ type: "input.choose", index: picked });
+    else if (digit >= 1 && digit <= message.choices.length) send({ type: "input.choose", index: digit - 1 });
+  };
+
   const refresh = (instant = false) => {
     show(session.state, instant);
     // A summary of the state on the element, so an automated check can read it without reaching into the page's scripts.
     const { vars, outcome: result, width, height, entities } = session.state;
-    root.dataset.state = JSON.stringify({ level: index, vars, outcome: result, width, height, entities: entities.length });
+    const followed = game.camera ? entities.find((e) => e.type === game.camera!.follow) : undefined;
+    root.dataset.state = JSON.stringify({
+      level: index,
+      map: session.state.map,
+      messages: session.state.messages.length,
+      vars,
+      outcome: result,
+      width,
+      height,
+      entities: entities.length,
+      ...(followed ? { follow: posOf(followed) } : {}),
+    });
+    showMessage();
     const outcome = session.state.outcome;
     overlay.replaceChildren();
     overlay.classList.toggle("gs-show", outcome !== null);
@@ -130,6 +194,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const load = (next: number) => {
     clearTimeout(timer);
     stopClock();
+    stopWalking();
     pending = [];
     index = next;
     picker.value = String(index);
@@ -207,6 +272,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const onKey = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement) return;
+    if (session.state.messages.length > 0 && event.key !== "r") {
+      stopWalking();
+      answer(event.key);
+      event.preventDefault();
+      return;
+    }
     const dir = KEYS[event.key];
     const button = Object.entries(game.controls.buttons ?? {}).find(([, b]) => b.keys.includes(event.key))?.[0];
     if (dir && game.controls.dpad && clock) {
@@ -214,16 +285,33 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       startClock();
     } else if (button) {
       if (!event.repeat) press(button);
-    } else if (dir && game.controls.dpad) send({ type: "input.move", dir });
-    else if ((event.key === "z" || event.key === "u" || event.key === "Backspace") && game.controls.undo) send({ type: "input.undo" });
+    } else if (dir && game.controls.dpad) {
+      // Our own repeat while the key is held, so walking has one steady pace on every machine.
+      if (!event.repeat) {
+        stopWalking();
+        walking = dir;
+        send({ type: "input.move", dir });
+        walker = window.setInterval(
+          () => (session.state.messages.length > 0 || session.state.outcome ? stopWalking() : send({ type: "input.move", dir })),
+          WALK_MS,
+        );
+      }
+    } else if ((event.key === "z" || event.key === "u" || event.key === "Backspace") && game.controls.undo) send({ type: "input.undo" });
     else if (event.key === "r" && game.controls.restart) {
       stopClock();
       send({ type: "input.restart" });
     } else return;
     event.preventDefault();
   };
+  let walking: string | null = null;
+  let walker = 0;
+  const stopWalking = () => {
+    clearInterval(walker);
+    walking = null;
+  };
   const onKeyUp = (event: KeyboardEvent) => {
     const dir = KEYS[event.key];
+    if (dir && dir === walking) stopWalking();
     if (dir && held.includes(dir)) held.splice(held.indexOf(dir), 1);
   };
   window.addEventListener("keydown", onKey);
@@ -258,6 +346,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     dispose: () => {
       clearTimeout(timer);
       stopClock();
+      stopWalking();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
       renderer.dispose();
