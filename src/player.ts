@@ -67,8 +67,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   let index = startAt;
   let session = new Session(game, levels[index]!);
 
+  // Entities that jumped during the input being shown; told to the renderer once.
+  let warped: number[] = [];
   const show = (state: GameState, instant = false) => {
-    renderer.setState(state, instant);
+    renderer.setState(state, instant, warped);
+    warped = [];
     hud.replaceChildren(
       ...hudValues(game, state).map((item) => {
         const chip = el("span", "gs-chip");
@@ -126,6 +129,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const load = (next: number) => {
     clearTimeout(timer);
+    stopClock();
     pending = [];
     index = next;
     picker.value = String(index);
@@ -134,11 +138,44 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     canvas.focus();
   };
 
+  // Real-time games: the clock starts with the player's first input and stops with the level.
+  // Each tick carries the direction being held, so the input log alone replays the play.
+  const clock = game.clock;
+  const held: string[] = [];
+  let running = false;
+  let ticker = 0;
+  const stopClock = () => {
+    clearInterval(ticker);
+    running = false;
+    held.length = 0;
+  };
+  const startClock = () => {
+    if (!clock || running || session.state.outcome) return;
+    running = true;
+    ticker = window.setInterval(() => {
+      if (session.state.outcome || document.hidden) return;
+      send({ type: "tick", dir: held.at(-1) ?? null });
+      if (session.state.outcome) stopClock();
+    }, 1000 / clock.ticksPerSecond);
+  };
+  const press = (name: string) => {
+    startClock();
+    send({ type: "input.button", name });
+    canvas.focus();
+  };
+
   const send = (input: GameEvent) => {
     flush();
     const before = session.state;
     const result = session.send(input);
     if (result.error) console.error(`GameScript: ${result.error}`);
+    warped = result.warped;
+    if (clock) {
+      // No step-by-step playback in real time: the next tick is already on its way.
+      sound(result.sounds);
+      if (result.changed || input.type === "input.restart") refresh(input.type === "input.restart");
+      return;
+    }
     if (result.frames.length > 0) {
       pending = [...result.frames];
       playNext(before);
@@ -153,9 +190,17 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     undo.onclick = () => send({ type: "input.undo" });
     buttons.append(undo);
   }
+  for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
+    const node = el("button", "gs-button", `${button.label} (${button.keys[0]!.toUpperCase()})`);
+    node.onclick = () => press(name);
+    buttons.append(node);
+  }
   if (game.controls.restart) {
     const restart = el("button", "gs-button", "Restart (R)");
-    restart.onclick = () => send({ type: "input.restart" });
+    restart.onclick = () => {
+      stopClock();
+      send({ type: "input.restart" });
+    };
     buttons.append(restart);
   }
   picker.onchange = () => load(Number(picker.value));
@@ -163,13 +208,26 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const onKey = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement) return;
     const dir = KEYS[event.key];
-    if (dir && game.controls.dpad) send({ type: "input.move", dir });
+    const button = Object.entries(game.controls.buttons ?? {}).find(([, b]) => b.keys.includes(event.key))?.[0];
+    if (dir && game.controls.dpad && clock) {
+      if (!held.includes(dir)) held.push(dir);
+      startClock();
+    } else if (button) {
+      if (!event.repeat) press(button);
+    } else if (dir && game.controls.dpad) send({ type: "input.move", dir });
     else if ((event.key === "z" || event.key === "u" || event.key === "Backspace") && game.controls.undo) send({ type: "input.undo" });
-    else if (event.key === "r" && game.controls.restart) send({ type: "input.restart" });
-    else return;
+    else if (event.key === "r" && game.controls.restart) {
+      stopClock();
+      send({ type: "input.restart" });
+    } else return;
     event.preventDefault();
   };
+  const onKeyUp = (event: KeyboardEvent) => {
+    const dir = KEYS[event.key];
+    if (dir && held.includes(dir)) held.splice(held.indexOf(dir), 1);
+  };
   window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKeyUp);
 
   const holds = (cell: Cell, type: string | undefined) =>
     session.state.entities.some((e) => (!type || e.type === type) && posOf(e)?.x === cell.x && posOf(e)?.y === cell.y);
@@ -199,7 +257,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     session: () => session,
     dispose: () => {
       clearTimeout(timer);
+      stopClock();
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
       renderer.dispose();
       container.replaceChildren();
     },

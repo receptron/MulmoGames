@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "glowroot",
+  "title": "Two Vines",
+  "author": "GameScript",
+  "map": ["......^.......", "......^.......", ".*....^....*.b", "##H#######H###", "..H...*...H...", "s.H..###..H.*.", "=============="]
+}

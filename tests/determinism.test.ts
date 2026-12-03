@@ -31,6 +31,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
   );
   expect(reached).toMatchInlineSnapshot(`
     {
+      "glowroot/1": "da8a16f2f04fb840",
+      "glowroot/4": "7c285f410b538a0e",
       "lantern-keeper/1": "04fa4909d5edc020",
       "lantern-keeper/4": "acd8c873e073e864",
       "mosaic-drop/1": "0b7375880750534b",

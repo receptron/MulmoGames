@@ -7,7 +7,7 @@ const json: z.ZodType<unknown> = z.lazy(() => z.union([z.string(), z.number(), z
 const scalar = z.union([z.string(), z.number(), z.boolean()]);
 const direction = z.enum(["up", "down", "left", "right"]);
 
-export const SHAPES = ["square", "rounded", "circle", "diamond", "ring"] as const;
+export const SHAPES = ["square", "rounded", "circle", "diamond", "ring", "ladder", "bar"] as const;
 const shape = z.enum(SHAPES);
 /** A fixed colour, or one chosen by a component's value: { "by": "color", "map": { "red": "#e5484d" } }. */
 const color = z.union([hex, z.object({ by: z.string(), map: z.record(z.string(), hex), default: hex.optional() }).strict()]);
@@ -50,6 +50,8 @@ const controls = z
       .optional(),
     undo: z.literal(true).optional(),
     restart: z.literal(true).optional(),
+    /** Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values; the shell also draws a button. */
+    buttons: z.record(z.string(), z.object({ label: z.string(), keys: z.array(z.string()).min(1) }).strict()).optional(),
   })
   .strict();
 
@@ -70,7 +72,15 @@ export const gameSchema = z
     title: z.string().min(1),
     description: z.string().optional(),
     howToPlay: z.string().optional(),
-    kits: z.array(z.enum(["grid"])).min(1),
+    kits: z.array(z.enum(["grid", "platform"])).min(1),
+    /**
+     * Makes the game real-time: the event `tick` arrives this many times a second. With `dpad`,
+     * the direction being held travels in it as `event.dir` (null when none) instead of input.move.
+     */
+    clock: z
+      .object({ ticksPerSecond: z.number().min(1).max(30) })
+      .strict()
+      .optional(),
     controls,
     state: z.record(z.string(), scalar).default({}),
     archetypes: z.record(z.string(), archetype),

@@ -14,6 +14,8 @@ export type Ctx = {
   state: GameState;
   queue: GameEvent[];
   sounds: string[];
+  /** Ids of entities whose position was set outright (`update` of `pos`) rather than moved by a kit: they jumped. */
+  warped: number[];
   /** Steps on the way to the final state, recorded only when the caller asked for them. */
   frames: Frame[] | null;
   /** How many of `sounds` earlier frames already carry. */

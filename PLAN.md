@@ -216,3 +216,21 @@ at share time or in the browser — decided per type when each is integrated.
   Not done in M0: unknown names inside expressions are found at run time, not at load (M1);
   chain reactions animate from first state to last only (open question 6); sounds are plain
   tones, not JingleScript (M5).
+- 2026-12-03 — CI (GitHub Actions), determinism and browser tests, lint. Published as
+  `receptron/gamescript`.
+- 2026-12-03 — **Real time (the first part of M6).** `clock: { ticksPerSecond }` makes a game
+  real-time: the shell sends `tick` at a fixed rate with the held direction in `event.dir`, so
+  the input log still replays the play exactly. `controls.buttons` adds named buttons
+  (`input.button { name }`). New **platform kit** (`src/kits/platform.ts`): a grid seen from the
+  side — `platform.move`, `platform.fall`, and the functions `supported`, `canMove`, `pathDir`,
+  driven by the components `solid`, `climbable`, `hangable`, `standable`. Shapes `ladder` and
+  `bar`. Fourth game, `glowroot` (run, climb, dig, be hunted; 4 levels), written entirely in
+  GameScript: digging, pits that grow back, the hunters and the exit are rules, not engine code.
+  The solver gained `prefer` (explore states with more progress first) and `blur` (treat
+  countdowns as equal), because a real-time game has far too many states to list; a solution it
+  returns is still a real winning input sequence, replayed by the tests.
+  Not done: movement is a cell per tick with easing, not continuous physics; no touch d-pad for
+  held directions; hunters do not carry seeds or climb out of pits.
+- 2026-12-03 — Fix: a hunter stood still while its target was inside a pit (`pathDir` took the
+  target's own cell for solid). Every `glowroot` level now has a beetle; the fingerprint of
+  level 1 in the determinism test changed because the level did, not the engine.

@@ -3,6 +3,7 @@
 import type { z } from "zod";
 import "./core.ts";
 import "./kits/grid.ts";
+import "./kits/platform.ts";
 import { createEntity } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, runActions, type Action, type Ctx, type Frame } from "./registry.ts";
@@ -96,7 +97,7 @@ function hashSeed(text: string): number {
 }
 
 function newCtx(game: Game, state: GameState, frames = false): Ctx {
-  return { game, state, queue: [], sounds: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, request: null };
+  return { game, state, queue: [], sounds: [], warped: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, request: null };
 }
 
 function drain(ctx: Ctx): void {
@@ -167,6 +168,8 @@ export type DispatchResult = {
   changed: boolean;
   /** Names of sounds to play, in order. */
   sounds: string[];
+  /** Ids of entities that jumped to a new place instead of moving there; a renderer should not glide them. */
+  warped: number[];
   /**
    * With `{ frames: true }`: the visible steps of this input in order, ending with the final
    * state. Each carries the sounds that belong to it. Empty when nothing changed.
@@ -182,19 +185,19 @@ const ALWAYS = new Set(["input.undo", "input.restart"]);
 
 /** Applies one input. Pure: the state passed in is never modified. */
 export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
-  if (state.outcome && !ALWAYS.has(input.type)) return { state, changed: false, sounds: [], frames: [], request: null };
+  if (state.outcome && !ALWAYS.has(input.type)) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
   const ctx = newCtx(game, cloneState(state), options.frames);
   ctx.queue.push(input);
   try {
     drain(ctx);
-    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, frames: [], request: ctx.request };
+    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, warped: [], frames: [], request: ctx.request };
     settleOutcome(ctx);
   } catch (error) {
-    if (error instanceof GameScriptError) return { state, changed: false, sounds: [], frames: [], request: null, error: error.message };
+    if (error instanceof GameScriptError) return { state, changed: false, sounds: [], warped: [], frames: [], request: null, error: error.message };
     throw error;
   }
   const changed = JSON.stringify(ctx.state) !== JSON.stringify(state);
-  if (!changed) return { state, changed, sounds: ctx.sounds, frames: [], request: null };
+  if (!changed) return { state, changed, sounds: ctx.sounds, warped: [], frames: [], request: null };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];
   const rest = ctx.sounds.slice(ctx.framedSounds);
@@ -205,7 +208,7 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     last?.sounds.push(...rest);
     frames.push({ state: ctx.state, sounds: last ? [] : rest });
   }
-  return { state: ctx.state, changed, sounds: ctx.sounds, frames: ctx.frames ? frames : [], request: null };
+  return { state: ctx.state, changed, sounds: ctx.sounds, warped: ctx.warped, frames: ctx.frames ? frames : [], request: null };
 }
 
 export type ResolvedView = { shape: View["shape"]; color: string; size: number; layer: number; inner?: { shape: View["shape"]; color: string; size: number } };

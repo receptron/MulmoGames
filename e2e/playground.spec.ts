@@ -71,12 +71,30 @@ async function open(page: Page, id: string, title: string): Promise<void> {
 
 test("the playground lists every game and draws the first one", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#games button strong")).toHaveText(["Lantern Keeper", "Mosaic Drop", "Pebble Pop"]);
-  await expect(page.locator("#games button.active strong")).toHaveText("Lantern Keeper");
-  expect(await coloursDrawn(page), "the canvas should show walls, floor, a lantern, a pedestal and the keeper").toBeGreaterThanOrEqual(5);
+  await expect(page.locator("#games button strong")).toHaveText(["Glowroot", "Lantern Keeper", "Mosaic Drop", "Pebble Pop"]);
+  await expect(page.locator("#games button.active strong")).toHaveText("Glowroot");
+  expect(await coloursDrawn(page), "the canvas should show soil, vines, tendrils, seeds and the sprite").toBeGreaterThanOrEqual(5);
   await page.locator("#games button", { hasText: "Pebble Pop" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Pebble Pop");
   await expect(page).toHaveURL(/#pebble-pop$/);
+});
+
+test("Glowroot: the clock waits for the first key, then a held key keeps the sprite running", async ({ page }) => {
+  await open(page, "glowroot", "Glowroot");
+  await page.waitForTimeout(600);
+  expect((await summary(page)).vars, "no tick before the player touches a key").toEqual({ seeds: 0, phase: 0 });
+
+  // Held right along the bottom corridor: the sprite runs over the seed six cells away.
+  await page.keyboard.down("ArrowRight");
+  await expect(page.locator(".gs-hud")).toContainText("Gathered1", { timeout: 5000 });
+  await page.keyboard.up("ArrowRight");
+  await expect(page.locator(".gs-hud")).toContainText("Seeds left2");
+  await expect(page.getByRole("button", { name: "Dig left (Q)" })).toBeVisible();
+
+  await page.keyboard.press("r");
+  await expect(page.locator(".gs-hud")).toContainText("Gathered0");
+  await page.waitForTimeout(600);
+  expect((await summary(page)).vars, "restart stops the clock until the next key").toEqual({ seeds: 0, phase: 0 });
 });
 
 test("Lantern Keeper: keys move the keeper, undo steps back, winning leads to the next level", async ({ page }) => {
@@ -144,7 +162,7 @@ test("Mosaic Drop: dragging slides a tile; the last pair vanishes and the level 
 });
 
 test("every level of every game opens from the level picker", async ({ page }) => {
-  for (const id of ["lantern-keeper", "mosaic-drop", "pebble-pop"]) {
+  for (const id of ["glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]) {
     await page.goto(`/#${id}`);
     await page.reload();
     const count = await page.locator(".gs-levels option").count();

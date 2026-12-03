@@ -77,6 +77,7 @@ defineAction("set", z.record(z.string(), expr), (ctx, params, scope) => {
 defineAction("update", z.object({ entity: expr, set: z.record(z.string(), expr) }).strict(), (ctx, params, scope) => {
   for (const entity of select(ctx, evalExpr(ctx, params.entity, scope))) {
     for (const [name, src] of Object.entries(params.set)) entity.c[name] = evalExpr(ctx, src, { ...scope, it: entity });
+    if (Object.hasOwn(params.set, "pos")) ctx.warped.push(entity.id);
   }
 });
 

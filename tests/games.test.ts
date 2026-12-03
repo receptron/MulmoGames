@@ -8,7 +8,7 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("three games share one engine", () => expect(gameIds.sort()).toEqual(["lantern-keeper", "mosaic-drop", "pebble-pop"]));
+  test("four games share one engine", () => expect(gameIds.sort()).toEqual(["glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]));
 
   for (const id of gameIds) {
     const g = game(id);
@@ -16,7 +16,13 @@ describe("every bundled game", () => {
       test(`${id} — "${lv.title}" can be won, and its winning inputs replay to the same win`, () => {
         const start = startLevel(g, lv);
         expect(start.outcome).toBeNull();
-        const inputs = g.state.score !== undefined ? playBest(g, start, "score").inputs : solve(g, start).inputs;
+        // Turn-based puzzles are searched exhaustively; a score game by beam search; a real-time game
+        // progress-first with its countdowns blurred, since its states are far too many to list.
+        const inputs = g.clock
+          ? solve(g, start, { prefer: "seeds", blur: { components: ["timer", "home"] } }).inputs
+          : g.state.score !== undefined
+            ? playBest(g, start, "score").inputs
+            : solve(g, start).inputs;
         const end = replay(g, lv, inputs);
         expect(end.outcome?.result).toBe("win");
         expect(replay(g, lv, inputs)).toEqual(end);
@@ -142,6 +148,93 @@ describe("mosaic-drop", () => {
       { x: 1, y: 1 },
       { x: 3, y: 1 },
     ]);
+  });
+});
+
+describe("glowroot (real time)", () => {
+  const g = game("glowroot");
+  const tick = (dir: string | null = null) => ({ type: "tick", dir });
+  const dig = (side: "Left" | "Right") => ({ type: "input.button", name: `dig${side}` });
+  const run = (state: GameState, ...inputs: { type: string }[]) => inputs.reduce((s, input) => dispatch(g, s, input).state, state);
+  const at = (state: GameState, type: string) => where(state, type)[0];
+
+  test("the sprite walks, climbs only on vines, hangs from tendrils and falls a cell a tick", () => {
+    let state = startLevel(g, level(g, ["......", "..H--.", "s*H..*", "######"]));
+    expect(dispatch(g, state, tick("up")).changed).toBe(true); // time passes even when the move is refused
+    state = run(state, tick("up"), tick("right"), tick("right"));
+    expect(at(state, "sprite")).toEqual({ x: 2, y: 2 });
+    expect(state.vars.seeds).toBe(1);
+    state = run(state, tick("up"), tick("right"), tick("right"));
+    expect(at(state, "sprite")).toEqual({ x: 4, y: 1 });
+    state = run(state, tick("right"));
+    expect(at(state, "sprite")).toEqual({ x: 5, y: 1 });
+    state = run(state, tick("left"));
+    expect(at(state, "sprite"), "in the air there is no steering").toEqual({ x: 5, y: 2 });
+    expect(state.vars.seeds).toBe(2);
+  });
+
+  test("gathering the last seed grows the vine out, and the top row wins", () => {
+    let state = startLevel(g, level(g, ["..^", "s*^", "###"]));
+    state = run(state, tick("right"));
+    expect(state.entities.filter((e) => e.type === "vine")).toHaveLength(2);
+    expect(state.entities.filter((e) => e.type === "sprout")).toHaveLength(0);
+    state = run(state, tick("right"), tick("up"));
+    expect(state.outcome).toEqual({ result: "win", message: "Every seed gathered, and out of the burrow." });
+  });
+
+  test("digging opens a pit beside the feet; soil grows back and buries what is in it", () => {
+    const start = startLevel(g, level(g, ["....", "s..*", "####", "===="]));
+    expect(dispatch(g, start, dig("Left")).changed, "nothing to dig at the edge").toBe(false);
+    let state = run(start, dig("Right"));
+    expect(at(state, "pit")).toEqual({ x: 1, y: 2 });
+    expect(state.entities.filter((e) => e.type === "soil")).toHaveLength(3);
+    state = run(state, tick("right"), tick());
+    expect(at(state, "sprite")).toEqual({ x: 1, y: 2 });
+    for (let i = 0; i < 37; i++) state = run(state, tick());
+    expect(state.outcome).toBeNull();
+    state = run(state, tick());
+    expect(state.outcome).toEqual({ result: "lose", message: "The soil grew back over you." });
+    expect(state.entities.filter((e) => e.type === "pit")).toHaveLength(0);
+  });
+
+  test("a beetle hunts at half speed, falls into a pit, and returns home when the soil grows back", () => {
+    let state = startLevel(g, level(g, [".......", "s....b*", "#######", "======="]));
+    state = run(state, tick(), tick());
+    expect(at(state, "beetle"), "one step for two ticks").toEqual({ x: 4, y: 1 });
+    state = run(state, dig("Right"), tick(), tick(), tick(), tick(), tick(), tick(), tick(), tick());
+    expect(at(state, "beetle"), "it walks onto the pit it does not see, and drops in").toEqual({ x: 1, y: 2 });
+    expect(state.outcome).toBeNull();
+    state = run(state, tick("right"));
+    expect(at(state, "sprite"), "a trapped beetle is something to stand on").toEqual({ x: 1, y: 1 });
+    const beetle = () => at(state, "beetle") as { x: number; y: number };
+    const jumped: number[] = [];
+    for (let i = 0; i < 40 && beetle().y === 2; i++) {
+      const result = dispatch(g, state, tick());
+      jumped.push(...result.warped);
+      state = result.state;
+    }
+    expect(jumped, "the return home is reported as a jump, so a renderer does not glide it across the board").toEqual([
+      state.entities.find((e) => e.type === "beetle")!.id,
+    ]);
+    expect(beetle().y, "back on its own level").toBe(1);
+    expect(beetle().x, "at home, or one step into the hunt again").toBeGreaterThanOrEqual(4);
+    expect(state.entities.filter((e) => e.type === "pit")).toHaveLength(0);
+  });
+
+  test("hiding in a pit does not stop the hunt", () => {
+    let state = startLevel(g, level(g, [".......", "s....b*", "#######", "======="]));
+    state = run(state, dig("Right"), tick("right"), tick());
+    expect(at(state, "sprite")).toEqual({ x: 1, y: 2 });
+    for (let i = 0; i < 12 && !state.outcome; i++) state = run(state, tick());
+    expect(state.outcome).toEqual({ result: "lose", message: "A beetle caught you." });
+  });
+
+  test("being reached by a beetle loses", () => {
+    let state = startLevel(g, level(g, ["....", "s.b*", "####"]));
+    state = run(state, tick(), tick(), tick());
+    expect(state.outcome).toBeNull();
+    state = run(state, tick());
+    expect(state.outcome).toEqual({ result: "lose", message: "A beetle caught you." });
   });
 });
 
