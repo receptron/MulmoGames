@@ -488,7 +488,8 @@ export class GridRenderer {
       }
       // Turned clockwise as seen, which is the other way from how the scene counts angles.
       if (!visual.faces) visual.body.rotation.z = -view.angle;
-      visual.body.scale.set(view.flipX ? -view.scale : view.scale, view.flipY ? -view.scale : view.scale, 1);
+      // A solid shape grows upward as well; a flat one has nothing there to grow.
+      visual.body.scale.set(view.flipX ? -view.scale : view.scale, view.flipY ? -view.scale : view.scale, Math.max(view.scale, 0.001));
       if (visual.bar) {
         const length = Math.max(visual.bar.width * view.bar!.fraction, 0.0001);
         visual.bar.fill.scale.set(length, 0.08, 1);
@@ -681,6 +682,9 @@ export class GridRenderer {
     const to = new THREE.Vector3(nx, ny, 1).unproject(this.camera);
     // Looking straight down the line is upright and its x and y are the answer; leaning, it meets the ground further off.
     const t = to.z === from.z ? 0 : -from.z / (to.z - from.z);
+    // A camera that looks toward the horizon can be pointed at the sky: that line never comes down, and the
+    // place it would give lies behind the camera. It counts as far away the way it points, off any map.
+    if (t < 0) return { x: from.x + (to.x - from.x) * 1e6, y: from.y + (to.y - from.y) * 1e6 };
     return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
   }
 
