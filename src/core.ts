@@ -38,7 +38,11 @@ export function createEntity(game: Game, state: GameState, type: string, pos: Ce
   if (state.entities.length >= MAX_ENTITIES)
     throw new GameScriptError(`more than ${MAX_ENTITIES} entities on the map; a rule is probably spawning without end, or the map is too crowded`);
   const c: Record<string, unknown> = { ...JSON.parse(JSON.stringify(archetype.components ?? {})), ...overrides };
-  if (pos) c.pos = { x: pos.x, y: pos.y };
+  // A place may carry a height (`z`), which a leaning camera shows; anything else about it is left behind.
+  if (pos) {
+    const z = (pos as { z?: unknown }).z;
+    c.pos = typeof z === "number" && Number.isFinite(z) ? { x: pos.x, y: pos.y, z } : { x: pos.x, y: pos.y };
+  }
   const entity = { id: state.nextId++, type, c };
   state.entities.push(entity);
   return entity;

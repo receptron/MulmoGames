@@ -935,8 +935,31 @@ describe("the interface a script declares", () => {
       ],
     });
     expect(begin(game).messages).toEqual([{ who: "Ann", text: "Hello.", portrait: { sheet: "faces", frame: 1 } }, { text: "Nobody." }]);
-    const wrong = make({ ...sheets, rules: [{ on: "input.move", do: [{ say: { text: "x", portrait: { sheet: "masks", frame: "0" } } }] }] });
-    expect(dispatch(wrong, begin(wrong), { type: "input.move", dir: "up" }).error).toMatch(/'masks' — sheets in assets: faces/);
+    // A sheet that does not exist is found when the game is loaded — in a rule, in a procedure, in `say` and in `ask`.
+    const face = { sheet: "masks", frame: "0" };
+    expect(
+      problems({
+        ...sheets,
+        procedures: { greet: { do: [{ ask: { text: "?", portrait: face, choices: [{ label: "Yes", emit: "yes" }] } }] } },
+        rules: [
+          { on: "input.move", do: [{ say: { text: "x", portrait: face } }, { call: "greet" }] },
+          { on: "yes", do: [] },
+        ],
+      }),
+    ).toEqual([
+      "rules.0.do.0.say.portrait.sheet: unknown sheet 'masks' — sheets in assets: faces",
+      "procedures.greet.do.0.ask.portrait.sheet: unknown sheet 'masks' — sheets in assets: faces",
+    ]);
+  });
+
+  test("an entity made at a place with a height keeps the height", () => {
+    const made = (at: string) => {
+      const game = make({ rules: [{ on: "start", do: [{ spawn: { type: "wall", at } }] }] });
+      return begin(game, ["..."]).entities[0]!.c.pos;
+    };
+    expect(made("{ x: 1, y: 0, z: 2.5 }")).toEqual({ x: 1, y: 0, z: 2.5 });
+    expect(made("{ x: 1, y: 0 }")).toEqual({ x: 1, y: 0 });
+    expect(made("{ x: 1, y: 0, z: 'high', w: 3 }")).toEqual({ x: 1, y: 0 });
   });
 });
 
