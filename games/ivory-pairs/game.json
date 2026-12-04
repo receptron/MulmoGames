@@ -20,6 +20,48 @@
     "undo": true,
     "restart": true
   },
+  "functions": {
+    "covered": {
+      "args": ["t"],
+      "value": "any(at(t.pos, 'tile'), it.z == t.z + 1)"
+    },
+    "beside": {
+      "args": ["t", "dx"],
+      "value": "any('tile', it.z == t.z && it.pos.y == t.pos.y && it.pos.x == t.pos.x + dx)"
+    },
+    "takeable": {
+      "args": ["t"],
+      "value": "!covered(t) && (!beside(t, -1) || !beside(t, 1))"
+    },
+    "matched": {
+      "args": ["t"],
+      "value": "count('tile', it.free == true && it.kind == t.kind) >= 2"
+    },
+    "top": {
+      "args": ["where"],
+      "value": "most(at(where, 'tile'), it.z)"
+    }
+  },
+  "procedures": {
+    "survey": {
+      "args": [],
+      "do": [
+        {
+          "update": {
+            "entity": "'tile'",
+            "set": {
+              "free": "takeable(it)"
+            }
+          }
+        },
+        {
+          "set": {
+            "open": "any('tile', it.free == true && matched(it)) ? 1 : 0"
+          }
+        }
+      ]
+    }
+  },
   "state": {
     "pairs": 0,
     "open": 0
@@ -111,61 +153,14 @@
       "on": "start",
       "do": [
         {
-          "emit": "survey"
-        }
-      ]
-    },
-    {
-      "on": "survey",
-      "do": [
-        {
-          "each": {
-            "in": "'tile'",
-            "as": "t",
-            "do": [
-              {
-                "update": {
-                  "entity": "t",
-                  "set": {
-                    "free": "count('tile', it.pos.x == t.pos.x && it.pos.y == t.pos.y && it.z == t.z + 1) == 0 && (count('tile', it.z == t.z && it.pos.y == t.pos.y && it.pos.x == t.pos.x - 1) == 0 || count('tile', it.z == t.z && it.pos.y == t.pos.y && it.pos.x == t.pos.x + 1) == 0)"
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "set": {
-            "open": "0"
-          }
-        },
-        {
-          "each": {
-            "in": "filter('tile', it.free == true)",
-            "as": "t",
-            "do": [
-              {
-                "if": {
-                  "when": "count('tile', it.free == true && it.kind == t.kind) >= 2",
-                  "then": [
-                    {
-                      "set": {
-                        "open": "1"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          }
+          "call": "survey"
         }
       ]
     },
     {
       "on": "input.select",
       "let": {
-        "stack": "at(event.cell, 'tile')",
-        "top": "first(filter(stack, it.z == maxOf(stack, 'z')))",
+        "top": "top(event.cell)",
         "held": "first(filter('tile', it.chosen == true))"
       },
       "when": "top != null",
@@ -198,7 +193,7 @@
                       "sound": "pair"
                     },
                     {
-                      "emit": "survey"
+                      "call": "survey"
                     }
                   ],
                   "else": [

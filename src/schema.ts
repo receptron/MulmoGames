@@ -13,6 +13,12 @@ const shape = z.enum(SHAPES);
 const color = z.union([hex, z.object({ by: z.string(), map: z.record(z.string(), hex), default: hex.optional() }).strict()]);
 const size = z.number().min(0.05).max(1.5);
 const inner = z.object({ shape, color, size: size.optional() }).strict();
+/**
+ * Words or a number drawn on the entity: `value` is worked out for it (`it`) every time the state
+ * changes — "it.value", "it.hp + '/' + it.max". Nothing is drawn for null or ''. `size` is the
+ * height of the letters as a fraction of a cell (default 0.45).
+ */
+const text = z.object({ value: expr, color: hex.optional(), size: z.number().min(0.1).max(1).optional() }).strict();
 
 /** One cell of a sheet, counted from 0 along its rows; or several, shown in turn. */
 const frames = z.union([z.number().int().min(0), z.array(z.number().int().min(0)).min(1).max(32)]);
@@ -53,11 +59,21 @@ const view = z
     layer: z.number().int().min(0).max(9).optional(),
     /** A second, smaller shape drawn on top. */
     inner: inner.optional(),
+    /** Text drawn on top of everything else of the entity, picture included. */
+    text: text.optional(),
     /** Overrides applied while `when` holds for this entity (`it`). Later entries win. */
     states: z
       .array(
         z
-          .object({ when: expr, shape: shape.optional(), color: color.optional(), size: size.optional(), inner: inner.optional(), sprite: sprite.optional() })
+          .object({
+            when: expr,
+            shape: shape.optional(),
+            color: color.optional(),
+            size: size.optional(),
+            inner: inner.optional(),
+            sprite: sprite.optional(),
+            text: text.optional(),
+          })
           .strict(),
       )
       .optional(),
@@ -68,17 +84,34 @@ const archetype = z.object({ components: z.record(z.string(), json).optional(), 
 
 const legendEntry = z.union([z.string(), z.object({ type: z.string(), with: z.record(z.string(), json).optional() }).strict()]);
 
+const name = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "a name is letters, digits and _, not starting with a digit");
+/** A named expression: `"free": { "args": ["t"], "value": "count(at(t.pos, 'tile')) == 1" }`, used as free(x). */
+const scriptFunction = z.object({ args: z.array(name).max(8).default([]), value: expr }).strict();
+/** A named list of actions, run in place by `{ "call": "name" }` or `{ "call": { "name": …, "with": { arg: expr } } }`. */
+const procedure = z.object({ args: z.array(name).max(8).default([]), do: actionList }).strict();
+
 const rule = z.object({ on: z.string(), let: z.record(z.string(), expr).optional(), when: expr.optional(), do: actionList }).strict();
 
 const controls = z
   .object({
     /** Arrow keys, WASD and swipes send input.move { dir }. */
     dpad: z.literal(true).optional(),
-    /** A click or tap sends input.select { cell }; `on` limits it to cells holding that archetype. */
-    pointer: z.union([z.literal(true), z.object({ on: z.string() }).strict()]).optional(),
-    /** Dragging from a cell sends input.drag { cell, dir }. */
+    /**
+     * A click or tap sends input.select { cell }; `on` limits it to cells holding that archetype.
+     * `hold`: keeping the pointer down on a cell sends input.hold { cell } instead of the select.
+     */
+    pointer: z.union([z.literal(true), z.object({ on: z.string().optional(), hold: z.literal(true).optional() }).strict()]).optional(),
+    /**
+     * For a game with a clock: every tick carries where the pointer is as `event.pointer` { x, y }
+     * — in the units of `pos`, so 3 is the middle of column 3 — or null when it is away.
+     */
+    aim: z.literal(true).optional(),
+    /**
+     * Dragging from a cell sends input.drag { cell, dir }. With `path` it sends instead
+     * input.path { cells }: every cell the pointer crossed, in order, from the one it went down on.
+     */
     drag: z
-      .object({ on: z.string().optional(), dirs: z.array(direction).min(1).optional() })
+      .object({ on: z.string().optional(), dirs: z.array(direction).min(1).optional(), path: z.literal(true).optional() })
       .strict()
       .optional(),
     undo: z.literal(true).optional(),
@@ -143,6 +176,12 @@ export const gameSchema = z
     /** Read-only tables the rules can look things up in, as `data.<name>`: foes, prices, lines. */
     data: z.record(z.string(), json).optional(),
     controls,
+    /**
+     * Expressions and action lists with a name, so that a rule says `free(t)` or `{ "call": "deal" }`
+     * instead of repeating itself. Each sees only its arguments, the state and `data`.
+     */
+    functions: z.record(name, scriptFunction).optional(),
+    procedures: z.record(name, procedure).optional(),
     state: z.record(z.string(), scalar).default({}),
     archetypes: z.record(z.string(), archetype),
     legend: z.record(z.string().length(1), z.union([legendEntry, z.array(legendEntry)])),

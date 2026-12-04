@@ -466,6 +466,13 @@ describe("three games that needed almost nothing new", () => {
     expect(marble()).toEqual({ x: middle().x, y: middle().y - 1 });
     for (let i = 0; i < 60; i++) state = dispatch(g, state, { type: "tick", dir: "left", buttons: {} }).state;
     expect(middle().x, "the tray stops at the wall").toBe(1);
+    // With no key held the tray goes to where the pointer is, and stops there.
+    for (let i = 0; i < 60; i++) state = dispatch(g, state, { type: "tick", dir: null, buttons: {}, pointer: { x: 6.5, y: 10 } }).state;
+    expect(middle().x).toBeCloseTo(6.5, 5);
+    for (let i = 0; i < 60; i++) state = dispatch(g, state, { type: "tick", dir: null, buttons: {}, pointer: { x: 99, y: 10 } }).state;
+    expect(middle().x, "the wall still stops it").toBe(11);
+    for (let i = 0; i < 80; i++) state = dispatch(g, state, { type: "tick", dir: "left", buttons: {}, pointer: { x: 99, y: 10 } }).state;
+    expect(middle().x, "a held key wins over the pointer").toBe(1);
     state = dispatch(g, state, { type: "input.button", name: "serve" }).state;
     for (let i = 0; i < 400 && state.vars.marbles === 3; i++) state = dispatch(g, state, { type: "tick", dir: "right", buttons: {} }).state;
     expect(state.vars.marbles, "nobody caught it").toBe(2);

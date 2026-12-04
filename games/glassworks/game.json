@@ -3,7 +3,7 @@
   "id": "glassworks",
   "title": "Glassworks",
   "description": "Keep the marble in the air with the tray and send it through every pane of stained glass.",
-  "howToPlay": "Left and right move the tray. Space sends the marble off. Where the marble lands on the tray decides which way it leaves: the edges send it wide. Frosted panes take two hits; stone does not break. Clear every pane. Three marbles. R restarts.",
+  "howToPlay": "Left and right move the tray, or it follows the mouse or a finger. Space sends the marble off. Where the marble lands on the tray decides which way it leaves: the edges send it wide. Frosted panes take two hits; stone does not break. Clear every pane. Three marbles. R restarts.",
   "kits": ["grid", "physics"],
   "clock": {
     "ticksPerSecond": 30
@@ -24,7 +24,8 @@
         "label": "Serve",
         "keys": [" ", "x", "ArrowUp"]
       }
-    }
+    },
+    "aim": true
   },
   "state": {
     "score": 0,
@@ -226,14 +227,15 @@
       "let": {
         "left": "first(filter('tray', it.slot == 0))",
         "right": "first(filter('tray', it.slot == 2))",
-        "mid": "first(filter('tray', it.slot == 1))"
+        "mid": "first(filter('tray', it.slot == 1))",
+        "want": "event.dir == 'left' ? -12 : event.dir == 'right' ? 12 : event.pointer != null ? clamp((event.pointer.x - mid.pos.x) * 30, -12, 12) : 0"
       },
       "do": [
         {
           "update": {
             "entity": "'tray'",
             "set": {
-              "vel": "vec(event.dir == 'left' ? -min(12, left.pos.x * 30) : event.dir == 'right' ? min(12, (mapWidth() - 1 - right.pos.x) * 30) : 0, 0)"
+              "vel": "vec(clamp(want, -left.pos.x * 30, (mapWidth() - 1 - right.pos.x) * 30), 0)"
             }
           }
         },

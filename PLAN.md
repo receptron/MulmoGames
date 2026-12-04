@@ -342,3 +342,25 @@ at share time or in the browser — decided per type when each is integrated.
     bots (`keepUp`, `takePairs`). What the engine still lacks to make this the rule rather than
     luck is listed in the reply that came with this change: text drawn in the world, arithmetic
     over lists, functions defined in a script, timers, and checking names inside expressions.
+- **The seven general building blocks** named after the three games above, so that the next game
+  is a script and not a change to a kit:
+  1. _Lists and numbers_: list literals, `range`, `map`, `sum`, `sortBy`, `most`, `least`,
+     `reverse`, `last`, `concat`, `contains`, `unique`, `clamp`, `round`, `ceil`, `sign`; `count`,
+     `any`, `all`, `filter` and `each` now go through any list, not only entities.
+  2. _Functions and procedures defined in the script_ (`functions`, `procedures`, the `call`
+     action), each seeing only its arguments, the state and `data`; nesting is capped at 40.
+  3. _Text in a view_: `view.text { value, color, size }`, also inside `states`.
+  4. _Timers_: `after` and `cancel`, kept in `state.timers` and counted down by `tick`.
+  5. _Names checked at load_ (`src/check.ts`): an unknown name in any expression, a call with the
+     wrong number of arguments, an unknown procedure — each with its path and what is allowed.
+     This was the "names inside expressions" item planned for M1.
+  6. _Entities of several cells_: the component `cells { w, h }`, honoured by `at`, `on`,
+     `emptyCells`, `grid.step`, `grid.fall`, `grid.shift`, the renderer and the pointer.
+  7. _More input_: `pointer.hold`, `drag.path`, `aim`.
+     Used in the shipped games so that each is exercised for real: Ivory Pairs (functions, a
+     procedure, `most`), Harbour Fresco (a function; the Numbers button shows `text`), Glassworks
+     (the tray follows the pointer), Lantern Keeper (a bench of two cells, level 9). Fingerprints:
+     only Harbour Fresco's changed, because it gained a variable and a button.
+     Still open: the event names in `on` are not checked; `grid.slide`, `grid.turn`,
+     `grid.closeGaps` and `grid.clearLines` treat every entity as one cell; no shipped game uses a
+     timer, a long press or a dragged path yet.

@@ -1,9 +1,14 @@
 // The grid kit: entities live on cells (component `pos`), move a cell at a time, block and push
 // each other (`solid`, `pushable`), and fall (`falls`). y grows downward, as in a level map.
+//
+// An entity with `cells: { w, h }` covers that many cells across and down from `pos`, its top-left
+// one. `at`, `on`, `emptyCells`, `grid.step` (blocking and pushing), `grid.fall` and `grid.shift`
+// go by all of its cells; the actions made for single pieces (`grid.slide`, `grid.turn`,
+// `grid.closeGaps`, `grid.clearLines`) go by `pos` alone.
 import { z } from "zod";
 import { createEntity, select } from "../core.ts";
 import { beat, defineAction, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
-import { GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
+import { cellsOf, covers, GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
 
 export const DIRS: Record<string, Cell> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 const dirName = z.enum(["up", "down", "left", "right"]);
@@ -27,20 +32,17 @@ const key = (cell: Cell) => cell.x * 1000 + cell.y;
 const inBounds = (state: GameState, cell: Cell) => cell.x >= 0 && cell.y >= 0 && cell.x < state.width && cell.y < state.height;
 
 export function entitiesAt(state: GameState, cell: Cell): Entity[] {
-  return state.entities.filter((e) => {
-    const pos = posOf(e);
-    return pos !== undefined && pos.x === cell.x && pos.y === cell.y;
-  });
+  return state.entities.filter((e) => covers(e, cell));
 }
 
 function cellIndex(entities: Entity[]): Map<number, Entity[]> {
   const index = new Map<number, Entity[]>();
   for (const e of entities) {
-    const pos = posOf(e);
-    if (!pos) continue;
-    const list = index.get(key(pos));
-    if (list) list.push(e);
-    else index.set(key(pos), [e]);
+    for (const cell of cellsOf(e)) {
+      const list = index.get(key(cell));
+      if (list) list.push(e);
+      else index.set(key(cell), [e]);
+    }
   }
   return index;
 }
@@ -68,8 +70,7 @@ defineFunction("at", (ctx, [cell, type]) => {
 });
 defineFunction(
   "on",
-  (ctx, [entity, type]) =>
-    isEntity(entity) && posOf(entity) !== undefined && entitiesAt(ctx.state, posOf(entity)!).some((e) => e.type === type && e.id !== entity.id),
+  (ctx, [entity, type]) => isEntity(entity) && cellsOf(entity).some((cell) => entitiesAt(ctx.state, cell).some((e) => e.type === type && e.id !== entity.id)),
 );
 defineFunction("neighbor", (_ctx, [cell, dir]) => {
   const from = asCell(cell);
@@ -102,29 +103,39 @@ defineFunction("groups", (ctx, [what, comp, min]) => {
   return out;
 });
 
-/** Moves one entity one cell, pushing up to `push` pushable solids ahead of it. */
+/**
+ * Moves one entity one cell, pushing up to `push` pushable solids ahead of it. An entity of
+ * several cells (`cells`) pushes with its whole leading side, and is pushed as one piece.
+ */
 function step(ctx: Ctx, entity: Entity, dir: string, push: number): void {
   const d = asDir(dir);
   const from = posOf(entity);
   if (!from) throw new GameScriptError(`grid.step: the ${entity.type} is not on the grid (it has no 'pos')`);
-  const chain: Entity[] = [];
-  let free = false;
+  const moving = [entity];
+  const taken = new Set([entity.id]);
+  let free = true;
   let blocker: Entity | null = null;
-  let cur = { x: from.x + d.x, y: from.y + d.y };
-  for (let i = 0; i <= push && inBounds(ctx.state, cur); i++) {
-    const solids = entitiesAt(ctx.state, cur).filter((o) => o.c.solid === true && o.id !== entity.id);
-    if (solids.length === 0) {
-      free = true;
-      break;
+  for (let i = 0; i < moving.length && free; i++) {
+    for (const cell of cellsOf(moving[i]!)) {
+      const next = { x: cell.x + d.x, y: cell.y + d.y };
+      const ahead = inBounds(ctx.state, next) ? entitiesAt(ctx.state, next).filter((o) => o.c.solid === true && !taken.has(o.id)) : null;
+      if (ahead === null) free = false;
+      else if (ahead.length > 0) {
+        blocker ??= ahead[0]!;
+        if (ahead.some((o) => o.c.pushable !== true) || moving.length - 1 + ahead.length > push) free = false;
+        else {
+          for (const o of ahead) {
+            taken.add(o.id);
+            moving.push(o);
+          }
+        }
+      }
+      if (!free) break;
     }
-    blocker ??= solids[0]!;
-    if (solids.some((o) => o.c.pushable !== true)) break;
-    chain.push(...solids);
-    cur = { x: cur.x + d.x, y: cur.y + d.y };
   }
   // `blocker` is what stood in the way (null at the edge of the map): bumping into someone is how a game starts a talk.
   if (!free) return emit(ctx, { type: "grid.blocked", entity, dir, blocker });
-  for (const pushed of chain.reverse()) {
+  for (const pushed of moving.slice(1).reverse()) {
     const pos = posOf(pushed)!;
     pushed.c.pos = { x: pos.x + d.x, y: pos.y + d.y };
     emit(ctx, { type: "grid.pushed", entity: pushed, by: entity, dir });
@@ -142,17 +153,32 @@ defineAction("grid.step", z.object({ entity: expr, dir: expr, push: z.number().i
 
 defineAction("grid.fall", z.object({ dir: dirName.optional() }).strict(), (ctx, params) => {
   const d = DIRS[params.dir ?? "down"]!;
-  const occupied = new Set(ctx.state.entities.filter((e) => e.c.solid === true && posOf(e)).map((e) => key(posOf(e)!)));
+  const occupied = new Set(ctx.state.entities.filter((e) => e.c.solid === true).flatMap((e) => cellsOf(e).map(key)));
+  // An entity of several cells falls while every cell under it is free.
+  const fits = (e: Entity, at: Cell) => {
+    const pos = posOf(e)!;
+    return cellsOf(e).every((c) => {
+      const cell = { x: c.x - pos.x + at.x, y: c.y - pos.y + at.y };
+      return inBounds(ctx.state, cell) && !occupied.has(key(cell));
+    });
+  };
+  const mark = (e: Entity, at: Cell, there: boolean) => {
+    const pos = posOf(e)!;
+    for (const c of cellsOf(e)) {
+      const k = key({ x: c.x - pos.x + at.x, y: c.y - pos.y + at.y });
+      if (there) occupied.add(k);
+      else occupied.delete(k);
+    }
+  };
   const fallers = ctx.state.entities.filter((e) => e.c.falls === true && posOf(e));
   fallers.sort((a, b) => posOf(b)!.x * d.x + posOf(b)!.y * d.y - (posOf(a)!.x * d.x + posOf(a)!.y * d.y));
   let count = 0;
   for (const e of fallers) {
     let pos = posOf(e)!;
     const start = pos;
-    if (e.c.solid === true) occupied.delete(key(pos));
-    for (let next = { x: pos.x + d.x, y: pos.y + d.y }; inBounds(ctx.state, next) && !occupied.has(key(next)); next = { x: pos.x + d.x, y: pos.y + d.y })
-      pos = next;
-    if (e.c.solid === true) occupied.add(key(pos));
+    if (e.c.solid === true) mark(e, pos, false);
+    for (let next = { x: pos.x + d.x, y: pos.y + d.y }; fits(e, next); next = { x: pos.x + d.x, y: pos.y + d.y }) pos = next;
+    if (e.c.solid === true) mark(e, pos, true);
     if (pos !== start) {
       e.c.pos = pos;
       count++;
@@ -208,7 +234,11 @@ defineAction("grid.shift", z.object({ entity: expr, dir: expr, far: z.literal(tr
   const d = asDir(dir);
   for (let moved = false; ; moved = true) {
     const cells = group.map((e) => ({ x: posOf(e)!.x + d.x, y: posOf(e)!.y + d.y }));
-    const room = roomFor(ctx.state, group, cells);
+    const room = roomFor(
+      ctx.state,
+      group,
+      group.flatMap((e) => cellsOf(e).map((c) => ({ x: c.x + d.x, y: c.y + d.y }))),
+    );
     if (room !== true) {
       if (moved) beat(ctx);
       return emit(ctx, { type: "grid.blocked", entity: group[0]!, entities: group, dir, blocker: room });
@@ -295,7 +325,7 @@ defineAction("grid.clearLines", z.object({ type: z.string() }).strict(), (ctx, p
 });
 
 defineFunction("emptyCells", (ctx) => {
-  const taken = new Set(ctx.state.entities.filter((e) => posOf(e)).map((e) => key(posOf(e)!)));
+  const taken = new Set(ctx.state.entities.flatMap((e) => cellsOf(e).map(key)));
   const out: Cell[] = [];
   for (let y = 0; y < ctx.state.height; y++) for (let x = 0; x < ctx.state.width; x++) if (!taken.has(key({ x, y }))) out.push({ x, y });
   return out;

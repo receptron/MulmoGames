@@ -65,11 +65,26 @@ Consequences that span files:
   `src/registry.ts`), then `loadGame` adds reference checks. Problems carry a path and list what
   is allowed, because the reader is an LLM that must fix its own script. Names _inside_
   expressions are still only caught at run time (planned for M1).
+- **A script names its own pieces.** `functions` (`{ args, value }`, called like any function)
+  and `procedures` (`{ args, do }`, run in place by `call`) see only their arguments, the state
+  and `data`. Lists are first-class: `[1, 2]`, `range`, `map`, `sum`, `sortBy`, `most`, `least`,
+  and `each` goes through any list. Reach for these before adding a function to a kit.
+- **Names are checked when a game is loaded** (`src/check.ts`). It walks each action's zod schema
+  to find its expressions, so a new action is covered without telling it anything — except the
+  names the action itself adds, which it declares with `binds` in `defineAction` (`each`, `update`).
+- **Timers are state.** `after { ticks | seconds, emit, repeat }` and `cancel` keep
+  `state.timers` (absent while empty); `dispatch` counts them down on each `tick`.
 - **An action is an object with exactly one key** (`{ "set": { … } }`). Fields typed `expr` are
   expression strings, so text needs quotes inside them: `"dir": "event.dir"` but `"'keeper'"`.
 - **The renderer is a function of state** (`src/render/three.ts`, three.js with an orthographic
   camera) and holds no game logic. `src/player.ts` is the browser shell: it maps keys, clicks and
   drags to `input.*` events according to the game's `controls`.
+- **A view can also carry** `text` (an expression for `it`, drawn on top), `lift` (drawn moved and
+  nearer by a component) and takes the entity's `cells: { w, h }` — an entity of several cells,
+  which the grid kit's `at`, `on`, `grid.step`, `grid.fall` and `grid.shift` go by.
+- **Input kinds**: `controls.pointer.hold` (input.hold), `controls.drag.path` (input.path with the
+  cells crossed) and `controls.aim` (ticks carry `event.pointer`). The solver lists holds; a path
+  and an aim have too many values, so such a game needs a bot.
 - **Sprites are a view, not state.** `assets.sheets` plus `view.sprite` (frames, or frames chosen
   `by` a component); the renderer picks the frame from its own clock, so nothing about animation
   reaches `dispatch`. Every view keeps `shape` and `color` as the fallback, and tests never load
