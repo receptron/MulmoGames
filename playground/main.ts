@@ -27,9 +27,21 @@ const stage = document.getElementById("stage")!;
 const script = document.getElementById("script")!;
 let player: Player | undefined;
 
+// On a phone the page is one thing at a time: the list of games, or a game filling the screen.
+const phone = window.matchMedia("(max-width: 760px)");
+
+function close(): void {
+  player?.dispose();
+  player = undefined;
+  document.body.classList.remove("playing");
+  [...nav.children].forEach((button) => button.classList.remove("active"));
+  history.replaceState(null, "", location.pathname);
+}
+
 function open(entry: Entry): void {
   player?.dispose();
-  player = mountGame(stage, entry.game, entry.levels, 0, (src) => assetUrls[entry.folder + src]);
+  player = mountGame(stage, entry.game, entry.levels, 0, (src) => assetUrls[entry.folder + src], { onExit: close });
+  document.body.classList.add("playing");
   script.textContent = JSON.stringify(entry.doc, null, 2);
   [...nav.children].forEach((button, i) => button.classList.toggle("active", entries[i] === entry));
   history.replaceState(null, "", `#${entry.game.id}`);
@@ -40,10 +52,12 @@ for (const entry of entries) {
   const name = document.createElement("strong");
   name.textContent = entry.game.title;
   const about = document.createElement("span");
-  about.textContent = `${entry.game.description ?? ""} · ${entry.levels.length} levels`;
+  about.textContent = `${entry.game.description ?? ""}${entry.levels.length > 1 ? ` · ${entry.levels.length} levels` : ""}`;
   button.append(name, about);
   button.onclick = () => open(entry);
   nav.append(button);
 }
 
-open(entries.find((e) => e.game.id === location.hash.slice(1)) ?? entries[0]!);
+const asked = entries.find((e) => e.game.id === location.hash.slice(1));
+// A phone with no game asked for starts at the list; a wide page shows the first game beside it.
+if (asked || !phone.matches) open(asked ?? entries[0]!);

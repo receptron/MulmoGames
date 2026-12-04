@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Low Kiln",
+  "author": "GameScript",
+  "map": ["########", "#....b.#", "#.c.dac#", "#bad####", "########", "########"]
+}

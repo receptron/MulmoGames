@@ -44,8 +44,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 export type Player = { session: () => Session; dispose: () => void };
 
+/** `onExit`: the host has somewhere to go back to (a list of games); the shell then shows a way back. */
+export type PlayerOptions = { onExit?: () => void };
+
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
-export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0, assetUrl?: AssetUrl): Player {
+export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0, assetUrl?: AssetUrl, options: PlayerOptions = {}): Player {
   container.replaceChildren();
   const root = el("div", "gs-player");
   root.style.background = game.theme?.background ?? "#16161e";
@@ -53,7 +56,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const title = el("div", "gs-title", game.title);
   const picker = el("select", "gs-levels");
   levels.forEach((level, i) => picker.add(new Option(`${i + 1}. ${level.title}`, String(i))));
+  // A game of one board has nothing to pick.
+  picker.hidden = levels.length < 2;
   const hud = el("div", "gs-hud");
+  if (options.onExit) {
+    const back = el("button", "gs-back", "‹");
+    back.setAttribute("aria-label", "Back to the games");
+    back.onclick = options.onExit;
+    header.append(back);
+  }
   header.append(title, picker, hud);
   const stage = el("div", "gs-stage");
   const canvas = el("canvas", "gs-canvas");
@@ -62,9 +73,19 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const dialog = el("div", "gs-dialog");
   stage.append(canvas, dialog, overlay);
   const footer = el("div", "gs-footer");
-  const help = el("div", "gs-help", game.howToPlay ?? "");
+  // Folded away on a small screen, where the board needs the room; open where there is space.
+  const help = el("details", "gs-help");
+  help.append(el("summary", "gs-help-title", "How to play"), el("div", "gs-help-text", game.howToPlay ?? ""));
+  help.open = window.matchMedia("(min-width: 761px)").matches;
+  help.hidden = !game.howToPlay;
   const buttons = el("div", "gs-buttons");
-  footer.append(buttons, help);
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  // Direction keys on screen, for a finger: shown by the page's styles where the pointer is coarse.
+  const pad = el("div", "gs-pad");
+  pad.hidden = !game.controls.dpad;
+  const controls = el("div", "gs-controls");
+  controls.append(pad, buttons);
+  footer.append(controls, help);
   root.append(header, stage, footer);
   container.append(root);
 
@@ -273,22 +294,26 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
 
   if (game.controls.undo) {
-    const undo = el("button", "gs-button", "Undo (Z)");
+    const undo = el("button", "gs-button", touch ? "Undo" : "Undo (Z)");
     undo.onclick = () => send({ type: "input.undo" });
     buttons.append(undo);
   }
   for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
-    const node = el("button", "gs-button", `${button.label} (${button.keys[0] === " " ? "Space" : button.keys[0]!.toUpperCase()})`);
+    // Under a finger the name is enough; with a keyboard the key is worth showing.
+    const key = button.keys[0] === " " ? "Space" : button.keys[0]!.toUpperCase();
+    const node = el("button", "gs-button gs-action", touch ? button.label : `${button.label} (${key})`);
     // Held on screen as on the keyboard: down presses it, up lets it go.
-    node.onpointerdown = () => {
+    node.onpointerdown = (event) => {
+      node.setPointerCapture(event.pointerId);
       holding.add(name);
       press(name);
     };
-    node.onpointerup = node.onpointerleave = () => holding.delete(name);
+    node.onpointerup = node.onpointercancel = () => holding.delete(name);
+    node.oncontextmenu = (event) => event.preventDefault();
     buttons.append(node);
   }
   if (game.controls.restart) {
-    const restart = el("button", "gs-button", "Restart (R)");
+    const restart = el("button", "gs-button", touch ? "Restart" : "Restart (R)");
     restart.onclick = () => {
       stopClock();
       send({ type: "input.restart" });
@@ -320,21 +345,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (button) {
       holding.add(button);
       if (!event.repeat) press(button);
-    } else if (dir && game.controls.dpad && clock) {
-      if (!held.includes(dir)) held.push(dir);
-      tapped = dir;
-      startClock();
     } else if (dir && game.controls.dpad) {
-      // Our own repeat while the key is held, so walking has one steady pace on every machine.
-      if (!event.repeat) {
-        stopWalking();
-        walking = dir;
-        send({ type: "input.move", dir });
-        walker = window.setInterval(
-          () => (session.state.messages.length > 0 || session.state.outcome ? stopWalking() : send({ type: "input.move", dir })),
-          WALK_MS,
-        );
-      }
+      if (!event.repeat || clock) dirDown(dir);
     } else if ((event.key === "z" || event.key === "u" || event.key === "Backspace") && game.controls.undo) send({ type: "input.undo" });
     else if (event.key === "r" && game.controls.restart) {
       stopClock();
@@ -348,10 +360,49 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     clearInterval(walker);
     walking = null;
   };
+  /** A direction pressed, by a key or by the pad on screen. */
+  const dirDown = (dir: string): void => {
+    if (clock) {
+      if (!held.includes(dir)) held.push(dir);
+      tapped = dir;
+      startClock();
+      return;
+    }
+    // Our own repeat while it is held, so walking has one steady pace on every machine.
+    stopWalking();
+    walking = dir;
+    send({ type: "input.move", dir });
+    walker = window.setInterval(
+      () => (session.state.messages.length > 0 || session.state.outcome ? stopWalking() : send({ type: "input.move", dir })),
+      WALK_MS,
+    );
+  };
+  const dirUp = (dir: string): void => {
+    if (dir === walking) stopWalking();
+    if (held.includes(dir)) held.splice(held.indexOf(dir), 1);
+  };
+  for (const [dir, arrow] of [
+    ["up", "▲"],
+    ["left", "◀"],
+    ["right", "▶"],
+    ["down", "▼"],
+  ] as const) {
+    const key = el("button", `gs-pad-key gs-pad-${dir}`, arrow);
+    key.setAttribute("aria-label", dir);
+    key.onpointerdown = (event) => {
+      event.preventDefault();
+      key.setPointerCapture(event.pointerId);
+      // While a question shows, the pad moves through its choices.
+      if (session.state.messages.length > 0) return answer(dir === "up" ? "ArrowUp" : dir === "down" ? "ArrowDown" : "Enter");
+      dirDown(dir);
+    };
+    key.onpointerup = key.onpointercancel = () => dirUp(dir);
+    key.oncontextmenu = (event) => event.preventDefault();
+    pad.append(key);
+  }
   const onKeyUp = (event: KeyboardEvent) => {
     const dir = KEYS[event.key];
-    if (dir && dir === walking) stopWalking();
-    if (dir && held.includes(dir)) held.splice(held.indexOf(dir), 1);
+    if (dir) dirUp(dir);
     for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys.includes(event.key)) holding.delete(name);
   };
   window.addEventListener("keydown", onKey);

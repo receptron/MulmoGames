@@ -5,6 +5,6 @@
   "author": "GameScript",
   "map": [" _____ ", " _____ ", " _____ ", " _____ ", " _____ ", " _____ ", "       ", "abcdefg", "hijklmn", "opqrstu", "vwxyz<>"],
   "vars": {
-    "answer": "river"
+    "answer": "stone"
   }
 }

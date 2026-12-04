@@ -2,14 +2,14 @@
   "format": "gamescript/0",
   "id": "grove-doubles",
   "title": "Grove Doubles",
-  "description": "Slide every stone across the grove at once. Two stones of the same number that meet grow into one of twice the number.",
-  "howToPlay": "Arrow keys slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. Standing stones do not move and block the way. Make the number the level asks for before the grove fills up. Z takes a move back, R restarts.",
+  "description": "Slide every stone across the grove at once. Two stones of the same number become one of double. No levels and no end: how far can you grow it?",
+  "howToPlay": "Swipe (or use the arrow keys) to slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. There is no last stone: play on for as large a number and as high a score as you can, until the grove is full and nothing matches. Z takes a move back, R restarts.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
       "stones": {
         "src": "assets/stones.png",
-        "cell": 64
+        "cell": 128
       }
     }
   },
@@ -20,7 +20,6 @@
   },
   "state": {
     "score": 0,
-    "goal": 256,
     "best": 2,
     "moves": 0
   },
@@ -41,7 +40,7 @@
         },
         "sprite": {
           "sheet": "stones",
-          "frames": 12
+          "frames": 17
         }
       }
     },
@@ -85,7 +84,12 @@
             "512": 8,
             "1024": 9,
             "2048": 10,
-            "4096": 11
+            "4096": 11,
+            "8192": 12,
+            "16384": 13,
+            "32768": 14,
+            "65536": 15,
+            "131072": 16
           },
           "by": "value"
         }
@@ -214,11 +218,6 @@
   ],
   "outcomes": [
     {
-      "result": "win",
-      "when": "best >= goal",
-      "message": "The grove has grown its great stone."
-    },
-    {
       "result": "lose",
       "when": "size(emptyCells()) == 0 && size(groups('stone', 'value', 2)) == 0",
       "message": "The grove is full, and no two stones match."
@@ -228,24 +227,16 @@
     {
       "check": "count('stone') >= 2",
       "message": "A level starts with at least two stones (2, 4 or 8)."
-    },
-    {
-      "check": "goal >= 8",
-      "message": "vars.goal is the number to reach: 8 or more, a power of two."
     }
   ],
   "hud": [
     {
-      "label": "Goal",
-      "value": "goal"
-    },
-    {
-      "label": "Best",
-      "value": "best"
-    },
-    {
       "label": "Score",
       "value": "score"
+    },
+    {
+      "label": "Best stone",
+      "value": "best"
     },
     {
       "label": "Moves",

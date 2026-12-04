@@ -381,3 +381,14 @@ at share time or in the browser — decided per type when each is integrated.
     `length`, `upper`, `lower`, `join`, `slice`, `number`), `text[i]`, `table[name]`, and a right
     click as a hold. Each game has a bot in `tests/bots.ts`; Bramble Patch's levels are seeds that
     its counting bot clears without a wrong guess.
+- **A pass for quality, phone first.**
+  - _Art_: every game but the RPG was repainted (smooth, 128-pixel cells; `pixelated` keeps Dawn Bell's hard
+    pixels). Ivory Pairs now uses a mahjong set drawn by `make-art.py`; Harbour Fresco has a new painting.
+  - _Levels_: 180 in all (were 99). Mosaic Drop 30, Lantern Keeper 20, Ninefold 16, Letter Loom 24 (all five
+    letters, from a list of 250 words), Millrace 12, Ivy Trail 10, Ivory Pairs 10, Bramble Patch 8 — each
+    generated and then won by the solver or the game's bot. Grove Doubles has no levels and no end.
+  - _Phone_: the playground is one column — a grid of games, then a game filling the screen — with a direction
+    pad, large buttons and folded instructions (`src/player.ts`, `playground/style.css`).
+  - _Pantry Run_ (a maze with hunters, 6 levels) — the nineteenth game, again a script alone: each cat's habit
+    is one expression (`least(ways(c), dist(…))`), a bell turns the hunt round, and a bot that looks a few ticks
+    into the exact simulation wins every level.

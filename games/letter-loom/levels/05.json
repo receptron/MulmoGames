@@ -1,10 +1,10 @@
 {
   "format": "gamescript-level/0",
   "game": "letter-loom",
-  "title": "Tapestry",
+  "title": "Bobbin",
   "author": "GameScript",
-  "map": ["  ______  ", "  ______  ", "  ______  ", "  ______  ", "  ______  ", "  ______  ", "          ", "abcdefghij", "klmnopqrst", " uvwxyz<> "],
+  "map": [" _____ ", " _____ ", " _____ ", " _____ ", " _____ ", " _____ ", "       ", "abcdefg", "hijklmn", "opqrstu", "vwxyz<>"],
   "vars": {
-    "answer": "meadow"
+    "answer": "light"
   }
 }

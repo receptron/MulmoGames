@@ -133,7 +133,7 @@ export class GridRenderer {
     this.stepSeconds = game.clock ? 1 / game.clock.ticksPerSecond : STEP_SECONDS;
     for (const [name, sheet] of Object.entries(game.assets?.sheets ?? {})) {
       const url = assetUrl?.(sheet.src);
-      if (url) this.loadSheet(name, url, typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell);
+      if (url) this.loadSheet(name, url, typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell, sheet.pixelated === true);
     }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -150,14 +150,22 @@ export class GridRenderer {
     return material;
   }
 
-  private loadSheet(name: string, url: string, [cellW, cellH]: [number, number]): void {
+  private loadSheet(name: string, url: string, [cellW, cellH]: [number, number], pixelated: boolean): void {
     new THREE.TextureLoader().load(url, (texture) => {
       if (this.disposed) return texture.dispose();
       const image = texture.image as { width: number; height: number };
-      // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
-      texture.magFilter = THREE.NearestFilter;
-      texture.minFilter = THREE.LinearFilter;
-      texture.generateMipmaps = false;
+      if (pixelated) {
+        // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.LinearFilter;
+        texture.generateMipmaps = false;
+      } else {
+        // A painted picture, usually drawn smaller than it is: smoothed, with mipmaps so that it does not shimmer.
+        texture.magFilter = THREE.LinearFilter;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps = true;
+        texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      }
       texture.colorSpace = THREE.SRGBColorSpace;
       this.sheets.set(name, { texture, columns: Math.max(1, Math.floor(image.width / cellW)), rows: Math.max(1, Math.floor(image.height / cellH)) });
       // Redraw what is on screen, now with pictures.

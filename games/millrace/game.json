@@ -9,7 +9,7 @@
     "sheets": {
       "pipes": {
         "src": "assets/pipes.png",
-        "cell": 64
+        "cell": 128
       }
     }
   },

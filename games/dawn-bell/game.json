@@ -48,15 +48,18 @@
     "sheets": {
       "terrain": {
         "src": "assets/terrain.png",
-        "cell": 48
+        "cell": 48,
+        "pixelated": true
       },
       "hero": {
         "src": "assets/hero.png",
-        "cell": 48
+        "cell": 48,
+        "pixelated": true
       },
       "things": {
         "src": "assets/things.png",
-        "cell": 48
+        "cell": 48,
+        "pixelated": true
       }
     }
   },

@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Bath House",
+  "author": "GameScript",
+  "map": ["#########", "#..b....#", "#..##...#", "#..b.bac#", "#.ca#####", "#########"]
+}

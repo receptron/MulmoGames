@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "Cold Larder",
+  "author": "GameScript",
+  "map": ["#######", "#.....#", "#_ooo.#", "#.k.#_#", "##..#_#", "#######"]
+}

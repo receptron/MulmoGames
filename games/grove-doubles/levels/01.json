@@ -1,10 +1,7 @@
 {
   "format": "gamescript-level/0",
   "game": "grove-doubles",
-  "title": "Seedlings",
+  "title": "The Grove",
   "author": "GameScript",
-  "map": ["....", ".2..", "..2.", "...."],
-  "vars": {
-    "goal": 64
-  }
+  "map": ["....", ".2..", "..2.", "...."]
 }

@@ -15,7 +15,7 @@ import {
   type GameEvent,
   type GameState,
 } from "../src/index.ts";
-import { chase, dropPairs, fillNumbers, guessWords, keepUp, runAndJump, stackBlocks, sweep, takePairs, turnPipes } from "./bots.ts";
+import { chase, dropPairs, evade, fillNumbers, guessWords, keepUp, runAndJump, stackBlocks, sweep, takePairs, turnPipes } from "./bots.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -26,7 +26,7 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("eighteen games share one engine", () =>
+  test("nineteen games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "bramble-patch",
       "dawn-bell",
@@ -44,6 +44,7 @@ describe("every bundled game", () => {
       "moth-watch",
       "ninefold",
       "orchard-tumble",
+      "pantry-run",
       "pebble-pop",
       "stoneloft",
     ]));
@@ -58,20 +59,22 @@ describe("every bundled game", () => {
     // A deep shuffle is far beyond a breadth-first search: follow the count of pieces in place, by the arrow keys alone.
     "harbour-fresco": (g, start) => solve(g, start, { prefer: "placed", inputs: (input) => input.type === "input.move" }).inputs,
     ninefold: (g, start) => fillNumbers(g, start, { cell: "cell", value: "n", box: { w: Number(start.vars.bw), h: Number(start.vars.bh) } }),
-    "letter-loom": (g, start) => guessWords(g, start, { slot: "slot", letter: "letter", mark: "mark", words: Object.values(g.data ?? {}).flat() as string[] }),
+    "letter-loom": (g, start) => guessWords(g, start, { slot: "slot", letter: "letter", mark: "mark", words: (g.data as { words: string[] }).words }),
     // Chance is in the level's seed: each bundled field is one this counting bot clears without a wrong guess.
     "bramble-patch": (g, start) => sweep(g, start, { plot: "plot", shown: "shown", count: "n", flag: "flag", total: "thorns" }),
     "ivy-trail": (g, start) => chase(g, start, { head: "head", food: "dew", dir: "dir" }),
     millrace: (g, start) =>
       turnPipes(g, start, { pipe: "pipe", kind: "kind", turns: "turns", source: "source", ends: (g.data as { kinds: Record<string, string> }).kinds }),
+    // The hunters' moves can be known ahead: the simulation is exact, and the bot looks a few ticks into it.
+    "pantry-run": (g, start) => evade(g, start, { hero: "mouse", food: "crumb", lives: "lives" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
-    // A long game of chance: the search follows the score for as many moves as the great stone takes.
-    "grove-doubles": (g, start) => playBest(g, start, "score", { maxSteps: 3000 }).inputs,
   };
 
   for (const id of gameIds) {
     const g = game(id);
     // A level of several maps is an adventure, not a puzzle to search: tests/dawn-bell.test.ts plays it.
+    // A game with no way to win has no end to reach: tests of its own play it on (see grove-doubles below).
+    if (!g.outcomes.some((outcome) => outcome.result === "win")) continue;
     for (const lv of levels(g).filter((level) => !level.maps)) {
       test(`${id} — "${lv.title}" can be won, and its winning inputs replay to the same win`, () => {
         const start = startLevel(g, lv);
@@ -376,7 +379,7 @@ describe("grove-doubles", () => {
     }).join(" ");
   /** The top row after a slide, leaving out the stone that then appears somewhere (the newest one). */
   const slid = (map: string[], dir: string) => {
-    const result = dispatch(g, startLevel(g, level(g, map, { goal: 64 })), move(dir));
+    const result = dispatch(g, startLevel(g, level(g, map)), move(dir));
     const newest = Math.max(...result.state.entities.map((e) => e.id));
     return { ...result, row: row({ ...result.state, entities: result.state.entities.filter((e) => e.id !== newest) }) };
   };
@@ -400,27 +403,32 @@ describe("grove-doubles", () => {
   });
 
   test("every slide scores its merges and brings one new stone; a slide that moves nothing brings none", () => {
-    const state = startLevel(g, level(g, ["2.2.", "...."], { goal: 64 }));
+    const state = startLevel(g, level(g, ["2.2.", "...."]));
     const after = dispatch(g, state, move("left")).state;
     expect(after.vars).toMatchObject({ score: 4, best: 4, moves: 1 });
     expect(after.entities.filter((e) => e.type === "stone")).toHaveLength(2);
-    const still = dispatch(g, startLevel(g, level(g, ["24..", "...."], { goal: 64 })), move("left"));
+    const still = dispatch(g, startLevel(g, level(g, ["24..", "...."])), move("left"));
     expect(still.changed).toBe(false);
   });
 
   test("the best stone is read from the board: one that was there from the start counts, and so does one that appears", () => {
-    expect(startLevel(g, level(g, ["8.2.", "...."], { goal: 64 })).vars.best).toBe(8);
-    expect(startLevel(g, level(g, ["8.2.", "...."], { goal: 8 })).outcome?.result).toBe("win");
+    expect(startLevel(g, level(g, ["8.2.", "...."])).vars.best).toBe(8);
     // A slide without a merge: the best is still the largest stone on the board, whatever appeared.
-    const after = dispatch(g, startLevel(g, level(g, [".2.4", "...."], { goal: 64 })), move("left")).state;
+    const after = dispatch(g, startLevel(g, level(g, [".2.4", "...."])), move("left")).state;
     expect(after.vars.best).toBe(Math.max(...after.entities.map((e) => e.c.value as number)));
     expect(after.vars.best).toBe(4);
   });
 
-  test("reaching the goal wins; a full grove with no two equal neighbours loses", () => {
-    expect(dispatch(g, startLevel(g, level(g, ["4.4.", "...."], { goal: 8 })), move("left")).state.outcome?.result).toBe("win");
+  test("there is no last stone: play goes on past any number, until the grove is full and nothing matches", () => {
+    const lv = levels(g)[0]!;
+    expect(levels(g), "one grove, no levels").toHaveLength(1);
+    const played = playBest(g, startLevel(g, lv), "score", { maxSteps: 400 });
+    expect(played.won).toBe(false);
+    expect(Number(played.state.vars.best)).toBeGreaterThanOrEqual(128);
+    expect(replay(g, lv, played.inputs)).toEqual(played.state);
+    expect(dispatch(g, startLevel(g, level(g, ["4.4.", "...."])), move("left")).state.outcome).toBeNull();
     // Up moves the right-hand column only; wherever the new stone is a 2 or a 4, it sits between two 8s.
-    const end = dispatch(g, startLevel(g, level(g, ["24.", "422", "288"], { goal: 64 })), move("up")).state;
+    const end = dispatch(g, startLevel(g, level(g, ["24.", "422", "288"])), move("up")).state;
     expect(end.entities.filter((e) => e.type === "stone")).toHaveLength(9);
     expect(end.outcome).toEqual({ result: "lose", message: "The grove is full, and no two stones match." });
   });
@@ -523,27 +531,27 @@ describe("six games written as scripts alone", () => {
 
   test("letter-loom: marks follow the letters, and a repeated letter is marked only as often as the word has it", () => {
     const g = game("letter-loom");
-    const start = startLevel(g, levels(g)[0]!); // moon
+    const start = startLevel(g, levels(g)[0]!); // bloom
     const row = (s: GameState, y: number) =>
       s.entities
         .filter((e) => e.type === "slot" && posOf(e)!.y === y)
         .sort((a, b) => posOf(a)!.x - posOf(b)!.x)
         .map((e) => `${String(e.c.letter)}:${String(e.c.mark)}`);
     const guess = (s: GameState, word: string) => play(g, s, [...[...word].map(key), key("enter")]);
-    let state = guess(start, "onto");
-    // The first o is elsewhere in the word, the n too; t is not in it; the second o is… also in it, once more.
-    expect(row(state, 0)).toEqual(["o:near", "n:near", "t:none", "o:near"]);
-    state = guess(state, "oooo");
-    expect(row(state, 1), "only the two in place count").toEqual(["o:none", "o:exact", "o:exact", "o:none"]);
+    let state = guess(start, "odour");
+    // The first o is elsewhere in the word; the second is in its place; d, u and r are not in it.
+    expect(row(state, 0)).toEqual(["o:near", "d:none", "o:exact", "u:none", "r:none"]);
+    state = guess(state, "ooooo");
+    expect(row(state, 1), "only the two in place count").toEqual(["o:none", "o:none", "o:exact", "o:exact", "o:none"]);
     expect(state.entities.find((e) => e.type === "key" && e.c.letter === "o")!.c.mark, "a key keeps its best mark").toBe("exact");
     // Too short a word is not judged; DEL takes a letter back.
-    const short = play(g, state, [key("m"), key("o"), key("enter"), key("backspace")]);
-    expect(short.vars).toMatchObject({ typed: "m", row: 2 });
-    const won = guess(state, "moon");
+    const short = play(g, state, [key("b"), key("l"), key("enter"), key("backspace")]);
+    expect(short.vars).toMatchObject({ typed: "b", row: 2 });
+    const won = guess(state, "bloom");
     expect(won.outcome?.result).toBe("win");
-    expect(row(won, 2), "the winning word stays on the board").toEqual(["m:exact", "o:exact", "o:exact", "n:exact"]);
-    const lost = ["barn", "bell", "bird", "boat"].reduce(guess, state);
-    expect(lost.messages[0]?.text).toBe("The word was MOON.");
+    expect(row(won, 2), "the winning word stays on the board").toEqual(["b:exact", "l:exact", "o:exact", "o:exact", "m:exact"]);
+    const lost = ["apple", "beach", "berry", "brick"].reduce(guess, state);
+    expect(lost.messages[0]?.text).toBe("The word was BLOOM.");
     expect(dispatch(g, lost, { type: "input.confirm" }).state.outcome?.result).toBe("lose");
   });
 
@@ -668,6 +676,62 @@ describe("six games written as scripts alone", () => {
     tick(5);
     expect(state.vars).toMatchObject({ chain: 2, best: 2, score: 50 + 4 * 10 * 2 });
     tick(3);
+    expect(state.outcome?.result).toBe("win");
+  });
+});
+
+describe("pantry-run (a maze with hunters, in the script alone)", () => {
+  const g = game("pantry-run");
+  const make = (map: string[]) => startLevel(g, loadLevel(g, { format: "gamescript-level/0", game: "pantry-run", title: "t", map }));
+  const tick = (state: GameState, dir: string | null, n = 1) => {
+    for (let i = 0; i < n; i++) state = dispatch(g, state, { type: "tick", dir }).state;
+    return state;
+  };
+  const at = (state: GameState, type: string) => posOf(state.entities.find((e) => e.type === type)!)!;
+
+  test("the mouse keeps running the way it faces, turns where there is a way, and gathers what it runs over", () => {
+    let state = make(["#######", "#m....#", "#.###.#", "#.....#", "#######"]);
+    state = tick(state, null);
+    expect(at(state, "mouse"), "nothing moves before a direction is given").toEqual({ x: 1, y: 1 });
+    state = tick(state, "right");
+    state = tick(state, null, 2);
+    expect(at(state, "mouse")).toEqual({ x: 4, y: 1 });
+    expect(state.vars.score).toBe(30);
+    // Down is a wall here: the wish is kept, and taken at the first cell where down is open.
+    state = tick(state, "down");
+    expect(at(state, "mouse")).toEqual({ x: 5, y: 1 });
+    state = tick(state, null);
+    expect(at(state, "mouse")).toEqual({ x: 5, y: 2 });
+    expect(state.vars.dir).toBe("down");
+  });
+
+  test("a cat that reaches the mouse costs a life and sends everyone home; the last life loses", () => {
+    let state = make(["##########", "#m     A.#", "##########"]);
+    const lives = () => Number(state.vars.lives);
+    for (let i = 0; i < 40 && lives() === 3; i++) state = tick(state, i === 0 ? "right" : null);
+    expect(lives()).toBe(2);
+    expect(at(state, "mouse")).toEqual({ x: 1, y: 1 });
+    expect(at(state, "cat")).toEqual({ x: 7, y: 1 });
+    // Standing still, it is found twice more.
+    for (let i = 0; i < 200 && !state.outcome; i++) state = tick(state, null);
+    expect(state.outcome?.result).toBe("lose");
+  });
+
+  test("a bell turns the hunt round: cats flee, and one that is run down goes back to its basket for points", () => {
+    let state = make(["##########", "#mo...A..#", "#.########", "##########"]);
+    state = tick(state, "right");
+    expect(state.vars.scare).toBeGreaterThan(30);
+    expect(state.entities.find((e) => e.type === "cat")!.c.scared).toBe(true);
+    const before = Number(state.vars.score);
+    for (let i = 0; i < 30 && Number(state.vars.score) < before + 200; i++) state = tick(state, null);
+    expect(Number(state.vars.score), "the cat was cornered at the end of the passage").toBeGreaterThanOrEqual(before + 200);
+    expect(state.vars.lives).toBe(3);
+    expect(at(state, "cat"), "back in its basket").toEqual({ x: 6, y: 1 });
+    expect(state.entities.find((e) => e.type === "cat")!.c.scared).toBe(false);
+  });
+
+  test("gathering the last crumb wins, with cats still about", () => {
+    const state = tick(make(["#####", "#m.A#", "#####"]), "right");
     expect(state.outcome?.result).toBe("win");
   });
 });

@@ -3,7 +3,7 @@
   "id": "orchard-tumble",
   "title": "Orchard Tumble",
   "description": "Fruit falls two at a time. Four or more of a kind that touch are picked; what was resting on them tumbles down and may be picked in turn. A chain of picks is what counts.",
-  "howToPlay": "Left and right move the falling pair, Up or X turns it, Down hurries it, Space drops it. Four of the same fruit touching side to side or up and down are picked. When the fruit above tumbles into a new four, that is a chain \u2014 each step of a chain scores more, and every level asks for a chain of a certain length. Hazelnuts are never picked. R restarts.",
+  "howToPlay": "Left and right move the falling pair, Up or X turns it, Down hurries it, Space drops it. Four of the same fruit touching side to side or up and down are picked. When the fruit above tumbles into a new four, that is a chain — each step of a chain scores more, and every level asks for a chain of a certain length. Hazelnuts are never picked. R restarts.",
   "kits": ["grid"],
   "clock": {
     "ticksPerSecond": 15
@@ -12,7 +12,7 @@
     "sheets": {
       "sprites": {
         "src": "assets/sprites.png",
-        "cell": 48
+        "cell": 128
       }
     }
   },

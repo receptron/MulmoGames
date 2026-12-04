@@ -173,6 +173,8 @@ export const gameSchema = z
             .object({
               src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
               cell: z.union([z.number().int().min(1).max(1024), z.tuple([z.number().int().min(1).max(1024), z.number().int().min(1).max(1024)])]),
+              /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
+              pixelated: z.boolean().optional(),
             })
             .strict(),
         ),
