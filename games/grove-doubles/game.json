@@ -116,6 +116,16 @@
   },
   "rules": [
     {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "best": "maxOf('stone', 'value')"
+          }
+        }
+      ]
+    },
+    {
       "on": "input.move",
       "do": [
         {
@@ -140,8 +150,7 @@
         },
         {
           "set": {
-            "score": "score + event.value * 2",
-            "best": "max(best, event.value * 2)"
+            "score": "score + event.value * 2"
           }
         },
         {
@@ -174,6 +183,11 @@
                 }
               }
             ]
+          }
+        },
+        {
+          "set": {
+            "best": "maxOf('stone', 'value')"
           }
         },
         {

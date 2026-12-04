@@ -385,6 +385,15 @@ describe("grove-doubles", () => {
     expect(still.changed).toBe(false);
   });
 
+  test("the best stone is read from the board: one that was there from the start counts, and so does one that appears", () => {
+    expect(startLevel(g, level(g, ["8.2.", "...."], { goal: 64 })).vars.best).toBe(8);
+    expect(startLevel(g, level(g, ["8.2.", "...."], { goal: 8 })).outcome?.result).toBe("win");
+    // A slide without a merge: the best is still the largest stone on the board, whatever appeared.
+    const after = dispatch(g, startLevel(g, level(g, [".2.4", "...."], { goal: 64 })), move("left")).state;
+    expect(after.vars.best).toBe(Math.max(...after.entities.map((e) => e.c.value as number)));
+    expect(after.vars.best).toBe(4);
+  });
+
   test("reaching the goal wins; a full grove with no two equal neighbours loses", () => {
     expect(dispatch(g, startLevel(g, level(g, ["4.4.", "...."], { goal: 8 })), move("left")).state.outcome?.result).toBe("win");
     // Up moves the right-hand column only; wherever the new stone is a 2 or a 4, it sits between two 8s.
