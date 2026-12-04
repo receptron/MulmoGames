@@ -160,6 +160,14 @@ export function checkNames(game: Game): Problem[] {
             problems.push({ path: `${here}.${key}`, message: `'${key}' is not declared in state — declared: ${Object.keys(game.state).join(", ") || "none"}` });
         }
       }
+      // A face beside a message names a sheet: known now, not when the line is first spoken.
+      const face =
+        (name === "say" || name === "ask") && typeof params === "object" && params !== null ? (params as { portrait?: { sheet: string } }).portrait : undefined;
+      if (face && !game.assets?.sheets[face.sheet])
+        problems.push({
+          path: `${here}.portrait.sheet`,
+          message: `unknown sheet '${face.sheet}' — sheets in assets: ${Object.keys(game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
+        });
       if (name === "sound" && !game.sounds?.[params as string])
         problems.push({ path: here, message: `unknown sound '${params as string}' — sounds: ${Object.keys(game.sounds ?? {}).join(", ") || "none declared"}` });
       if (name === "spawn" && !game.archetypes[(params as { type: string }).type])
