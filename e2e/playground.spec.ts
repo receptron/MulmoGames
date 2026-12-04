@@ -245,7 +245,12 @@ test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the pla
   await expect(page.locator(".gs-overlay")).toContainText("Game over");
   await expect(page.locator(".gs-overlay")).toContainText(`${end.vars.score} points`);
   await expect(page.locator(".gs-overlay .gs-best")).toHaveText(`New best: ${end.vars.score}`);
-  await page.getByRole("button", { name: "Play again", exact: true }).click();
+  // The overlay covers the game's own Undo: the last move is taken back from the overlay, and the play goes on.
+  await page.getByRole("button", { name: "Undo last move" }).click();
+  await expect(page.locator(".gs-overlay")).toBeHidden();
+  expect((await summary(page)).outcome).toBeNull();
+  // R deals a new beach; the best stays.
+  await page.keyboard.press("r");
   expect(await summary(page)).toMatchObject({ entities: 48, vars: { score: 0 }, outcome: null });
   await expect(page.locator(".gs-player")).toContainText(`Best${end.vars.score}`);
 });

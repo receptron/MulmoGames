@@ -493,6 +493,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const action = el("button", "gs-button gs-primary", outcome.result === "win" && index + 1 < levels.length ? "Next level" : "Play again");
       action.onclick = () => (outcome.result === "win" && index + 1 < levels.length ? load(index + 1) : send({ type: "input.restart" }));
       overlay.append(action);
+      // The overlay covers the game's own Undo, wherever the game put it: the last move can be taken back from here,
+      // by a finger as well as by a key.
+      if (game.controls.undo) {
+        const back = el("button", "gs-button gs-takeback", "Undo last move");
+        back.onclick = () => send({ type: "input.undo" });
+        overlay.append(back);
+      }
     }
   };
 

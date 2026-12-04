@@ -840,3 +840,7 @@ body.playing {
     width: 110px;
   }
 }
+.gs-overlay .gs-takeback {
+  font-size: 14px;
+  opacity: 0.85;
+}
