@@ -194,3 +194,46 @@ cut_out(
 cut_out("stoneloft", "sprites", ["fill"])
 # The generator drew some of these twice; one of each is taken.
 cut_out("juniper-hop", "parts", ["top", "fill", "fill", "fill"], pick=lambda rows: [rows[0][0], rows[0][1], rows[1][2], rows[0][2]])
+
+
+def stones():
+    """Grove Doubles: the numbered stones are drawn here, not generated — a number has to be exact.
+
+    Twelve stones, 2 to 4096, growing from moss to gold to violet, and one standing stone.
+    """
+    from PIL import ImageDraw, ImageFont
+
+    size = 64
+    hues = ["#3b5d4a", "#4c7a55", "#5f9960", "#7fb069", "#a7c957", "#d4d05a", "#e9c46a", "#f4a261", "#e76f51", "#d1495b", "#9d4edd", "#5a67d8"]
+    fonts = ["/System/Library/Fonts/Supplemental/Arial Rounded Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf"]
+    path = next((f for f in fonts if Path(f).exists()), None)
+
+    def shade(hex_colour, by):
+        r, g, b = (int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))
+        return tuple(max(0, min(255, round(c * by))) for c in (r, g, b)) + (255,)
+
+    def stone(colour, label):
+        cell = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(cell)
+        s = size * 4
+        draw.rounded_rectangle((12, 12, s - 12, s - 12), radius=44, fill=shade(colour, 0.55))
+        draw.rounded_rectangle((12, 12, s - 12, s - 28), radius=44, fill=shade(colour, 1.0))
+        draw.rounded_rectangle((28, 24, s - 28, 60), radius=18, fill=shade(colour, 1.18))
+        if label:
+            points = {1: 132, 2: 116, 3: 92, 4: 74}[len(label)]
+            font = ImageFont.truetype(path, points) if path else ImageFont.load_default(points)
+            dark = int(colour[1:3], 16) * 0.3 + int(colour[3:5], 16) * 0.59 + int(colour[5:7], 16) * 0.11 > 150
+            box = draw.textbbox((0, 0), label, font=font)
+            at = ((s - box[2] - box[0]) / 2, (s - 16 - box[3] - box[1]) / 2)
+            draw.text(at, label, font=font, fill=(30, 40, 34, 255) if dark else (245, 245, 235, 255))
+        return cell.resize((size, size), Image.LANCZOS)
+
+    cells = [stone(hue, str(2 ** (i + 1))) for i, hue in enumerate(hues)] + [stone("#565f89", "")]
+    out = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+    for i, cell in enumerate(cells):
+        out.alpha_composite(cell, ((i % 4) * size, (i // 4) * size))
+    out.save(GAMES / "grove-doubles" / "assets" / "stones.png")
+    print(f"grove-doubles/stones.png: {len(cells)} stones")
+
+
+stones()

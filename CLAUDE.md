@@ -49,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The eight games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The nine games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in

@@ -84,6 +84,7 @@ test("the playground lists every game and draws the first one", async ({ page })
   await expect(page.locator("#games button strong")).toHaveText([
     "The Dawn Bell",
     "Glowroot",
+    "Grove Doubles",
     "Juniper Hop",
     "Lantern Keeper",
     "Mosaic Drop",
@@ -266,8 +267,19 @@ test("Stoneloft: a piece turns, slides and drops, and the next one arrives", asy
   await expect(page.getByRole("button", { name: "Drop (Space)" })).toBeVisible();
 });
 
+test("Grove Doubles: a key slides every stone, a new one appears, and undo takes the move back", async ({ page }) => {
+  await open(page, "grove-doubles", "Grove Doubles");
+  expect(await summary(page)).toMatchObject({ entities: 2, vars: { moves: 0, best: 2 } });
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".gs-hud")).toContainText("Moves1");
+  expect((await summary(page)).entities).toBe(3);
+  await page.keyboard.press("z");
+  await expect(page.locator(".gs-hud")).toContainText("Moves0");
+  expect((await summary(page)).entities).toBe(2);
+});
+
 test("every level of every game opens from the level picker", async ({ page }) => {
-  for (const id of ["dawn-bell", "glowroot", "juniper-hop", "lantern-keeper", "mosaic-drop", "moth-watch", "pebble-pop", "stoneloft"]) {
+  for (const id of ["dawn-bell", "glowroot", "grove-doubles", "juniper-hop", "lantern-keeper", "mosaic-drop", "moth-watch", "pebble-pop", "stoneloft"]) {
     await page.goto(`/#${id}`);
     await page.reload();
     // Every game draws from sprite sheets, and each of its sheets must load in the built playground.

@@ -24,14 +24,26 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("eight games share one engine", () =>
-    expect(gameIds.sort()).toEqual(["dawn-bell", "glowroot", "juniper-hop", "lantern-keeper", "mosaic-drop", "moth-watch", "pebble-pop", "stoneloft"]));
+  test("nine games share one engine", () =>
+    expect(gameIds.sort()).toEqual([
+      "dawn-bell",
+      "glowroot",
+      "grove-doubles",
+      "juniper-hop",
+      "lantern-keeper",
+      "mosaic-drop",
+      "moth-watch",
+      "pebble-pop",
+      "stoneloft",
+    ]));
 
   // Games no search can play are played by a bot that knows the genre (tests/bots.ts).
   const bots: Record<string, (g: Game, start: GameState) => GameEvent[]> = {
     stoneloft: (g, start) => stackBlocks(g, start, { settled: "stone", cleared: "courses", turn: "turn", drop: "drop" }),
     "juniper-hop": (g, start) => runAndJump(g, start, { hero: "hare", jump: "jump" }),
     "moth-watch": (g, start) => playBest(g, start, "score", { maxSteps: 1500 }).inputs,
+    // A long game of chance: the search follows the score for as many moves as the great stone takes.
+    "grove-doubles": (g, start) => playBest(g, start, "score", { maxSteps: 3000 }).inputs,
   };
 
   for (const id of gameIds) {
@@ -329,6 +341,56 @@ describe("sprites", () => {
         .flatMap((s) => (typeof s!.frames === "object" && !Array.isArray(s!.frames) ? Object.values(s!.frames).flat() : [s!.frames].flat()));
       expect(Math.max(...used), `${name}: highest frame used, of ${cells} cells`).toBeLessThan(cells);
     }
+  });
+});
+
+describe("grove-doubles", () => {
+  const g = game("grove-doubles");
+  const row = (state: GameState, y = 0) =>
+    Array.from({ length: state.width }, (_, x) => {
+      const here = state.entities.find((e) => e.c.pos && (e.c.pos as { x: number; y: number }).x === x && (e.c.pos as { y: number }).y === y);
+      return here ? (here.type === "pillar" ? "#" : String(here.c.value)) : ".";
+    }).join(" ");
+  /** The top row after a slide, leaving out the stone that then appears somewhere (the newest one). */
+  const slid = (map: string[], dir: string) => {
+    const result = dispatch(g, startLevel(g, level(g, map, { goal: 64 })), move(dir));
+    const newest = Math.max(...result.state.entities.map((e) => e.id));
+    return { ...result, row: row({ ...result.state, entities: result.state.entities.filter((e) => e.id !== newest) }) };
+  };
+
+  test("stones slide as far as they go, and equal stones that meet become one of double the number", () => {
+    expect(slid(["2.2.", "...."], "left").row).toBe("4 . . .");
+    expect(slid(["2.2.", "...."], "right").row).toBe(". . . 4");
+    expect(slid(["2.4.", "...."], "left").row).toBe("2 4 . .");
+  });
+
+  test("a stone joins once a slide: three equal stones leave two, four leave two doubles", () => {
+    expect(slid(["222.", "...."], "left").row).toBe("4 2 . .");
+    expect(slid(["222.", "...."], "right").row).toBe(". . 2 4");
+    expect(slid(["2222", "...."], "left").row).toBe("4 4 . .");
+    expect(slid(["4222", "...."], "left").row).toBe("4 4 2 .");
+  });
+
+  test("a standing stone stops a slide and keeps equal stones apart", () => {
+    expect(slid(["2#.2", "...."], "left").row).toBe("2 # 2 .");
+    expect(slid(["2#22", "...."], "left").row).toBe("2 # 4 .");
+  });
+
+  test("every slide scores its merges and brings one new stone; a slide that moves nothing brings none", () => {
+    const state = startLevel(g, level(g, ["2.2.", "...."], { goal: 64 }));
+    const after = dispatch(g, state, move("left")).state;
+    expect(after.vars).toMatchObject({ score: 4, best: 4, moves: 1 });
+    expect(after.entities.filter((e) => e.type === "stone")).toHaveLength(2);
+    const still = dispatch(g, startLevel(g, level(g, ["24..", "...."], { goal: 64 })), move("left"));
+    expect(still.changed).toBe(false);
+  });
+
+  test("reaching the goal wins; a full grove with no two equal neighbours loses", () => {
+    expect(dispatch(g, startLevel(g, level(g, ["4.4.", "...."], { goal: 8 })), move("left")).state.outcome?.result).toBe("win");
+    // Up moves the right-hand column only; wherever the new stone is a 2 or a 4, it sits between two 8s.
+    const end = dispatch(g, startLevel(g, level(g, ["24.", "422", "288"], { goal: 64 })), move("up")).state;
+    expect(end.entities.filter((e) => e.type === "stone")).toHaveLength(9);
+    expect(end.outcome).toEqual({ result: "lose", message: "The grove is full, and no two stones match." });
   });
 });
 
