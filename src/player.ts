@@ -5,6 +5,7 @@ import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
+import { typedKeys } from "./solve.ts";
 import { covers, posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
 /** The pace of walking while a direction key is held, in milliseconds a step. */
@@ -296,11 +297,20 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   }
   picker.onchange = () => load(Number(picker.value));
 
+  const typable = typedKeys(game.controls.typing);
   const onKey = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement) return;
     if (session.state.messages.length > 0 && event.key !== "r") {
       stopWalking();
       answer(event.key);
+      event.preventDefault();
+      return;
+    }
+    // Typing comes first: in a word game 'w' is a letter, not a step up.
+    const typed = event.key === "Enter" ? "enter" : event.key === "Backspace" ? "backspace" : event.key.toLowerCase();
+    if (typable.includes(typed)) {
+      startClock();
+      send({ type: "input.key", key: typed });
       event.preventDefault();
       return;
     }
@@ -353,6 +363,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean } | null = null;
   let holdTimer = 0;
   canvas.onpointerdown = (event) => {
+    // Only the main button clicks and drags; the right one is a hold (see oncontextmenu).
+    if (event.button !== 0) return;
     const cell = renderer.cellAt(event.clientX, event.clientY);
     const press = { x: event.clientX, y: event.clientY, cell, path: cell ? [cell] : [], held: false };
     down = press;
@@ -393,6 +405,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       last = next;
     }
   };
+  // A right click is the mouse's long press.
+  canvas.oncontextmenu = (event) => {
+    event.preventDefault();
+    const { pointer } = game.controls;
+    const cell = renderer.cellAt(event.clientX, event.clientY);
+    if (typeof pointer === "object" && pointer.hold && cell && holds(cell, pointer.on)) send({ type: "input.hold", cell });
+  };
   canvas.onpointerleave = () => {
     if (!down) aim = null;
   };
@@ -417,7 +436,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
     const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
     if (drag && cell && holds(cell, drag.on) && (drag.dirs ?? ["up", "down", "left", "right"]).includes(dir as "up")) send({ type: "input.drag", cell, dir });
-    else if (dpad) send({ type: "input.move", dir });
+    else if (dpad && clock) {
+      // A swipe in a game with a clock is a key tapped: it starts the clock and travels in the next tick.
+      tapped = dir;
+      startClock();
+    } else if (dpad) send({ type: "input.move", dir });
   };
 
   load(index);

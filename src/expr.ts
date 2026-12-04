@@ -225,6 +225,11 @@ export function evaluate(node: Node, host: Host): unknown {
       const obj = evaluate(node.obj, host);
       const index = evaluate(node.index, host);
       if (Array.isArray(obj) && typeof index === "number") return obj[index] ?? null;
+      // A letter of a text: 'crane'[1] is 'r'.
+      if (typeof obj === "string" && typeof index === "number") return [...obj][index] ?? null;
+      // A table looked up by a name worked out on the spot: data.kinds[it.kind].
+      if (typeof obj === "object" && obj !== null && !Array.isArray(obj) && !isEntity(obj) && typeof index === "string")
+        return Object.hasOwn(obj, index) ? (obj as Record<string, unknown>)[index] : null;
       return null;
     }
     case "un": {

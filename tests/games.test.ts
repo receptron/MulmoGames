@@ -3,6 +3,7 @@ import {
   dispatch,
   GameScriptError,
   loadGame,
+  loadLevel,
   playBest,
   posOf,
   replay,
@@ -14,7 +15,7 @@ import {
   type GameEvent,
   type GameState,
 } from "../src/index.ts";
-import { keepUp, runAndJump, stackBlocks, takePairs } from "./bots.ts";
+import { chase, dropPairs, fillNumbers, guessWords, keepUp, runAndJump, stackBlocks, sweep, takePairs, turnPipes } from "./bots.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -25,18 +26,24 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("twelve games share one engine", () =>
+  test("eighteen games share one engine", () =>
     expect(gameIds.sort()).toEqual([
+      "bramble-patch",
       "dawn-bell",
       "glassworks",
       "glowroot",
       "grove-doubles",
       "harbour-fresco",
       "ivory-pairs",
+      "ivy-trail",
       "juniper-hop",
       "lantern-keeper",
+      "letter-loom",
+      "millrace",
       "mosaic-drop",
       "moth-watch",
+      "ninefold",
+      "orchard-tumble",
       "pebble-pop",
       "stoneloft",
     ]));
@@ -50,6 +57,14 @@ describe("every bundled game", () => {
     "ivory-pairs": (g, start) => takePairs(g, start, { tile: "tile", open: "free", kind: "kind" }),
     // A deep shuffle is far beyond a breadth-first search: follow the count of pieces in place, by the arrow keys alone.
     "harbour-fresco": (g, start) => solve(g, start, { prefer: "placed", inputs: (input) => input.type === "input.move" }).inputs,
+    ninefold: (g, start) => fillNumbers(g, start, { cell: "cell", value: "n", box: { w: Number(start.vars.bw), h: Number(start.vars.bh) } }),
+    "letter-loom": (g, start) => guessWords(g, start, { slot: "slot", letter: "letter", mark: "mark", words: Object.values(g.data ?? {}).flat() as string[] }),
+    // Chance is in the level's seed: each bundled field is one this counting bot clears without a wrong guess.
+    "bramble-patch": (g, start) => sweep(g, start, { plot: "plot", shown: "shown", count: "n", flag: "flag", total: "thorns" }),
+    "ivy-trail": (g, start) => chase(g, start, { head: "head", food: "dew", dir: "dir" }),
+    millrace: (g, start) =>
+      turnPipes(g, start, { pipe: "pipe", kind: "kind", turns: "turns", source: "source", ends: (g.data as { kinds: Record<string, string> }).kinds }),
+    "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
     // A long game of chance: the search follows the score for as many moves as the great stone takes.
     "grove-doubles": (g, start) => playBest(g, start, "score", { maxSteps: 3000 }).inputs,
   };
@@ -479,6 +494,181 @@ describe("three games that needed almost nothing new", () => {
     expect(state.vars.served).toBe(0);
     state = dispatch(g, state, { type: "tick", dir: null, buttons: {} }).state;
     expect(marble()).toEqual({ x: middle().x, y: middle().y - 1 });
+  });
+});
+
+describe("six games written as scripts alone", () => {
+  const key = (k: string): GameEvent => ({ type: "input.key", key: k });
+  const click = (x: number, y: number): GameEvent => ({ type: "input.select", cell: { x, y } });
+  const play = (g: Game, state: GameState, inputs: GameEvent[]) => inputs.reduce((s, input) => dispatch(g, s, input).state, state);
+
+  test("ninefold: a number that repeats in its row, column or bed is a clash; given numbers stay", () => {
+    const g = game("ninefold");
+    const start = startLevel(g, levels(g)[0]!);
+    const cellAt = (s: GameState, x: number, y: number) => s.entities.find((e) => e.type === "cell" && posOf(e)!.x === x && posOf(e)!.y === y)!;
+    const empty = start.entities.find((e) => e.type === "cell" && e.c.given !== true)!;
+    const { x, y } = posOf(empty)!;
+    const inRow = start.entities.find((e) => e.type === "cell" && e.c.given === true && posOf(e)!.y === y)!;
+    const clashing = play(g, start, [click(x, y), key(String(inRow.c.n))]);
+    expect(cellAt(clashing, x, y).c.n).toBe(inRow.c.n);
+    expect(resolveView(g, clashing, cellAt(clashing, x, y)).text?.color, "drawn in red").toBe("#ff6b81");
+    expect(clashing.outcome).toBeNull();
+    // The same number again clears it; a given number cannot be changed; a number too large for the board is ignored.
+    expect(cellAt(play(g, clashing, [key(String(inRow.c.n))]), x, y).c.n).toBe(0);
+    const given = posOf(inRow)!;
+    expect(cellAt(play(g, start, [click(given.x, given.y), key("1"), key("2")]), given.x, given.y).c.n).toBe(inRow.c.n);
+    expect(cellAt(play(g, start, [click(x, y), key("9")]), x, y).c.n).toBe(0);
+    expect(start.entities.filter((e) => e.type === "key").map((e) => e.c.n)).toEqual([1, 2, 3, 4]);
+  });
+
+  test("letter-loom: marks follow the letters, and a repeated letter is marked only as often as the word has it", () => {
+    const g = game("letter-loom");
+    const start = startLevel(g, levels(g)[0]!); // moon
+    const row = (s: GameState, y: number) =>
+      s.entities
+        .filter((e) => e.type === "slot" && posOf(e)!.y === y)
+        .sort((a, b) => posOf(a)!.x - posOf(b)!.x)
+        .map((e) => `${String(e.c.letter)}:${String(e.c.mark)}`);
+    const guess = (s: GameState, word: string) => play(g, s, [...[...word].map(key), key("enter")]);
+    let state = guess(start, "onto");
+    // The first o is elsewhere in the word, the n too; t is not in it; the second o is… also in it, once more.
+    expect(row(state, 0)).toEqual(["o:near", "n:near", "t:none", "o:near"]);
+    state = guess(state, "oooo");
+    expect(row(state, 1), "only the two in place count").toEqual(["o:none", "o:exact", "o:exact", "o:none"]);
+    expect(state.entities.find((e) => e.type === "key" && e.c.letter === "o")!.c.mark, "a key keeps its best mark").toBe("exact");
+    // Too short a word is not judged; DEL takes a letter back.
+    const short = play(g, state, [key("m"), key("o"), key("enter"), key("backspace")]);
+    expect(short.vars).toMatchObject({ typed: "m", row: 2 });
+    const won = guess(state, "moon");
+    expect(won.outcome?.result).toBe("win");
+    expect(row(won, 2), "the winning word stays on the board").toEqual(["m:exact", "o:exact", "o:exact", "n:exact"]);
+    const lost = ["barn", "bell", "bird", "boat"].reduce(guess, state);
+    expect(lost.messages[0]?.text).toBe("The word was MOON.");
+    expect(dispatch(g, lost, { type: "input.confirm" }).state.outcome?.result).toBe("lose");
+  });
+
+  test("bramble-patch: the first dig is safe and opens the ground around it; a flag keeps a square from being dug", () => {
+    const g = game("bramble-patch");
+    for (const lv of levels(g)) {
+      const start = startLevel(g, lv);
+      const plots = start.entities.filter((e) => e.type === "plot");
+      const first = posOf(plots[Math.floor(plots.length / 2)]!)!;
+      const state = dispatch(g, start, click(first.x, first.y)).state;
+      const now = state.entities.filter((e) => e.type === "plot");
+      expect(now.filter((e) => e.c.mine === true)).toHaveLength(Number(start.vars.thorns));
+      expect(state.outcome, lv.title).toBeNull();
+      expect(now.filter((e) => e.c.shown === true).length, "the dig spreads over the squares with no bramble near").toBeGreaterThanOrEqual(4);
+      // Every number shown is the count of brambles around it.
+      for (const e of now.filter((p) => p.c.shown === true)) {
+        const near = now.filter((o) => o !== e && Math.abs(posOf(o)!.x - posOf(e)!.x) <= 1 && Math.abs(posOf(o)!.y - posOf(e)!.y) <= 1);
+        expect(e.c.n).toBe(near.filter((o) => o.c.mine === true).length);
+      }
+      const bramble = posOf(now.find((e) => e.c.mine === true)!)!;
+      const flagged = dispatch(g, state, { type: "input.hold", cell: bramble }).state;
+      expect(dispatch(g, flagged, click(bramble.x, bramble.y)).changed, "a flagged square is not dug").toBe(false);
+      expect(dispatch(g, state, click(bramble.x, bramble.y)).state.outcome?.result).toBe("lose");
+    }
+  });
+
+  test("ivy-trail: the vine steps on its own timer, cannot turn straight back, and grows by one for each drop", () => {
+    const g = game("ivy-trail");
+    const lv = loadLevel(g, {
+      format: "gamescript-level/0",
+      game: "ivy-trail",
+      title: "t",
+      map: ["#######", "#h.o..#", "#.....#", "#######"],
+      vars: { pace: 2, goal: 2 },
+    });
+    let state = startLevel(g, lv);
+    const head = () => posOf(state.entities.find((e) => e.type === "head")!)!;
+    const tick = (dir: string | null, n = 1) => {
+      for (let i = 0; i < n; i++) state = dispatch(g, state, { type: "tick", dir }).state;
+    };
+    tick(null);
+    expect(head(), "nothing moves between steps").toEqual({ x: 1, y: 1 });
+    tick("left");
+    expect(head(), "left is straight back: ignored").toEqual({ x: 2, y: 1 });
+    tick(null, 2);
+    expect(head()).toEqual({ x: 3, y: 1 });
+    expect(state.vars).toMatchObject({ eaten: 1, length: 4 });
+    expect(
+      state.entities.filter((e) => e.type === "dew"),
+      "another drop appears",
+    ).toHaveLength(1);
+    tick("down", 2);
+    expect(head()).toEqual({ x: 3, y: 2 });
+    expect(state.entities.filter((e) => e.type === "vine").map((e) => posOf(e))).toEqual([
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+    ]);
+    tick("down", 2);
+    expect(state.outcome?.result, "into the wall").toBe("lose");
+    expect(state.timers, "the timer stops with the vine").toBeUndefined();
+  });
+
+  test("millrace: water reaches only pipes whose ends meet, and a turn changes where it flows", () => {
+    const g = game("millrace");
+    const pipe = (x: number, kind: string, turns: number, source = false) => ({
+      type: "pipe",
+      at: [x, 0],
+      with: { kind, turns, ...(source ? { source: true } : {}) },
+    });
+    const make = (...things: unknown[]) => startLevel(g, loadLevel(g, { format: "gamescript-level/0", game: "millrace", title: "t", map: ["..."], things }));
+    const wet = (s: GameState) => s.entities.map((e) => e.c.wet);
+    // spring (end, open right) – straight lying across – end open left
+    const joined = make(pipe(0, "end", 1, true), pipe(1, "straight", 1), pipe(2, "end", 3));
+    expect(wet(joined)).toEqual([true, true, true]);
+    expect(joined.outcome?.result).toBe("win");
+    const broken = make(pipe(0, "end", 1, true), pipe(1, "straight", 0), pipe(2, "end", 3));
+    expect(wet(broken)).toEqual([true, false, false]);
+    expect(broken.outcome).toBeNull();
+    const turned = dispatch(g, broken, click(1, 0)).state;
+    expect(wet(turned)).toEqual([true, true, true]);
+    expect(turned.outcome?.result).toBe("win");
+    // A hold turns the other way: three quarter turns to the right.
+    expect(dispatch(g, broken, { type: "input.hold", cell: { x: 1, y: 0 } }).state.entities[1]!.c.turns).toBe(3);
+    // All wet is not enough while an end is open to nothing.
+    const leaking = make(pipe(0, "end", 1, true), pipe(1, "tee", 3), pipe(2, "end", 3));
+    expect(wet(leaking)).toEqual([true, true, true]);
+    expect(leaking.outcome).toBeNull();
+  });
+
+  test("orchard-tumble: a chain is shown a step at a time, and each step scores more", () => {
+    const g = game("orchard-tumble");
+    // The second strawberry falls onto three, which lets the grapes above drop beside three more.
+    const map = ["......", "......", "......", "......", "g.....", "s.....", "s.....", "sggg.."];
+    const lv = loadLevel(g, { format: "gamescript-level/0", game: "orchard-tumble", title: "t", map, vars: { need: 2 } });
+    let state = startLevel(g, lv);
+    // Put a strawberry pair where the test needs it, whatever was dealt.
+    state = {
+      ...state,
+      entities: state.entities.map((e) => (e.type === "piece" ? { ...e, c: { ...e.c, hue: "strawberry", pos: { x: 1, y: posOf(e)!.y } } } : e)),
+    };
+    const tick = (n = 1) => {
+      for (let i = 0; i < n; i++) state = dispatch(g, state, { type: "tick", dir: null }).state;
+    };
+    const fruit = (hue: string) => state.entities.filter((e) => e.type === "fruit" && e.c.hue === hue).length;
+    state = dispatch(g, state, { type: "input.button", name: "drop" }).state;
+    expect(state.vars.busy).toBe(1);
+    tick();
+    expect(
+      state.entities.filter((e) => e.c.popping === true),
+      "the five strawberries are marked before they go",
+    ).toHaveLength(5);
+    expect(fruit("strawberry")).toBe(5);
+    tick(5);
+    expect(fruit("strawberry")).toBe(0);
+    expect(state.vars).toMatchObject({ chain: 1, score: 50, busy: 1 });
+    tick(3);
+    expect(
+      state.entities.filter((e) => e.c.popping === true),
+      "the grape has tumbled down beside the other three",
+    ).toHaveLength(4);
+    tick(5);
+    expect(state.vars).toMatchObject({ chain: 2, best: 2, score: 50 + 4 * 10 * 2 });
+    tick(3);
+    expect(state.outcome?.result).toBe("win");
   });
 });
 

@@ -1,0 +1,405 @@
+{
+  "format": "gamescript/0",
+  "id": "bramble-patch",
+  "title": "Bramble Patch",
+  "description": "Brambles hide under the lawn. Dig up every square that has none; a number tells how many of the squares around it hide one.",
+  "howToPlay": "Click a square to dig. A number counts the brambles in the eight squares around it. Hold on a square, or right-click, to plant a flag where you think a bramble hides; do it again to take the flag away. The first dig is always safe. Dig up everything but the brambles. R restarts.",
+  "kits": ["grid"],
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "pointer": {
+      "on": "plot",
+      "hold": true
+    },
+    "restart": true
+  },
+  "functions": {
+    "around": {
+      "args": ["c"],
+      "value": "filter('plot', it.id != c.id && abs(it.pos.x - c.pos.x) <= 1 && abs(it.pos.y - c.pos.y) <= 1)"
+    }
+  },
+  "procedures": {
+    "sow": {
+      "args": ["safe"],
+      "do": [
+        {
+          "each": {
+            "in": "range(thorns)",
+            "as": "i",
+            "do": [
+              {
+                "update": {
+                  "entity": "pick(filter('plot', !it.mine && (abs(it.pos.x - safe.pos.x) > 1 || abs(it.pos.y - safe.pos.y) > 1)))",
+                  "set": {
+                    "mine": "true"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "'plot'",
+            "set": {
+              "n": "count(around(it), it.mine)"
+            }
+          }
+        },
+        {
+          "set": {
+            "sown": "1"
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "thorns": 10,
+    "sown": 0,
+    "burst": 0
+  },
+  "archetypes": {
+    "plot": {
+      "components": {
+        "mine": false,
+        "shown": false,
+        "flag": false,
+        "hit": false,
+        "n": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#3f8f3a",
+        "size": 0.98,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 0
+        },
+        "states": [
+          {
+            "when": "it.flag",
+            "color": "#c53030",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 2
+            }
+          },
+          {
+            "when": "it.shown",
+            "color": "#e6c78f",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 1
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 1",
+            "text": {
+              "value": "it.n",
+              "color": "#2b6cb0",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 2",
+            "text": {
+              "value": "it.n",
+              "color": "#2f855a",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 3",
+            "text": {
+              "value": "it.n",
+              "color": "#c53030",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 4",
+            "text": {
+              "value": "it.n",
+              "color": "#6b46c1",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 5",
+            "text": {
+              "value": "it.n",
+              "color": "#975a16",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 6",
+            "text": {
+              "value": "it.n",
+              "color": "#0f766e",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 7",
+            "text": {
+              "value": "it.n",
+              "color": "#1a202c",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && !it.mine && it.n == 8",
+            "text": {
+              "value": "it.n",
+              "color": "#4a5568",
+              "size": 0.6
+            }
+          },
+          {
+            "when": "it.shown && it.mine",
+            "color": "#4a2b4f",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 3
+            }
+          },
+          {
+            "when": "it.hit",
+            "color": "#c53030",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 4
+            }
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": "plot",
+    " ": []
+  },
+  "rules": [
+    {
+      "on": "input.select",
+      "let": {
+        "p": "first(at(event.cell, 'plot'))"
+      },
+      "when": "p != null && !p.shown && !p.flag",
+      "do": [
+        {
+          "if": {
+            "when": "sown == 0",
+            "then": [
+              {
+                "call": {
+                  "name": "sow",
+                  "with": {
+                    "safe": "p"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "p.mine",
+            "then": [
+              {
+                "update": {
+                  "entity": "p",
+                  "set": {
+                    "hit": "true"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "emit": {
+            "event": "dig",
+            "with": {
+              "plot": "p"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "dig",
+      "let": {
+        "p": "event.plot"
+      },
+      "when": "!p.shown && !p.flag",
+      "do": [
+        {
+          "update": {
+            "entity": "p",
+            "set": {
+              "shown": "true"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "p.mine",
+            "then": [
+              {
+                "set": {
+                  "burst": "1"
+                }
+              },
+              {
+                "update": {
+                  "entity": "filter('plot', it.mine)",
+                  "set": {
+                    "shown": "true",
+                    "flag": "false"
+                  }
+                }
+              },
+              {
+                "sound": "burst"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "p.n == 0",
+                  "then": [
+                    {
+                      "each": {
+                        "in": "filter(around(p), !it.shown)",
+                        "as": "q",
+                        "do": [
+                          {
+                            "emit": {
+                              "event": "dig",
+                              "with": {
+                                "plot": "q"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "p": "first(at(event.cell, 'plot'))"
+      },
+      "when": "p != null && !p.shown && !p.flag && !p.mine",
+      "do": [
+        {
+          "sound": "dig"
+        }
+      ]
+    },
+    {
+      "on": "input.hold",
+      "let": {
+        "p": "first(at(event.cell, 'plot'))"
+      },
+      "when": "p != null && !p.shown",
+      "do": [
+        {
+          "update": {
+            "entity": "p",
+            "set": {
+              "flag": "!it.flag"
+            }
+          }
+        },
+        {
+          "sound": "flag"
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "lose",
+      "when": "burst == 1",
+      "message": "Ouch — a bramble."
+    },
+    {
+      "result": "win",
+      "when": "sown == 1 && count('plot', !it.mine && !it.shown) == 0",
+      "message": "The lawn is clear."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "thorns >= 1 && thorns <= count('plot') - 9",
+      "message": "`vars.thorns` must leave room for a safe first dig: at most the number of squares minus 9."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Brambles",
+      "value": "thorns - count('plot', it.flag)"
+    },
+    {
+      "label": "To dig",
+      "value": "count('plot', !it.shown) - thorns"
+    }
+  ],
+  "sounds": {
+    "dig": {
+      "tone": {
+        "freq": 300,
+        "ms": 40,
+        "wave": "triangle"
+      }
+    },
+    "flag": {
+      "tone": {
+        "freq": 620,
+        "ms": 50,
+        "wave": "square"
+      }
+    },
+    "burst": {
+      "tone": {
+        "freq": 180,
+        "ms": 400,
+        "wave": "sawtooth",
+        "slideTo": 50
+      }
+    }
+  },
+  "theme": {
+    "background": "#0f1a14",
+    "board": "#16241b",
+    "cell": "#16241b"
+  }
+}

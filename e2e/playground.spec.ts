@@ -82,21 +82,27 @@ async function open(page: Page, id: string, title: string): Promise<void> {
 test("the playground lists every game and draws the first one", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#games button strong")).toHaveText([
+    "Bramble Patch",
     "The Dawn Bell",
     "Glassworks",
     "Glowroot",
     "Grove Doubles",
     "Harbour Fresco",
     "Ivory Pairs",
+    "Ivy Trail",
     "Juniper Hop",
     "Lantern Keeper",
+    "Letter Loom",
+    "Millrace",
     "Mosaic Drop",
     "Moth Watch",
+    "Ninefold",
+    "Orchard Tumble",
     "Pebble Pop",
     "Stoneloft",
   ]);
-  await expect(page.locator("#games button.active strong")).toHaveText("The Dawn Bell");
-  expect(await coloursDrawn(page), "the canvas should show ground, walls, villagers and the hero").toBeGreaterThanOrEqual(5);
+  await expect(page.locator("#games button.active strong")).toHaveText("Bramble Patch");
+  expect(await coloursDrawn(page), "the canvas should show the lawn and the board around it").toBeGreaterThanOrEqual(5);
   await page.locator("#games button", { hasText: "Pebble Pop" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Pebble Pop");
   await expect(page).toHaveURL(/#pebble-pop$/);
@@ -348,26 +354,103 @@ test("Ivory Pairs: two open tiles with the same picture are taken away by two cl
   await expect(page.locator(".gs-hud")).toContainText("Tiles30");
 });
 
+test("Ninefold: a typed number goes into the chosen square, and the arrow keys move the choice", async ({ page }) => {
+  await open(page, "ninefold", "Ninefold");
+  const empty = (await summary(page)).entities;
+  await page.keyboard.press("1");
+  await expect.poll(async () => (await summary(page)).vars.moves).toBe(1);
+  await page.keyboard.press("Backspace");
+  await expect.poll(async () => (await summary(page)).vars.moves).toBe(2);
+  expect((await summary(page)).entities, "four number keys were added to the sixteen squares").toBe(empty);
+  expect(empty).toBe(20);
+});
+
+test("Letter Loom: letters are typed, R included, and Enter judges a full word", async ({ page }) => {
+  await open(page, "letter-loom", "Letter Loom");
+  for (const letter of "barn") await page.keyboard.press(letter);
+  await expect.poll(async () => (await summary(page)).vars.typed, "r is a letter here, not Restart").toBe("barn");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await summary(page)).vars.row).toBe(1);
+  // The keys on the board can be clicked too: m is the third key of the second row.
+  await page.mouse.click(...(await cellPoint(page, 2, 8)));
+  await expect.poll(async () => (await summary(page)).vars.typed).toBe("m");
+});
+
+test("Bramble Patch: a click digs, a right click plants a flag instead", async ({ page }) => {
+  await open(page, "bramble-patch", "Bramble Patch");
+  await page.mouse.click(...(await cellPoint(page, 3, 3)));
+  await expect.poll(async () => (await summary(page)).vars.sown).toBe(1);
+  await expect(page.locator(".gs-hud")).toContainText("Brambles6");
+  await page.mouse.click(...(await cellPoint(page, 0, 0)), { button: "right" });
+  await page.mouse.click(...(await cellPoint(page, 6, 6)), { button: "right" });
+  // One of the two corners may already be dug; a flag on the other lowers the count.
+  await expect.poll(async () => page.locator(".gs-hud").innerText()).toMatch(/Brambles\s*[45]/);
+  expect((await summary(page)).vars.burst).toBe(0);
+});
+
+test("Ivy Trail: the vine starts with the first key and turns with the next", async ({ page }) => {
+  await open(page, "ivy-trail", "Ivy Trail");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(async () => (await summary(page)).vars.dir, { timeout: 5000 }).toBe("down");
+  await expect.poll(async () => (await summary(page)).entities, "the vine leaves a trail behind it").toBeGreaterThan(42);
+});
+
+test("Ivy Trail: a swipe starts the vine and steers it, as a key does", async ({ page }) => {
+  await open(page, "ivy-trail", "Ivy Trail");
+  const [x, y] = await cellPoint(page, 6, 6);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 80, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await summary(page)).vars.dir, { timeout: 5000 }).toBe("down");
+});
+
+test("Millrace: a click turns a pipe one way, a right click the other", async ({ page }) => {
+  await open(page, "millrace", "Millrace");
+  await page.mouse.click(...(await cellPoint(page, 1, 1)));
+  await expect.poll(async () => (await summary(page)).vars.moves).toBe(1);
+  await page.mouse.click(...(await cellPoint(page, 1, 1)), { button: "right" });
+  await expect.poll(async () => (await summary(page)).vars.moves).toBe(2);
+});
+
+test("Orchard Tumble: a dropped pair lands and the next pair arrives", async ({ page }) => {
+  await open(page, "orchard-tumble", "Orchard Tumble");
+  expect((await summary(page)).entities).toBe(2);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await summary(page)).entities, { timeout: 5000 }).toBe(4);
+  await expect(page.getByRole("button", { name: "Turn (X)" })).toBeVisible();
+});
+
 // One test per game: a single test over every level of every game outgrew the time a test is given on CI.
 for (const id of [
+  "bramble-patch",
   "dawn-bell",
   "glassworks",
   "glowroot",
   "grove-doubles",
   "harbour-fresco",
   "ivory-pairs",
+  "ivy-trail",
   "juniper-hop",
   "lantern-keeper",
+  "letter-loom",
+  "millrace",
   "mosaic-drop",
   "moth-watch",
+  "ninefold",
+  "orchard-tumble",
   "pebble-pop",
   "stoneloft",
 ]) {
   test(`${id}: every level opens from the level picker`, async ({ page }) => {
     await page.goto(`/#${id}`);
     await page.reload();
-    // Every game draws from sprite sheets, and each of its sheets must load in the built playground.
-    await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
+    // A game with pictures must load each of its sheets in the built playground; two games draw shapes and text only.
+    if (!["ninefold", "letter-loom"].includes(id))
+      await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
+    else await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);
     const count = await page.locator(".gs-levels option").count();
     expect(count).toBeGreaterThanOrEqual(1);
     for (let i = 0; i < count; i++) {

@@ -1,0 +1,13 @@
+{
+  "format": "gamescript-level/0",
+  "game": "orchard-tumble",
+  "title": "Windfall",
+  "author": "GameScript",
+  "map": ["......", "......", "......", "......", "......", "s.....", "p.....", "p.....", "p.....", "sb....", "so....", "sb...."],
+  "vars": {
+    "kinds": 3,
+    "need": 2,
+    "goal": 0,
+    "pace": 12
+  }
+}

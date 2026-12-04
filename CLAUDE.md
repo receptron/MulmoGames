@@ -49,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The twelve games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The eighteen games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -82,7 +82,8 @@ Consequences that span files:
 - **A view can also carry** `text` (an expression for `it`, drawn on top), `lift` (drawn moved and
   nearer by a component) and takes the entity's `cells: { w, h }` — an entity of several cells,
   which the grid kit's `at`, `on`, `grid.step`, `grid.fall` and `grid.shift` go by.
-- **Input kinds**: `controls.pointer.hold` (input.hold), `controls.drag.path` (input.path with the
+- **Input kinds**: `controls.typing` (input.key for letters, digits, Enter, Backspace — keys on
+  screen are entities the script draws), `controls.pointer.hold` (input.hold; also a right click), `controls.drag.path` (input.path with the
   cells crossed) and `controls.aim` (ticks carry `event.pointer`). The solver lists holds; a path
   and an aim have too many values, so such a game needs a bot.
 - **Sprites are a view, not state.** `assets.sheets` plus `view.sprite` (frames, or frames chosen
@@ -104,7 +105,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`

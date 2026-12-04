@@ -1,0 +1,11 @@
+{
+  "format": "gamescript-level/0",
+  "game": "bramble-patch",
+  "title": "Round Bed",
+  "author": "GameScript",
+  "map": ["  .....  ", " ....... ", ".........", ".........", ".........", ".........", ".........", " ....... ", "  .....  "],
+  "vars": {
+    "thorns": 11
+  },
+  "seed": 7
+}

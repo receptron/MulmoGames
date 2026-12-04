@@ -1,0 +1,82 @@
+{
+  "format": "gamescript-level/0",
+  "game": "millrace",
+  "title": "Garden Tap",
+  "author": "GameScript",
+  "map": ["...", "...", "..."],
+  "things": [
+    {
+      "type": "pipe",
+      "at": [0, 0],
+      "with": {
+        "kind": "end",
+        "turns": 0
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [1, 0],
+      "with": {
+        "kind": "end",
+        "turns": 0
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [2, 0],
+      "with": {
+        "kind": "elbow",
+        "turns": 0
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [0, 1],
+      "with": {
+        "kind": "straight",
+        "turns": 1
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [1, 1],
+      "with": {
+        "kind": "end",
+        "turns": 3
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [2, 1],
+      "with": {
+        "kind": "tee",
+        "turns": 1
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [0, 2],
+      "with": {
+        "kind": "elbow",
+        "turns": 3
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [1, 2],
+      "with": {
+        "kind": "straight",
+        "turns": 0,
+        "source": true
+      }
+    },
+    {
+      "type": "pipe",
+      "at": [2, 2],
+      "with": {
+        "kind": "elbow",
+        "turns": 1
+      }
+    }
+  ]
+}

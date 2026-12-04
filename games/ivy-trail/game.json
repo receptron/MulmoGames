@@ -1,0 +1,342 @@
+{
+  "format": "gamescript/0",
+  "id": "ivy-trail",
+  "title": "Ivy Trail",
+  "description": "Steer the growing tip of an ivy vine to the dewdrops. Each drop makes the vine longer; never run into a wall or into the vine itself.",
+  "howToPlay": "The arrow keys (or a swipe) turn the vine; it never stops growing forward and cannot turn straight back. Drink the dewdrops the level asks for. Running into a stone or into the vine ends the level. R restarts.",
+  "kits": ["grid"],
+  "clock": {
+    "ticksPerSecond": 12
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true
+  },
+  "functions": {
+    "opposite": {
+      "args": ["d"],
+      "value": "d == 'left' ? 'right' : d == 'right' ? 'left' : d == 'up' ? 'down' : 'up'"
+    }
+  },
+  "procedures": {
+    "dew": {
+      "args": [],
+      "do": [
+        {
+          "if": {
+            "when": "size(emptyCells()) > 0",
+            "then": [
+              {
+                "spawn": {
+                  "type": "dew",
+                  "at": "pick(emptyCells())"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "dir": "right",
+    "want": "right",
+    "length": 3,
+    "eaten": 0,
+    "goal": 8,
+    "pace": 3,
+    "dead": 0
+  },
+  "archetypes": {
+    "wall": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#6b7280",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 6
+        }
+      }
+    },
+    "vine": {
+      "components": {
+        "solid": true,
+        "ttl": 1
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#2f7d32",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 4
+        }
+      }
+    },
+    "dew": {
+      "view": {
+        "shape": "circle",
+        "color": "#4aa8ff",
+        "size": 0.6,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 5
+        }
+      }
+    },
+    "head": {
+      "components": {
+        "facing": "right"
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#8be04e",
+        "size": 1.05,
+        "layer": 2,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "up": 0,
+            "right": 1,
+            "down": 2,
+            "left": 3
+          },
+          "by": "facing"
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "#": "wall",
+    "h": "head",
+    "o": "dew"
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "want": "dir"
+          }
+        },
+        {
+          "update": {
+            "entity": "'head'",
+            "set": {
+              "facing": "dir"
+            }
+          }
+        },
+        {
+          "after": {
+            "ticks": "pace",
+            "emit": "crawl",
+            "repeat": true
+          }
+        },
+        {
+          "if": {
+            "when": "count('dew') == 0",
+            "then": [
+              {
+                "call": "dew"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "when": "event.dir != null && event.dir != opposite(dir)",
+      "do": [
+        {
+          "set": {
+            "want": "event.dir"
+          }
+        }
+      ]
+    },
+    {
+      "on": "crawl",
+      "when": "dead == 0",
+      "let": {
+        "head": "first(entities('head'))"
+      },
+      "do": [
+        {
+          "set": {
+            "dir": "want"
+          }
+        },
+        {
+          "update": {
+            "entity": "'vine'",
+            "set": {
+              "ttl": "it.ttl - 1"
+            }
+          }
+        },
+        {
+          "destroy": "filter('vine', it.ttl <= 0)"
+        },
+        {
+          "spawn": {
+            "type": "vine",
+            "at": "head",
+            "with": {
+              "ttl": "length - 1"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "head",
+            "set": {
+              "facing": "dir"
+            }
+          }
+        },
+        {
+          "grid.step": {
+            "entity": "head",
+            "dir": "dir"
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "is(event.entity, 'head')",
+      "do": [
+        {
+          "set": {
+            "dead": "1"
+          }
+        },
+        {
+          "cancel": "crawl"
+        },
+        {
+          "sound": "crash"
+        }
+      ]
+    },
+    {
+      "on": "grid.moved",
+      "when": "is(event.entity, 'head') && on(event.entity, 'dew')",
+      "do": [
+        {
+          "destroy": "at(event.entity.pos, 'dew')"
+        },
+        {
+          "set": {
+            "length": "length + 1",
+            "eaten": "eaten + 1"
+          }
+        },
+        {
+          "update": {
+            "entity": "'vine'",
+            "set": {
+              "ttl": "it.ttl + 1"
+            }
+          }
+        },
+        {
+          "sound": "sip"
+        },
+        {
+          "if": {
+            "when": "eaten < goal",
+            "then": [
+              {
+                "call": "dew"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "eaten >= goal",
+      "message": "The vine has drunk its fill."
+    },
+    {
+      "result": "lose",
+      "when": "dead == 1",
+      "message": "The vine ran into something."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('head') == 1",
+      "message": "A level needs exactly one growing tip (h)."
+    },
+    {
+      "check": "pace >= 1 && goal >= 1",
+      "message": "`pace` (ticks between steps) and `goal` (dewdrops) must be at least 1."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Dew",
+      "value": "eaten + ' / ' + goal"
+    },
+    {
+      "label": "Length",
+      "value": "length"
+    }
+  ],
+  "sounds": {
+    "sip": {
+      "tone": {
+        "freq": 700,
+        "ms": 70,
+        "wave": "sine",
+        "slideTo": 1100
+      }
+    },
+    "crash": {
+      "tone": {
+        "freq": 160,
+        "ms": 350,
+        "wave": "sawtooth",
+        "slideTo": 50
+      }
+    }
+  },
+  "theme": {
+    "background": "#0f1a14",
+    "board": "#15241a",
+    "cell": "#192b1f"
+  }
+}
