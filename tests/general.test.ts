@@ -825,6 +825,33 @@ describe("the interface a script declares", () => {
     expect(dispatch(game, state, { type: "input.release", name: "fire" }).changed).toBe(false);
     // The solver tries only what is there.
     expect(inputsFor(game, state).filter((input) => input.type === "input.button")).toEqual([{ type: "input.button", name: "wait" }]);
+    // And, of a button that says so, letting it go.
+    expect(inputsFor(game, begin(game)).filter((input) => input.name === "fire")).toEqual([
+      { type: "input.button", name: "fire" },
+      { type: "input.release", name: "fire" },
+    ]);
+  });
+
+  test("an entity carried by a panel item is the one in the state being changed, not the one given", () => {
+    const game = make({
+      panels: { bag: { items: { in: "entities('dot')", as: "d", label: "Dot", emit: "picked", with: { target: "d" } } } },
+      rules: [{ on: "picked", do: [{ update: { entity: "event.target", set: { n: "7" } } }] }],
+    });
+    const state = begin(game);
+    const before = JSON.stringify(state);
+    const result = dispatch(game, state, { type: "input.pick", panel: "bag", index: 0 });
+    expect(JSON.stringify(state), "the state given is untouched").toBe(before);
+    expect(result.state.entities.map((e) => e.c.n)).toEqual([7, 0]);
+  });
+
+  test("an expression of the interface that fails is an error of that input, not a crash", () => {
+    const button = make({
+      controls: { dpad: true, buttons: { go: { label: "Go", keys: ["g"], when: "pow(2, 0.5) > 0" } } },
+      rules: [{ on: "input.button", do: [] }],
+    });
+    expect(dispatch(button, begin(button), { type: "input.button", name: "go" }).error).toMatch(/whole number/);
+    const panel = make({ panels: { bag: { items: { in: "[1]", as: "n", label: "{pow(2, 0.5)}", emit: "used" } } }, rules: [{ on: "used", do: [] }] });
+    expect(dispatch(panel, begin(panel), { type: "input.pick", panel: "bag", index: 0 }).error).toMatch(/whole number/);
   });
 
   test("a toast is a notice of that input, not state", () => {

@@ -276,24 +276,40 @@ const idle = (state: GameState): DispatchResult => ({ state, changed: false, sou
 export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
   if (state.outcome && !ALWAYS.has(input.type)) return idle(state);
   const ctx = newCtx(game, cloneState(state), options.frames);
+  try {
+    // Whether the input counts now is worked out by the script's own expressions, which can fail like any other.
+    if (!accept(ctx, game, state, input)) return idle(state);
+    drain(ctx);
+    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, toasts: [], warped: [], frames: [], request: ctx.request };
+    settleOutcome(ctx);
+  } catch (error) {
+    if (error instanceof GameScriptError) return { ...idle(state), error: error.message };
+    throw error;
+  }
+  return finish(ctx, state);
+}
+
+/** Puts what an input raises on the queue; false when the input does not count now. */
+function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boolean {
   // While a message is showing, the only input that counts is the answer to it.
   const message = ctx.state.messages[0];
   if (message && !ALWAYS.has(input.type)) {
     const chosen = input.type === "input.choose" && typeof input.index === "number" ? message.choices?.[input.index] : undefined;
-    if (!(chosen || (input.type === "input.confirm" && !message.choices))) return idle(state);
+    if (!(chosen || (input.type === "input.confirm" && !message.choices))) return false;
     ctx.state.messages.shift();
     if (chosen) ctx.queue.push({ ...chosen.with, type: chosen.event });
     else if (message.event) ctx.queue.push({ type: message.event });
   } else if (input.type === "input.button" || input.type === "input.release") {
     // A button that is not there now cannot be pressed.
     const button = game.controls.buttons?.[String(input.name)];
-    if (button?.when !== undefined && !truthy(evalExpr(viewCtx(game, state), button.when, {}))) return idle(state);
+    if (button?.when !== undefined && !truthy(evalExpr(viewCtx(game, state), button.when, {}))) return false;
     ctx.queue.push(input);
   } else if (input.type === "input.pick") {
     // An item of a panel: the event it raises is the panel's, with what this item carries.
     const item = panelsOf(game, state).find((panel) => panel.name === input.panel)?.items[Number(input.index)];
-    if (!item) return idle(state);
-    ctx.queue.push({ ...item.with, type: item.event });
+    if (!item) return false;
+    // What it carries was worked out on the state given; an entity among it must be the one in the state being changed.
+    ctx.queue.push({ ...(rebind(item.with, ctx.state) as Record<string, unknown>), type: item.event });
   } else {
     ctx.queue.push(input);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
@@ -310,14 +326,11 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
       else delete ctx.state.timers;
     }
   }
-  try {
-    drain(ctx);
-    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, toasts: [], warped: [], frames: [], request: ctx.request };
-    settleOutcome(ctx);
-  } catch (error) {
-    if (error instanceof GameScriptError) return { ...idle(state), error: error.message };
-    throw error;
-  }
+  return true;
+}
+
+/** What dispatch gives back once the rules have run. */
+function finish(ctx: Ctx, state: GameState): DispatchResult {
   const after = JSON.stringify(ctx.state);
   if (after.length > MAX_STATE)
     return { ...idle(state), error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end` };
