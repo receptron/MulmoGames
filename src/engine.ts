@@ -150,6 +150,8 @@ function newCtx(game: Game, state: GameState, frames = false): Ctx {
     budget: ACTION_BUDGET,
     depth: 0,
     request: null,
+    evaluating: 0,
+    index: null,
   };
 }
 
@@ -329,12 +331,37 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
   return true;
 }
 
+/**
+ * A state written out, to tell whether an input changed anything and how large the state has grown.
+ * States are never changed once dispatch has returned them, so what was written is kept: the state one
+ * input ends with is the state the next begins with, and is written once. The maps waiting in `stash`
+ * are shared between states and are most of a large game, so each is written once for all of them.
+ */
+type Written = { text: string; stash: string[]; size: number };
+const writtenStates = new WeakMap<GameState, Written>();
+const writtenMaps = new WeakMap<object, string>();
+function written(state: GameState): Written {
+  let made = writtenStates.get(state);
+  if (!made) {
+    const stash = Object.entries(state.stash).map(([name, map]) => {
+      let text = writtenMaps.get(map);
+      if (text === undefined) writtenMaps.set(map, (text = JSON.stringify(map)));
+      return `${JSON.stringify(name)}:${text}`;
+    });
+    const text = JSON.stringify({ ...state, stash: undefined });
+    made = { text, stash, size: text.length + stash.reduce((total, map) => total + map.length, 0) };
+    writtenStates.set(state, made);
+  }
+  return made;
+}
+
 /** What dispatch gives back once the rules have run. */
 function finish(ctx: Ctx, state: GameState): DispatchResult {
-  const after = JSON.stringify(ctx.state);
-  if (after.length > MAX_STATE)
+  const after = written(ctx.state);
+  if (after.size > MAX_STATE)
     return { ...idle(state), error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end` };
-  const changed = after !== JSON.stringify(state);
+  const before = written(state);
+  const changed = after.text !== before.text || after.stash.length !== before.stash.length || after.stash.some((map, i) => map !== before.stash[i]);
   if (!changed) return { state, changed, sounds: ctx.sounds, toasts: ctx.toasts, warped: [], frames: [], request: null };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];

@@ -7,7 +7,7 @@
 // `grid.closeGaps`, `grid.clearLines`) go by `pos` alone.
 import { z } from "zod";
 import { createEntity, select } from "../core.ts";
-import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
+import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, queryIndex, type Ctx } from "../registry.ts";
 import { cellsOf, covers, GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
 
 beginKit("grid");
@@ -78,13 +78,34 @@ function floodFrom(start: Entity, comp: string, index: Map<number, Entity[]>): E
   return group;
 }
 
+/**
+ * The entities on a cell, as `entitiesAt` gives them, for an expression that may ask about many cells
+ * (every neighbour of every cell): from the third question on, they are looked up, not searched for.
+ */
+function standingOn(ctx: Ctx, cell: Cell): Entity[] {
+  const index = queryIndex(ctx);
+  // A cell off the board, or a board too wide for the index's keys, is searched for as before.
+  const whole = Number.isInteger(cell.x) && Number.isInteger(cell.y) && inBounds(ctx.state, cell) && ctx.state.height <= 1000;
+  if (++index.asked.cell < 3 || ctx.evaluating === 0 || !whole || index.byCell === null) return entitiesAt(ctx.state, cell);
+  if (index.byCell === undefined) {
+    // Only entities on whole cells can be looked up by cell; one body between cells and the search stays as it was.
+    const offGrid = (e: Entity) => cellsOf(e).some((c) => !Number.isInteger(c.x) || !Number.isInteger(c.y) || !inBounds(ctx.state, c));
+    if (ctx.state.entities.some(offGrid)) {
+      index.byCell = null;
+      return entitiesAt(ctx.state, cell);
+    }
+    index.byCell = cellIndex(ctx.state.entities);
+  }
+  return [...(index.byCell.get(key(cell)) ?? [])];
+}
+
 defineFunction("at", (ctx, [cell, type]) => {
-  const found = entitiesAt(ctx.state, asCell(cell));
+  const found = standingOn(ctx, asCell(cell));
   return typeof type === "string" ? found.filter((e) => e.type === type) : found;
 });
 defineFunction(
   "on",
-  (ctx, [entity, type]) => isEntity(entity) && cellsOf(entity).some((cell) => entitiesAt(ctx.state, cell).some((e) => e.type === type && e.id !== entity.id)),
+  (ctx, [entity, type]) => isEntity(entity) && cellsOf(entity).some((cell) => standingOn(ctx, cell).some((e) => e.type === type && e.id !== entity.id)),
 );
 defineFunction("neighbor", (_ctx, [cell, dir]) => {
   const from = asCell(cell);
