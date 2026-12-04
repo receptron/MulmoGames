@@ -3,7 +3,7 @@
   "id": "backroom-blackjack",
   "title": "Backroom Blackjack",
   "description": "Twenty-one against the house, with a deck kept as a list in the state. No kit at all: cards, chips and the dealer's play are the script.",
-  "howToPlay": "Deal, then Hit for another card or Stand to keep what you have. Closest to 21 without going over wins the stake; an ace and a ten-card dealt together pay three to two. Double doubles the stake for exactly one more card. The dealer draws to 17. Bet changes the stake between hands. Reach the goal to leave the table a winner.",
+  "howToPlay": "Deal, then Hit for another card or Stand to keep what you have. Closest to 21 without going over wins the stake; an ace and a ten-card dealt together pay three to two. Double doubles the stake for exactly one more card. The dealer draws to 17. Between hands, pick the stake. Reach the goal to leave the table a winner.",
   "kits": [],
   "random": "fresh",
   "assets": {
@@ -21,24 +21,39 @@
     "restart": true,
     "buttons": {
       "deal": {
-        "label": "Deal",
-        "keys": ["Enter"]
+        "label": "Deal for {min(bet, chips)}",
+        "keys": ["Enter"],
+        "when": "phase == 'bet'"
       },
       "hit": {
         "label": "Hit",
-        "keys": ["h"]
+        "keys": ["h"],
+        "when": "phase == 'play'"
       },
       "stand": {
         "label": "Stand",
-        "keys": ["s"]
+        "keys": ["s"],
+        "when": "phase == 'play'"
       },
       "double": {
         "label": "Double",
-        "keys": ["d"]
-      },
-      "bet": {
-        "label": "Bet",
-        "keys": ["b"]
+        "keys": ["d"],
+        "when": "phase == 'play' && count('card', c => c.owner == 'you') == 2 && chips >= stake * 2"
+      }
+    }
+  },
+  "panels": {
+    "stake": {
+      "title": "Stake",
+      "when": "phase == 'bet'",
+      "items": {
+        "in": "filter(data.bets, b => b <= chips)",
+        "as": "b",
+        "label": "{b == bet ? '● ' : ''}{b}",
+        "emit": "staked",
+        "with": {
+          "amount": "b"
+        }
       }
     }
   },
@@ -323,17 +338,12 @@
   "legend": {},
   "rules": [
     {
-      "on": "input.button",
-      "when": "event.name == 'bet' && phase == 'bet'",
+      "on": "staked",
+      "when": "phase == 'bet'",
       "do": [
         {
-          "let": {
-            "next": "data.bets[(indexOf(data.bets, bet) + 1) % length(data.bets)]"
-          }
-        },
-        {
           "set": {
-            "bet": "next <= chips ? next : data.bets[0]"
+            "bet": "event.amount"
           }
         },
         {

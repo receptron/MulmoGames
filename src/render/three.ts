@@ -390,6 +390,30 @@ export class GridRenderer {
     else visual.group.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
   }
 
+  /** The entity being dragged, and how far from its place it is drawn, in cells (y down). */
+  private carried: { id: number; dx: number; dy: number } | null = null;
+
+  /** Draws an entity away from its place while the pointer carries it; null puts it back. The state is not touched. */
+  carry(carried: { id: number; dx: number; dy: number } | null): void {
+    this.carried = carried;
+  }
+
+  /** The entity of an archetype (any, when none is named) whose middle is nearest a point, within most of a cell; in the units of `pos`. */
+  entityNear(point: Cell, type: string | undefined): number | null {
+    let best: { id: number; away: number } | null = null;
+    for (const entity of this.shown?.entities ?? []) {
+      const pos = entity.c.pos as Cell | undefined;
+      if (!pos || (type && entity.type !== type)) continue;
+      const size = entity.c.cells as { w?: number; h?: number } | undefined;
+      const [w, h] = [size?.w ?? 1, size?.h ?? 1];
+      const [dx, dy] = [point.x - (pos.x + (w - 1) / 2), point.y - (pos.y + (h - 1) / 2)];
+      if (Math.abs(dx) > w / 2 + 0.25 || Math.abs(dy) > h / 2 + 0.25) continue;
+      const away = Math.hypot(dx, dy);
+      if (!best || away <= best.away) best = { id: entity.id, away };
+    }
+    return best?.id ?? null;
+  }
+
   private readonly tick = (now: number): void => {
     const dt = Math.min((now - this.last) / 1000, 0.05);
     this.last = now;
@@ -419,6 +443,7 @@ export class GridRenderer {
         visual.walkedAt = seconds;
       } else if (!walks) visual.group.position.lerp(visual.target, ease);
       if (visual.walkFrom >= 0 && seconds - visual.walkedAt > WALK_GRACE) visual.walkFrom = -1;
+      if (this.carried?.id === id) visual.group.position.set(visual.target.x + this.carried.dx, visual.target.y - this.carried.dy, visual.target.z + 1);
       if (visual.sprite) {
         const picture = this.picture(visual.sprite.play.sheet, this.frameOf(visual.sprite.play, seconds, visual.walkFrom));
         if (picture) visual.sprite.mesh.material = picture;

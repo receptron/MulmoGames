@@ -49,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The twenty-two games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The twenty-three games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -73,11 +73,17 @@ Consequences that span files:
 - **A script is bounded in memory too**: texts (16384 characters), entities on a map (4096), the state as JSON
   (4 MB), on top of the action budget, call depth and list length.
 - **State is plain JSON, lists and records included** (`deck: []`). Lists are never changed in place — `put`,
-  `concat`, `slice`, `shuffle` make new ones — because states share them. No trigonometry in the core: its
-  results differ between JavaScript engines in the last bits, and determinism comes first.
+  `concat`, `push`, `removeAt`, `slice`, `shuffle` make new ones — because states share them. `sin`, `cos`, `atan2`, `hypot`
+  and `pow` are in the core, worked out from + − × ÷ and `Math.sqrt` alone: `Math.sin` and its kin differ between
+  JavaScript engines in the last bits and must never be called in the simulation.
 - **An item can be named**: `filter(hand, c => count(hand, d => rank(d) == rank(c)) == 2)`; plain `it` still
   works and nests badly. `fold(list, start, (total, item) => …)`. `{ "let": { … } }` names a value for the
-  actions after it in the same list.
+  actions after it in the same list, and ends with that list — so naming an outer `let` again inside an `if` is
+  refused at load (use `?:`). `break` ends an `each`; `return` ends a procedure or a rule (`ctx.flow`).
+- **The interface beside the board is declared, not drawn by the script**: buttons with `when`, `{…}` labels and
+  `release` (`input.release`); HUD read-outs with `bar` and `when`; `panels` (lists of buttons made from the state;
+  `input.pick`); `toast` (a notice of one input, returned by `dispatch` like sounds, never state); `portrait` on
+  `say`/`ask`. `buttonsOf`, `panelsOf` and `hudValues` in `src/engine.ts` work them out for the shell and the solver.
 - **A level without a map** is `board: { width, height }` (a card table, a story's page). A game with
   `random: "fresh"` gets its seed from the shell on every play (`Session.seed`, `replay(…, seed)`); tests and
   the solver use the level's fixed default.
@@ -103,7 +109,8 @@ Consequences that span files:
   which the grid kit's `at`, `on`, `grid.step`, `grid.fall` and `grid.shift` go by.
 - **Input kinds**: `controls.typing` (input.key for letters, digits, Enter, Backspace — keys on
   screen are entities the script draws), `controls.pointer.hold` (input.hold; also a right click), `controls.drag.path` (input.path with the
-  cells crossed) and `controls.aim` (ticks carry `event.pointer`). The solver lists holds; a path
+  cells crossed) `controls.aim` (ticks carry `event.pointer`) and `controls.drop` (input.drop with `from` and `to` in the units of
+  `pos`, not whole cells; the shell carries the entity under the pointer). The solver lists holds; a path, a drop
   and an aim have too many values, so such a game needs a bot.
 - **Art is painted, except the RPG.** Sheets are 128-pixel cells drawn smoothed; a sheet with `pixelated: true`
   (Dawn Bell) keeps hard pixels. Faces that must be exact (numbers, mahjong tiles, pipes) are drawn by
@@ -131,7 +138,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards, throw stones over ice), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`

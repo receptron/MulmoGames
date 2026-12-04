@@ -87,6 +87,7 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Bramble Patch",
     "The Dawn Bell",
     "霧笛の夜",
+    "Frost Bowl",
     "Glassworks",
     "Glowroot",
     "Grove Doubles",
@@ -439,15 +440,21 @@ test("Pantry Run: the mouse waits for a direction, then runs and gathers crumbs"
 
 test("Backroom Blackjack: a hand is dealt from a fresh deck, played and settled", async ({ page }) => {
   await open(page, "backroom-blackjack", "Backroom Blackjack");
+  // Between hands the only button is Deal, and the stakes are a panel beside the board.
+  await expect(page.locator(".gs-action:visible")).toHaveText([/^Deal for 10/]);
+  await expect(page.locator(".gs-panel-item")).toHaveText(["● 10", "20", "50"]);
+  await page.locator(".gs-panel-item", { hasText: "20" }).click();
+  await expect(page.locator(".gs-action:visible")).toHaveText([/^Deal for 20/]);
   await page.getByRole("button", { name: /Deal/ }).click();
   await expect.poll(async () => (await summary(page)).entities).toBe(4);
+  await expect(page.locator(".gs-panel-item"), "no stakes during a hand").toHaveCount(0);
   // A hand dealt 21 is settled at once; any other is stood on.
   if (((await summary(page)).vars.phase as unknown) === "play") await page.getByRole("button", { name: /Stand/ }).click();
   await expect.poll(async () => (await summary(page)).messages).toBe(1);
   await expect(page.locator(".gs-dialog .gs-text")).toHaveText(/You (win|lose) \d+|A push/);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await summary(page)).vars.phase as unknown).toBe("bet");
-  expect([90, 100, 110, 115]).toContain((await summary(page)).vars.chips);
+  expect([80, 100, 120, 130]).toContain((await summary(page)).vars.chips);
 });
 
 test("Backroom Draw Poker: a tapped card is kept, the others are drawn again", async ({ page }) => {
@@ -480,12 +487,42 @@ test("霧笛の夜: lines are read one by one, a choice changes the picture's sc
   await page.locator(".gs-choice", { hasText: "当直室" }).click();
   await expect.poll(async () => (await summary(page)).vars.scene as unknown).toBe("desk");
   await expect(page.locator(".gs-dialog .gs-text")).toHaveText(/ストーブ/);
+  // A line somebody speaks comes with their face.
+  await expect(page.locator(".gs-face")).toHaveCount(0);
+  for (let read = 0; read < 40 && (await page.locator(".gs-face").count()) === 0; read++) {
+    if ((await page.locator(".gs-choice").count()) > 0) await page.locator(".gs-choice").first().click();
+    else await page.keyboard.press("Enter");
+    await page.waitForTimeout(60);
+  }
+  await expect(page.locator(".gs-face")).toBeVisible();
+  await expect(page.locator(".gs-who")).toHaveText(/源さん|船長/);
+});
+
+test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counted; a held button charges a throw", async ({ page }) => {
+  await open(page, "frost-bowl", "Frost Bowl");
+  const from = await cellPoint(page, 4, 11);
+  const to = await cellPoint(page, 4, 13.4);
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0], (from[1] + to[1]) / 2, { steps: 4 });
+  await page.mouse.move(...to, { steps: 4 });
+  await page.mouse.up();
+  // It was let go: one stone fewer once it has stopped, and a notice says what it was worth.
+  await expect.poll(async () => (await summary(page)).vars.left, { timeout: 15000 }).toBe(3);
+  await expect(page.locator(".gs-toast").first()).toHaveText(/\+\d|Out of the house|On the button/);
+  // Holding Throw fills the gauge; letting go sends the next stone.
+  await expect(page.locator(".gs-action:visible")).toHaveText([/^Throw/]);
+  await page.keyboard.down(" ");
+  await expect.poll(async () => Number((await summary(page)).vars.power)).toBeGreaterThan(0.3);
+  await expect(page.locator(".gs-bar-fill")).toHaveAttribute("style", /width: [1-9]/);
+  await page.keyboard.up(" ");
+  await expect.poll(async () => (await summary(page)).vars.left, { timeout: 15000 }).toBe(2);
 });
 
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(22);
+  await expect(page.locator("#games button")).toHaveCount(23);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -506,6 +543,7 @@ for (const id of [
   "bramble-patch",
   "dawn-bell",
   "foghorn-night",
+  "frost-bowl",
   "glassworks",
   "glowroot",
   "grove-doubles",

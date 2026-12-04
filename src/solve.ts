@@ -1,6 +1,6 @@
 // Playtesting without a player: searches over the inputs a game's controls allow. Knows nothing
 // about any particular game — it only starts levels, dispatches inputs and compares states.
-import { countedVars, dispatch } from "./engine.ts";
+import { buttonsOf, countedVars, dispatch, panelsOf } from "./engine.ts";
 import type { Game } from "./schema.ts";
 import { posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
@@ -17,17 +17,19 @@ function cellsOf(state: GameState, type?: string): Cell[] {
 
 /**
  * Every input the game's controls let a player make in this state — of the kinds that can be
- * listed. A path dragged over cells and the place of the pointer (`drag.path`, `aim`) have
+ * listed. A path dragged over cells, a drop and the place of the pointer (`drag.path`, `drop`, `aim`) have
  * too many values to try; a game played by those needs a bot of its own.
  */
 export function inputsFor(game: Game, state: GameState): GameEvent[] {
   const message = state.messages[0];
   if (message) return message.choices ? message.choices.map((_choice, index) => ({ type: "input.choose", index })) : [{ type: "input.confirm" }];
   const out: GameEvent[] = [];
-  const { dpad, pointer, drag, buttons } = game.controls;
+  const { dpad, pointer, drag } = game.controls;
   if (game.clock) for (const dir of dpad ? [null, ...DIRECTIONS] : [null]) out.push({ type: "tick", dir });
   else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
-  for (const name of Object.keys(buttons ?? {})) out.push({ type: "input.button", name });
+  // Only the buttons and the panel items that are there now.
+  for (const button of buttonsOf(game, state)) out.push({ type: "input.button", name: button.name });
+  for (const panel of panelsOf(game, state)) panel.items.forEach((_item, index) => out.push({ type: "input.pick", panel: panel.name, index }));
   for (const key of typedKeys(game.controls.typing)) out.push({ type: "input.key", key });
   if (pointer) for (const cell of cellsOf(state, pointer === true ? undefined : pointer.on)) out.push({ type: "input.select", cell });
   if (typeof pointer === "object" && pointer.hold) for (const cell of cellsOf(state, pointer.on)) out.push({ type: "input.hold", cell });

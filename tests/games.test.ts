@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  panelsOf,
+  buttonsOf,
   dispatch,
   GameScriptError,
   hudValues,
@@ -18,7 +20,21 @@ import {
   type GameEvent,
   type GameState,
 } from "../src/index.ts";
-import { chase, dropPairs, evade, fillNumbers, guessWords, keepUp, playHands, runAndJump, stackBlocks, sweep, takePairs, turnPipes } from "./bots.ts";
+import {
+  chase,
+  dropPairs,
+  evade,
+  fillNumbers,
+  guessWords,
+  keepUp,
+  playHands,
+  runAndJump,
+  stackBlocks,
+  sweep,
+  takePairs,
+  throwStones,
+  turnPipes,
+} from "./bots.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -29,13 +45,14 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("twenty-two games share one engine", () =>
+  test("twenty-three games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "backroom-blackjack",
       "backroom-poker",
       "bramble-patch",
       "dawn-bell",
       "foghorn-night",
+      "frost-bowl",
       "glassworks",
       "glowroot",
       "grove-doubles",
@@ -76,6 +93,14 @@ describe("every bundled game", () => {
     // The deck is in the state: the bot tries every line of a hand before it plays one.
     "backroom-blackjack": (g, start) => playHands(g, start, { chips: "chips", phase: "phase", rest: "bet" }),
     "backroom-poker": (g, start) => playHands(g, start, { chips: "chips", phase: "phase", rest: "ante" }),
+    "frost-bowl": (g, start) =>
+      throwStones(g, start, {
+        stone: "stone",
+        waiting: "waiting",
+        moving: "moving",
+        pull: 5,
+        worth: (state) => parseInt(hudValues(g, state).find((item) => item.label === "Score")!.value, 10),
+      }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 
@@ -827,11 +852,21 @@ describe("backroom-blackjack (a deck kept as a list, and no kit)", () => {
     expect(dispatch(g, late, press("double")).changed).toBe(false);
   });
 
-  test("the stake follows the Bet button between hands, and the table is won at the goal", () => {
-    let state = play(table("AS 5D KS 6C", { chips: 140 }), "bet");
+  test("the stake is picked from a panel between hands, buttons are there only when they apply, and the table is won at the goal", () => {
+    const start = table("AS 5D KS 6C", { chips: 140 });
+    // The panel lists the stakes the chips can cover, and marks the one chosen.
+    const stakes = panelsOf(g, start).find((panel) => panel.name === "stake")!;
+    expect(stakes.items.map((item) => item.label)).toEqual((g.data!.bets as number[]).filter((b) => b <= 140).map((b) => (b === 10 ? "● 10" : String(b))));
+    expect(buttonsOf(g, start).map((button) => [button.name, button.label])).toEqual([["deal", "Deal for 10"]]);
+    let state = dispatch(g, start, { type: "input.pick", panel: "stake", index: 1 }).state;
     expect(state.vars.bet).toBe(20);
-    expect(dispatch(g, play(state, "deal"), press("bet")).changed, "not during a hand").toBe(false);
-    state = read(play(state, "deal"));
+    expect(buttonsOf(g, state)[0]!.label).toBe("Deal for 20");
+    expect(dispatch(g, state, { type: "input.pick", panel: "stake", index: 99 }).changed, "no such item").toBe(false);
+    expect(dispatch(g, state, press("hit")).changed, "a button that is not there does nothing").toBe(false);
+    const dealt = play(state, "deal");
+    expect(panelsOf(g, dealt), "no panel while a message shows or a hand is played").toEqual([]);
+    expect(dispatch(g, dealt, { type: "input.pick", panel: "stake", index: 0 }).changed, "not during a hand").toBe(false);
+    state = read(dealt);
     expect(state.vars.chips).toBe(170);
     expect(state.outcome?.result).toBe("win");
   });

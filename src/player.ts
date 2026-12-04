@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { hudValues, musicOf } from "./engine.ts";
+import { buttonsOf, hudValues, musicOf, panelsOf } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level, Note, Tone } from "./schema.ts";
@@ -118,7 +118,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   canvas.tabIndex = 0;
   const overlay = el("div", "gs-overlay");
   const dialog = el("div", "gs-dialog");
-  stage.append(canvas, dialog, overlay);
+  const toasts = el("div", "gs-toasts");
+  stage.append(canvas, toasts, dialog, overlay);
   const footer = el("div", "gs-footer");
   // Folded away on a small screen, where the board needs the room; open where there is space.
   const help = el("details", "gs-help");
@@ -132,7 +133,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   pad.hidden = !game.controls.dpad;
   const controls = el("div", "gs-controls");
   controls.append(pad, buttons);
-  footer.append(controls, help);
+  // Lists the game keeps on the screen (an inventory, a choice of stakes): beside the board, not on it.
+  const panels = el("div", "gs-panels");
+  footer.append(panels, controls, help);
   root.append(header, stage, footer);
   container.append(root);
 
@@ -156,10 +159,84 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     hud.replaceChildren(
       ...hudValues(game, state).map((item) => {
         const chip = el("span", "gs-chip");
-        chip.append(el("span", "gs-chip-label", item.label), el("span", "gs-chip-value", item.value));
+        chip.append(el("span", "gs-chip-label", item.label));
+        if (item.bar) {
+          // A gauge: the number is still there for a reader that cannot see the bar.
+          const bar = el("span", "gs-bar");
+          const fill = el("span", "gs-bar-fill");
+          fill.style.width = `${Math.round(item.bar.fraction * 100)}%`;
+          fill.style.background = item.bar.color;
+          bar.append(fill);
+          bar.setAttribute("role", "meter");
+          bar.setAttribute("aria-valuenow", item.value);
+          chip.append(bar);
+        } else chip.append(el("span", "gs-chip-value", item.value));
         return chip;
       }),
     );
+    // Buttons that are there only at times, and their labels as the state has them.
+    const there = new Map(buttonsOf(game, state).map((button) => [button.name, button]));
+    for (const [name, node] of buttonNodes) {
+      const button = there.get(name);
+      node.hidden = !button;
+      if (button) node.textContent = touch ? button.label : `${button.label} (${keyName(button.keys[0]!)})`;
+    }
+    panels.replaceChildren(
+      ...panelsOf(game, state).map((panel) => {
+        const box = el("div", "gs-panel");
+        box.dataset.panel = panel.name;
+        if (panel.title) box.append(el("span", "gs-panel-title", panel.title));
+        panel.items.forEach((item, index) => {
+          const node = el("button", "gs-button gs-panel-item", item.label);
+          node.onclick = () => {
+            startClock();
+            send({ type: "input.pick", panel: panel.name, index });
+          };
+          box.append(node);
+        });
+        return box;
+      }),
+    );
+  };
+  const buttonNodes = new Map<string, HTMLButtonElement>();
+  const keyName = (key: string) => (key === " " ? "Space" : key.toUpperCase());
+  /** Shows the notices of an input for a moment each, over the board. */
+  const notify = (texts: string[]) => {
+    for (const text of texts) {
+      const note = el("div", "gs-toast", text);
+      toasts.append(note);
+      setTimeout(() => note.remove(), 2200);
+    }
+  };
+  // Faces beside messages are cut from a sheet by the page's styles; how many columns a sheet has is known once it has loaded.
+  const sheetSizes = new Map<string, { width: number; height: number }>();
+  const face = (portrait: { sheet: string; frame: number }): HTMLElement | null => {
+    const sheet = game.assets?.sheets[portrait.sheet];
+    const url = sheet && assetUrl?.(sheet.src);
+    if (!sheet || !url) return null;
+    const [cw, ch] = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
+    const node = el("div", "gs-face");
+    const side = 72;
+    node.style.width = `${side}px`;
+    node.style.height = `${(side * ch) / cw}px`;
+    const place = (size: { width: number; height: number }) => {
+      const columns = Math.max(1, Math.round(size.width / cw));
+      const scale = side / cw;
+      node.style.backgroundImage = `url("${url}")`;
+      node.style.backgroundSize = `${size.width * scale}px ${size.height * scale}px`;
+      node.style.backgroundPosition = `-${(portrait.frame % columns) * side}px -${Math.floor(portrait.frame / columns) * ch * scale}px`;
+    };
+    const known = sheetSizes.get(portrait.sheet);
+    if (known) place(known);
+    else {
+      const image = new Image();
+      image.onload = () => {
+        sheetSizes.set(portrait.sheet, { width: image.naturalWidth, height: image.naturalHeight });
+        place(sheetSizes.get(portrait.sheet)!);
+      };
+      image.src = url;
+    }
+    return node;
   };
 
   const sound = (names: string[]) =>
@@ -234,8 +311,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (showing !== message) picked = 0;
     showing = message;
     dialog.replaceChildren();
-    if (message.who) dialog.append(el("div", "gs-who", message.who));
-    dialog.append(el("div", "gs-text", message.text));
+    const picture = message.portrait ? face(message.portrait) : null;
+    const words = el("div", "gs-words");
+    if (message.who) words.append(el("div", "gs-who", message.who));
+    words.append(el("div", "gs-text", message.text));
+    const said = el("div", "gs-said");
+    if (picture) said.append(picture);
+    said.append(words);
+    dialog.append(said);
     if (!message.choices) {
       dialog.append(el("div", "gs-more", "▼"));
       return;
@@ -363,6 +446,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const before = session.state;
     const result = session.send(input);
     if (result.error) console.error(`GameScript: ${result.error}`);
+    notify(result.toasts);
     warped = result.warped;
     if (clock) {
       // No step-by-step playback in real time: the next tick is already on its way.
@@ -385,18 +469,23 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     undo.onclick = () => send({ type: "input.undo" });
     buttons.append(undo);
   }
-  for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
-    // Under a finger the name is enough; with a keyboard the key is worth showing.
-    const key = button.keys[0] === " " ? "Space" : button.keys[0]!.toUpperCase();
-    const node = el("button", "gs-button gs-action", touch ? button.label : `${button.label} (${key})`);
+  /** A button let go, by a key or on screen: with `release`, the game hears of it. */
+  const letGo = (name: string) => {
+    if (!holding.delete(name)) return;
+    if (game.controls.buttons?.[name]?.release) send({ type: "input.release", name });
+  };
+  for (const name of Object.keys(game.controls.buttons ?? {})) {
+    // Its words are written when the state is shown: under a finger the name is enough; with a keyboard the key is worth showing.
+    const node = el("button", "gs-button gs-action");
     // Held on screen as on the keyboard: down presses it, up lets it go.
     node.onpointerdown = (event) => {
       node.setPointerCapture(event.pointerId);
       holding.add(name);
       press(name);
     };
-    node.onpointerup = node.onpointercancel = () => holding.delete(name);
+    node.onpointerup = node.onpointercancel = () => letGo(name);
     node.oncontextmenu = (event) => event.preventDefault();
+    buttonNodes.set(name, node);
     buttons.append(node);
   }
   if (game.controls.restart) {
@@ -490,7 +579,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const onKeyUp = (event: KeyboardEvent) => {
     const dir = KEYS[event.key];
     if (dir) dirUp(dir);
-    for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys.includes(event.key)) holding.delete(name);
+    for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys.includes(event.key)) letGo(name);
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKeyUp);
@@ -498,13 +587,18 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const holds = (cell: Cell, type: string | undefined) => session.state.entities.some((e) => (!type || e.type === type) && covers(e, cell));
   /** How long the pointer stays down on a cell before it is a hold rather than a click. */
   const HOLD_MS = 450;
-  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean } | null = null;
+  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean; from: Cell; carried: number | null } | null = null;
+  /** A place in the units of `pos`, rounded so that a recorded play is short and the same on every screen. */
+  const fine = (point: Cell): Cell => ({ x: Math.round(point.x * 64) / 64, y: Math.round(point.y * 64) / 64 });
   let holdTimer = 0;
   canvas.onpointerdown = (event) => {
     // Only the main button clicks and drags; the right one is a hold (see oncontextmenu).
     if (event.button !== 0) return;
     const cell = renderer.cellAt(event.clientX, event.clientY);
-    const press = { x: event.clientX, y: event.clientY, cell, path: cell ? [cell] : [], held: false };
+    const from = renderer.pointAt(event.clientX, event.clientY);
+    // What a drop would carry: the entity under the pointer, if the game takes drops.
+    const carried = game.controls.drop && session.state.messages.length === 0 ? renderer.entityNear(from, game.controls.drop.on) : null;
+    const press = { x: event.clientX, y: event.clientY, cell, path: cell ? [cell] : [], held: false, from, carried };
     down = press;
     canvas.setPointerCapture(event.pointerId);
     if (aims) {
@@ -526,6 +620,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!down) return;
     // A hold is a pointer that stays where it went down.
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) >= 12) clearTimeout(holdTimer);
+    if (down.carried !== null) {
+      const at = renderer.pointAt(event.clientX, event.clientY);
+      renderer.carry({ id: down.carried, dx: at.x - down.from.x, dy: at.y - down.from.y });
+    }
     extend(down.path, renderer.cellAt(event.clientX, event.clientY));
   };
   /**
@@ -558,8 +656,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!down) return;
     const dx = event.clientX - down.x;
     const dy = event.clientY - down.y;
-    const { cell, path, held: wasHeld } = down;
+    const { cell, path, held: wasHeld, from, carried } = down;
     down = null;
+    renderer.carry(null);
+    if (carried !== null && Math.hypot(dx, dy) >= 12) {
+      startClock();
+      return void send({ type: "input.drop", from: fine(from), to: fine(renderer.pointAt(event.clientX, event.clientY)) });
+    }
     extend(path, renderer.cellAt(event.clientX, event.clientY));
     // A finger lifted is no longer anywhere; a mouse still is.
     if (aims && event.pointerType !== "mouse") aim = null;

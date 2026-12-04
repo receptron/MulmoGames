@@ -410,5 +410,24 @@ at share time or in the browser — decided per type when each is integrated.
   - _Three games_ (22 in all): **Backroom Blackjack** (no kit at all; 3 tables), **Backroom Draw Poker** (hand
     ranking as a dozen script functions; 3 tables) — both won by a bot that tries every line of a hand — and
     **霧笛の夜**, a sound novel whose story is a table of data (17 scenes, 4 endings), searched by the solver.
-  - Not done yet from that plan: a screen-space interface layer, continuous pointer input, view rotation and
-    opacity, a generated JSON Schema and authoring guide, the one-shot evaluation harness, and performance work.
+- **The rest of phases 2 and 3 of that plan.**
+  - _Language_: `sin`, `cos`, `atan2`, `pi`, `hypot`, `pow` — worked out by series from + − × ÷ and the square
+    root alone, so their digits are the same on every engine (which is what had kept them out); `push`,
+    `removeAt`; `break` ends an `each`, `return` a procedure or a rule. A `let` that names an outer `let` again
+    inside an `if` or `each` is refused when the game is loaded: the first script written with it made exactly
+    that mistake, silently.
+  - _Interface, beside the board and not on it_: a button can have `when` (it is there only then, and a press at
+    another time does nothing), a label with `{expressions}`, and `release` (`input.release`, for a throw charged
+    while held); a HUD read-out can be a gauge (`bar`) and have `when`; `toast` shows a notice for a moment without
+    stopping the game (like a sound, it is not state); `panels` are lists of buttons made from the state
+    (`input.pick` raises the item's event with what it carries); `say` and `ask` can show a `portrait` from a
+    sheet. The solver tries only the buttons and panel items that are there.
+  - _Continuous pointer_: `controls.drop` sends `input.drop { from, to }` in the units of `pos`, not whole cells,
+    and the shell draws the entity under the pointer on the way.
+  - _Frost Bowl_ (the twenty-third game, 4 rinks): stones pulled back and let fly over ice, with the slide, the
+    walls and the knocks off other stones as arithmetic in a procedure — no kit. Won by a bot that tries a fan of
+    throws in the exact simulation. Blackjack's stake is now a panel and both card games show only the buttons
+    that apply; the novel's keeper and captain speak with their faces.
+  - Not done yet from that plan (phases 4 and 5): view rotation and opacity (the aim marker of Frost Bowl
+    cannot turn), the place of the pointer while it is held down, a generated JSON Schema and authoring guide,
+    the one-shot evaluation harness, and performance work.

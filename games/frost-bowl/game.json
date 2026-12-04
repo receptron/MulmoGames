@@ -1,0 +1,580 @@
+{
+  "format": "gamescript/0",
+  "id": "frost-bowl",
+  "title": "Frost Bowl",
+  "description": "Stones sent sliding over ice toward a painted house. The pull of a finger arrives as two places that are not whole cells; the slide, the walls and the knocks off other stones are arithmetic in the script — with sines and square roots that give the same digits on every machine.",
+  "howToPlay": "Pull back from the waiting stone and let go: it slides the other way, further for a longer pull. Or aim with Left and Right, hold Throw to gather power and let go. A stone that stops in the house scores 1, 2 or 3 — most at the middle. Stones knock off rocks and off each other. Reach the goal with the stones you have.",
+  "kits": [],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 128
+      },
+      "house": {
+        "src": "assets/house.jpg",
+        "cell": 640
+      }
+    }
+  },
+  "data": {
+    "start": {
+      "x": 4,
+      "y": 11
+    },
+    "rings": [0.83, 1.59, 2.3],
+    "reach": 0.92,
+    "top": 18
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "drop": {
+      "on": "stone"
+    },
+    "buttons": {
+      "throw": {
+        "label": "Throw",
+        "keys": [" "],
+        "release": true,
+        "when": "ready() != null && still()"
+      }
+    }
+  },
+  "functions": {
+    "hx": {
+      "args": [],
+      "value": "first(entities('house')).pos.x + 2"
+    },
+    "hy": {
+      "args": [],
+      "value": "first(entities('house')).pos.y + 2"
+    },
+    "away": {
+      "args": ["s"],
+      "value": "hypot(s.pos.x - hx(), s.pos.y - hy())"
+    },
+    "worth": {
+      "args": ["s"],
+      "value": "s.waiting ? 0 : away(s) < data.rings[0] ? 3 : away(s) < data.rings[1] ? 2 : away(s) < data.rings[2] ? 1 : 0"
+    },
+    "score": {
+      "args": [],
+      "value": "sum('stone', s => worth(s))"
+    },
+    "still": {
+      "args": [],
+      "value": "!any('stone', s => s.moving)"
+    },
+    "ready": {
+      "args": [],
+      "value": "first(filter('stone', s => s.waiting))"
+    }
+  },
+  "procedures": {
+    "launch": {
+      "args": ["vx", "vy"],
+      "do": [
+        {
+          "let": {
+            "s": "ready()",
+            "speed": "hypot(vx, vy)"
+          }
+        },
+        {
+          "if": {
+            "when": "s == null || !still()",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "speed < 1.5",
+            "then": [
+              {
+                "toast": "Pull further"
+              },
+              {
+                "set": {
+                  "power": "0"
+                }
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "k": "speed > data.top ? data.top / speed : 1"
+          }
+        },
+        {
+          "update": {
+            "entity": "s",
+            "set": {
+              "vel": "{ x: vx * k, y: vy * k }",
+              "moving": "true",
+              "waiting": "false"
+            }
+          }
+        },
+        {
+          "set": {
+            "power": "0"
+          }
+        },
+        {
+          "sound": "slide"
+        }
+      ]
+    },
+    "rest": {
+      "args": ["s"],
+      "do": [
+        {
+          "update": {
+            "entity": "s",
+            "set": {
+              "vel": "{ x: 0, y: 0 }",
+              "moving": "false"
+            }
+          }
+        },
+        {
+          "set": {
+            "left": "left - 1"
+          }
+        },
+        {
+          "toast": "{worth(s) == 3 ? 'On the button! +3' : worth(s) > 0 ? '+' + worth(s) : 'Out of the house'}"
+        },
+        {
+          "if": {
+            "when": "worth(s) > 0",
+            "then": [
+              {
+                "sound": "score"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "left > 0",
+            "then": [
+              {
+                "spawn": {
+                  "type": "stone",
+                  "at": "data.start",
+                  "with": {
+                    "waiting": "true"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "slide": {
+      "args": ["s"],
+      "do": [
+        {
+          "let": {
+            "x0": "s.pos.x + s.vel.x / 30",
+            "y0": "s.pos.y + s.vel.y / 30"
+          }
+        },
+        {
+          "let": {
+            "wallX": "x0 < 0 || x0 > mapWidth() - 1",
+            "wallY": "y0 < 0 || y0 > mapHeight() - 1"
+          }
+        },
+        {
+          "let": {
+            "vx1": "wallX ? 0 - s.vel.x * 0.8 : s.vel.x",
+            "vy1": "wallY ? 0 - s.vel.y * 0.8 : s.vel.y",
+            "x1": "clamp(x0, 0, mapWidth() - 1)",
+            "y1": "clamp(y0, 0, mapHeight() - 1)"
+          }
+        },
+        {
+          "let": {
+            "hit": "first(filter(concat(entities('rock'), filter('stone', o => o.id != s.id)), o => hypot(x1 - o.pos.x, y1 - o.pos.y) < data.reach))"
+          }
+        },
+        {
+          "let": {
+            "gap": "hit == null ? 1 : max(hypot(x1 - hit.pos.x, y1 - hit.pos.y), 0.001)"
+          }
+        },
+        {
+          "let": {
+            "ux": "hit == null ? 0 : (x1 - hit.pos.x) / gap",
+            "uy": "hit == null ? 0 : (y1 - hit.pos.y) / gap"
+          }
+        },
+        {
+          "let": {
+            "into": "vx1 * ux + vy1 * uy"
+          }
+        },
+        {
+          "let": {
+            "knocked": "hit != null && into < 0"
+          }
+        },
+        {
+          "let": {
+            "vx": "knocked ? (vx1 - 2 * into * ux) * 0.75 : vx1",
+            "vy": "knocked ? (vy1 - 2 * into * uy) * 0.75 : vy1",
+            "x": "hit == null ? x1 : hit.pos.x + ux * data.reach",
+            "y": "hit == null ? y1 : hit.pos.y + uy * data.reach"
+          }
+        },
+        {
+          "if": {
+            "when": "wallX || wallY || knocked",
+            "then": [
+              {
+                "sound": "knock"
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "s",
+            "set": {
+              "pos": "{ x: x, y: y }",
+              "vel": "{ x: vx * 0.955, y: vy * 0.955 }"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "hypot(s.vel.x, s.vel.y) < 0.3",
+            "then": [
+              {
+                "call": {
+                  "name": "rest",
+                  "with": {
+                    "s": "s"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "angle": 0,
+    "power": 0,
+    "left": 4,
+    "goal": 5
+  },
+  "archetypes": {
+    "house": {
+      "components": {
+        "cells": {
+          "w": 5,
+          "h": 5
+        }
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#3b6ea5",
+        "size": 1,
+        "layer": 0,
+        "sprite": {
+          "sheet": "house",
+          "frames": 0
+        }
+      }
+    },
+    "stone": {
+      "components": {
+        "vel": {
+          "x": 0,
+          "y": 0
+        },
+        "moving": false,
+        "waiting": false
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#9aa5b1",
+        "size": 0.95,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#2aa198",
+          "size": 0.45
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 0
+        },
+        "states": [
+          {
+            "when": "it.waiting",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 1
+            }
+          }
+        ]
+      }
+    },
+    "rock": {
+      "view": {
+        "shape": "circle",
+        "color": "#6b7785",
+        "size": 0.98,
+        "layer": 2,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 2
+        }
+      }
+    },
+    "mark": {
+      "components": {
+        "off": true
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#e0af68",
+        "size": 0.5,
+        "layer": 3,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 3
+        },
+        "states": [
+          {
+            "when": "it.off",
+            "size": 0.05
+          }
+        ]
+      }
+    }
+  },
+  "legend": {},
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "spawn": {
+            "type": "stone",
+            "at": "data.start",
+            "with": {
+              "waiting": "true"
+            }
+          }
+        },
+        {
+          "spawn": {
+            "type": "mark",
+            "at": "data.start"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.drop",
+      "let": {
+        "s": "ready()"
+      },
+      "when": "s != null && hypot(event.from.x - s.pos.x, event.from.y - s.pos.y) < 1",
+      "do": [
+        {
+          "call": {
+            "name": "launch",
+            "with": {
+              "vx": "(event.from.x - event.to.x) * 5",
+              "vy": "(event.from.y - event.to.y) * 5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.release",
+      "when": "event.name == 'throw' && power > 0",
+      "do": [
+        {
+          "call": {
+            "name": "launch",
+            "with": {
+              "vx": "sin(angle) * power * data.top",
+              "vy": "0 - cos(angle) * power * data.top"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "s": "ready()"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "s != null && still()",
+            "then": [
+              {
+                "if": {
+                  "when": "event.dir == 'left' || event.dir == 'right'",
+                  "then": [
+                    {
+                      "set": {
+                        "angle": "clamp(angle + (event.dir == 'left' ? -0.03 : 0.03), -1.2, 1.2)"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "when": "event.buttons != null && event.buttons.throw == true",
+                  "then": [
+                    {
+                      "set": {
+                        "power": "min(1, power + 0.02)"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "update": {
+                  "entity": "'mark'",
+                  "set": {
+                    "off": "false",
+                    "pos": "{ x: s.pos.x + sin(angle) * (1.2 + power * 1.5), y: s.pos.y - cos(angle) * (1.2 + power * 1.5) }"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "update": {
+                  "entity": "'mark'",
+                  "set": {
+                    "off": "true"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('stone', m => m.moving)",
+            "as": "m",
+            "do": [
+              {
+                "call": {
+                  "name": "slide",
+                  "with": {
+                    "s": "m"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "still() && score() >= goal",
+      "message": "The house is yours."
+    },
+    {
+      "result": "lose",
+      "when": "still() && left == 0",
+      "message": "Out of stones."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('house') == 1",
+      "message": "a rink has exactly one house"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Score",
+      "value": "score() + ' / ' + goal"
+    },
+    {
+      "label": "Stones",
+      "value": "left"
+    },
+    {
+      "label": "Power",
+      "value": "power",
+      "bar": {
+        "max": "1",
+        "color": "#e0af68"
+      }
+    }
+  ],
+  "sounds": {
+    "slide": {
+      "tone": {
+        "freq": 900,
+        "ms": 700,
+        "wave": "noise",
+        "slideTo": 300,
+        "gain": 0.6
+      }
+    },
+    "knock": {
+      "tone": {
+        "freq": 260,
+        "ms": 70,
+        "wave": "square",
+        "slideTo": 140,
+        "gain": 0.7
+      }
+    },
+    "score": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 90,
+          "wave": "triangle"
+        },
+        {
+          "freq": 880,
+          "ms": 160,
+          "wave": "triangle"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#0d1b2a",
+    "board": "#cfe6f2",
+    "cell": "#d7ecf6"
+  }
+}

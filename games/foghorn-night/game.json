@@ -10,6 +10,10 @@
       "scenes": {
         "src": "assets/scenes.jpg",
         "cell": [960, 540]
+      },
+      "faces": {
+        "src": "assets/faces.jpg",
+        "cell": 256
       }
     }
   },
@@ -526,6 +530,11 @@
         ],
         "end": "adrift"
       }
+    },
+    "faces": {
+      "源さん": 0,
+      "船長": 1,
+      "無線": null
     }
   },
   "controls": {
@@ -610,6 +619,10 @@
                 "say": {
                   "who": "{l.who}",
                   "text": "{l.text}",
+                  "portrait": {
+                    "sheet": "faces",
+                    "frame": "data.faces[l.who]"
+                  },
                   "then": "read"
                 }
               }
