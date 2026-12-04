@@ -581,3 +581,20 @@ def scenes(game, names, size, columns):
 
 
 scenes("foghorn-night", ["cape", "stairs", "lamp", "desk", "pier", "dawn"], (960, 540), 3)
+
+
+def crop(game, source, name, box, size, columns=1):
+    """Squares cut from a picture, each shrunk to `size` and put side by side: `box` is one (left, top, side) or a list of them."""
+    picture = Image.open(GAMES / game / "assets" / "source" / f"{source}.jpg").convert("RGB")
+    boxes = box if isinstance(box, list) else [box]
+    out = Image.new("RGB", (columns * size, -(-len(boxes) // columns) * size))
+    for i, (left, top, side) in enumerate(boxes):
+        out.paste(picture.crop((left, top, left + side, top + side)).resize((size, size), Image.LANCZOS), ((i % columns) * size, (i // columns) * size))
+    out.save(GAMES / game / "assets" / f"{name}.jpg", quality=88)
+    print(f"{game}/{name}.jpg: {len(boxes)} pictures")
+
+
+cut_out("frost-bowl", "sprites", ["centre:stone", "centre:stone", "centre:stone", "centre"])
+# The rings of the house are centred in the picture; the outer one is 320 pixels from the middle.
+crop("frost-bowl", "house", "house", (688 - 345, 384 - 345, 690), 640)
+crop("foghorn-night", "faces", "faces", [(0, 0, 688), (688, 0, 688)], 256, columns=2)

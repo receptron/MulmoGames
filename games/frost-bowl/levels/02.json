@@ -1,0 +1,28 @@
+{
+  "format": "gamescript-level/0",
+  "game": "frost-bowl",
+  "title": "Two Guards",
+  "author": "GameScript",
+  "board": {
+    "width": 9,
+    "height": 16
+  },
+  "things": [
+    {
+      "type": "house",
+      "at": [2, 1]
+    },
+    {
+      "type": "rock",
+      "at": [3, 7]
+    },
+    {
+      "type": "rock",
+      "at": [5, 7]
+    }
+  ],
+  "vars": {
+    "left": 5,
+    "goal": 7
+  }
+}

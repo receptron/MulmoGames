@@ -1,0 +1,40 @@
+{
+  "format": "gamescript-level/0",
+  "game": "frost-bowl",
+  "title": "The Narrows",
+  "author": "GameScript",
+  "board": {
+    "width": 9,
+    "height": 16
+  },
+  "things": [
+    {
+      "type": "house",
+      "at": [2, 1]
+    },
+    {
+      "type": "rock",
+      "at": [2, 6]
+    },
+    {
+      "type": "rock",
+      "at": [3, 6]
+    },
+    {
+      "type": "rock",
+      "at": [5, 6]
+    },
+    {
+      "type": "rock",
+      "at": [6, 6]
+    },
+    {
+      "type": "rock",
+      "at": [4, 9]
+    }
+  ],
+  "vars": {
+    "left": 5,
+    "goal": 8
+  }
+}

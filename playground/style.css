@@ -492,3 +492,100 @@ body.playing {
     display: none;
   }
 }
+
+/* A gauge in a read-out. */
+.gs-bar {
+  display: inline-block;
+  width: 72px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  align-self: center;
+}
+.gs-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 80ms linear;
+}
+
+/* Notices that come and go over the board without stopping the game. */
+.gs-toasts {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 3;
+}
+.gs-toast {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 18, 30, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f5f7ff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  animation: gs-toast 2.2s ease-out both;
+}
+@keyframes gs-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* Lists the game keeps on the screen: a row of buttons with a title. */
+.gs-panels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gs-panels:empty {
+  display: none;
+}
+.gs-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.gs-panel-title {
+  opacity: 0.7;
+  font-size: 0.9rem;
+  margin-right: auto;
+}
+
+/* A face beside the words of a message. */
+.gs-said {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.gs-words {
+  flex: 1;
+  min-width: 0;
+}
+.gs-face {
+  flex: none;
+  border-radius: 10px;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+}

@@ -6,14 +6,17 @@ import "./kits/grid.ts";
 import "./kits/platform.ts";
 import "./kits/physics.ts";
 import { checkNames } from "./check.ts";
-import { createEntity } from "./core.ts";
+import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
-import { evalExpr, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
+import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, type Game, type Level, type View } from "./schema.ts";
 import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
 
 /** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
 const MAX_STATE = 4_000_000;
+
+/** The most items a panel shows. */
+const MAX_PANEL_ITEMS = 24;
 
 /** How many actions one input may run before it is stopped as runaway. */
 const ACTION_BUDGET = 20000;
@@ -134,7 +137,20 @@ function hashSeed(text: string): number {
 }
 
 function newCtx(game: Game, state: GameState, frames = false): Ctx {
-  return { game, state, queue: [], sounds: [], warped: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, depth: 0, request: null };
+  return {
+    game,
+    state,
+    queue: [],
+    sounds: [],
+    toasts: [],
+    flow: null,
+    warped: [],
+    frames: frames ? [] : null,
+    framedSounds: 0,
+    budget: ACTION_BUDGET,
+    depth: 0,
+    request: null,
+  };
 }
 
 /**
@@ -154,6 +170,8 @@ function drain(ctx: Ctx): void {
       for (const [name, src] of Object.entries(rule.let ?? {})) scope[name] = evalExpr(ctx, src, scope);
       if (rule.when !== undefined && !truthy(evalExpr(ctx, rule.when, scope))) continue;
       runActions(ctx, rule.do, scope);
+      // A `return` in a rule ends that rule.
+      ctx.flow = null;
       if (ctx.request) return;
     }
   }
@@ -235,6 +253,8 @@ export type DispatchResult = {
   changed: boolean;
   /** Names of sounds to play, in order. */
   sounds: string[];
+  /** Notices to show for a moment (`toast`), in order. */
+  toasts: string[];
   /** Ids of entities that jumped to a new place instead of moving there; a renderer should not glide them. */
   warped: number[];
   /**
@@ -249,19 +269,47 @@ export type DispatchResult = {
 };
 
 const ALWAYS = new Set(["input.undo", "input.restart"]);
+/** What an input that does nothing gives back: the state it was given. */
+const idle = (state: GameState): DispatchResult => ({ state, changed: false, sounds: [], toasts: [], warped: [], frames: [], request: null });
 
 /** Applies one input. Pure: the state passed in is never modified. */
 export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
-  if (state.outcome && !ALWAYS.has(input.type)) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
+  if (state.outcome && !ALWAYS.has(input.type)) return idle(state);
   const ctx = newCtx(game, cloneState(state), options.frames);
+  try {
+    // Whether the input counts now is worked out by the script's own expressions, which can fail like any other.
+    if (!accept(ctx, game, state, input)) return idle(state);
+    drain(ctx);
+    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, toasts: [], warped: [], frames: [], request: ctx.request };
+    settleOutcome(ctx);
+  } catch (error) {
+    if (error instanceof GameScriptError) return { ...idle(state), error: error.message };
+    throw error;
+  }
+  return finish(ctx, state);
+}
+
+/** Puts what an input raises on the queue; false when the input does not count now. */
+function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boolean {
   // While a message is showing, the only input that counts is the answer to it.
   const message = ctx.state.messages[0];
   if (message && !ALWAYS.has(input.type)) {
     const chosen = input.type === "input.choose" && typeof input.index === "number" ? message.choices?.[input.index] : undefined;
-    if (!(chosen || (input.type === "input.confirm" && !message.choices))) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
+    if (!(chosen || (input.type === "input.confirm" && !message.choices))) return false;
     ctx.state.messages.shift();
     if (chosen) ctx.queue.push({ ...chosen.with, type: chosen.event });
     else if (message.event) ctx.queue.push({ type: message.event });
+  } else if (input.type === "input.button" || input.type === "input.release") {
+    // A button that is not there now cannot be pressed.
+    const button = game.controls.buttons?.[String(input.name)];
+    if (button?.when !== undefined && !truthy(evalExpr(viewCtx(game, state), button.when, {}))) return false;
+    ctx.queue.push(input);
+  } else if (input.type === "input.pick") {
+    // An item of a panel: the event it raises is the panel's, with what this item carries.
+    const item = panelsOf(game, state).find((panel) => panel.name === input.panel)?.items[Number(input.index)];
+    if (!item) return false;
+    // What it carries was worked out on the state given; an entity among it must be the one in the state being changed.
+    ctx.queue.push({ ...(rebind(item.with, ctx.state) as Record<string, unknown>), type: item.event });
   } else {
     ctx.queue.push(input);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
@@ -278,27 +326,16 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
       else delete ctx.state.timers;
     }
   }
-  try {
-    drain(ctx);
-    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, warped: [], frames: [], request: ctx.request };
-    settleOutcome(ctx);
-  } catch (error) {
-    if (error instanceof GameScriptError) return { state, changed: false, sounds: [], warped: [], frames: [], request: null, error: error.message };
-    throw error;
-  }
+  return true;
+}
+
+/** What dispatch gives back once the rules have run. */
+function finish(ctx: Ctx, state: GameState): DispatchResult {
   const after = JSON.stringify(ctx.state);
   if (after.length > MAX_STATE)
-    return {
-      state,
-      changed: false,
-      sounds: [],
-      warped: [],
-      frames: [],
-      request: null,
-      error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end`,
-    };
+    return { ...idle(state), error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end` };
   const changed = after !== JSON.stringify(state);
-  if (!changed) return { state, changed, sounds: ctx.sounds, warped: [], frames: [], request: null };
+  if (!changed) return { state, changed, sounds: ctx.sounds, toasts: ctx.toasts, warped: [], frames: [], request: null };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];
   const rest = ctx.sounds.slice(ctx.framedSounds);
@@ -309,7 +346,7 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     last?.sounds.push(...rest);
     frames.push({ state: ctx.state, sounds: last ? [] : rest });
   }
-  return { state: ctx.state, changed, sounds: ctx.sounds, warped: ctx.warped, frames: ctx.frames ? frames : [], request: null };
+  return { state: ctx.state, changed, sounds: ctx.sounds, toasts: ctx.toasts, warped: ctx.warped, frames: ctx.frames ? frames : [], request: null };
 }
 
 export type ResolvedSprite = { sheet: string; frames: number[]; fps: number; animate: "always" | "moving" };
@@ -386,10 +423,51 @@ export function musicOf(game: Game, state: GameState): string | null {
   return typeof name === "string" && game.sounds?.[name] ? name : null;
 }
 
-/** The HUD read-outs with their current values. */
-export function hudValues(game: Game, state: GameState): { label: string; value: string }[] {
+export type HudItem = { label: string; value: string; /** A gauge: how full, from 0 to 1, and its colour. */ bar?: { fraction: number; color: string } };
+
+/** The HUD read-outs that are there now, with their current values. */
+export function hudValues(game: Game, state: GameState): HudItem[] {
   const ctx = viewCtx(game, state);
-  return (game.hud ?? []).map((item) => ({ label: item.label, value: String(evalExpr(ctx, item.value, {})) }));
+  return (game.hud ?? [])
+    .filter((item) => item.when === undefined || truthy(evalExpr(ctx, item.when, {})))
+    .map((item) => {
+      const value = evalExpr(ctx, item.value, {});
+      const max = item.bar ? evalExpr(ctx, item.bar.max, {}) : null;
+      const fraction = typeof value === "number" && typeof max === "number" && max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+      return { label: item.label, value: String(value), ...(item.bar ? { bar: { fraction, color: item.bar.color ?? "#7aa2f7" } } : {}) };
+    });
+}
+
+export type ShownButton = { name: string; label: string; keys: string[]; release: boolean };
+
+/** The game's buttons that are there now (`when`), with their labels filled in. */
+export function buttonsOf(game: Game, state: GameState): ShownButton[] {
+  const ctx = viewCtx(game, state);
+  return Object.entries(game.controls.buttons ?? {})
+    .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
+    .map(([name, button]) => ({ name, label: fill(ctx, button.label, {}), keys: button.keys, release: button.release === true }));
+}
+
+export type ShownPanel = { name: string; title: string; items: { label: string; event: string; with: Record<string, unknown> }[] };
+
+/** The panels that are there now, each with its items as they are in this state. None while a message is showing. */
+export function panelsOf(game: Game, state: GameState): ShownPanel[] {
+  if (state.messages.length > 0 || state.outcome) return [];
+  const ctx = viewCtx(game, state);
+  return Object.entries(game.panels ?? {})
+    .filter(([, panel]) => panel.when === undefined || truthy(evalExpr(ctx, panel.when, {})))
+    .map(([name, panel]) => ({
+      name,
+      title: panel.title === undefined ? "" : fill(ctx, panel.title, {}),
+      items: items(ctx, evalExpr(ctx, panel.items.in, {}))
+        .slice(0, MAX_PANEL_ITEMS)
+        .map((item) => {
+          const scope = { [panel.items.as ?? "it"]: item };
+          const carried: Record<string, unknown> = {};
+          for (const [key, src] of Object.entries(panel.items.with ?? {})) carried[key] = evalExpr(ctx, src, scope);
+          return { label: fill(ctx, panel.items.label, scope), event: panel.items.emit, with: carried };
+        }),
+    }));
 }
 
 /**

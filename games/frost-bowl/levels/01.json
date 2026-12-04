@@ -1,0 +1,20 @@
+{
+  "format": "gamescript-level/0",
+  "game": "frost-bowl",
+  "title": "Open Ice",
+  "author": "GameScript",
+  "board": {
+    "width": 9,
+    "height": 16
+  },
+  "things": [
+    {
+      "type": "house",
+      "at": [2, 1]
+    }
+  ],
+  "vars": {
+    "left": 4,
+    "goal": 5
+  }
+}

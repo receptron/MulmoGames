@@ -58,7 +58,9 @@ function fields(schema: z.ZodType, value: unknown, path: string, visit: Visit): 
 const SLOT = /\{([^{}]*)\}/g;
 
 /** What the player's shell can send, whatever the controls: a rule may wait for any of them. */
-const INPUTS = ["move", "select", "hold", "drag", "path", "key", "button", "confirm", "choose", "undo", "restart"].map((name) => `input.${name}`);
+const INPUTS = ["move", "select", "hold", "drag", "path", "drop", "key", "button", "release", "pick", "confirm", "choose", "undo", "restart"].map(
+  (name) => `input.${name}`,
+);
 
 export function checkNames(game: Game): Problem[] {
   const problems: Problem[] = [];
@@ -121,9 +123,10 @@ export function checkNames(game: Game): Problem[] {
     for (const [, src] of text.matchAll(SLOT)) checkExpr(src!, path, names);
   };
 
-  const checkActions = (list: Action[], path: string, given: string[]): void => {
-    // `let` adds names for the actions after it in the same list.
+  const checkActions = (list: Action[], path: string, given: string[], outer: string[] = []): void => {
+    // `let` adds names for the actions after it in the same list. `outer` are those of the lists this one is inside.
     let names = given;
+    let mine: string[] = [];
     list.forEach((action, i) => {
       const name = Object.keys(action)[0]!;
       const def = actions.get(name);
@@ -169,13 +172,20 @@ export function checkNames(game: Game): Problem[] {
         if (kind === "expr") checkExpr(value as string, at, inner);
         else if (kind === "template") checkTemplate(value as string, at, inner);
         else if (kind === "event") raised.push({ name: value as string, path: at });
-        else checkActions(value as Action[], at, inner);
+        else checkActions(value as Action[], at, inner, [...outer, ...mine]);
       });
       if (name === "let") {
         for (const key of Object.keys(params as object)) {
           if (always.includes(key))
             problems.push({ path: `${here}.${key}`, message: `'let' names '${key}', which the state already has; give it another name` });
+          // The mistake this catches: changing a value inside an `if` and expecting it changed after the `if`.
+          else if (outer.includes(key))
+            problems.push({
+              path: `${here}.${key}`,
+              message: `'let' names '${key}' again inside an 'if' or 'each': the new value ends with that list, and '${key}' is as before after it. Work it out in one 'let' with ?: instead, or give this one another name`,
+            });
         }
+        mine = [...mine, ...Object.keys(params as object)];
         names = [...names, ...Object.keys(params as object)];
       }
     });
@@ -197,7 +207,30 @@ export function checkNames(game: Game): Problem[] {
   for (const [name, procedure] of Object.entries(game.procedures ?? {})) checkActions(procedure.do, `procedures.${name}.do`, procedure.args);
   game.outcomes.forEach((outcome, i) => checkExpr(outcome.when, `outcomes.${i}.when`, []));
   game.levelChecks?.forEach((check, i) => checkExpr(check.check, `levelChecks.${i}.check`, []));
-  game.hud?.forEach((item, i) => checkExpr(item.value, `hud.${i}.value`, []));
+  game.hud?.forEach((item, i) => {
+    checkExpr(item.value, `hud.${i}.value`, []);
+    if (item.bar) checkExpr(item.bar.max, `hud.${i}.bar.max`, []);
+    if (item.when !== undefined) checkExpr(item.when, `hud.${i}.when`, []);
+  });
+  for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
+    checkTemplate(button.label, `controls.buttons.${name}.label`, []);
+    if (button.when !== undefined) checkExpr(button.when, `controls.buttons.${name}.when`, []);
+  }
+  for (const [name, panel] of Object.entries(game.panels ?? {})) {
+    const at = `panels.${name}`;
+    const item = [panel.items.as ?? "it"];
+    if (panel.title !== undefined) checkTemplate(panel.title, `${at}.title`, []);
+    if (panel.when !== undefined) checkExpr(panel.when, `${at}.when`, []);
+    checkExpr(panel.items.in, `${at}.items.in`, []);
+    checkTemplate(panel.items.label, `${at}.items.label`, item);
+    for (const [key, src] of Object.entries(panel.items.with ?? {})) checkExpr(src, `${at}.items.with.${key}`, item);
+    raised.push({ name: panel.items.emit, path: `${at}.items.emit` });
+  }
+  if (game.controls.drop?.on && !game.archetypes[game.controls.drop.on])
+    problems.push({
+      path: "controls.drop.on",
+      message: `unknown archetype '${game.controls.drop.on}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`,
+    });
   if (game.music !== undefined) checkExpr(game.music, "music", []);
   for (const [name, archetype] of Object.entries(game.archetypes)) {
     const view = archetype.view;

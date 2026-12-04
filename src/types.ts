@@ -11,6 +11,8 @@ export type Outcome = { result: "win" | "lose"; message: string };
 export type Message = {
   who?: string;
   text: string;
+  /** A face beside the words: a frame of one of the game's sheets. */
+  portrait?: { sheet: string; frame: number };
   /** Raised when a message without choices has been read. */
   event?: string;
   /** `with`: plain values the choice's event carries. */

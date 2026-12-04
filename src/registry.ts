@@ -14,6 +14,10 @@ export type Ctx = {
   state: GameState;
   queue: GameEvent[];
   sounds: string[];
+  /** Short notices to show for a moment, in order: not state, like sounds. */
+  toasts: string[];
+  /** Set by `break` and `return` until the loop or the procedure they end has seen it. */
+  flow: "break" | "return" | null;
   /** Ids of entities whose position was set outright (`update` of `pos`) rather than moved by a kit: they jumped. */
   warped: number[];
   /** Steps on the way to the final state, recorded only when the caller asked for them. */
@@ -208,7 +212,7 @@ export function runActions(ctx: Ctx, list: Action[], given: Scope): void {
   // Each list has names of its own: a `let` inside an `if` is gone when the `if` ends.
   const scope = { ...given };
   for (const action of list) {
-    if (ctx.request) return;
+    if (ctx.request || ctx.flow) return;
     if (--ctx.budget < 0)
       throw new GameScriptError("this input ran more than the allowed number of actions; a rule is probably emitting an event that triggers itself forever");
     const name = Object.keys(action)[0]!;

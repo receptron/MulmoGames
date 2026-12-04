@@ -572,3 +572,49 @@ export function playHands(game: Game, start: GameState, names: { chips: string; 
   }
   return inputs;
 }
+
+/**
+ * Stones sent sliding by a pull and a release: for each waiting stone it tries a fan of
+ * directions and strengths, lets the simulation run until everything is still, and throws the
+ * one that leaves the best score. `score` is worked out by `worth`, from a state.
+ */
+export function throwStones(
+  game: Game,
+  start: GameState,
+  names: { stone: string; waiting: string; moving: string; pull: number; worth: (state: GameState) => number },
+  maxThrows = 40,
+): GameEvent[] {
+  const still = (state: GameState) => !state.entities.some((e) => e.type === names.stone && e.c[names.moving] === true);
+  const settle = (state: GameState, input: GameEvent): { state: GameState; inputs: GameEvent[] } => {
+    const inputs = [input];
+    state = dispatch(game, state, input).state;
+    for (let i = 0; i < 2000 && !state.outcome && !still(state); i++) {
+      inputs.push(tick(null));
+      state = dispatch(game, state, tick(null)).state;
+    }
+    return { state, inputs };
+  };
+  const out: GameEvent[] = [];
+  let state = start;
+  for (let n = 0; n < maxThrows && !state.outcome; n++) {
+    const stone = state.entities.find((e) => e.type === names.stone && e.c[names.waiting] === true);
+    const from = stone && posOf(stone);
+    if (!from) break;
+    let best: { state: GameState; inputs: GameEvent[]; value: number } | null = null;
+    for (let step = -16; step <= 16 && best?.state.outcome?.result !== "win"; step++) {
+      const angle = step * 0.05;
+      for (let speed = 6; speed <= 18; speed += 0.5) {
+        // A pull the other way from where the stone is to go, as long as the speed asks.
+        const to = { x: from.x - (Math.sin(angle) * speed) / names.pull, y: from.y + (Math.cos(angle) * speed) / names.pull };
+        const tried = settle(state, { type: "input.drop", from: { x: from.x, y: from.y }, to });
+        const value = names.worth(tried.state) + (tried.state.outcome?.result === "win" ? 1000 : 0);
+        if (!best || value > best.value) best = { ...tried, value };
+        if (tried.state.outcome?.result === "win") break;
+      }
+    }
+    if (!best) break;
+    out.push(...best.inputs);
+    state = best.state;
+  }
+  return out;
+}

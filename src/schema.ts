@@ -1,6 +1,6 @@
 // The shape of a game document (gamescript/0) and of a level document (gamescript-level/0).
 import { z } from "zod";
-import { actionList, expr } from "./registry.ts";
+import { actionList, eventName, expr, template } from "./registry.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is written #rrggbb");
 const json: z.ZodType<unknown> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(json), z.record(z.string(), json)]));
@@ -121,8 +121,21 @@ const controls = z
     typing: z.enum(["letters", "digits", "both"]).optional(),
     undo: z.literal(true).optional(),
     restart: z.literal(true).optional(),
-    /** Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values; the shell also draws a button. */
-    buttons: z.record(z.string(), z.object({ label: z.string(), keys: z.array(z.string()).min(1) }).strict()).optional(),
+    /**
+     * Dropping: the pointer goes down on an entity (of `on`, when given), is dragged and let go, and that
+     * sends input.drop { from, to } — both places in the units of `pos`, not whole cells (3.5 is half way
+     * between columns 3 and 4). The shell draws the entity under the pointer on the way. A card carried to
+     * the table; a stone pulled back and let fly.
+     */
+    drop: z.object({ on: z.string().optional() }).strict().optional(),
+    /**
+     * Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values; the shell also draws a button.
+     * `label` may hold {expressions}. With `when`, the button is there only while it holds, and a press at another
+     * time does nothing. With `release`, letting go sends input.release { name } (a throw charged while held).
+     */
+    buttons: z
+      .record(z.string(), z.object({ label: template, keys: z.array(z.string()).min(1), when: expr.optional(), release: z.literal(true).optional() }).strict())
+      .optional(),
   })
   .strict();
 
@@ -204,7 +217,32 @@ export const gameSchema = z
     rules: z.array(rule),
     outcomes: z.array(z.object({ result: z.enum(["win", "lose"]), when: expr, message: z.string() }).strict()),
     levelChecks: z.array(z.object({ check: expr, message: z.string() }).strict()).optional(),
-    hud: z.array(z.object({ label: z.string(), value: expr }).strict()).optional(),
+    /**
+     * Read-outs above the board. With `bar`, the value is also drawn as a gauge filled to value / max.
+     * With `when`, the read-out is there only while it holds.
+     */
+    hud: z
+      .array(
+        z.object({ label: z.string(), value: expr, bar: z.object({ max: expr, color: hex.optional() }).strict().optional(), when: expr.optional() }).strict(),
+      )
+      .optional(),
+    /**
+     * Lists on the screen, beside the board and not on it, so they stay put when a map scrolls: an
+     * inventory, a hand, a choice of stakes. Each item is a button; pressing one sends input.pick
+     * { panel, index }, which raises the item's event with what it carries.
+     */
+    panels: z
+      .record(
+        name,
+        z
+          .object({
+            title: template.optional(),
+            when: expr.optional(),
+            items: z.object({ in: expr, as: name.optional(), label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict(),
+          })
+          .strict(),
+      )
+      .optional(),
     sounds: z.record(z.string(), soundSchema).optional(),
     /**
      * What plays again and again behind the game: an expression giving the name of a sound, or

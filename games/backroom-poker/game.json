@@ -3,7 +3,7 @@
   "id": "backroom-poker",
   "title": "Backroom Draw Poker",
   "description": "Five-card draw against one rival. Reading a hand — pairs, straights, flushes, and which of two is the better — is a dozen small functions of the script.",
-  "howToPlay": "Deal puts in the ante. Tap the cards you want to keep (they rise), then Draw to change the rest. After the draw: Raise, Check or Fold. The rival draws too, folds weak hands to a raise and bets strong ones — then Check / Call answers the bet. The better five cards take the pot. Reach the goal to win.",
+  "howToPlay": "Deal puts in the ante. Tap the cards you want to keep (they rise), then Draw to change the rest. After the draw: Raise, Check or Fold. The rival draws too, folds weak hands to a raise and bets strong ones — then Call answers the bet. The better five cards take the pot. Reach the goal to win.",
   "kits": ["grid"],
   "random": "fresh",
   "assets": {
@@ -23,24 +23,29 @@
     },
     "buttons": {
       "deal": {
-        "label": "Deal",
-        "keys": ["Enter"]
+        "label": "Deal (ante {ante})",
+        "keys": ["Enter"],
+        "when": "phase == 'ante'"
       },
       "draw": {
-        "label": "Draw",
-        "keys": ["d"]
+        "label": "Draw {5 - count('card', c => c.held == 1)}",
+        "keys": ["d"],
+        "when": "phase == 'hold'"
       },
       "raise": {
-        "label": "Raise",
-        "keys": ["r"]
+        "label": "Raise {min(raise, chips)}",
+        "keys": ["r"],
+        "when": "phase == 'bet'"
       },
       "check": {
-        "label": "Check / Call",
-        "keys": ["c"]
+        "label": "{phase == 'call' ? 'Call ' + min(raise, chips) : 'Check'}",
+        "keys": ["c"],
+        "when": "phase == 'bet' || phase == 'call'"
       },
       "fold": {
         "label": "Fold",
-        "keys": ["f"]
+        "keys": ["f"],
+        "when": "phase == 'bet' || phase == 'call'"
       }
     }
   },

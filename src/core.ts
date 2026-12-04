@@ -214,6 +214,14 @@ defineFunction("put", (ctx, [list, index, value]) => {
   out[index] = value;
   return out;
 });
+/** push(list, value): the list with the value added at its end. */
+defineFunction("push", (ctx, [list, value]) => {
+  const out = [...items(ctx, list), value];
+  if (out.length > MAX_LIST) throw new GameScriptError(`push would make a list of ${out.length}; the most is ${MAX_LIST}`);
+  return out;
+});
+/** removeAt(list, index): the list without the item at that place. */
+defineFunction("removeAt", (ctx, [list, index]) => items(ctx, list).filter((_item, i) => i !== index));
 /** indexOf(list, value): where the value first is, counted from 0; -1 when it is not there. */
 defineFunction("indexOf", (ctx, [list, value]) =>
   items(ctx, list).findIndex((v) => (isEntity(v) && isEntity(value) ? v.id === value.id : JSON.stringify(v) === JSON.stringify(value))),
@@ -262,6 +270,65 @@ defineFunction("floor", (_ctx, [n]) => Math.floor(n as number));
 defineFunction("ceil", (_ctx, [n]) => Math.ceil(n as number));
 defineFunction("round", (_ctx, [n]) => Math.round(n as number));
 defineFunction("sign", (_ctx, [n]) => Math.sign(n as number));
+// Angles and powers, worked out with +, -, * and / alone. Math.sin and its kin may differ in their last digits
+// from one JavaScript engine to the next, and the same inputs must give the same state everywhere; these do not.
+const PI = 3.141592653589793;
+const numeric = (value: unknown, name: string): number => {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new GameScriptError(`${name} needs a number, got ${JSON.stringify(value)}`);
+  return value;
+};
+/** sin and cos of a small angle (at most an eighth of a turn), by their series. */
+function sinSmall(x: number): number {
+  const x2 = x * x;
+  return x * (1 - (x2 / 6) * (1 - (x2 / 20) * (1 - (x2 / 42) * (1 - (x2 / 72) * (1 - (x2 / 110) * (1 - (x2 / 156) * (1 - (x2 / 210) * (1 - x2 / 272))))))));
+}
+function cosSmall(x: number): number {
+  const x2 = x * x;
+  return (
+    1 -
+    (x2 / 2) * (1 - (x2 / 12) * (1 - (x2 / 30) * (1 - (x2 / 56) * (1 - (x2 / 90) * (1 - (x2 / 132) * (1 - (x2 / 182) * (1 - (x2 / 240) * (1 - x2 / 306))))))))
+  );
+}
+function sine(x: number): number {
+  const quarter = Math.round(x / (PI / 2));
+  const rest = x - quarter * (PI / 2);
+  const turn = ((quarter % 4) + 4) % 4;
+  return turn === 0 ? sinSmall(rest) : turn === 1 ? cosSmall(rest) : turn === 2 ? -sinSmall(rest) : -cosSmall(rest);
+}
+function arctan(t: number): number {
+  if (t < 0) return -arctan(-t);
+  if (t > 1) return PI / 2 - arctan(1 / t);
+  // Halving the angle twice leaves one small enough for a short series.
+  let x = t / (1 + Math.sqrt(1 + t * t));
+  x = x / (1 + Math.sqrt(1 + x * x));
+  const x2 = x * x;
+  // 1 - x²/3 + x⁴/5 - … as far as x²²/23, from the inside out.
+  let series = 1 / 23;
+  for (let odd = 21; odd >= 1; odd -= 2) series = 1 / odd - x2 * series;
+  return 4 * x * series;
+}
+/** Angles are in radians: pi() is half a turn. sin(0) is 0, cos(0) is 1. */
+defineFunction("pi", () => PI);
+defineFunction("sin", (_ctx, [x]) => sine(numeric(x, "sin(angle)")));
+defineFunction("cos", (_ctx, [x]) => sine(numeric(x, "cos(angle)") + PI / 2));
+/** atan2(y, x): the angle of the direction (x, y), from -pi to pi. */
+defineFunction("atan2", (_ctx, [y, x]) => {
+  const [dy, dx] = [numeric(y, "atan2(y, x)"), numeric(x, "atan2(y, x)")];
+  if (dx === 0) return dy > 0 ? PI / 2 : dy < 0 ? -PI / 2 : 0;
+  const angle = arctan(dy / dx);
+  return dx > 0 ? angle : dy >= 0 ? angle + PI : angle - PI;
+});
+/** hypot(x, y): how long the step (x, y) is. */
+defineFunction("hypot", (_ctx, [x, y]) => Math.sqrt(numeric(x, "hypot(x, y)") ** 2 + numeric(y ?? 0, "hypot(x, y)") ** 2));
+/** pow(x, n): x times itself n times; n is a whole number. */
+defineFunction("pow", (_ctx, [x, n]) => {
+  const base = numeric(x, "pow(x, n)");
+  const times = numeric(n, "pow(x, n)");
+  if (!Number.isInteger(times) || Math.abs(times) > 1024) throw new GameScriptError(`pow(x, n) needs a whole number from -1024 to 1024 for n, got ${times}`);
+  let out = 1;
+  for (let i = 0; i < Math.abs(times); i++) out *= base;
+  return times < 0 ? 1 / out : out;
+});
 defineFunction("clamp", (_ctx, [n, low, high]) => Math.max(low as number, Math.min(high as number, n as number)));
 
 defineAction("set", z.record(z.string(), expr), (ctx, params, scope) => {
@@ -328,7 +395,12 @@ defineAction(
   z.object({ in: expr, as: z.string().optional(), do: actionList }).strict(),
   (ctx, params, scope) => {
     const name = params.as ?? "it";
-    for (const item of [...items(ctx, evalExpr(ctx, params.in, scope))]) runActions(ctx, params.do, { ...scope, [name]: item });
+    for (const item of [...items(ctx, evalExpr(ctx, params.in, scope))]) {
+      runActions(ctx, params.do, { ...scope, [name]: item });
+      if (ctx.flow === "break") ctx.flow = null;
+      else if (!ctx.flow) continue;
+      return;
+    }
   },
   { binds: (params) => [typeof params.as === "string" ? params.as : "it"] },
 );
@@ -350,9 +422,24 @@ defineAction("call", z.union([z.string(), z.object({ name: z.string(), with: z.r
   ctx.depth++;
   try {
     runActions(ctx, procedure.do, inner);
+    // A `return` ends the procedure it is in, and no more; a `break` with no loop around it ends there too.
+    ctx.flow = null;
   } finally {
     ctx.depth--;
   }
+});
+
+// Leaving early: `break` ends the `each` it is in, `return` the procedure (or, in a rule, the rule).
+defineAction("break", z.literal(true), (ctx) => {
+  ctx.flow = "break";
+});
+defineAction("return", z.literal(true), (ctx) => {
+  ctx.flow = "return";
+});
+
+// A notice shown for a moment, over the game and without stopping it: "+2", "10 in a row!". Like a sound, it is not state.
+defineAction("toast", template, (ctx, params, scope) => {
+  if (ctx.toasts.length < 8) ctx.toasts.push(fill(ctx, params, scope).slice(0, 80));
 });
 
 // Timers, for a game with a clock: `after` raises an event some ticks from now, once or again and
@@ -398,13 +485,33 @@ defineAction("sound", z.string(), (ctx, params) => {
 
 // Messages: the one piece of interface a game can raise from its rules. Talk, shops and
 // turn-based fights are all a message, or a message with choices.
+/** A face shown beside a message: a frame of a sheet, worked out when it is said. No face for a frame of null. */
+const portrait = z.object({ sheet: z.string(), frame: expr }).strict();
+function faceOf(ctx: Ctx, face: z.infer<typeof portrait> | undefined, scope: Scope): { portrait?: { sheet: string; frame: number } } {
+  if (!face) return {};
+  const frame = evalExpr(ctx, face.frame, scope);
+  if (frame === null || frame === undefined) return {};
+  if (typeof frame !== "number" || !Number.isInteger(frame) || frame < 0)
+    throw new GameScriptError(`'portrait.frame' must be a frame number or null, got ${JSON.stringify(frame)}`);
+  if (!ctx.game.assets?.sheets[face.sheet])
+    throw new GameScriptError(
+      `'portrait.sheet' names '${face.sheet}' — sheets in assets: ${Object.keys(ctx.game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
+    );
+  return { portrait: { sheet: face.sheet, frame } };
+}
+
 // `then` names an event raised once the message has been read: a story goes on from there.
-defineAction("say", z.union([template, z.object({ who: template.optional(), text: template, then: eventName.optional() }).strict()]), (ctx, params, scope) => {
-  const message = typeof params === "string" ? { text: params } : params;
-  const who = message.who === undefined ? "" : fill(ctx, message.who, scope);
-  const then = typeof params === "string" ? undefined : params.then;
-  ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope), ...(then ? { event: then } : {}) });
-});
+defineAction(
+  "say",
+  z.union([template, z.object({ who: template.optional(), text: template, portrait: portrait.optional(), then: eventName.optional() }).strict()]),
+  (ctx, params, scope) => {
+    const message = typeof params === "string" ? { text: params } : params;
+    const who = message.who === undefined ? "" : fill(ctx, message.who, scope);
+    const then = typeof params === "string" ? undefined : params.then;
+    const face = typeof params === "string" ? {} : faceOf(ctx, params.portrait, scope);
+    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope), ...face, ...(then ? { event: then } : {}) });
+  },
+);
 
 /** What the events of choices carry must be plain values: they wait in the state with the message. */
 function carried(ctx: Ctx, fields: Record<string, string> | undefined, scope: Scope): { with?: Record<string, unknown> } {
@@ -420,7 +527,14 @@ const choice = z.object({ label: template, emit: eventName, with: z.record(z.str
 const choicesFrom = z.object({ in: expr, as: z.string().optional(), label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict();
 defineAction(
   "ask",
-  z.object({ who: template.optional(), text: template, choices: z.union([z.array(choice).min(1).max(MAX_CHOICES), choicesFrom]) }).strict(),
+  z
+    .object({
+      who: template.optional(),
+      text: template,
+      portrait: portrait.optional(),
+      choices: z.union([z.array(choice).min(1).max(MAX_CHOICES), choicesFrom]),
+    })
+    .strict(),
   (ctx, params, scope) => {
     const who = params.who === undefined ? "" : fill(ctx, params.who, scope);
     const asked = params.choices;
@@ -432,7 +546,7 @@ defineAction(
         });
     if (choices.length < 1 || choices.length > MAX_CHOICES)
       throw new GameScriptError(`'ask' needs between 1 and ${MAX_CHOICES} choices; the list gave ${choices.length}`);
-    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, params.text, scope), choices });
+    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, params.text, scope), ...faceOf(ctx, params.portrait, scope), choices });
   },
   { binds: (params) => (typeof params.choices === "object" && !Array.isArray(params.choices) ? [String((params.choices as { as?: string }).as ?? "it")] : []) },
 );
