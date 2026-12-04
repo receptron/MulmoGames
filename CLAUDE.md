@@ -49,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The nine games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The twelve games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -89,7 +89,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`

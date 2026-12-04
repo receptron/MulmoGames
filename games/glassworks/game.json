@@ -1,0 +1,440 @@
+{
+  "format": "gamescript/0",
+  "id": "glassworks",
+  "title": "Glassworks",
+  "description": "Keep the marble in the air with the tray and send it through every pane of stained glass.",
+  "howToPlay": "Left and right move the tray. Space sends the marble off. Where the marble lands on the tray decides which way it leaves: the edges send it wide. Frosted panes take two hits; stone does not break. Clear every pane. Three marbles. R restarts.",
+  "kits": ["grid", "physics"],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "serve": {
+        "label": "Serve",
+        "keys": [" ", "x", "ArrowUp"]
+      }
+    }
+  },
+  "state": {
+    "score": 0,
+    "marbles": 3,
+    "served": 0
+  },
+  "archetypes": {
+    "wall": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#414868",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 6
+        }
+      }
+    },
+    "pane": {
+      "components": {
+        "solid": true,
+        "hp": 1,
+        "glass": "ruby"
+      },
+      "view": {
+        "shape": "rounded",
+        "color": {
+          "by": "glass",
+          "map": {
+            "ruby": "#f7768e",
+            "amber": "#ff9e64",
+            "emerald": "#9ece6a",
+            "sapphire": "#7aa2f7",
+            "frost": "#c0caf5"
+          },
+          "default": "#c0caf5"
+        },
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "ruby": 0,
+            "amber": 1,
+            "emerald": 2,
+            "sapphire": 3,
+            "frost": 4
+          },
+          "by": "glass"
+        },
+        "states": [
+          {
+            "when": "it.glass == 'frost' && it.hp == 1",
+            "color": "#9aa5ce",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 5
+            }
+          }
+        ]
+      }
+    },
+    "tray": {
+      "components": {
+        "body": {
+          "kinematic": true
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        },
+        "slot": 1
+      },
+      "view": {
+        "shape": "bar",
+        "color": "#8c6a3c",
+        "size": 1,
+        "layer": 2,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "0": 8,
+            "1": 9,
+            "2": 10
+          },
+          "by": "slot"
+        }
+      }
+    },
+    "marble": {
+      "components": {
+        "body": {
+          "w": 0.45,
+          "h": 0.45,
+          "bounce": 1,
+          "gravity": 0,
+          "maxFall": 60
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#7dcfff",
+        "size": 0.5,
+        "layer": 3,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 7
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "#": "wall",
+    "r": {
+      "type": "pane",
+      "with": {
+        "glass": "ruby"
+      }
+    },
+    "a": {
+      "type": "pane",
+      "with": {
+        "glass": "amber"
+      }
+    },
+    "e": {
+      "type": "pane",
+      "with": {
+        "glass": "emerald"
+      }
+    },
+    "s": {
+      "type": "pane",
+      "with": {
+        "glass": "sapphire"
+      }
+    },
+    "f": {
+      "type": "pane",
+      "with": {
+        "glass": "frost",
+        "hp": 2
+      }
+    },
+    "(": {
+      "type": "tray",
+      "with": {
+        "slot": 0
+      }
+    },
+    "=": {
+      "type": "tray",
+      "with": {
+        "slot": 1
+      }
+    },
+    ")": {
+      "type": "tray",
+      "with": {
+        "slot": 2
+      }
+    },
+    "o": "marble"
+  },
+  "rules": [
+    {
+      "on": "input.button",
+      "when": "event.name == 'serve' && served == 0",
+      "do": [
+        {
+          "update": {
+            "entity": "'marble'",
+            "set": {
+              "vel": "vec(3.50, -9.37)"
+            }
+          }
+        },
+        {
+          "set": {
+            "served": "1"
+          }
+        },
+        {
+          "sound": "tap"
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "left": "first(filter('tray', it.slot == 0))",
+        "right": "first(filter('tray', it.slot == 2))",
+        "mid": "first(filter('tray', it.slot == 1))"
+      },
+      "do": [
+        {
+          "update": {
+            "entity": "'tray'",
+            "set": {
+              "vel": "vec(event.dir == 'left' ? -min(12, left.pos.x * 30) : event.dir == 'right' ? min(12, (mapWidth() - 1 - right.pos.x) * 30) : 0, 0)"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "served == 0",
+            "then": [
+              {
+                "update": {
+                  "entity": "'marble'",
+                  "set": {
+                    "pos": "vec(mid.pos.x, mid.pos.y - 1)",
+                    "vel": "vec(0, 0)"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "physics.step": {}
+        },
+        {
+          "if": {
+            "when": "any('marble', it.pos.y > mid.pos.y + 0.6)",
+            "then": [
+              {
+                "set": {
+                  "marbles": "marbles - 1",
+                  "served": "0"
+                }
+              },
+              {
+                "sound": "lost"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'marble') && is(first(event.into), 'pane')",
+      "let": {
+        "pane": "first(event.into)"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "pane.hp <= 1",
+            "then": [
+              {
+                "destroy": "pane"
+              },
+              {
+                "set": {
+                  "score": "score + 10"
+                }
+              },
+              {
+                "sound": "shatter"
+              }
+            ],
+            "else": [
+              {
+                "update": {
+                  "entity": "pane",
+                  "set": {
+                    "hp": "it.hp - 1"
+                  }
+                }
+              },
+              {
+                "sound": "crack"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'marble') && event.side == 'down' && is(first(event.into), 'tray')",
+      "let": {
+        "mid": "first(filter('tray', it.slot == 1))",
+        "off": "max(-1.5, min(1.5, event.entity.pos.x - first(filter('tray', it.slot == 1)).pos.x))"
+      },
+      "do": [
+        {
+          "update": {
+            "entity": "event.entity",
+            "set": {
+              "vel": "vec(off * 5.50, -sqrt(100 - off * 5.50 * off * 5.50))"
+            }
+          }
+        },
+        {
+          "sound": "tap"
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'marble') && !is(first(event.into), 'pane') && !is(first(event.into), 'tray')",
+      "do": [
+        {
+          "sound": "tick"
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "count('pane') == 0",
+      "message": "Every pane is through. The workshop is bright."
+    },
+    {
+      "result": "lose",
+      "when": "marbles <= 0",
+      "message": "The last marble rolled away."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('tray') == 3 && count('marble') == 1",
+      "message": "A level needs one tray, written (=) on one row, and one marble (o)."
+    },
+    {
+      "check": "count('pane') >= 1",
+      "message": "A level needs at least one pane (r a e s f)."
+    },
+    {
+      "check": "count('wall', it.pos.y == 0) == mapWidth()",
+      "message": "The top row must be all wall (#): the marble would leave through an open top."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Score",
+      "value": "score"
+    },
+    {
+      "label": "Panes",
+      "value": "count('pane')"
+    },
+    {
+      "label": "Marbles",
+      "value": "marbles"
+    }
+  ],
+  "sounds": {
+    "tap": {
+      "tone": {
+        "freq": 440,
+        "ms": 40,
+        "wave": "square"
+      }
+    },
+    "tick": {
+      "tone": {
+        "freq": 330,
+        "ms": 25,
+        "wave": "square"
+      }
+    },
+    "crack": {
+      "tone": {
+        "freq": 900,
+        "ms": 50,
+        "wave": "triangle"
+      }
+    },
+    "shatter": {
+      "tone": {
+        "freq": 1200,
+        "ms": 90,
+        "wave": "triangle",
+        "slideTo": 600
+      }
+    },
+    "lost": {
+      "tone": {
+        "freq": 200,
+        "ms": 350,
+        "wave": "sawtooth",
+        "slideTo": 60
+      }
+    }
+  },
+  "theme": {
+    "background": "#12131c",
+    "board": "#181a26",
+    "cell": "#181a26"
+  }
+}

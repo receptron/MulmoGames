@@ -59,7 +59,11 @@ export type Solution = { solved: boolean; inputs: GameEvent[]; explored: number;
  * a score), states where it is higher are explored first — far fewer states for a game with many
  * side-tracks, at the price of a solution that is no longer the shortest.
  */
-export function solve(game: Game, start: GameState, options: { maxStates?: number; blur?: Blur; prefer?: string } = {}): Solution {
+export function solve(
+  game: Game,
+  start: GameState,
+  options: { maxStates?: number; blur?: Blur; prefer?: string; inputs?: (input: GameEvent) => boolean } = {},
+): Solution {
   const { blur, prefer } = options;
   const maxStates = options.maxStates ?? 200000;
   const nodes: { state: GameState; parent: number; input: GameEvent | null }[] = [{ state: start, parent: -1, input: null }];
@@ -83,6 +87,8 @@ export function solve(game: Game, start: GameState, options: { maxStates?: numbe
   for (let head = next(); head !== undefined; head = next()) {
     const { state } = nodes[head]!;
     for (const input of inputsFor(game, state)) {
+      // `inputs` narrows the search to some of the controls: a game often offers two ways to make the same move.
+      if (options.inputs && !options.inputs(input)) continue;
       const result = dispatch(game, state, input);
       if (!result.changed) continue;
       const key = stateKey(game, result.state, blur);

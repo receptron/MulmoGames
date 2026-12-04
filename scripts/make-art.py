@@ -237,3 +237,34 @@ def stones():
 
 
 stones()
+
+
+def picture(game, name, across, cell):
+    """A picture puzzle: the middle square of the source, cut into `across` by `across` pieces of `cell` pixels."""
+    assets = GAMES / game / "assets"
+    source = Image.open(assets / "source" / f"{name}.jpg").convert("RGBA")
+    side = min(source.size)
+    left = (source.width - side) // 2
+    whole = source.crop((left, 0, left + side, side)).resize((across * cell, across * cell), Image.LANCZOS)
+    whole.save(assets / f"{name}.png")
+    print(f"{game}/{name}.png: {across * across} pieces")
+
+
+picture("harbour-fresco", "picture", 4, 96)
+cut_out("glassworks", "sprites", [*["fill"] * 7, "centre", "fill", "fill", "fill", "centre"])
+cut_out("ivory-pairs", "tiles", ["fill"], columns=6)
+
+
+def shaded(game, name, by):
+    """Adds a darker copy of every picture below the sheet: a tile that cannot be taken yet."""
+    path = GAMES / game / "assets" / f"{name}.png"
+    bright = Image.open(path).convert("RGBA")
+    dark = ImageEnhance.Brightness(bright.convert("RGB")).enhance(by).convert("RGBA")
+    dark.putalpha(bright.getchannel("A"))
+    out = Image.new("RGBA", (bright.width, bright.height * 2), (0, 0, 0, 0))
+    out.alpha_composite(bright, (0, 0))
+    out.alpha_composite(dark, (0, bright.height))
+    out.save(path)
+
+
+shaded("ivory-pairs", "tiles", 0.55)
