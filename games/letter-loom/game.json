@@ -1,0 +1,782 @@
+{
+  "format": "gamescript/0",
+  "id": "letter-loom",
+  "title": "Letter Loom",
+  "description": "A word is woven into the loom. Guess it: each guess shows which letters sit in the right place and which belong elsewhere.",
+  "howToPlay": "Type a word and press Enter, or click the letters below (OK enters, DEL removes a letter). A teal square is the right letter in the right place; an amber diamond is in the word but elsewhere; grey is not in the word. Words are four, five or six letters, depending on the level. R restarts.",
+  "kits": ["grid"],
+  "controls": {
+    "pointer": {
+      "on": "key"
+    },
+    "typing": "letters",
+    "restart": true
+  },
+  "data": {
+    "words4": [
+      "barn",
+      "bell",
+      "bird",
+      "boat",
+      "book",
+      "cake",
+      "camp",
+      "card",
+      "coat",
+      "coin",
+      "cold",
+      "corn",
+      "dawn",
+      "deer",
+      "door",
+      "duck",
+      "farm",
+      "fern",
+      "fire",
+      "fish",
+      "frog",
+      "gate",
+      "gold",
+      "hand",
+      "harp",
+      "hill",
+      "home",
+      "horn",
+      "iron",
+      "kite",
+      "lake",
+      "lamp",
+      "leaf",
+      "lime",
+      "lion",
+      "mask",
+      "milk",
+      "mint",
+      "moon",
+      "moss",
+      "nest",
+      "note",
+      "oven",
+      "palm",
+      "path",
+      "pear",
+      "pine",
+      "pond",
+      "rain",
+      "ring",
+      "road",
+      "rock",
+      "rose",
+      "sail",
+      "salt",
+      "sand",
+      "seed",
+      "ship",
+      "snow",
+      "soap",
+      "song",
+      "star",
+      "swan",
+      "tent",
+      "tide",
+      "tree",
+      "vine",
+      "wall",
+      "wave",
+      "well",
+      "wind",
+      "wing",
+      "wolf",
+      "wood",
+      "wool",
+      "yarn"
+    ],
+    "words5": [
+      "apple",
+      "beach",
+      "berry",
+      "bloom",
+      "brick",
+      "bread",
+      "brook",
+      "candy",
+      "chair",
+      "chalk",
+      "cloud",
+      "clove",
+      "coral",
+      "crane",
+      "cream",
+      "crown",
+      "daisy",
+      "dream",
+      "eagle",
+      "earth",
+      "field",
+      "flame",
+      "flute",
+      "frost",
+      "glade",
+      "globe",
+      "grape",
+      "grass",
+      "heart",
+      "honey",
+      "horse",
+      "house",
+      "ivory",
+      "jewel",
+      "lemon",
+      "light",
+      "maple",
+      "marsh",
+      "melon",
+      "mirth",
+      "month",
+      "night",
+      "ocean",
+      "olive",
+      "otter",
+      "paint",
+      "pearl",
+      "piano",
+      "plant",
+      "plume",
+      "quilt",
+      "raven",
+      "river",
+      "robin",
+      "shell",
+      "shore",
+      "slate",
+      "smile",
+      "snail",
+      "spice",
+      "spoon",
+      "stone",
+      "storm",
+      "sugar",
+      "table",
+      "thorn",
+      "tiger",
+      "torch",
+      "tower",
+      "trail",
+      "tulip",
+      "water",
+      "wheat",
+      "whale",
+      "wheel",
+      "world"
+    ],
+    "words6": [
+      "anchor",
+      "autumn",
+      "basket",
+      "bottle",
+      "branch",
+      "breeze",
+      "bridge",
+      "butter",
+      "candle",
+      "canyon",
+      "castle",
+      "cherry",
+      "cinder",
+      "circle",
+      "clover",
+      "copper",
+      "cotton",
+      "desert",
+      "dragon",
+      "falcon",
+      "flower",
+      "forest",
+      "garden",
+      "ginger",
+      "harbor",
+      "island",
+      "jacket",
+      "kettle",
+      "ladder",
+      "lagoon",
+      "locket",
+      "magnet",
+      "marble",
+      "meadow",
+      "mirror",
+      "monkey",
+      "mortar",
+      "needle",
+      "orange",
+      "orchid",
+      "pebble",
+      "pepper",
+      "pillow",
+      "planet",
+      "pocket",
+      "rabbit",
+      "ribbon",
+      "saddle",
+      "salmon",
+      "shadow",
+      "silver",
+      "spider",
+      "spring",
+      "stream",
+      "summer",
+      "sunset",
+      "temple",
+      "thread",
+      "timber",
+      "valley",
+      "velvet",
+      "violet",
+      "walnut",
+      "window",
+      "winter"
+    ]
+  },
+  "functions": {
+    "exact": {
+      "args": ["i"],
+      "value": "typed[i] == answer[i]"
+    },
+    "near": {
+      "args": ["i"],
+      "value": "count(range(len), answer[it] == typed[i] && typed[it] != typed[i]) > count(range(i), typed[it] == typed[i] && answer[it] != typed[i])"
+    },
+    "mark": {
+      "args": ["i"],
+      "value": "exact(i) ? 'exact' : near(i) ? 'near' : 'none'"
+    }
+  },
+  "procedures": {
+    "press": {
+      "args": ["key"],
+      "do": [
+        {
+          "if": {
+            "when": "key == 'backspace'",
+            "then": [
+              {
+                "set": {
+                  "typed": "slice(typed, 0, length(typed) - 1)"
+                }
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "key == 'enter'",
+                  "then": [
+                    {
+                      "if": {
+                        "when": "length(typed) == len",
+                        "then": [
+                          {
+                            "call": "judge"
+                          }
+                        ],
+                        "else": [
+                          {
+                            "sound": "no"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "when": "length(typed) < len && length(key) == 1",
+                        "then": [
+                          {
+                            "set": {
+                              "typed": "typed + key"
+                            }
+                          },
+                          {
+                            "sound": "tap"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('slot', it.pos.y == row)",
+            "set": {
+              "letter": "it.pos.x - left < length(typed) ? typed[it.pos.x - left] : ''"
+            }
+          }
+        }
+      ]
+    },
+    "judge": {
+      "args": [],
+      "do": [
+        {
+          "each": {
+            "in": "filter('slot', it.pos.y == row)",
+            "as": "s",
+            "do": [
+              {
+                "update": {
+                  "entity": "s",
+                  "set": {
+                    "mark": "mark(it.pos.x - left)"
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "filter('key', it.letter == s.letter)",
+                  "set": {
+                    "mark": "s.mark == 'exact' || it.mark == 'exact' ? 'exact' : s.mark == 'near' || it.mark == 'near' ? 'near' : 'none'"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "typed == answer",
+            "then": [
+              {
+                "set": {
+                  "solved": "1"
+                }
+              },
+              {
+                "sound": "win"
+              }
+            ],
+            "else": [
+              {
+                "set": {
+                  "row": "row + 1"
+                }
+              },
+              {
+                "sound": "judge"
+              },
+              {
+                "if": {
+                  "when": "row >= tries",
+                  "then": [
+                    {
+                      "say": "The word was {upper(answer)}."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "typed": "''"
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "answer": "",
+    "typed": "",
+    "row": 0,
+    "left": 0,
+    "len": 0,
+    "tries": 0,
+    "solved": 0
+  },
+  "archetypes": {
+    "slot": {
+      "components": {
+        "letter": "",
+        "mark": ""
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#20253a",
+        "size": 0.92,
+        "layer": 1,
+        "text": {
+          "value": "upper(it.letter)",
+          "color": "#f2f4ff",
+          "size": 0.56
+        },
+        "inner": {
+          "shape": "rounded",
+          "color": "#161a2b",
+          "size": 0.8
+        },
+        "states": [
+          {
+            "when": "it.mark == 'exact'",
+            "shape": "rounded",
+            "color": "#1f9d8b",
+            "inner": {
+              "shape": "rounded",
+              "color": "#1f9d8b",
+              "size": 0.5
+            }
+          },
+          {
+            "when": "it.mark == 'near'",
+            "shape": "diamond",
+            "color": "#d08a2c",
+            "size": 1.0,
+            "inner": {
+              "shape": "diamond",
+              "color": "#d08a2c",
+              "size": 0.5
+            }
+          },
+          {
+            "when": "it.mark == 'none'",
+            "color": "#3a3f55",
+            "inner": {
+              "shape": "rounded",
+              "color": "#3a3f55",
+              "size": 0.5
+            }
+          }
+        ]
+      }
+    },
+    "key": {
+      "components": {
+        "letter": "a",
+        "mark": ""
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#4a5175",
+        "size": 0.9,
+        "layer": 1,
+        "text": {
+          "value": "it.letter == 'enter' ? 'OK' : it.letter == 'backspace' ? 'DEL' : upper(it.letter)",
+          "color": "#f2f4ff",
+          "size": 0.42
+        },
+        "states": [
+          {
+            "when": "it.mark == 'exact'",
+            "color": "#1f9d8b"
+          },
+          {
+            "when": "it.mark == 'near'",
+            "shape": "diamond",
+            "size": 1.0,
+            "color": "#d08a2c"
+          },
+          {
+            "when": "it.mark == 'none'",
+            "color": "#23273a"
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    " ": [],
+    "_": "slot",
+    "<": {
+      "type": "key",
+      "with": {
+        "letter": "backspace"
+      }
+    },
+    ">": {
+      "type": "key",
+      "with": {
+        "letter": "enter"
+      }
+    },
+    "a": {
+      "type": "key",
+      "with": {
+        "letter": "a"
+      }
+    },
+    "b": {
+      "type": "key",
+      "with": {
+        "letter": "b"
+      }
+    },
+    "c": {
+      "type": "key",
+      "with": {
+        "letter": "c"
+      }
+    },
+    "d": {
+      "type": "key",
+      "with": {
+        "letter": "d"
+      }
+    },
+    "e": {
+      "type": "key",
+      "with": {
+        "letter": "e"
+      }
+    },
+    "f": {
+      "type": "key",
+      "with": {
+        "letter": "f"
+      }
+    },
+    "g": {
+      "type": "key",
+      "with": {
+        "letter": "g"
+      }
+    },
+    "h": {
+      "type": "key",
+      "with": {
+        "letter": "h"
+      }
+    },
+    "i": {
+      "type": "key",
+      "with": {
+        "letter": "i"
+      }
+    },
+    "j": {
+      "type": "key",
+      "with": {
+        "letter": "j"
+      }
+    },
+    "k": {
+      "type": "key",
+      "with": {
+        "letter": "k"
+      }
+    },
+    "l": {
+      "type": "key",
+      "with": {
+        "letter": "l"
+      }
+    },
+    "m": {
+      "type": "key",
+      "with": {
+        "letter": "m"
+      }
+    },
+    "n": {
+      "type": "key",
+      "with": {
+        "letter": "n"
+      }
+    },
+    "o": {
+      "type": "key",
+      "with": {
+        "letter": "o"
+      }
+    },
+    "p": {
+      "type": "key",
+      "with": {
+        "letter": "p"
+      }
+    },
+    "q": {
+      "type": "key",
+      "with": {
+        "letter": "q"
+      }
+    },
+    "r": {
+      "type": "key",
+      "with": {
+        "letter": "r"
+      }
+    },
+    "s": {
+      "type": "key",
+      "with": {
+        "letter": "s"
+      }
+    },
+    "t": {
+      "type": "key",
+      "with": {
+        "letter": "t"
+      }
+    },
+    "u": {
+      "type": "key",
+      "with": {
+        "letter": "u"
+      }
+    },
+    "v": {
+      "type": "key",
+      "with": {
+        "letter": "v"
+      }
+    },
+    "w": {
+      "type": "key",
+      "with": {
+        "letter": "w"
+      }
+    },
+    "x": {
+      "type": "key",
+      "with": {
+        "letter": "x"
+      }
+    },
+    "y": {
+      "type": "key",
+      "with": {
+        "letter": "y"
+      }
+    },
+    "z": {
+      "type": "key",
+      "with": {
+        "letter": "z"
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "left": "least('slot', it.pos.x).pos.x",
+            "len": "count('slot', it.pos.y == 0)"
+          }
+        },
+        {
+          "set": {
+            "tries": "count('slot', it.pos.x == left)"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.key",
+      "do": [
+        {
+          "call": {
+            "name": "press",
+            "with": {
+              "key": "event.key"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "k": "first(at(event.cell, 'key'))"
+      },
+      "when": "k != null",
+      "do": [
+        {
+          "call": {
+            "name": "press",
+            "with": {
+              "key": "k.letter"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "solved == 1",
+      "message": "The word is woven."
+    },
+    {
+      "result": "lose",
+      "when": "row >= tries",
+      "message": "The loom is full."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "length(answer) == count('slot', it.pos.y == 0) && length(answer) >= 2",
+      "message": "`vars.answer` must have as many letters as the first row has slots (_)."
+    },
+    {
+      "check": "count('key') == 28",
+      "message": "A level draws all 26 letters, DEL (<) and OK (>) as keys."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Guesses left",
+      "value": "tries - row"
+    }
+  ],
+  "sounds": {
+    "tap": {
+      "tone": {
+        "freq": 440,
+        "ms": 30,
+        "wave": "triangle"
+      }
+    },
+    "no": {
+      "tone": {
+        "freq": 160,
+        "ms": 80,
+        "wave": "square"
+      }
+    },
+    "judge": {
+      "tone": {
+        "freq": 330,
+        "ms": 120,
+        "wave": "sine",
+        "slideTo": 260
+      }
+    },
+    "win": {
+      "tone": {
+        "freq": 520,
+        "ms": 300,
+        "wave": "sine",
+        "slideTo": 1040
+      }
+    }
+  },
+  "theme": {
+    "background": "#10131f",
+    "board": "#161a2b",
+    "cell": "#161a2b"
+  }
+}

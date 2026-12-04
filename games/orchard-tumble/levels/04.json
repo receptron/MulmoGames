@@ -1,0 +1,13 @@
+{
+  "format": "gamescript-level/0",
+  "game": "orchard-tumble",
+  "title": "Own Harvest",
+  "author": "GameScript",
+  "map": ["......", "......", "......", "......", "......", "......", "......", "......", "......", "......", "......", "......"],
+  "vars": {
+    "kinds": 3,
+    "need": 2,
+    "goal": 300,
+    "pace": 11
+  }
+}

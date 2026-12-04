@@ -1,0 +1,509 @@
+{
+  "format": "gamescript/0",
+  "id": "orchard-tumble",
+  "title": "Orchard Tumble",
+  "description": "Fruit falls two at a time. Four or more of a kind that touch are picked; what was resting on them tumbles down and may be picked in turn. A chain of picks is what counts.",
+  "howToPlay": "Left and right move the falling pair, Up or X turns it, Down hurries it, Space drops it. Four of the same fruit touching side to side or up and down are picked. When the fruit above tumbles into a new four, that is a chain \u2014 each step of a chain scores more, and every level asks for a chain of a certain length. Hazelnuts are never picked. R restarts.",
+  "kits": ["grid"],
+  "clock": {
+    "ticksPerSecond": 15
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "turn": {
+        "label": "Turn",
+        "keys": ["x", "ArrowUp", "w"]
+      },
+      "drop": {
+        "label": "Drop",
+        "keys": [" ", "c"]
+      }
+    }
+  },
+  "data": {
+    "hues": ["grape", "strawberry", "pear", "blueberry", "orange"]
+  },
+  "procedures": {
+    "deal": {
+      "args": [],
+      "do": [
+        {
+          "set": {
+            "nextA": "random(kinds)",
+            "nextB": "random(kinds)"
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "kinds": 3,
+    "need": 1,
+    "goal": 0,
+    "pace": 10,
+    "wait": 0,
+    "held": 0,
+    "last": "none",
+    "busy": 0,
+    "chain": 0,
+    "best": 0,
+    "score": 0,
+    "full": 0,
+    "nextA": 0,
+    "nextB": 0
+  },
+  "archetypes": {
+    "fruit": {
+      "components": {
+        "solid": true,
+        "falls": true,
+        "hue": "grape",
+        "popping": false
+      },
+      "view": {
+        "shape": "circle",
+        "color": {
+          "by": "hue",
+          "map": {
+            "grape": "#9b59d0",
+            "strawberry": "#e5484d",
+            "pear": "#8bc34a",
+            "blueberry": "#3b82f6",
+            "orange": "#ff9f1c"
+          },
+          "default": "#888888"
+        },
+        "size": 1.3,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "grape": 0,
+            "strawberry": 1,
+            "pear": 2,
+            "blueberry": 3,
+            "orange": 4
+          },
+          "by": "hue"
+        },
+        "states": [
+          {
+            "when": "it.popping",
+            "size": 1.5,
+            "text": {
+              "value": "chain + 1",
+              "color": "#ffffff",
+              "size": 0.6
+            }
+          }
+        ]
+      }
+    },
+    "piece": {
+      "components": {
+        "hue": "grape"
+      },
+      "view": {
+        "shape": "circle",
+        "color": {
+          "by": "hue",
+          "map": {
+            "grape": "#9b59d0",
+            "strawberry": "#e5484d",
+            "pear": "#8bc34a",
+            "blueberry": "#3b82f6",
+            "orange": "#ff9f1c"
+          },
+          "default": "#888888"
+        },
+        "size": 1.3,
+        "layer": 2,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "grape": 0,
+            "strawberry": 1,
+            "pear": 2,
+            "blueberry": 3,
+            "orange": 4
+          },
+          "by": "hue"
+        }
+      }
+    },
+    "nut": {
+      "components": {
+        "solid": true,
+        "falls": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#8d6748",
+        "size": 1.2,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 5
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "n": "nut",
+    "g": {
+      "type": "fruit",
+      "with": {
+        "hue": "grape"
+      }
+    },
+    "s": {
+      "type": "fruit",
+      "with": {
+        "hue": "strawberry"
+      }
+    },
+    "p": {
+      "type": "fruit",
+      "with": {
+        "hue": "pear"
+      }
+    },
+    "b": {
+      "type": "fruit",
+      "with": {
+        "hue": "blueberry"
+      }
+    },
+    "o": {
+      "type": "fruit",
+      "with": {
+        "hue": "orange"
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "call": "deal"
+        },
+        {
+          "emit": "piece.new"
+        }
+      ]
+    },
+    {
+      "on": "piece.new",
+      "let": {
+        "x": "floor((mapWidth() - 1) / 2)"
+      },
+      "do": [
+        {
+          "set": {
+            "busy": "0",
+            "chain": "0",
+            "wait": "0"
+          }
+        },
+        {
+          "if": {
+            "when": "size(at(cell(x, 0))) + size(at(cell(x, 1))) > 0",
+            "then": [
+              {
+                "set": {
+                  "full": "1"
+                }
+              }
+            ],
+            "else": [
+              {
+                "spawn": {
+                  "type": "piece",
+                  "at": "cell(x, 0)",
+                  "with": {
+                    "hue": "data.hues[nextA]"
+                  }
+                }
+              },
+              {
+                "spawn": {
+                  "type": "piece",
+                  "at": "cell(x, 1)",
+                  "with": {
+                    "hue": "data.hues[nextB]"
+                  }
+                }
+              },
+              {
+                "call": "deal"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "dir": "event.dir == null ? 'none' : event.dir"
+      },
+      "do": [
+        {
+          "set": {
+            "held": "dir == last ? held + 1 : 1",
+            "last": "dir",
+            "wait": "wait + 1"
+          }
+        },
+        {
+          "if": {
+            "when": "(dir == 'left' || dir == 'right') && (held == 1 || held >= 4)",
+            "then": [
+              {
+                "grid.shift": {
+                  "entity": "'piece'",
+                  "dir": "dir"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "dir == 'down' || wait >= pace",
+            "then": [
+              {
+                "set": {
+                  "wait": "0"
+                }
+              },
+              {
+                "grid.shift": {
+                  "entity": "'piece'",
+                  "dir": "'down'"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'turn'",
+      "do": [
+        {
+          "grid.turn": {
+            "entity": "'piece'",
+            "nudge": true
+          }
+        },
+        {
+          "sound": "turn"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'drop'",
+      "do": [
+        {
+          "grid.shift": {
+            "entity": "'piece'",
+            "dir": "'down'",
+            "far": true
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "event.dir == 'down' && is(event.entity, 'piece')",
+      "do": [
+        {
+          "each": {
+            "in": "'piece'",
+            "do": [
+              {
+                "spawn": {
+                  "type": "fruit",
+                  "at": "it",
+                  "with": {
+                    "hue": "it.hue"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "'piece'"
+        },
+        {
+          "sound": "land"
+        },
+        {
+          "set": {
+            "busy": "1"
+          }
+        },
+        {
+          "after": {
+            "ticks": "1",
+            "emit": "settle"
+          }
+        }
+      ]
+    },
+    {
+      "on": "settle",
+      "do": [
+        {
+          "grid.fall": {}
+        },
+        {
+          "if": {
+            "when": "size(groups('fruit', 'hue', 4)) > 0",
+            "then": [
+              {
+                "update": {
+                  "entity": "groups('fruit', 'hue', 4)",
+                  "set": {
+                    "popping": "true"
+                  }
+                }
+              },
+              {
+                "after": {
+                  "ticks": "5",
+                  "emit": "pick"
+                }
+              }
+            ],
+            "else": [
+              {
+                "emit": "piece.new"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "pick",
+      "let": {
+        "picked": "filter('fruit', it.popping)"
+      },
+      "do": [
+        {
+          "set": {
+            "chain": "chain + 1"
+          }
+        },
+        {
+          "set": {
+            "score": "score + size(picked) * 10 * chain",
+            "best": "max(best, chain)"
+          }
+        },
+        {
+          "destroy": "picked"
+        },
+        {
+          "sound": "pick"
+        },
+        {
+          "after": {
+            "ticks": "3",
+            "emit": "settle"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "best >= need && score >= goal && busy == 0",
+      "message": "A fine harvest."
+    },
+    {
+      "result": "lose",
+      "when": "full == 1",
+      "message": "The basket is full to the brim."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "size(groups('fruit', 'hue', 4)) == 0",
+      "message": "A level must not start with four of a kind already touching."
+    },
+    {
+      "check": "kinds >= 2 && kinds <= 5 && need >= 1",
+      "message": "`kinds` is 2 to 5 fruits; `need` is the chain to make, at least 1."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Chain",
+      "value": "best + ' / ' + need"
+    },
+    {
+      "label": "Score",
+      "value": "goal > 0 ? score + ' / ' + goal : score"
+    },
+    {
+      "label": "Next",
+      "value": "data.hues[nextA] + ' + ' + data.hues[nextB]"
+    }
+  ],
+  "sounds": {
+    "turn": {
+      "tone": {
+        "freq": 500,
+        "ms": 30,
+        "wave": "square"
+      }
+    },
+    "land": {
+      "tone": {
+        "freq": 200,
+        "ms": 50,
+        "wave": "triangle"
+      }
+    },
+    "pick": {
+      "tone": {
+        "freq": 600,
+        "ms": 140,
+        "wave": "sine",
+        "slideTo": 1200
+      }
+    }
+  },
+  "theme": {
+    "background": "#17121d",
+    "board": "#2a2236",
+    "cell": "#3a3049"
+  }
+}

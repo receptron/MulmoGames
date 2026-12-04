@@ -126,6 +126,31 @@ defineFunction("range", (_ctx, [a, b]) => {
   if (length > MAX_LIST) throw new GameScriptError(`range would make ${length} numbers; the most is ${MAX_LIST}`);
   return Array.from({ length }, (_unused, i) => from + i);
 });
+// Text. chars('crane') is its letters as a list; join puts a list back together.
+const textOf = (value: unknown, name: string): string => {
+  if (typeof value !== "string") throw new GameScriptError(`${name} needs text, got ${JSON.stringify(value)}`);
+  return value;
+};
+defineFunction("chars", (_ctx, [text]) => [...textOf(text, "chars(text)")]);
+defineFunction("length", (ctx, [value]) => (typeof value === "string" ? [...value].length : items(ctx, value).length));
+defineFunction("upper", (_ctx, [text]) => textOf(text, "upper(text)").toUpperCase());
+defineFunction("lower", (_ctx, [text]) => textOf(text, "lower(text)").toLowerCase());
+defineFunction("join", (ctx, [list, between]) =>
+  items(ctx, list)
+    .map((v) => (v === null || v === undefined ? "" : String(v)))
+    .join(typeof between === "string" ? between : ""),
+);
+/** number('7') is 7; null for text that is not a number. */
+defineFunction("number", (_ctx, [value]) => {
+  if (typeof value === "number") return value;
+  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+});
+/** slice(list or text, from, to): the part from `from` up to but not including `to`. */
+defineFunction("slice", (ctx, [value, from, to]) => {
+  const [a, b] = [typeof from === "number" ? from : 0, typeof to === "number" ? to : undefined];
+  return typeof value === "string" ? [...value].slice(a, b).join("") : items(ctx, value).slice(a, b);
+});
 defineFunction("reverse", (ctx, [list]) => [...items(ctx, list)].reverse());
 defineFunction("last", (ctx, [list]) => items(ctx, list).at(-1) ?? null);
 defineFunction("concat", (ctx, lists) => {

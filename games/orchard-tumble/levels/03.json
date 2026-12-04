@@ -1,0 +1,13 @@
+{
+  "format": "gamescript-level/0",
+  "game": "orchard-tumble",
+  "title": "Three Tumbles",
+  "author": "GameScript",
+  "map": ["......", "......", "......", "......", "g.....", "s.....", "p.....", "p.....", "p.....", "sg....", "sg....", "sg...."],
+  "vars": {
+    "kinds": 3,
+    "need": 3,
+    "goal": 0,
+    "pace": 12
+  }
+}

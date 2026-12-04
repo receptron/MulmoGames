@@ -1,0 +1,393 @@
+{
+  "format": "gamescript/0",
+  "id": "ninefold",
+  "title": "Ninefold",
+  "description": "Fill the garden beds so that every row, every column and every bed holds each number once.",
+  "howToPlay": "Click an empty square (or move with the arrow keys), then type a number or click one in the row below. Typing the same number again, or Backspace, clears it. A number that repeats in its row, column or bed turns red. Z takes a move back, R restarts.",
+  "kits": ["grid"],
+  "controls": {
+    "dpad": true,
+    "pointer": true,
+    "typing": "digits",
+    "undo": true,
+    "restart": true
+  },
+  "functions": {
+    "clash": {
+      "args": ["c"],
+      "value": "c.n != 0 && any('cell', it.id != c.id && it.n == c.n && (it.pos.x == c.pos.x || it.pos.y == c.pos.y || (floor(it.pos.x / bw) == floor(c.pos.x / bw) && floor(it.pos.y / bh) == floor(c.pos.y / bh))))"
+    },
+    "placed": {
+      "args": ["n"],
+      "value": "count('cell', it.n == n)"
+    }
+  },
+  "procedures": {
+    "pick": {
+      "args": ["c"],
+      "do": [
+        {
+          "update": {
+            "entity": "'cell'",
+            "set": {
+              "picked": "false"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "c",
+            "set": {
+              "picked": "true"
+            }
+          }
+        }
+      ]
+    },
+    "place": {
+      "args": ["n"],
+      "do": [
+        {
+          "if": {
+            "when": "n <= mapWidth() && any('cell', it.picked && !it.given)",
+            "then": [
+              {
+                "update": {
+                  "entity": "filter('cell', it.picked)",
+                  "set": {
+                    "n": "it.n == n ? 0 : n"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "moves": "moves + 1"
+                }
+              },
+              {
+                "sound": "place"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "bw": 3,
+    "bh": 3,
+    "moves": 0
+  },
+  "archetypes": {
+    "cell": {
+      "components": {
+        "n": 0,
+        "given": false,
+        "picked": false
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#2f3d5f",
+        "size": 0.94,
+        "layer": 1,
+        "text": {
+          "value": "it.n > 0 ? it.n : ''",
+          "color": "#7dcfff",
+          "size": 0.56
+        },
+        "states": [
+          {
+            "when": "(floor(it.pos.x / bw) + floor(it.pos.y / bh)) % 2 == 1",
+            "color": "#171d2c"
+          },
+          {
+            "when": "it.given",
+            "text": {
+              "value": "it.n > 0 ? it.n : ''",
+              "color": "#e6e9f5",
+              "size": 0.56
+            }
+          },
+          {
+            "when": "clash(it)",
+            "text": {
+              "value": "it.n > 0 ? it.n : ''",
+              "color": "#ff6b81",
+              "size": 0.56
+            }
+          },
+          {
+            "when": "it.picked",
+            "color": "#4f6fd0"
+          }
+        ]
+      }
+    },
+    "key": {
+      "components": {
+        "n": 1
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#414868",
+        "size": 0.84,
+        "layer": 1,
+        "text": {
+          "value": "it.n",
+          "color": "#e6e9f5",
+          "size": 0.46
+        },
+        "states": [
+          {
+            "when": "placed(it.n) >= mapWidth()",
+            "color": "#1f2335"
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": "cell",
+    " ": [],
+    "1": {
+      "type": "cell",
+      "with": {
+        "n": 1,
+        "given": true
+      }
+    },
+    "2": {
+      "type": "cell",
+      "with": {
+        "n": 2,
+        "given": true
+      }
+    },
+    "3": {
+      "type": "cell",
+      "with": {
+        "n": 3,
+        "given": true
+      }
+    },
+    "4": {
+      "type": "cell",
+      "with": {
+        "n": 4,
+        "given": true
+      }
+    },
+    "5": {
+      "type": "cell",
+      "with": {
+        "n": 5,
+        "given": true
+      }
+    },
+    "6": {
+      "type": "cell",
+      "with": {
+        "n": 6,
+        "given": true
+      }
+    },
+    "7": {
+      "type": "cell",
+      "with": {
+        "n": 7,
+        "given": true
+      }
+    },
+    "8": {
+      "type": "cell",
+      "with": {
+        "n": 8,
+        "given": true
+      }
+    },
+    "9": {
+      "type": "cell",
+      "with": {
+        "n": 9,
+        "given": true
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "each": {
+            "in": "range(mapWidth())",
+            "as": "i",
+            "do": [
+              {
+                "spawn": {
+                  "type": "key",
+                  "at": "cell(i, mapHeight() - 1)",
+                  "with": {
+                    "n": "i + 1"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": {
+            "name": "pick",
+            "with": {
+              "c": "first(filter('cell', !it.given))"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "c": "first(at(event.cell, 'cell'))",
+        "k": "first(at(event.cell, 'key'))"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "c != null",
+            "then": [
+              {
+                "call": {
+                  "name": "pick",
+                  "with": {
+                    "c": "c"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "k != null",
+            "then": [
+              {
+                "call": {
+                  "name": "place",
+                  "with": {
+                    "n": "k.n"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "let": {
+        "to": "first(at(neighbor(first(filter('cell', it.picked)), event.dir), 'cell'))"
+      },
+      "when": "to != null",
+      "do": [
+        {
+          "call": {
+            "name": "pick",
+            "with": {
+              "c": "to"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.key",
+      "when": "event.key == 'backspace'",
+      "do": [
+        {
+          "call": {
+            "name": "place",
+            "with": {
+              "n": "first(filter('cell', it.picked)).n"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.key",
+      "when": "number(event.key) != null && number(event.key) >= 1",
+      "do": [
+        {
+          "call": {
+            "name": "place",
+            "with": {
+              "n": "number(event.key)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "all('cell', it.n != 0 && !clash(it))",
+      "message": "Every bed is in order."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "mapWidth() == bw * bh && count('cell') == mapWidth() * mapWidth()",
+      "message": "The board is square, bw × bh wide, with one more row below a blank row for the number keys."
+    },
+    {
+      "check": "count('cell', clash(it)) == 0",
+      "message": "Two of the given numbers repeat in a row, a column or a bed."
+    },
+    {
+      "check": "any('cell', !it.given)",
+      "message": "A level needs at least one empty square (.)."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Empty",
+      "value": "count('cell', it.n == 0)"
+    },
+    {
+      "label": "Moves",
+      "value": "moves"
+    }
+  ],
+  "sounds": {
+    "place": {
+      "tone": {
+        "freq": 520,
+        "ms": 45,
+        "wave": "triangle"
+      }
+    }
+  },
+  "theme": {
+    "background": "#10131f",
+    "board": "#161a2b",
+    "cell": "#161a2b"
+  }
+}

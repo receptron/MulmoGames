@@ -28,10 +28,19 @@ export function inputsFor(game: Game, state: GameState): GameEvent[] {
   if (game.clock) for (const dir of dpad ? [null, ...DIRECTIONS] : [null]) out.push({ type: "tick", dir });
   else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
   for (const name of Object.keys(buttons ?? {})) out.push({ type: "input.button", name });
+  for (const key of typedKeys(game.controls.typing)) out.push({ type: "input.key", key });
   if (pointer) for (const cell of cellsOf(state, pointer === true ? undefined : pointer.on)) out.push({ type: "input.select", cell });
   if (typeof pointer === "object" && pointer.hold) for (const cell of cellsOf(state, pointer.on)) out.push({ type: "input.hold", cell });
   if (drag) for (const cell of cellsOf(state, drag.on)) for (const dir of drag.dirs ?? DIRECTIONS) out.push({ type: "input.drag", cell, dir });
   return out;
+}
+
+/** The keys `controls.typing` lets through, as the `key` of input.key. */
+export function typedKeys(typing: Game["controls"]["typing"]): string[] {
+  if (!typing) return [];
+  const letters = typing === "digits" ? "" : "abcdefghijklmnopqrstuvwxyz";
+  const digits = typing === "letters" ? "" : "0123456789";
+  return [...letters, ...digits, "enter", "backspace"];
 }
 
 const counted = new WeakMap<Game, string[]>();

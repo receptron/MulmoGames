@@ -1,0 +1,11 @@
+{
+  "format": "gamescript-level/0",
+  "game": "ninefold",
+  "title": "Window Box",
+  "author": "GameScript",
+  "map": ["....", "1..4", "....", "4.31", "    ", "    "],
+  "vars": {
+    "bw": 2,
+    "bh": 2
+  }
+}

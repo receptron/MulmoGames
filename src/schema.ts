@@ -98,7 +98,7 @@ const controls = z
     dpad: z.literal(true).optional(),
     /**
      * A click or tap sends input.select { cell }; `on` limits it to cells holding that archetype.
-     * `hold`: keeping the pointer down on a cell sends input.hold { cell } instead of the select.
+     * `hold`: keeping the pointer down on a cell, or a right click, sends input.hold { cell } instead of the select.
      */
     pointer: z.union([z.literal(true), z.object({ on: z.string().optional(), hold: z.literal(true).optional() }).strict()]).optional(),
     /**
@@ -114,6 +114,12 @@ const controls = z
       .object({ on: z.string().optional(), dirs: z.array(direction).min(1).optional(), path: z.literal(true).optional() })
       .strict()
       .optional(),
+    /**
+     * The keyboard as text: a letter or a digit sends input.key { key } ('a' … 'z', '0' … '9'), and
+     * so do Enter and Backspace ('enter', 'backspace'). Letters then no longer steer or undo. A game
+     * that wants keys on screen too draws them as entities and takes clicks on them.
+     */
+    typing: z.enum(["letters", "digits", "both"]).optional(),
     undo: z.literal(true).optional(),
     restart: z.literal(true).optional(),
     /** Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values; the shell also draws a button. */

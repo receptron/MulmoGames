@@ -1,0 +1,10 @@
+{
+  "format": "gamescript-level/0",
+  "game": "letter-loom",
+  "title": "Warp",
+  "author": "GameScript",
+  "map": ["   ____   ", "   ____   ", "   ____   ", "   ____   ", "   ____   ", "   ____   ", "          ", "abcdefghij", "klmnopqrst", " uvwxyz<> "],
+  "vars": {
+    "answer": "fern"
+  }
+}

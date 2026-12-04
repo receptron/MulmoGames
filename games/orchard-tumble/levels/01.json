@@ -1,0 +1,13 @@
+{
+  "format": "gamescript-level/0",
+  "game": "orchard-tumble",
+  "title": "First Pick",
+  "author": "GameScript",
+  "map": ["......", "......", "......", "......", "......", "......", "......", "......", "......", "......", "......", "......"],
+  "vars": {
+    "kinds": 3,
+    "need": 1,
+    "goal": 100,
+    "pace": 12
+  }
+}

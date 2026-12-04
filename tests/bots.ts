@@ -184,3 +184,297 @@ export function takePairs(game: Game, start: GameState, names: { tile: string; o
   };
   return from(start) ?? [];
 }
+
+const select = (cell: { x: number; y: number }): GameEvent => ({ type: "input.select", cell: { x: cell.x, y: cell.y } });
+
+/**
+ * Fills a number-placement board: reads the numbers given, works the rest out by trial and
+ * retreat, then clicks each empty square and types its number. `box` is the size of a bed.
+ */
+export function fillNumbers(game: Game, start: GameState, names: { cell: string; value: string; box: { w: number; h: number } }): GameEvent[] {
+  const cells = start.entities.filter((e) => e.type === names.cell);
+  const size = Math.max(...cells.map((e) => posOf(e)!.x)) + 1;
+  const grid: number[][] = Array.from({ length: size }, () => Array<number>(size).fill(0));
+  for (const e of cells) grid[posOf(e)!.y]![posOf(e)!.x] = e.c[names.value] as number;
+  const empty = cells.filter((e) => e.c[names.value] === 0).map((e) => posOf(e)!);
+  const fits = (x: number, y: number, v: number) => {
+    for (let i = 0; i < size; i++) if (grid[y]![i] === v || grid[i]![x] === v) return false;
+    const [bx, by] = [Math.floor(x / names.box.w) * names.box.w, Math.floor(y / names.box.h) * names.box.h];
+    for (let dy = 0; dy < names.box.h; dy++) for (let dx = 0; dx < names.box.w; dx++) if (grid[by + dy]![bx + dx] === v) return false;
+    return true;
+  };
+  const solve = (i: number): boolean => {
+    if (i === empty.length) return true;
+    const { x, y } = empty[i]!;
+    for (let v = 1; v <= size; v++) {
+      if (!fits(x, y, v)) continue;
+      grid[y]![x] = v;
+      if (solve(i + 1)) return true;
+      grid[y]![x] = 0;
+    }
+    return false;
+  };
+  if (!solve(0)) return [];
+  return empty.flatMap((cell) => [select(cell), { type: "input.key", key: String(grid[cell.y]![cell.x]) }]);
+}
+
+/**
+ * Guesses a hidden word: types the first word of `words` that agrees with every mark seen so far,
+ * and reads the marks of the row it just filled. It never looks at the answer.
+ */
+export function guessWords(game: Game, start: GameState, names: { slot: string; letter: string; mark: string; words: string[] }, maxGuesses = 12): GameEvent[] {
+  let state = start;
+  const played: GameEvent[] = [];
+  const send = (input: GameEvent) => {
+    played.push(input);
+    state = dispatch(game, state, input).state;
+  };
+  const rows = () => {
+    const slots = state.entities.filter((e) => e.type === names.slot);
+    const ys = [...new Set(slots.map((e) => posOf(e)!.y))].sort((a, b) => a - b);
+    return ys.map((y) => slots.filter((e) => posOf(e)!.y === y).sort((a, b) => posOf(a)!.x - posOf(b)!.x));
+  };
+  const length = rows()[0]!.length;
+  /** The marks a guess would get against a word, by the usual rule for repeated letters. */
+  const marks = (guess: string, word: string): string[] => {
+    const out: string[] = [...guess].map((c, i) => (c === word[i] ? "exact" : "none"));
+    const spare = [...word].filter((c, i) => guess[i] !== c);
+    [...guess].forEach((c, i) => {
+      if (out[i] === "exact" || !spare.includes(c)) return;
+      out[i] = "near";
+      spare.splice(spare.indexOf(c), 1);
+    });
+    return out;
+  };
+  let candidates = names.words.filter((w) => w.length === length);
+  for (let n = 0; n < maxGuesses && !state.outcome && candidates.length > 0; n++) {
+    if (state.messages.length > 0) {
+      send({ type: "input.confirm" });
+      continue;
+    }
+    const guess = candidates[0]!;
+    for (const key of guess) send({ type: "input.key", key });
+    send({ type: "input.key", key: "enter" });
+    const judged = rows()
+      .filter((row) => row.every((e) => e.c[names.mark] !== ""))
+      .at(-1);
+    if (!judged) break;
+    const seen = judged.map((e) => e.c[names.mark] as string);
+    candidates = candidates.filter((w) => w !== guess && marks(guess, w).join() === seen.join());
+  }
+  while (state.messages.length > 0) send({ type: "input.confirm" });
+  return played;
+}
+
+/**
+ * Clears a field of hidden things by counting: flags what must be one, digs what cannot be, and
+ * when nothing is certain digs the square least likely to hide one. It reads only what a player
+ * sees — which squares are dug, their numbers, the flags.
+ */
+export function sweep(
+  game: Game,
+  start: GameState,
+  names: { plot: string; shown: string; count: string; flag: string; total: string },
+  maxSteps = 2000,
+): GameEvent[] {
+  let state = start;
+  const played: GameEvent[] = [];
+  const send = (input: GameEvent) => {
+    played.push(input);
+    state = dispatch(game, state, input).state;
+  };
+  const first = state.entities.filter((e) => e.type === names.plot);
+  const middle = { x: first.reduce((s, e) => s + posOf(e)!.x, 0) / first.length, y: first.reduce((s, e) => s + posOf(e)!.y, 0) / first.length };
+  send(
+    select(
+      posOf(
+        [...first].sort((a, b) => Math.hypot(posOf(a)!.x - middle.x, posOf(a)!.y - middle.y) - Math.hypot(posOf(b)!.x - middle.x, posOf(b)!.y - middle.y))[0]!,
+      )!,
+    ),
+  );
+  for (let step = 0; step < maxSteps && !state.outcome; step++) {
+    const plots = state.entities.filter((e) => e.type === names.plot);
+    const at = new Map(plots.map((e) => [`${posOf(e)!.x},${posOf(e)!.y}`, e]));
+    const around = (e: (typeof plots)[number]) => {
+      const out: typeof plots = [];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const other = at.get(`${posOf(e)!.x + dx},${posOf(e)!.y + dy}`);
+          if (other && other !== e) out.push(other);
+        }
+      return out;
+    };
+    let acted = false;
+    const risk = new Map<number, number>();
+    for (const e of plots) {
+      if (e.c[names.shown] !== true) continue;
+      const near = around(e);
+      const hidden = near.filter((o) => o.c[names.shown] !== true);
+      const flagged = hidden.filter((o) => o.c[names.flag] === true);
+      const open = hidden.filter((o) => o.c[names.flag] !== true);
+      const left = (e.c[names.count] as number) - flagged.length;
+      if (open.length === 0) continue;
+      if (left === open.length) {
+        for (const o of open) send({ type: "input.hold", cell: posOf(o)! });
+        acted = true;
+        break;
+      }
+      if (left === 0) {
+        for (const o of open) send(select(posOf(o)!));
+        acted = true;
+        break;
+      }
+      for (const o of open) risk.set(o.id, Math.max(risk.get(o.id) ?? 0, left / open.length));
+    }
+    if (acted) continue;
+    const unknown = plots.filter((e) => e.c[names.shown] !== true && e.c[names.flag] !== true);
+    if (unknown.length === 0) break;
+    const leftOver = (state.vars[names.total] as number) - plots.filter((e) => e.c[names.flag] === true).length;
+    const guess = [...unknown].sort((a, b) => (risk.get(a.id) ?? leftOver / unknown.length) - (risk.get(b.id) ?? leftOver / unknown.length) || a.id - b.id)[0]!;
+    send(select(posOf(guess)!));
+  }
+  return played;
+}
+
+/**
+ * Steers something that never stops (a growing vine) to its food: each tick it takes the first
+ * step of the shortest free way there, or failing that the step that leaves it the most room.
+ */
+export function chase(game: Game, start: GameState, names: { head: string; food: string; dir: string }, maxTicks = 20000): GameEvent[] {
+  let state = start;
+  const played: GameEvent[] = [];
+  const steps = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+  const back = { up: "down", down: "up", left: "right", right: "left" } as const;
+  type Dir = keyof typeof steps;
+  for (let t = 0; t < maxTicks && !state.outcome; t++) {
+    const head = posOf(state.entities.find((e) => e.type === names.head)!)!;
+    const food = state.entities.find((e) => e.type === names.food);
+    const walls = new Set(state.entities.filter((e) => e.c.solid === true).map((e) => `${posOf(e)!.x},${posOf(e)!.y}`));
+    const free = (x: number, y: number) => x >= 0 && y >= 0 && x < state.width && y < state.height && !walls.has(`${x},${y}`);
+    /** How many cells can be reached from a cell, and how far the food is from it. */
+    const reach = (from: { x: number; y: number }) => {
+      const seen = new Map([[`${from.x},${from.y}`, 0]]);
+      const queue = [from];
+      for (let i = 0; i < queue.length; i++) {
+        const c = queue[i]!;
+        for (const [dx, dy] of Object.values(steps)) {
+          const n = { x: c.x + dx, y: c.y + dy };
+          if (!free(n.x, n.y) || seen.has(`${n.x},${n.y}`)) continue;
+          seen.set(`${n.x},${n.y}`, seen.get(`${c.x},${c.y}`)! + 1);
+          queue.push(n);
+        }
+      }
+      return { room: seen.size, toFood: food ? (seen.get(`${posOf(food)!.x},${posOf(food)!.y}`) ?? Infinity) : Infinity };
+    };
+    const going = state.vars[names.dir] as Dir;
+    const options = (Object.keys(steps) as Dir[])
+      .filter((d) => d !== back[going] && free(head.x + steps[d][0], head.y + steps[d][1]))
+      .map((d) => ({ d, ...reach({ x: head.x + steps[d][0], y: head.y + steps[d][1] }) }));
+    // Food first, but not into a pocket smaller than the vine will need.
+    const roomy = options.filter((o) => o.room >= Math.min(...options.map((p) => p.room), 0) && o.room * 2 >= Math.max(...options.map((p) => p.room)));
+    const best = [...(roomy.length > 0 ? roomy : options)].sort((a, b) => a.toFood - b.toFood || b.room - a.room)[0];
+    const input: GameEvent = { type: "tick", dir: best?.d ?? null };
+    played.push(input);
+    state = dispatch(game, state, input).state;
+  }
+  return played;
+}
+
+/**
+ * Turns pipes until water from the source reaches all of them with no open end: works out a turn
+ * for every pipe by trial and retreat, then clicks each as often as it takes. `ends` gives, for
+ * each kind of pipe, the sides it opens at turn 0 as letters of "urdl".
+ */
+export function turnPipes(
+  game: Game,
+  start: GameState,
+  names: { pipe: string; kind: string; turns: string; source: string; ends: Record<string, string> },
+): GameEvent[] {
+  const pipes = start.entities.filter((e) => e.type === names.pipe);
+  const at = new Map(pipes.map((e, i) => [`${posOf(e)!.x},${posOf(e)!.y}`, i]));
+  const side = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ] as const;
+  const opens = (i: number, turns: number, k: number) => names.ends[pipes[i]!.c[names.kind] as string]!.includes("urdl"[(k - turns + 4) % 4]!);
+  const next = (i: number, k: number) => at.get(`${posOf(pipes[i]!)!.x + side[k]![0]},${posOf(pipes[i]!)!.y + side[k]![1]}`);
+  const chosen: number[] = Array<number>(pipes.length).fill(-1);
+  const joined = (): boolean => {
+    const seen = new Set([pipes.findIndex((e) => e.c[names.source] === true)]);
+    const queue = [...seen];
+    for (let q = 0; q < queue.length; q++)
+      for (let k = 0; k < 4; k++) {
+        const n = next(queue[q]!, k);
+        if (n !== undefined && !seen.has(n) && opens(queue[q]!, chosen[queue[q]!]!, k)) {
+          seen.add(n);
+          queue.push(n);
+        }
+      }
+    return seen.size === pipes.length;
+  };
+  const place = (i: number): boolean => {
+    if (i === pipes.length) return joined();
+    for (let turns = 0; turns < 4; turns++) {
+      let fits = true;
+      for (let k = 0; k < 4 && fits; k++) {
+        const n = next(i, k);
+        const mine = opens(i, turns, k);
+        if (n === undefined) fits = !mine;
+        else if (chosen[n]! >= 0) fits = mine === opens(n, chosen[n]!, (k + 2) % 4);
+      }
+      if (!fits) continue;
+      chosen[i] = turns;
+      if (place(i + 1)) return true;
+      chosen[i] = -1;
+    }
+    return false;
+  };
+  if (!place(0)) return [];
+  return pipes.flatMap((e, i) => Array.from({ length: (chosen[i]! - (e.c[names.turns] as number) + 4) % 4 }, () => select(posOf(e)!)));
+}
+
+/**
+ * Plays a falling-pairs game where chains count: for each pair it tries every turn and column,
+ * lets the board settle, and keeps the placement that made the longest chain so far, then the
+ * most points, then the lowest pile. `busy` is the variable that is 1 while the board settles.
+ */
+export function dropPairs(
+  game: Game,
+  start: GameState,
+  names: { settled: string; turn: string; drop: string; busy: string; chain: string; score: string },
+  maxPieces = 300,
+): GameEvent[] {
+  let state = start;
+  const played: GameEvent[] = [];
+  const height = (s: GameState) => s.entities.filter((e) => e.type === names.settled).reduce((sum, e) => sum + (s.height - posOf(e)!.y), 0);
+  for (let piece = 0; piece < maxPieces && !state.outcome; piece++) {
+    let best: { inputs: GameEvent[]; state: GameState; value: number } | null = null;
+    for (let turns = 0; turns < 4; turns++) {
+      for (let slide = -state.width; slide <= state.width; slide++) {
+        const dir = slide < 0 ? "left" : "right";
+        const inputs = [
+          ...Array.from({ length: turns }, () => button(names.turn)),
+          ...Array.from({ length: Math.abs(slide) }, () => [tick(dir), tick(null)]).flat(),
+          button(names.drop),
+        ];
+        let after = run(game, state, inputs);
+        // Wait out the tumbling and picking: nothing can be steered meanwhile.
+        for (let wait = 0; wait < 400 && !after.outcome && after.vars[names.busy] === 1; wait++) {
+          inputs.push(tick(null));
+          after = run(game, after, [tick(null)]);
+        }
+        const won = after.outcome?.result === "win";
+        if (after.outcome && !won) continue;
+        const value =
+          (won ? 1e7 : 0) + 5000 * Number(after.vars[names.chain]) + 3 * (Number(after.vars[names.score]) - Number(state.vars[names.score])) - height(after);
+        if (!best || value > best.value) best = { inputs, state: after, value };
+      }
+    }
+    if (!best) break;
+    played.push(...best.inputs);
+    state = best.state;
+  }
+  return played;
+}

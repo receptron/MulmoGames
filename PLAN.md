@@ -364,3 +364,20 @@ at share time or in the browser — decided per type when each is integrated.
      Still open: the event names in `on` are not checked; `grid.slide`, `grid.turn`,
      `grid.closeGaps` and `grid.clearLines` treat every entity as one cell; no shipped game uses a
      timer, a long press or a dragged path yet.
+- **Six more games, each a script alone** — the test of the building blocks above. None added
+  an action or a function to a kit:
+  - _Ninefold_ (number placement; 7 boards from 4×4 to 9×9, each with one solution): beds of any
+    size from two variables; the clash test is a function; the number keys are entities.
+  - _Letter Loom_ (find the hidden word; 6 levels of 4, 5 and 6 letters): the marking rule for
+    repeated letters is two `count`s over `range`; the keyboard on screen is drawn by the level.
+  - _Bramble Patch_ (count what is hidden; 5 fields, some not rectangular): brambles are sown on
+    the first dig, away from it; the dig spreads through an event per square.
+  - _Ivy Trail_ (a vine that grows; 5 gardens): the first shipped use of a timer (`after … repeat`).
+  - _Millrace_ (turn the pipes; 6 boards): which sides a pipe opens is a table in `data`; water
+    spreads through an event per pipe; pieces are drawn by `scripts/make-art.py` so ends meet.
+  - _Orchard Tumble_ (falling pairs, chains): every level asks for a chain of a given length;
+    timers pace a chain so each step is seen — tumble, a pause on the four about to go, pick.
+    What the engine did gain is general: `controls.typing` (`input.key`), text functions (`chars`,
+    `length`, `upper`, `lower`, `join`, `slice`, `number`), `text[i]`, `table[name]`, and a right
+    click as a hold. Each game has a bot in `tests/bots.ts`; Bramble Patch's levels are seeds that
+    its counting bot clears without a wrong guess.

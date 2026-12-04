@@ -12,7 +12,7 @@ Run from the repository root:  python3 scripts/make-art.py   (needs Pillow and n
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 GAMES = Path(__file__).resolve().parent.parent / "games"
 ROOT = GAMES / "dawn-bell" / "assets"
@@ -268,3 +268,50 @@ def shaded(game, name, by):
 
 
 shaded("ivory-pairs", "tiles", 0.55)
+
+
+def pipes():
+    """Millrace: pipe pieces drawn exactly, so that their ends meet from cell to cell.
+
+    48 cells in rows of 8: (dry, wet, source) x (end, straight, elbow, tee) x four quarter turns.
+    Turn 0 opens: end up; straight up and down; elbow up and right; tee up, right and down.
+    """
+    cell, scale = 64, 4
+    big = cell * scale
+    opens = {"end": "u", "straight": "ud", "elbow": "ur", "tee": "urd"}
+    looks = [("#5b6472", "#8b95a5", None), ("#2f6fb3", "#59b7ff", None), ("#2f6fb3", "#59b7ff", "#e0af68")]
+    sheet = Image.new("RGBA", (cell * 8, cell * 6), (0, 0, 0, 0))
+    mid, half, core = big // 2, int(big * 0.19), int(big * 0.09)
+    arms = {"u": (mid, 0), "r": (big, mid), "d": (mid, big), "l": (0, mid)}
+    for look, (rim, flow, hub) in enumerate(looks):
+        for kind_index, (kind, base) in enumerate(opens.items()):
+            for turns in range(4):
+                ends = ["urdl"[("urdl".index(e) + turns) % 4] for e in base]
+                tile = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+                pen = ImageDraw.Draw(tile)
+                pen.rounded_rectangle((6, 6, big - 6, big - 6), radius=26, fill="#1c2431", outline="#2b3648", width=6)
+                for width, colour in ((half, "#10151d"), (half - 10, rim), (core, flow)):
+                    for end in ends:
+                        x, y = arms[end]
+                        pen.line((mid, mid, x, y), fill=colour, width=width * 2)
+                    pen.ellipse((mid - width, mid - width, mid + width, mid + width), fill=colour)
+                if kind == "end":
+                    pen.ellipse((mid - half - 10, mid - half - 10, mid + half + 10, mid + half + 10), fill="#10151d")
+                    pen.ellipse((mid - half, mid - half, mid + half, mid + half), fill=rim)
+                    pen.ellipse((mid - core - 6, mid - core - 6, mid + core + 6, mid + core + 6), fill=flow)
+                if hub:
+                    pen.ellipse((mid - half - 16, mid - half - 16, mid + half + 16, mid + half + 16), fill="#10151d")
+                    pen.ellipse((mid - half - 6, mid - half - 6, mid + half + 6, mid + half + 6), fill=hub)
+                    pen.ellipse((mid - core - 4, mid - core - 4, mid + core + 4, mid + core + 4), fill=flow)
+                index = look * 16 + kind_index * 4 + turns
+                sheet.alpha_composite(tile.resize((cell, cell), Image.LANCZOS), ((index % 8) * cell, (index // 8) * cell))
+    out = GAMES / "millrace" / "assets"
+    out.mkdir(parents=True, exist_ok=True)
+    sheet.save(out / "pipes.png")
+    print("millrace/pipes.png: 48 pieces")
+
+
+cut_out("bramble-patch", "sprites", ["fill", "fill", "fill", "fill", "fill", "centre", "centre", "centre"])
+cut_out("ivy-trail", "sprites", ["centre:head", "centre:head", "centre:head", "centre:head", "fill", "centre", "fill", "centre"])
+pipes()
+cut_out("orchard-tumble", "sprites", ["centre:fruit"] * 5 + ["centre", "centre", "centre"])
