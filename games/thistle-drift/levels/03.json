@@ -1,0 +1,70 @@
+{
+  "format": "gamescript-level/0",
+  "game": "thistle-drift",
+  "title": "The Slow One",
+  "author": "GameScript",
+  "board": {
+    "width": 15,
+    "height": 11
+  },
+  "things": [
+    {
+      "type": "glider",
+      "at": [7, 5]
+    },
+    {
+      "type": "gloom",
+      "at": [0, 5],
+      "with": {
+        "wake": 20,
+        "pace": 0.022,
+        "hp": 5,
+        "most": 5,
+        "girth": 1.5
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [14, 5],
+      "with": {
+        "wake": 150,
+        "pace": 0.022,
+        "hp": 5,
+        "most": 5,
+        "girth": 1.5
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [3, 0],
+      "with": {
+        "wake": 240,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [11, 10],
+      "with": {
+        "wake": 290,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [11, 0],
+      "with": {
+        "wake": 340,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [3, 10],
+      "with": {
+        "wake": 390,
+        "pace": 0.032
+      }
+    }
+  ]
+}

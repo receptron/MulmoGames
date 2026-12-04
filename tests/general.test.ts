@@ -3,6 +3,7 @@
 import { describe, expect, test } from "vitest";
 import {
   buttonsOf,
+  cameraOf,
   dispatch,
   GameScriptError,
   hudValues,
@@ -936,5 +937,116 @@ describe("the interface a script declares", () => {
     expect(begin(game).messages).toEqual([{ who: "Ann", text: "Hello.", portrait: { sheet: "faces", frame: 1 } }, { text: "Nobody." }]);
     const wrong = make({ ...sheets, rules: [{ on: "input.move", do: [{ say: { text: "x", portrait: { sheet: "masks", frame: "0" } } }] }] });
     expect(dispatch(wrong, begin(wrong), { type: "input.move", dir: "up" }).error).toMatch(/'masks' — sheets in assets: faces/);
+  });
+});
+
+describe("how an entity is turned, sized and seen through", () => {
+  const drawn = (view: Record<string, unknown>, components: Record<string, unknown> = { n: 0 }, extra: Record<string, unknown> = {}) => {
+    const game = make({ ...extra, archetypes: { ...base.archetypes, dot: { components, view: { shape: "circle", color: "#ffffff", ...view } } } });
+    const state = begin(game, ["d"]);
+    return resolveView(game, state, state.entities[0]!);
+  };
+
+  test("left out, an entity is drawn as it is", () => {
+    expect(drawn({})).toMatchObject({ angle: 0, scale: 1, opacity: 1, flipX: false, flipY: false, stand: false });
+    expect(drawn({}).bar).toBeUndefined();
+  });
+
+  test("each is an expression of the entity and the state, kept within what can be drawn", () => {
+    const view = drawn({ angle: "it.a + pi()", scale: "it.n * 2", opacity: "out + 0.25", flipX: "it.n > 1", flipY: "false" }, { n: 3, a: 1 });
+    expect(view).toMatchObject({ angle: 1 + Math.PI, scale: 6, opacity: 0.25, flipX: true, flipY: false });
+    expect(drawn({ scale: "100", opacity: "7" })).toMatchObject({ scale: 16, opacity: 1 });
+    expect(drawn({ opacity: "-1", angle: "'east'" })).toMatchObject({ opacity: 0, angle: 0 });
+  });
+
+  test("a state of the view can turn and fade it too; later ones win", () => {
+    const view = drawn(
+      {
+        opacity: "1",
+        states: [
+          { when: "it.n > 0", opacity: "0.5", angle: "2" },
+          { when: "it.n > 1", angle: "3" },
+        ],
+      },
+      { n: 2 },
+    );
+    expect(view).toMatchObject({ opacity: 0.5, angle: 3 });
+  });
+
+  test("a gauge over an entity is filled to value / max, and is there only while its `when` holds", () => {
+    expect(drawn({ bar: { value: "it.hp", max: "it.most" } }, { hp: 3, most: 4 }).bar).toEqual({ fraction: 0.75, color: "#9ece6a", back: "#1a1b26" });
+    expect(drawn({ bar: { value: "it.hp", max: "it.most", color: "#ff0000", when: "it.hp < it.most" } }, { hp: 4, most: 4 }).bar).toBeUndefined();
+    expect(drawn({ bar: { value: "9", max: "4" } }).bar?.fraction).toBe(1);
+    expect(drawn({ bar: { value: "1", max: "0" } }).bar?.fraction).toBe(0);
+  });
+
+  test("their names are checked when the game is loaded", () => {
+    const withView = (view: Record<string, unknown>) => ({
+      archetypes: { ...base.archetypes, dot: { components: { n: 0 }, view: { shape: "circle", color: "#ffffff", ...view } } },
+    });
+    expect(problems(withView({ angle: "it.a + spin", bar: { value: "hp", max: "1" }, states: [{ when: "true", opacity: "glow" }] }))).toEqual([
+      expect.stringMatching(/archetypes\.dot\.view\.angle.*unknown name 'spin'/),
+      expect.stringMatching(/archetypes\.dot\.view\.bar\.value.*unknown name 'hp'/),
+      expect.stringMatching(/archetypes\.dot\.view\.states\.0\.opacity.*unknown name 'glow'/),
+    ]);
+  });
+
+  test("a place can have a height, which the grid does not mind", () => {
+    const game = make({
+      rules: [{ on: "start", do: [{ update: { entity: "'dot'", set: { pos: "{ x: 1, y: 0, z: 2 }" } } }, { set: { out: "count(at(cell(1, 0), 'dot'))" } }] }],
+    });
+    const state = begin(game, ["d.."]);
+    expect(state.entities[0]!.c.pos).toEqual({ x: 1, y: 0, z: 2 });
+    expect(state.vars.out).toBe(1);
+  });
+});
+
+describe("the camera and the shake", () => {
+  test("zoom is an expression of the state, held between a quarter and four", () => {
+    const game = make({ camera: { zoom: "out > 0 ? 2 : 1" }, rules: [{ on: "input.move", do: [{ set: { out: "out + 1" } }] }] });
+    const state = begin(game);
+    expect(cameraOf(game, state)).toEqual({ zoom: 1 });
+    expect(cameraOf(game, dispatch(game, state, { type: "input.move", dir: "up" }).state)).toEqual({ zoom: 2 });
+    expect(cameraOf(make({ camera: { zoom: "99" } }), state)).toEqual({ zoom: 4 });
+    expect(cameraOf(make({}), state)).toEqual({ zoom: 1 });
+    expect(problems({ camera: { zoom: "near" } })).toEqual([expect.stringMatching(/camera\.zoom.*unknown name 'near'/)]);
+    expect(problems({ camera: { follow: "ghost" } })).toEqual([expect.stringMatching(/camera\.follow.*ghost/)]);
+    expect(problems({ camera: { tilt: 40 } })).toEqual([]);
+  });
+
+  test("a shake is of one input, the hardest asked for, and is not state", () => {
+    const game = make({ rules: [{ on: "input.move", do: [{ shake: 0.2 }, { shake: 0.7 }, { shake: 0.4 }, { set: { out: "out + 1" } }] }] });
+    const result = dispatch(game, begin(game), { type: "input.move", dir: "up" });
+    expect(result.shake).toBe(0.7);
+    expect(JSON.stringify(result.state)).not.toContain("shake");
+  });
+});
+
+describe("looking entities up within one expression", () => {
+  test("asked many times, the answers are those of a search: in order, with entities of several cells, and fresh after every action", () => {
+    const game = make({
+      archetypes: { ...base.archetypes, slab: { components: { cells: { w: 2, h: 1 } }, view: { shape: "square", color: "#888888" } } },
+      legend: { ".": [], d: "dot", "#": "wall", s: "slab", b: ["dot", "wall"] },
+      state: { out: 0, text: "", seen: [] },
+      rules: [
+        {
+          on: "start",
+          do: [
+            // Every cell asked about in one expression: from the third question on they are answered from the index.
+            { set: { seen: "map(range(8), i => map(at(cell(i % 4, floor(i / 4))), e => e.type))" } },
+            { set: { out: "sum(range(8), i => count('dot') + count('wall') + size(at(cell(i % 4, floor(i / 4)), 'dot')))" } },
+            // Between two expressions an action moves a dot: the next expression must not see the old places.
+            { update: { entity: "first(entities('dot'))", set: { pos: "{ x: 3, y: 1 }" } } },
+            { set: { text: "join(map(range(4), i => size(at(cell(i, 1)))), '')" } },
+          ],
+        },
+      ],
+    });
+    const state = begin(game, ["dbs.", "#..."]);
+    expect(state.vars.seen).toEqual([["dot"], ["dot", "wall"], ["slab"], ["slab"], ["wall"], [], [], []]);
+    expect(state.vars.out).toBe(8 * (2 + 2) + 2);
+    expect(state.vars.text).toBe("1001");
+    // Off the board there is nothing, as before.
+    expect(value("sum(range(6), i => size(at(cell(i - 3, -1))))")).toBe(0);
   });
 });

@@ -449,6 +449,11 @@ defineAction("return", z.literal(true), (ctx) => {
   ctx.flow = "return";
 });
 
+// The picture shaken for a moment: a hit, a landing, a blast. `shake: 0.5` is a firm knock; 1 the hardest. Not state.
+defineAction("shake", z.number().min(0).max(1), (ctx, params) => {
+  ctx.shake = Math.max(ctx.shake, params);
+});
+
 // A notice shown for a moment, over the game and without stopping it: "+2", "10 in a row!". Like a sound, it is not state.
 defineAction("toast", template, (ctx, params, scope) => {
   if (ctx.toasts.length < 8) ctx.toasts.push(fill(ctx, params, scope).slice(0, 80));

@@ -1,0 +1,458 @@
+// Writes what an author — a person or a model — needs in order to write a game, from the code itself:
+//   docs/game.schema.json, docs/level.schema.json   JSON Schema of the two documents
+//   docs/AUTHORING.md                                the guide: how a game is put together, and every
+//                                                    function, action and event a script may use
+// Run `yarn docs` after changing the schema or a kit. `tests/docs.test.ts` fails when the files on disk
+// are not what this writes, and when a function or an action has no line in the tables below.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { loadGame, loadLevel, solve, startLevel } from "../src/index.ts";
+import { actions, actionSchema, functions, kitEvents } from "../src/registry.ts";
+import { gameSchema, levelSchema } from "../src/schema.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** What each function is called with and gives back. One line each; the test asks for every registered one. */
+export const FUNCTIONS: Record<string, string> = {
+  // Entities and lists
+  entities: "entities('type') — every entity of an archetype, as a list; entities('*') is all of them",
+  count: "count(what, test?) — how many items; with a test, how many pass it: count('lamp', l => l.lit)",
+  any: "any(what, test?) — whether there is one (that passes the test)",
+  all: "all(what, test) — whether every item passes the test",
+  filter: "filter(what, test) — the items that pass the test",
+  map: "map(what, item => value) — the value worked out for each item, as a list",
+  sum: "sum(list) or sum(what, item => number) — the total",
+  sortBy: "sortBy(what, item => value) — the items in rising order of the value; equal ones keep their order",
+  most: "most(what, item => number) — the item with the largest value; the first of equals; null for none",
+  least: "least(what, item => number) — the item with the smallest value; the first of equals; null for none",
+  fold: "fold(list, start, (total, item) => next) — carries a value through the list; the result is the last one",
+  first: "first(list) — the first item, or null",
+  last: "last(list) — the last item, or null",
+  size: "size(list) — how many items; 0 for null",
+  length: "length(list or text) — how many items or characters",
+  is: "is(entity, 'type') — whether the entity is of that archetype",
+  alive: "alive(entity) — whether the entity still exists (an event may name one that was destroyed since)",
+  maxOf: "maxOf(what, 'component') — the largest value of a numeric component; null for none",
+  range: "range(n) is [0 … n-1]; range(a, b) is [a … b-1]",
+  slice: "slice(list or text, from, to?) — the part from `from` up to but not including `to`",
+  concat: "concat(a, b, …) — the lists joined into one",
+  reverse: "reverse(list) — the same items, last first",
+  contains: "contains(list, value) — whether the value is in the list",
+  indexOf: "indexOf(list, value) — where the value first is, from 0; -1 when absent",
+  unique: "unique(list) — the list without repeats",
+  put: "put(list, index, value) — a new list with that place holding the value",
+  push: "push(list, value) — a new list with the value added at the end",
+  removeAt: "removeAt(list, index) — a new list without the item at that place",
+  shuffle: "shuffle(list) — the same items in an order drawn from the game's seeded randomness",
+  pick: "pick(list) — one item at random (seeded); null for an empty list",
+  random: "random(n) — a whole number from 0 to n-1 (seeded)",
+  // Records and text
+  keys: "keys(record) — its names, as a list",
+  values: "values(record) — its values, as a list",
+  merge: "merge(a, b, …) — one record with the fields of all; later ones win",
+  chars: "chars(text) — its characters, as a list",
+  upper: "upper(text) — in capitals",
+  lower: "lower(text) — in small letters",
+  join: "join(list, between?) — the items written one after another as text",
+  number: "number(text) — the number written in a text; null when it is not one",
+  // Numbers
+  min: "min(a, b, …) — the smallest",
+  max: "max(a, b, …) — the largest",
+  abs: "abs(n) — without its sign",
+  floor: "floor(n) — rounded down",
+  ceil: "ceil(n) — rounded up",
+  round: "round(n) — rounded to the nearest whole number",
+  sign: "sign(n) — -1, 0 or 1",
+  sqrt: "sqrt(n) — the square root; 0 for a negative number",
+  clamp: "clamp(n, low, high) — n held between low and high",
+  pi: "pi() — half a turn in radians, 3.14159…",
+  sin: "sin(angle) — angle in radians; the same digits on every machine",
+  cos: "cos(angle) — angle in radians",
+  atan2: "atan2(y, x) — the angle of the direction (x, y), from -pi to pi",
+  hypot: "hypot(x, y) — the length of the step (x, y)",
+  pow: "pow(x, n) — x times itself n times; n a whole number",
+  mapWidth: "mapWidth() — how many cells across the current map is",
+  mapHeight: "mapHeight() — how many cells down",
+  // grid
+  at: "at(cell, 'type'?) — the entities standing on a cell (of one archetype)",
+  on: "on(entity, 'type') — whether the entity shares a cell with another entity of that archetype",
+  neighbor: "neighbor(cell or entity, dir) — the cell one step away; dir is 'up', 'down', 'left' or 'right'",
+  cell: "cell(x, y) — the cell at column x, row y (y grows downward)",
+  inBounds: "inBounds(cell) — whether the cell is on the map",
+  connected: "connected(start, 'component') — the entities joined to the one at `start` through neighbours with the same value of the component",
+  groups: "groups(what, 'component', minSize) — every such joined group of at least minSize, as a list of lists",
+  emptyCells: "emptyCells() — the cells with nothing on them",
+  // platform
+  supported: "supported(entity) — whether it stands on something (ground, a ladder, a bar)",
+  canMove: "canMove(entity, dir) — whether a step that way is possible",
+  pathDir: "pathDir(entity, target, trusting?) — the first step of the shortest way to the target; null for none",
+  // physics
+  vec: "vec(x, y) — a pair of numbers: a velocity, a size",
+  touching: "touching(entity, what, slack?) — the entities of `what` whose box overlaps the entity's",
+};
+
+/** What each action does. Its parameters are in the table, from its schema. */
+export const ACTIONS: Record<string, string> = {
+  set: 'Sets variables of the state: { score: "score + 1" }. Each must be declared in `state`.',
+  update: "Sets components of entities; inside `set`, `it` is the entity being changed.",
+  destroy: "Removes the entities named.",
+  spawn: "Makes an entity of an archetype at a place (a cell, an entity's place, or { x, y }), with components.",
+  let: "Names values for the actions after it in the same list. Not state; gone when the list ends.",
+  emit: "Raises an event for other rules, after the current rule is done; `with` gives it fields (event.name).",
+  if: "Runs `then` when the condition holds, else `else`.",
+  each: "Runs `do` for each item of a list or each entity; the item is `it`, or the name given by `as`.",
+  call: "Runs a procedure of the script here and now, with arguments.",
+  break: "Ends the `each` it is in.",
+  return: "Ends the procedure it is in — or, in a rule, the rule.",
+  after: "Raises an event some ticks or seconds from now, once or again and again (a game with a clock).",
+  cancel: "Stops the timers waiting to raise that event.",
+  sound: "Plays a sound declared in `sounds`.",
+  toast: "Shows a short notice for a moment, without stopping the game.",
+  shake: "Shakes the picture for a moment, from 0 to 1.",
+  say: "Shows a message the player reads and dismisses; `then` raises an event once it is read.",
+  ask: "Asks a question; each choice raises its event. Choices may be made from a list.",
+  travel: "Moves every entity with `travels: true` to another map of the level.",
+  undo: "Takes back the last input (the shell does it).",
+  restart: "Starts the level again.",
+  "grid.step": "Moves entities one cell; solid things block, and up to `push` pushable ones in a row are pushed along.",
+  "grid.fall": "Everything with `falls: true` drops until something solid is under it.",
+  "grid.closeGaps": "Closes empty columns or rows toward a side.",
+  "grid.shift": "Moves a group as one piece, or not at all; with `far`, as far as it goes.",
+  "grid.turn": "Turns a group a quarter about its middle.",
+  "grid.stamp": 'Makes one entity for every mark in rows of text such as ["##.", ".##"].',
+  "grid.clearLines": "Removes every full row of an archetype and lowers what was above.",
+  "grid.slide": "Slides everything named as far as it goes; with `merge`, equal ones that meet join.",
+  "platform.move": "Moves an entity a step in a world seen from the side: walking, climbing, hanging.",
+  "platform.fall": "Lets an entity with nothing under it fall one cell.",
+  "physics.step": "Moves every body by its velocity for one tick, with gravity, and stops them against solid things.",
+};
+
+/** What each input carries, as a rule sees it in `event`. */
+const INPUTS: [string, string, string][] = [
+  ["start", "—", "Once, when a level begins."],
+  [
+    "tick",
+    "clock",
+    "`event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`.",
+  ],
+  ["input.move", "controls.dpad (no clock)", "`event.dir`: 'up', 'down', 'left', 'right'."],
+  ["input.select", "controls.pointer", "`event.cell`: the cell tapped or clicked."],
+  ["input.hold", "controls.pointer.hold", "`event.cell`: the cell pressed and held (or right-clicked)."],
+  ["input.drag", "controls.drag", "`event.cell` and `event.dir`: a swipe that began on a cell."],
+  ["input.path", "controls.drag.path", "`event.cells`: the cells crossed, in order."],
+  ["input.drop", "controls.drop", "`event.from` and `event.to`: where the pointer went down and came up, as { x, y } in the units of `pos` — not whole cells."],
+  ["input.key", "controls.typing", "`event.key`: a letter, a digit, 'Enter' or 'Backspace'."],
+  ["input.button", "controls.buttons", "`event.name`: the button pressed."],
+  ["input.release", "controls.buttons.<name>.release", "`event.name`: the button let go."],
+  ["input.undo", "controls.undo", 'The player asked to take a move back; answer with { "undo": true }.'],
+  ["input.restart", "controls.restart", 'The player asked to start again; answer with { "restart": true }.'],
+];
+
+/** A whole game, small enough to read at once. It is loaded and solved before the guide is written. */
+const EXAMPLE_GAME = {
+  format: "gamescript/0",
+  id: "gem-walk",
+  title: "Gem Walk",
+  howToPlay: "Walk with the arrows. Take every gem. Crates can be pushed.",
+  kits: ["grid"],
+  controls: { dpad: true, undo: true, restart: true },
+  state: { taken: 0 },
+  archetypes: {
+    wall: { components: { solid: true }, view: { shape: "rounded", color: "#565f89" } },
+    crate: { components: { solid: true, pushable: true }, view: { shape: "rounded", color: "#e0af68", size: 0.8 } },
+    gem: { view: { shape: "diamond", color: "#7dcfff", size: 0.6 } },
+    hero: { components: { solid: true }, view: { shape: "circle", color: "#9ece6a", layer: 2 } },
+  },
+  legend: { "#": "wall", ".": [], o: "crate", "*": "gem", "@": "hero" },
+  rules: [
+    {
+      on: "input.move",
+      let: { hero: "first(entities('hero'))" },
+      do: [
+        { "grid.step": { entity: "hero", dir: "event.dir", push: 1 } },
+        {
+          each: {
+            in: "filter('gem', g => on(g, 'hero'))",
+            as: "g",
+            do: [{ destroy: "g" }, { set: { taken: "taken + 1" } }, { sound: "take" }],
+          },
+        },
+      ],
+    },
+    { on: "input.undo", do: [{ undo: true }] },
+    { on: "input.restart", do: [{ restart: true }] },
+  ],
+  outcomes: [{ result: "win", when: "count('gem') == 0", message: "Every gem is yours." }],
+  levelChecks: [{ check: "count('hero') == 1", message: "A level has exactly one hero (@)." }],
+  hud: [{ label: "Gems", value: "taken" }],
+  sounds: { take: { tone: { freq: 880, ms: 80, wave: "triangle" } } },
+};
+const EXAMPLE_LEVEL = {
+  format: "gamescript-level/0",
+  game: "gem-walk",
+  title: "The First Room",
+  map: ["#######", "#@.o.*#", "#..#..#", "#*....#", "#######"],
+};
+
+/** The comment at the head of a kit's file: it is where the kit lists its components. */
+function headerOf(file: string): string {
+  const lines = readFileSync(join(ROOT, file), "utf8").split(/\r?\n/);
+  const out: string[] = [];
+  for (const line of lines) {
+    if (!line.startsWith("//")) break;
+    out.push(line.replace(/^\/\/ ?/, ""));
+  }
+  return out.join("\n");
+}
+
+/** A short reading of a JSON Schema, for a table: { entity: expr, dir: expr, push?: number }. */
+function shapeOf(schema: unknown, depth = 0): string {
+  const s = schema as Record<string, unknown>;
+  if (!s || typeof s !== "object") return "any";
+  if (s.gamescript === "expr") return "expr";
+  if (s.gamescript === "template") return "text with {expr}";
+  if (s.gamescript === "actions") return "[actions]";
+  if (s.const !== undefined) return JSON.stringify(s.const);
+  if (Array.isArray(s.enum)) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
+  if (Array.isArray(s.anyOf)) return s.anyOf.map((v) => shapeOf(v, depth + 1)).join(" | ");
+  if (s.type === "array") return `[${shapeOf(s.items, depth + 1)}]`;
+  if (s.type === "object") {
+    const required = new Set((s.required as string[] | undefined) ?? []);
+    const fields = Object.entries((s.properties as Record<string, unknown> | undefined) ?? {}).map(
+      ([name, value]) => `${name}${required.has(name) ? "" : "?"}: ${depth > 1 ? "…" : shapeOf(value, depth + 1)}`,
+    );
+    if (fields.length === 0 && s.additionalProperties !== false) return `{ name: ${shapeOf(s.additionalProperties, depth + 1)} }`;
+    return `{ ${fields.join(", ")} }`;
+  }
+  return typeof s.type === "string" ? s.type : "any";
+}
+
+/** JSON Schema of a zod schema; wherever an action goes, it points at the one definition of an action. */
+function jsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const MARK = "x-gamescript-action";
+  const made = z.toJSONSchema(schema, {
+    unrepresentable: "any",
+    override: (context) => {
+      if ((context.zodSchema as unknown) === actionSchema) (context.jsonSchema as Record<string, unknown>)[MARK] = true;
+    },
+  });
+  const pointed = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(pointed);
+    if (typeof node !== "object" || node === null) return node;
+    if ((node as Record<string, unknown>)[MARK]) return { $ref: "#/$defs/action" };
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, pointed(value)]));
+  };
+  return pointed(made) as Record<string, unknown>;
+}
+
+/** Marks expressions, templates and lists of actions in an action's own schema, for `shapeOf`. */
+function marked(schema: z.ZodType): unknown {
+  const marks = new Map<unknown, string>([[actionSchema, "actions"]]);
+  return z.toJSONSchema(schema, {
+    unrepresentable: "any",
+    override: (context) => {
+      const meta = context.jsonSchema as Record<string, unknown>;
+      const def = (context.zodSchema as unknown as { _zod: { def: { type: string; element?: unknown; checks?: unknown[] } } })._zod.def;
+      if (def.type === "array" && def.element === actionSchema) meta.gamescript = "actions";
+      else if (marks.has(context.zodSchema)) meta.gamescript = marks.get(context.zodSchema);
+      // An expression and a template are strings with a check of their own; which is which is told by trying them.
+      else if (def.type === "string" && def.checks?.length) {
+        const text = context.zodSchema as unknown as z.ZodType;
+        if (!text.safeParse("1 +").success) meta.gamescript = "expr";
+        else if (!text.safeParse("{1 +}").success) meta.gamescript = "template";
+      }
+    },
+  });
+}
+
+const byKit = <T>(entries: Iterable<[string, T & { kit: string }]>): Map<string, string[]> => {
+  const out = new Map<string, string[]>();
+  for (const [name, def] of entries) out.set(def.kit, [...(out.get(def.kit) ?? []), name]);
+  return out;
+};
+const KITS = ["core", "grid", "platform", "physics"];
+const kitTitle = (kit: string) => (kit === "core" ? "Always there (the core)" : `Kit \`${kit}\` — list it in \`kits\``);
+
+function guide(): string {
+  // The example must be a game that loads and can be won, or the guide teaches something false.
+  const game = loadGame(structuredClone(EXAMPLE_GAME));
+  const level = loadLevel(game, structuredClone(EXAMPLE_LEVEL));
+  const won = solve(game, startLevel(game, level), { inputs: (input) => input.type === "input.move" });
+  if (!won.solved) throw new Error("the guide's example level cannot be won");
+
+  const functionKits = byKit(functions);
+  const actionKits = byKit(actions);
+  const lines: string[] = [];
+  const add = (...text: string[]) => lines.push(...text);
+
+  add(
+    "# Writing a game in GameScript",
+    "",
+    "<!-- Written by scripts/make-docs.ts (`yarn docs`). Do not edit: change the script or the code it reads. -->",
+    "",
+    "A game is two kinds of JSON document: one **game** (`game.json`: what exists, how it looks, the rules) and its",
+    "**levels** (`levels/*.json`: a map and starting values). There is no code in either. A rule can only use the",
+    "functions and actions listed below; the engine checks every name when the game is loaded and says what is wrong",
+    "and what is allowed instead. The JSON Schemas beside this file (`game.schema.json`, `level.schema.json`) give",
+    "every field.",
+    "",
+    "## The shape of a game",
+    "",
+    "| Field | What it is |",
+    "| --- | --- |",
+    '| `format`, `id`, `title`, `howToPlay` | `"gamescript/0"`, a name in `kebab-case`, and words for the player. |',
+    '| `kits` | The kits the game uses: `"grid"` (cells, pushing, falling), `"platform"` (a grid seen from the side), `"physics"` (bodies that move freely). `[]` is the core alone — enough for cards, stories and anything the script moves by its own arithmetic. |',
+    "| `controls` | Which inputs exist: `dpad`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |",
+    '| `clock` | `{ "ticksPerSecond": 30 }` makes the game real-time: a `tick` event at that rate, carrying what is held. |',
+    "| `state` | The game's variables with their starting values: numbers, text, true/false, lists, records. |",
+    "| `data` | Constants the rules read as `data.name`: tables, shapes, a story. |",
+    "| `archetypes` | The kinds of entity: `components` (plain data) and a `view` (how it is drawn). |",
+    "| `legend` | Which character of a level's map makes which entities. |",
+    "| `functions`, `procedures` | The script's own: `{ args, value }` called like any function; `{ args, do }` run by `call`. |",
+    "| `rules` | `{ on, let?, when?, do }`: on an event, if the condition holds, run the actions. |",
+    '| `outcomes` | `{ result: "win" | "lose", when, message }`, checked after every input. |',
+    "| `levelChecks` | Conditions every level must meet when it starts. |",
+    "| `hud`, `panels`, `sounds`, `music`, `camera`, `theme`, `assets` | What is shown and heard around the board. |",
+    "",
+    "## A whole game",
+    "",
+    "This one is loaded and solved each time this guide is written, so it is known to work.",
+    "",
+    "```json",
+    JSON.stringify(EXAMPLE_GAME, null, 2),
+    "```",
+    "",
+    "A level for it:",
+    "",
+    "```json",
+    JSON.stringify(EXAMPLE_LEVEL, null, 2),
+    "```",
+    "",
+    "## Rules",
+    "",
+    '- A rule is `{ "on": event, "let": { name: expr }, "when": expr, "do": [actions] }`. `let` and `when` may be left out.',
+    '- **An action is an object with exactly one key**, the action\'s name: `{ "set": { "score": "score + 1" } }`.',
+    "- Rules for the same event run in the order written. An `emit` waits until the current rule is done; `call` runs now.",
+    "- Every event must have a rule that waits for it and something that raises it — both are checked.",
+    "- Two rules on the same event both run. If the first changes what the second's `when` reads, the second sees the",
+    "  change: put both cases in one rule with an `if` when only one may happen.",
+    "",
+    "## Expressions",
+    "",
+    "Fields marked `expr` below are **expression strings**. Inside one:",
+    "",
+    "- State variables by name (`score`), constants as `data.name`, the event as `event.field`.",
+    "- An entity's components with a dot: `it.pos.x`, `hero.facing`. Its archetype is `it.type`, its number `it.id`.",
+    '- **Text needs quotes inside the string**: `"dir": "\'left\'"` is the text left; `"dir": "event.dir"` is a value.',
+    "  An archetype is named the same way: `count('gem')`.",
+    "- `+ - * / %`, `== != < <= > >=`, `&& || !`, `cond ? a : b`, lists `[1, 2]`, records `{ x: 1, y: 2 }`, `list[0]`, `record.name`.",
+    "- A function of each item is written `item => …`: `filter('card', c => c.rank > 10)`. Plain `it` also works",
+    "  (`count('lamp', it.lit)`) but cannot be used inside another such function — name the item instead.",
+    "- Lists and records are never changed in place: `push`, `put`, `removeAt`, `merge` give new ones to `set`.",
+    "- Text shown to the player (`say`, `toast`, labels) is a **template**: plain words with `{expr}` in braces.",
+    "",
+    "## Mistakes the checker cannot always catch",
+    "",
+    "- A `let` lasts to the end of the list of actions it is in. A `let` inside an `if` is gone after the `if`:",
+    "  work a value out once with `cond ? a : b` rather than changing it in a branch. (Naming an outer `let` again",
+    "  inside an `if` or `each` is refused.)",
+    "- `at`, `on` and `neighbor` are about whole cells. Bodies of the `physics` kit, and anything a script moves by",
+    "  fractions, are compared by distance: `hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y) < 0.6`.",
+    "- Angles are radians. `atan2(dy, dx)` is the heading of a direction; `cos(a)`, `sin(a)` the step along it. y grows downward.",
+    '- Randomness is only `random`, `pick` and `shuffle`. A game dealt differently each play sets `"random": "fresh"`.',
+    "- A real-time game is still turns: everything happens in `tick`. Speeds are per tick.",
+    "- Never ship a level on judgement: play it with the solver or a bot.",
+    "",
+    "## Events a rule can wait for",
+    "",
+    "| Event | Needs | Carries |",
+    "| --- | --- | --- |",
+    ...INPUTS.map(([name, needs, carries]) => `| \`${name}\` | ${needs} | ${carries} |`),
+    "",
+    "Kits raise events of their own; a rule may wait for any of them: " +
+      KITS.flatMap((kit) => [...kitEvents].filter(([, of]) => of === kit).map(([name]) => `\`${name}\``)).join(", ") +
+      ".",
+    "And any event the script raises itself with `emit`, `after`, a message's `then`, a choice or a panel item.",
+    "",
+    "## Views",
+    "",
+    "A view is `{ shape, color, size?, layer?, inner?, text?, sprite?, lift?, bar?, stand?, states? }` and may be turned and",
+    "faded by expressions of the entity (`it`): `angle` (radians, clockwise; a picture drawn pointing right then",
+    "points along `atan2(dy, dx)`), `scale`, `opacity`, `flipX`, `flipY`. `bar: { value, max }` draws a small gauge",
+    "over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: " +
+      "`square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar`. An entity with a component `cells: { w, h }` covers several cells.",
+    "A `pos` may carry a `z`: height, which a tilted camera (`camera.tilt`) shows.",
+    "",
+    "## Limits",
+    "",
+    "A text is at most 16384 characters, a map 4096 entities, a state 4 MB of JSON; one input may run a bounded number",
+    "of actions, and functions and procedures may call each other 40 deep.",
+    "",
+    "## Functions",
+    "",
+  );
+  for (const kit of KITS) {
+    const names = functionKits.get(kit) ?? [];
+    if (names.length === 0) continue;
+    add(
+      `### ${kitTitle(kit)}`,
+      "",
+      ...names.map((name) => `- \`${FUNCTIONS[name]?.split(" — ")[0] ?? name}\` — ${FUNCTIONS[name]?.split(" — ").slice(1).join(" — ") ?? "(not described)"}`),
+      "",
+    );
+  }
+  add("## Actions", "");
+  for (const kit of KITS) {
+    const names = actionKits.get(kit) ?? [];
+    if (names.length === 0) continue;
+    add(`### ${kitTitle(kit)}`, "", "| Action | Parameters | What it does |", "| --- | --- | --- |");
+    for (const name of names)
+      add(`| \`${name}\` | \`${shapeOf(marked(actions.get(name)!.schema)).replaceAll("|", "\\|")}\` | ${ACTIONS[name] ?? "(not described)"} |`);
+    add("");
+  }
+  add("## What the kits go by", "", "Each kit acts on components with fixed names. From the head of its file:", "");
+  for (const [kit, file] of [
+    ["grid", "src/kits/grid.ts"],
+    ["platform", "src/kits/platform.ts"],
+    ["physics", "src/kits/physics.ts"],
+  ] as const)
+    add(`### \`${kit}\``, "", "```text", headerOf(file), "```", "");
+  return lines.join("\n");
+}
+
+/** Every file this script writes, by its path from the root. */
+export function build(): Record<string, string> {
+  const action = {
+    description: "An action: an object with exactly one key, the action's name; the value is its parameters.",
+    oneOf: [...actions].map(([name, def]) => ({
+      type: "object",
+      properties: { [name]: stripSchema(jsonSchema(def.schema)) },
+      required: [name],
+      additionalProperties: false,
+    })),
+  };
+  const withActions = (schema: z.ZodType, title: string) => {
+    const out = jsonSchema(schema);
+    return JSON.stringify({ ...out, title, $defs: { ...(out.$defs as object | undefined), action } }, null, 2) + "\n";
+  };
+  return {
+    "docs/game.schema.json": withActions(gameSchema, "A GameScript game"),
+    "docs/level.schema.json": withActions(levelSchema, "A level of a GameScript game"),
+    "docs/AUTHORING.md": guide() + "\n",
+  };
+}
+
+/** A schema to be put inside another: without its own `$schema` line. */
+function stripSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(schema).filter(([key]) => key !== "$schema"));
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  for (const [path, text] of Object.entries(build())) {
+    mkdirSync(dirname(join(ROOT, path)), { recursive: true });
+    writeFileSync(join(ROOT, path), text);
+    console.log(`${path}: ${text.length} characters`);
+  }
+}

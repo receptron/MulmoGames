@@ -105,6 +105,7 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Pantry Run",
     "Pebble Pop",
     "Stoneloft",
+    "Thistle Drift",
   ]);
   await expect(page.locator("#games button.active strong")).toHaveText("Backroom Blackjack");
   await page.locator("#games button", { hasText: "Bramble Patch" }).click();
@@ -500,12 +501,18 @@ test("霧笛の夜: lines are read one by one, a choice changes the picture's sc
 
 test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counted; a held button charges a throw", async ({ page }) => {
   await open(page, "frost-bowl", "Frost Bowl");
-  const from = await cellPoint(page, 4, 11);
-  const to = await cellPoint(page, 4, 13.4);
-  await page.mouse.move(...from);
+  // The rink is seen leaning, so a cell is not where a flat board would have it: the page says where the stone is.
+  await page.keyboard.press("ArrowLeft");
+  const stone = async () => {
+    const state = JSON.parse((await page.locator(".gs-player").getAttribute("data-state"))!) as { drops: { x: number; y: number }[] };
+    return state.drops[0]!;
+  };
+  await expect.poll(async () => (await stone()).y).toBeGreaterThan(0);
+  const from = await stone();
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from[0], (from[1] + to[1]) / 2, { steps: 4 });
-  await page.mouse.move(...to, { steps: 4 });
+  await page.mouse.move(from.x, from.y + 40, { steps: 4 });
+  await page.mouse.move(from.x, from.y + 90, { steps: 4 });
   await page.mouse.up();
   // It was let go: one stone fewer once it has stopped, and a notice says what it was worth.
   await expect.poll(async () => (await summary(page)).vars.left, { timeout: 15000 }).toBe(3);
@@ -522,7 +529,7 @@ test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counte
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(23);
+  await expect(page.locator("#games button")).toHaveCount(24);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -561,6 +568,7 @@ for (const id of [
   "pantry-run",
   "pebble-pop",
   "stoneloft",
+  "thistle-drift",
 ]) {
   test(`${id}: every level opens from the level picker`, async ({ page }) => {
     await page.goto(`/#${id}`);
@@ -580,3 +588,17 @@ for (const id of [
     }
   });
 }
+
+test("Thistle Drift: the glider turns by an angle, its sparks fly that way, and gloom fades in", async ({ page }) => {
+  await open(page, "thistle-drift", "Thistle Drift");
+  await expect(page.locator(".gs-bar-fill"), "the light is a gauge").toHaveAttribute("style", /width: 100%/);
+  await page.keyboard.down(" ");
+  await page.keyboard.down("ArrowRight");
+  await expect.poll(async () => Number((await summary(page)).vars.step), { timeout: 10000 }).toBeGreaterThan(20);
+  await page.keyboard.up("ArrowRight");
+  // Sparks are entities of their own: more on the board than the glider and the gloom it began with.
+  await expect.poll(async () => (await summary(page)).entities, { timeout: 10000 }).toBeGreaterThan(5);
+  await page.keyboard.up(" ");
+  expect((await summary(page)).vars.lives).toBe(3);
+  expect(await coloursDrawn(page)).toBeGreaterThan(8);
+});

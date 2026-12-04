@@ -33,6 +33,7 @@ import {
   sweep,
   takePairs,
   throwStones,
+  turnAndShoot,
   turnPipes,
 } from "./bots.ts";
 import { readFileSync } from "node:fs";
@@ -45,7 +46,7 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("twenty-three games share one engine", () =>
+  test("twenty-four games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "backroom-blackjack",
       "backroom-poker",
@@ -70,6 +71,7 @@ describe("every bundled game", () => {
       "pantry-run",
       "pebble-pop",
       "stoneloft",
+      "thistle-drift",
     ]));
 
   // Games no search can play are played by a bot that knows the genre (tests/bots.ts).
@@ -93,6 +95,15 @@ describe("every bundled game", () => {
     // The deck is in the state: the bot tries every line of a hand before it plays one.
     "backroom-blackjack": (g, start) => playHands(g, start, { chips: "chips", phase: "phase", rest: "bet" }),
     "backroom-poker": (g, start) => playHands(g, start, { chips: "chips", phase: "phase", rest: "ante" }),
+    "thistle-drift": (g, start) =>
+      turnAndShoot(g, start, {
+        craft: "glider",
+        angle: "a",
+        enemy: "gloom",
+        // Gloom that is gathering is aimed at already; it can only be hit once it moves.
+        coming: (enemy, state) => Number(state.vars.step) >= Number(enemy.c.wake) - 30,
+        fire: "fire",
+      }),
     "frost-bowl": (g, start) =>
       throwStones(g, start, {
         stone: "stone",

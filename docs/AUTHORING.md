@@ -1,0 +1,454 @@
+# Writing a game in GameScript
+
+<!-- Written by scripts/make-docs.ts (`yarn docs`). Do not edit: change the script or the code it reads. -->
+
+A game is two kinds of JSON document: one **game** (`game.json`: what exists, how it looks, the rules) and its
+**levels** (`levels/*.json`: a map and starting values). There is no code in either. A rule can only use the
+functions and actions listed below; the engine checks every name when the game is loaded and says what is wrong
+and what is allowed instead. The JSON Schemas beside this file (`game.schema.json`, `level.schema.json`) give
+every field.
+
+## The shape of a game
+
+| Field | What it is |
+| --- | --- |
+| `format`, `id`, `title`, `howToPlay` | `"gamescript/0"`, a name in `kebab-case`, and words for the player. |
+| `kits` | The kits the game uses: `"grid"` (cells, pushing, falling), `"platform"` (a grid seen from the side), `"physics"` (bodies that move freely). `[]` is the core alone — enough for cards, stories and anything the script moves by its own arithmetic. |
+| `controls` | Which inputs exist: `dpad`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |
+| `clock` | `{ "ticksPerSecond": 30 }` makes the game real-time: a `tick` event at that rate, carrying what is held. |
+| `state` | The game's variables with their starting values: numbers, text, true/false, lists, records. |
+| `data` | Constants the rules read as `data.name`: tables, shapes, a story. |
+| `archetypes` | The kinds of entity: `components` (plain data) and a `view` (how it is drawn). |
+| `legend` | Which character of a level's map makes which entities. |
+| `functions`, `procedures` | The script's own: `{ args, value }` called like any function; `{ args, do }` run by `call`. |
+| `rules` | `{ on, let?, when?, do }`: on an event, if the condition holds, run the actions. |
+| `outcomes` | `{ result: "win" | "lose", when, message }`, checked after every input. |
+| `levelChecks` | Conditions every level must meet when it starts. |
+| `hud`, `panels`, `sounds`, `music`, `camera`, `theme`, `assets` | What is shown and heard around the board. |
+
+## A whole game
+
+This one is loaded and solved each time this guide is written, so it is known to work.
+
+```json
+{
+  "format": "gamescript/0",
+  "id": "gem-walk",
+  "title": "Gem Walk",
+  "howToPlay": "Walk with the arrows. Take every gem. Crates can be pushed.",
+  "kits": [
+    "grid"
+  ],
+  "controls": {
+    "dpad": true,
+    "undo": true,
+    "restart": true
+  },
+  "state": {
+    "taken": 0
+  },
+  "archetypes": {
+    "wall": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#565f89"
+      }
+    },
+    "crate": {
+      "components": {
+        "solid": true,
+        "pushable": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#e0af68",
+        "size": 0.8
+      }
+    },
+    "gem": {
+      "view": {
+        "shape": "diamond",
+        "color": "#7dcfff",
+        "size": 0.6
+      }
+    },
+    "hero": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#9ece6a",
+        "layer": 2
+      }
+    }
+  },
+  "legend": {
+    "#": "wall",
+    ".": [],
+    "o": "crate",
+    "*": "gem",
+    "@": "hero"
+  },
+  "rules": [
+    {
+      "on": "input.move",
+      "let": {
+        "hero": "first(entities('hero'))"
+      },
+      "do": [
+        {
+          "grid.step": {
+            "entity": "hero",
+            "dir": "event.dir",
+            "push": 1
+          }
+        },
+        {
+          "each": {
+            "in": "filter('gem', g => on(g, 'hero'))",
+            "as": "g",
+            "do": [
+              {
+                "destroy": "g"
+              },
+              {
+                "set": {
+                  "taken": "taken + 1"
+                }
+              },
+              {
+                "sound": "take"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "count('gem') == 0",
+      "message": "Every gem is yours."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('hero') == 1",
+      "message": "A level has exactly one hero (@)."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Gems",
+      "value": "taken"
+    }
+  ],
+  "sounds": {
+    "take": {
+      "tone": {
+        "freq": 880,
+        "ms": 80,
+        "wave": "triangle"
+      }
+    }
+  }
+}
+```
+
+A level for it:
+
+```json
+{
+  "format": "gamescript-level/0",
+  "game": "gem-walk",
+  "title": "The First Room",
+  "map": [
+    "#######",
+    "#@.o.*#",
+    "#..#..#",
+    "#*....#",
+    "#######"
+  ]
+}
+```
+
+## Rules
+
+- A rule is `{ "on": event, "let": { name: expr }, "when": expr, "do": [actions] }`. `let` and `when` may be left out.
+- **An action is an object with exactly one key**, the action's name: `{ "set": { "score": "score + 1" } }`.
+- Rules for the same event run in the order written. An `emit` waits until the current rule is done; `call` runs now.
+- Every event must have a rule that waits for it and something that raises it — both are checked.
+- Two rules on the same event both run. If the first changes what the second's `when` reads, the second sees the
+  change: put both cases in one rule with an `if` when only one may happen.
+
+## Expressions
+
+Fields marked `expr` below are **expression strings**. Inside one:
+
+- State variables by name (`score`), constants as `data.name`, the event as `event.field`.
+- An entity's components with a dot: `it.pos.x`, `hero.facing`. Its archetype is `it.type`, its number `it.id`.
+- **Text needs quotes inside the string**: `"dir": "'left'"` is the text left; `"dir": "event.dir"` is a value.
+  An archetype is named the same way: `count('gem')`.
+- `+ - * / %`, `== != < <= > >=`, `&& || !`, `cond ? a : b`, lists `[1, 2]`, records `{ x: 1, y: 2 }`, `list[0]`, `record.name`.
+- A function of each item is written `item => …`: `filter('card', c => c.rank > 10)`. Plain `it` also works
+  (`count('lamp', it.lit)`) but cannot be used inside another such function — name the item instead.
+- Lists and records are never changed in place: `push`, `put`, `removeAt`, `merge` give new ones to `set`.
+- Text shown to the player (`say`, `toast`, labels) is a **template**: plain words with `{expr}` in braces.
+
+## Mistakes the checker cannot always catch
+
+- A `let` lasts to the end of the list of actions it is in. A `let` inside an `if` is gone after the `if`:
+  work a value out once with `cond ? a : b` rather than changing it in a branch. (Naming an outer `let` again
+  inside an `if` or `each` is refused.)
+- `at`, `on` and `neighbor` are about whole cells. Bodies of the `physics` kit, and anything a script moves by
+  fractions, are compared by distance: `hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y) < 0.6`.
+- Angles are radians. `atan2(dy, dx)` is the heading of a direction; `cos(a)`, `sin(a)` the step along it. y grows downward.
+- Randomness is only `random`, `pick` and `shuffle`. A game dealt differently each play sets `"random": "fresh"`.
+- A real-time game is still turns: everything happens in `tick`. Speeds are per tick.
+- Never ship a level on judgement: play it with the solver or a bot.
+
+## Events a rule can wait for
+
+| Event | Needs | Carries |
+| --- | --- | --- |
+| `start` | — | Once, when a level begins. |
+| `tick` | clock | `event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
+| `input.move` | controls.dpad (no clock) | `event.dir`: 'up', 'down', 'left', 'right'. |
+| `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. |
+| `input.hold` | controls.pointer.hold | `event.cell`: the cell pressed and held (or right-clicked). |
+| `input.drag` | controls.drag | `event.cell` and `event.dir`: a swipe that began on a cell. |
+| `input.path` | controls.drag.path | `event.cells`: the cells crossed, in order. |
+| `input.drop` | controls.drop | `event.from` and `event.to`: where the pointer went down and came up, as { x, y } in the units of `pos` — not whole cells. |
+| `input.key` | controls.typing | `event.key`: a letter, a digit, 'Enter' or 'Backspace'. |
+| `input.button` | controls.buttons | `event.name`: the button pressed. |
+| `input.release` | controls.buttons.<name>.release | `event.name`: the button let go. |
+| `input.undo` | controls.undo | The player asked to take a move back; answer with { "undo": true }. |
+| `input.restart` | controls.restart | The player asked to start again; answer with { "restart": true }. |
+
+Kits raise events of their own; a rule may wait for any of them: `map.entered`, `grid.blocked`, `grid.pushed`, `grid.moved`, `grid.fell`, `grid.closed`, `grid.shifted`, `grid.turned`, `grid.cleared`, `grid.merged`, `grid.slid`, `platform.blocked`, `platform.moved`, `platform.fell`, `physics.hit`, `physics.contact`.
+And any event the script raises itself with `emit`, `after`, a message's `then`, a choice or a panel item.
+
+## Views
+
+A view is `{ shape, color, size?, layer?, inner?, text?, sprite?, lift?, bar?, stand?, states? }` and may be turned and
+faded by expressions of the entity (`it`): `angle` (radians, clockwise; a picture drawn pointing right then
+points along `atan2(dy, dx)`), `scale`, `opacity`, `flipX`, `flipY`. `bar: { value, max }` draws a small gauge
+over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: `square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar`. An entity with a component `cells: { w, h }` covers several cells.
+A `pos` may carry a `z`: height, which a tilted camera (`camera.tilt`) shows.
+
+## Limits
+
+A text is at most 16384 characters, a map 4096 entities, a state 4 MB of JSON; one input may run a bounded number
+of actions, and functions and procedures may call each other 40 deep.
+
+## Functions
+
+### Always there (the core)
+
+- `count(what, test?)` — how many items; with a test, how many pass it: count('lamp', l => l.lit)
+- `any(what, test?)` — whether there is one (that passes the test)
+- `filter(what, test)` — the items that pass the test
+- `all(what, test)` — whether every item passes the test
+- `map(what, item => value)` — the value worked out for each item, as a list
+- `sum(list) or sum(what, item => number)` — the total
+- `sortBy(what, item => value)` — the items in rising order of the value; equal ones keep their order
+- `most(what, item => number)` — the item with the largest value; the first of equals; null for none
+- `least(what, item => number)` — the item with the smallest value; the first of equals; null for none
+- `fold(list, start, (total, item) => next)` — carries a value through the list; the result is the last one
+- `range(n) is [0 … n-1]; range(a, b) is [a … b-1]` — 
+- `chars(text)` — its characters, as a list
+- `length(list or text)` — how many items or characters
+- `upper(text)` — in capitals
+- `lower(text)` — in small letters
+- `join(list, between?)` — the items written one after another as text
+- `number(text)` — the number written in a text; null when it is not one
+- `slice(list or text, from, to?)` — the part from `from` up to but not including `to`
+- `reverse(list)` — the same items, last first
+- `last(list)` — the last item, or null
+- `concat(a, b, …)` — the lists joined into one
+- `contains(list, value)` — whether the value is in the list
+- `shuffle(list)` — the same items in an order drawn from the game's seeded randomness
+- `put(list, index, value)` — a new list with that place holding the value
+- `push(list, value)` — a new list with the value added at the end
+- `removeAt(list, index)` — a new list without the item at that place
+- `indexOf(list, value)` — where the value first is, from 0; -1 when absent
+- `keys(record)` — its names, as a list
+- `values(record)` — its values, as a list
+- `merge(a, b, …)` — one record with the fields of all; later ones win
+- `unique(list)` — the list without repeats
+- `entities('type')` — every entity of an archetype, as a list; entities('*') is all of them
+- `size(list)` — how many items; 0 for null
+- `first(list)` — the first item, or null
+- `is(entity, 'type')` — whether the entity is of that archetype
+- `random(n)` — a whole number from 0 to n-1 (seeded)
+- `alive(entity)` — whether the entity still exists (an event may name one that was destroyed since)
+- `maxOf(what, 'component')` — the largest value of a numeric component; null for none
+- `pick(list)` — one item at random (seeded); null for an empty list
+- `mapWidth()` — how many cells across the current map is
+- `mapHeight()` — how many cells down
+- `min(a, b, …)` — the smallest
+- `max(a, b, …)` — the largest
+- `sqrt(n)` — the square root; 0 for a negative number
+- `abs(n)` — without its sign
+- `floor(n)` — rounded down
+- `ceil(n)` — rounded up
+- `round(n)` — rounded to the nearest whole number
+- `sign(n)` — -1, 0 or 1
+- `pi()` — half a turn in radians, 3.14159…
+- `sin(angle)` — angle in radians; the same digits on every machine
+- `cos(angle)` — angle in radians
+- `atan2(y, x)` — the angle of the direction (x, y), from -pi to pi
+- `hypot(x, y)` — the length of the step (x, y)
+- `pow(x, n)` — x times itself n times; n a whole number
+- `clamp(n, low, high)` — n held between low and high
+
+### Kit `grid` — list it in `kits`
+
+- `at(cell, 'type'?)` — the entities standing on a cell (of one archetype)
+- `on(entity, 'type')` — whether the entity shares a cell with another entity of that archetype
+- `neighbor(cell or entity, dir)` — the cell one step away; dir is 'up', 'down', 'left' or 'right'
+- `cell(x, y)` — the cell at column x, row y (y grows downward)
+- `inBounds(cell)` — whether the cell is on the map
+- `connected(start, 'component')` — the entities joined to the one at `start` through neighbours with the same value of the component
+- `groups(what, 'component', minSize)` — every such joined group of at least minSize, as a list of lists
+- `emptyCells()` — the cells with nothing on them
+
+### Kit `platform` — list it in `kits`
+
+- `supported(entity)` — whether it stands on something (ground, a ladder, a bar)
+- `canMove(entity, dir)` — whether a step that way is possible
+- `pathDir(entity, target, trusting?)` — the first step of the shortest way to the target; null for none
+
+### Kit `physics` — list it in `kits`
+
+- `vec(x, y)` — a pair of numbers: a velocity, a size
+- `touching(entity, what, slack?)` — the entities of `what` whose box overlaps the entity's
+
+## Actions
+
+### Always there (the core)
+
+| Action | Parameters | What it does |
+| --- | --- | --- |
+| `set` | `{ name: expr }` | Sets variables of the state: { score: "score + 1" }. Each must be declared in `state`. |
+| `update` | `{ entity: expr, set: { name: expr } }` | Sets components of entities; inside `set`, `it` is the entity being changed. |
+| `destroy` | `expr` | Removes the entities named. |
+| `spawn` | `{ type: string, at: expr, with?: { name: expr } }` | Makes an entity of an archetype at a place (a cell, an entity's place, or { x, y }), with components. |
+| `let` | `{ name: expr }` | Names values for the actions after it in the same list. Not state; gone when the list ends. |
+| `emit` | `string \| { event: string, with?: { name: expr } }` | Raises an event for other rules, after the current rule is done; `with` gives it fields (event.name). |
+| `if` | `{ when: expr, then: [actions], else?: [actions] }` | Runs `then` when the condition holds, else `else`. |
+| `each` | `{ in: expr, as?: string, do: [actions] }` | Runs `do` for each item of a list or each entity; the item is `it`, or the name given by `as`. |
+| `call` | `string \| { name: string, with?: { name: expr } }` | Runs a procedure of the script here and now, with arguments. |
+| `break` | `true` | Ends the `each` it is in. |
+| `return` | `true` | Ends the procedure it is in — or, in a rule, the rule. |
+| `shake` | `number` | Shakes the picture for a moment, from 0 to 1. |
+| `toast` | `text with {expr}` | Shows a short notice for a moment, without stopping the game. |
+| `after` | `{ ticks?: expr, seconds?: expr, emit: string, with?: { name: expr }, repeat?: true }` | Raises an event some ticks or seconds from now, once or again and again (a game with a clock). |
+| `cancel` | `string` | Stops the timers waiting to raise that event. |
+| `sound` | `string` | Plays a sound declared in `sounds`. |
+| `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
+| `ask` | `{ who?: text with {expr}, text: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
+| `travel` | `{ to: expr, at: expr }` | Moves every entity with `travels: true` to another map of the level. |
+| `undo` | `true` | Takes back the last input (the shell does it). |
+| `restart` | `true` | Starts the level again. |
+
+### Kit `grid` — list it in `kits`
+
+| Action | Parameters | What it does |
+| --- | --- | --- |
+| `grid.step` | `{ entity: expr, dir: expr, push?: integer }` | Moves entities one cell; solid things block, and up to `push` pushable ones in a row are pushed along. |
+| `grid.fall` | `{ dir?: "up" \| "down" \| "left" \| "right" }` | Everything with `falls: true` drops until something solid is under it. |
+| `grid.closeGaps` | `{ toward: "up" \| "down" \| "left" \| "right", type?: string }` | Closes empty columns or rows toward a side. |
+| `grid.shift` | `{ entity: expr, dir: expr, far?: true }` | Moves a group as one piece, or not at all; with `far`, as far as it goes. |
+| `grid.turn` | `{ entity: expr, turn?: "right" \| "left", nudge?: true }` | Turns a group a quarter about its middle. |
+| `grid.stamp` | `{ type: string, shape: expr, at: expr, with?: { name: expr } }` | Makes one entity for every mark in rows of text such as ["##.", ".##"]. |
+| `grid.clearLines` | `{ type: string }` | Removes every full row of an archetype and lowers what was above. |
+| `grid.slide` | `{ entity: expr, dir: expr, merge?: string }` | Slides everything named as far as it goes; with `merge`, equal ones that meet join. |
+
+### Kit `platform` — list it in `kits`
+
+| Action | Parameters | What it does |
+| --- | --- | --- |
+| `platform.move` | `{ entity: expr, dir: expr }` | Moves an entity a step in a world seen from the side: walking, climbing, hanging. |
+| `platform.fall` | `{ entity: expr }` | Lets an entity with nothing under it fall one cell. |
+
+### Kit `physics` — list it in `kits`
+
+| Action | Parameters | What it does |
+| --- | --- | --- |
+| `physics.step` | `{ gravity?: expr }` | Moves every body by its velocity for one tick, with gravity, and stops them against solid things. |
+
+## What the kits go by
+
+Each kit acts on components with fixed names. From the head of its file:
+
+### `grid`
+
+```text
+The grid kit: entities live on cells (component `pos`), move a cell at a time, block and push
+each other (`solid`, `pushable`), and fall (`falls`). y grows downward, as in a level map.
+
+An entity with `cells: { w, h }` covers that many cells across and down from `pos`, its top-left
+one. `at`, `on`, `emptyCells`, `grid.step` (blocking and pushing), `grid.fall` and `grid.shift`
+go by all of its cells; the actions made for single pieces (`grid.slide`, `grid.turn`,
+`grid.closeGaps`, `grid.clearLines`) go by `pos` alone.
+```
+
+### `platform`
+
+```text
+The platform kit: a grid seen from the side. Entities stand on solid things, climb what is
+`climbable`, hang from what is `hangable`, and fall a cell at a time when nothing holds them.
+It moves nothing by itself — rules decide who moves and when, usually on `tick`.
+```
+
+### `physics`
+
+```text
+The physics kit: bodies that move freely, in cells and seconds. A body is an entity with a
+`body` component; its `pos` is then any number, not only a whole cell.
+
+  body  { w, h }            its box, a cell by a cell unless given; it sits on the bottom of its
+                            cell, centred, where a standing sprite is drawn
+        { mass }            bodies that both have a mass push each other apart and share speed
+        { bounce }          how much speed it keeps when it hits something (0 none, 1 all)
+        { gravity }         how strongly the world's gravity pulls it (1 by default, 0 floats)
+        { accel, airAccel } how fast `drive` changes its speed, on the ground and in the air
+        { friction }        how fast it slows down on the ground when nothing drives it
+        { maxFall }         its top falling speed (nothing at all goes faster than 60 cells a second)
+        { kinematic: true } it goes where its `vel` says and nothing stops it: a moving
+                            platform. Other bodies stand on it and are carried along.
+  vel   { x, y }            cells per second; y grows downward
+  drive                     the sideways speed it is trying to reach (a number), or absent
+
+What stops a body: `solid` things (the whole cell), `oneWay` things (their top only, and only
+from above), kinematic bodies, and the sides of the map. It may leave through the top and fall
+out of the bottom.
+
+The kit writes back `grounded`, `air` (ticks since it last stood on something) and `standing`
+(the id of the kinematic body under it). It moves nothing by itself: a rule calls
+`physics.step`, usually on `tick`. One step is one tick of the game's clock, cut into as many
+smaller steps as it takes for nothing to move more than a part of a cell at a time.
+```
+

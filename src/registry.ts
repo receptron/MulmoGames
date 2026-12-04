@@ -16,6 +16,8 @@ export type Ctx = {
   sounds: string[];
   /** Short notices to show for a moment, in order: not state, like sounds. */
   toasts: string[];
+  /** How hard the picture is to be shaken for this input, from 0 to 1: not state either. */
+  shake: number;
   /** Set by `break` and `return` until the loop or the procedure they end has seen it. */
   flow: "break" | "return" | null;
   /** Ids of entities whose position was set outright (`update` of `pos`) rather than moved by a kit: they jumped. */

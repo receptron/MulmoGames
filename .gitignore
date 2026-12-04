@@ -7,3 +7,6 @@ out
 playground/dist
 playwright-report
 test-results
+
+# What a model wrote during `yarn eval --generate`
+eval/runs

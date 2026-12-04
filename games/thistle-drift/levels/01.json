@@ -1,0 +1,48 @@
+{
+  "format": "gamescript-level/0",
+  "game": "thistle-drift",
+  "title": "First Dusk",
+  "author": "GameScript",
+  "board": {
+    "width": 15,
+    "height": 11
+  },
+  "things": [
+    {
+      "type": "glider",
+      "at": [7, 5]
+    },
+    {
+      "type": "gloom",
+      "at": [1, 1],
+      "with": {
+        "wake": 30,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [13, 2],
+      "with": {
+        "wake": 120,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [12, 9],
+      "with": {
+        "wake": 210,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [1, 9],
+      "with": {
+        "wake": 300,
+        "pace": 0.032
+      }
+    }
+  ]
+}

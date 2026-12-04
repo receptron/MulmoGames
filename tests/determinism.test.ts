@@ -78,6 +78,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "pebble-pop/4": "bf4656a3160ccbab",
       "stoneloft/1": "17f9fd7f4a5df4f2",
       "stoneloft/4": "c39404a5d6fa25f5",
+      "thistle-drift/1": "12141b7498533c2d",
+      "thistle-drift/4": "b8ced297d35e9767",
     }
   `);
 });

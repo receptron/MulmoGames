@@ -14,6 +14,8 @@
     "build:playground": "vite build playground",
     "test": "vitest run",
     "e2e": "playwright test",
+    "docs": "node scripts/make-docs.ts",
+    "eval": "node scripts/eval.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --cache --cache-strategy content",
     "format": "prettier --write .",
@@ -25,6 +27,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
