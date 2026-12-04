@@ -208,6 +208,8 @@ body.playing {
 }
 .gs-overlay {
   position: absolute;
+  /* Over the read-outs and buttons a game places at the edges: a play that is over covers its controls. */
+  z-index: 3;
   inset: 0;
   display: none;
   flex-direction: column;
@@ -223,6 +225,7 @@ body.playing {
 }
 .gs-dialog {
   position: absolute;
+  z-index: 2;
   left: 50%;
   bottom: 12px;
   transform: translateX(-50%);
@@ -513,6 +516,7 @@ body.playing {
 /* Notices that come and go over the board without stopping the game. */
 .gs-toasts {
   position: absolute;
+  z-index: 2;
   top: 10px;
   left: 0;
   right: 0;

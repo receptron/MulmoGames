@@ -265,6 +265,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     canvas.style.width = `calc(100% - ${left + right}px)`;
     canvas.style.height = `calc(100% - ${top + bottom}px)`;
   };
+  // The rows wrap when the screen narrows or a phone is turned, and are then a different height: the board's room is
+  // measured again whenever they or the stage change size, not only when the state does.
+  const measured = new ResizeObserver(() => layout());
+  for (const box of [stage, edges.top, edges.bottom, ...places]) measured.observe(box);
   const buttonNodes = new Map<string, HTMLButtonElement>();
   // What a player ended with at best, kept by the browser for each level: never part of the state.
   const bestKey = () => `gamescript.best.${game.id}.${levels[index]!.title}`;
@@ -803,6 +807,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   return {
     session: () => session,
     dispose: () => {
+      measured.disconnect();
       clearTimeout(timer);
       stopClock();
       stopWalking();
