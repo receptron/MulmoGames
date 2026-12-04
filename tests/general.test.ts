@@ -101,6 +101,13 @@ describe("functions and procedures of the script", () => {
     expect(dispatch(game, begin(game), { type: "input.move", dir: "up" }).error).toMatch(/more than 40 deep/);
   });
 
+  test("a function that branches into far too much work is stopped by the budget, not left to run", () => {
+    const twice = { many: { args: ["n"], value: "n <= 0 ? 1 : many(n - 1) + many(n - 1)" } };
+    const game = make({ functions: twice, rules: [{ on: "input.move", do: [{ set: { out: "many(35)" } }] }] });
+    expect(dispatch(game, begin(game), { type: "input.move", dir: "up" }).error).toMatch(/more than the allowed amount of work/);
+    expect(value("many(8)", { functions: twice })).toBe(256);
+  });
+
   test("a procedure runs in place, with its arguments", () => {
     const game = make({
       procedures: {
@@ -125,6 +132,10 @@ describe("functions and procedures of the script", () => {
     ]);
     expect(problems({ procedures, rules: [{ on: "start", do: [{ call: { name: "add", with: { m: "1" } } }] }] })).toEqual([
       expect.stringMatching(/'add' takes n — missing: n — not an argument: m/),
+    ]);
+    // An argument that calls one of the script's own functions is still checked for its names.
+    expect(problems({ functions, procedures, rules: [{ on: "start", do: [{ call: { name: "add", with: { n: "double(typo)" } } }] }] })).toEqual([
+      expect.stringMatching(/^rules\.0\.do\.0\.call\.with\.n: unknown name 'typo'/),
     ]);
     expect(problems({ functions: { count: { args: [], value: "1" } } })).toEqual([
       expect.stringMatching(/functions\.count: 'count' is already a function of the engine/),
@@ -243,6 +254,28 @@ describe("timers", () => {
     expect(armed.changed).toBe(true);
     expect(start.timers, "the state passed in is left alone").toBeUndefined();
     expect(JSON.stringify(tick(game, armed.state, 1))).toBe(JSON.stringify(tick(game, armed.state, 1)));
+  });
+
+  test("an entity a timer carries is the one in the state it runs out in; earlier states are left alone", () => {
+    const game = make({
+      clock,
+      rules: [
+        {
+          on: "start",
+          do: [
+            { after: { ticks: "2", emit: "grow", with: { target: "first(entities('dot'))", gone: "last(entities('dot'))" } } },
+            { destroy: "last(entities('dot'))" },
+          ],
+        },
+        { on: "grow", do: [{ update: { entity: "event.target", set: { n: "it.n + 1" } } }, { set: { text: "alive(event.gone) ? 'alive' : 'gone'" } }] },
+      ],
+    });
+    const before = tick(game, begin(game), 1);
+    const kept = JSON.stringify(before);
+    const after = tick(game, before, 1);
+    expect(after.entities[0]!.c.n).toBe(1);
+    expect(after.vars.text).toBe("gone");
+    expect(JSON.stringify(before), "the earlier state is untouched").toBe(kept);
   });
 
   test("after needs a clock, and says so when the game is loaded", () => {

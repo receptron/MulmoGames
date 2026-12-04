@@ -376,9 +376,22 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!down) return;
     // A hold is a pointer that stays where it went down.
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) >= 12) clearTimeout(holdTimer);
-    const cell = renderer.cellAt(event.clientX, event.clientY);
-    const last = down.path.at(-1);
-    if (cell && last && (cell.x !== last.x || cell.y !== last.y)) down.path.push(cell);
+    extend(down.path, renderer.cellAt(event.clientX, event.clientY));
+  };
+  /**
+   * Adds the cells from the end of a path to `cell`, one step at a time: the pointer is only seen
+   * now and then, and a fast drag must not leave cells out.
+   */
+  const extend = (path: Cell[], cell: Cell | null): void => {
+    let last: Cell | undefined = path.at(-1);
+    if (!cell || !last) return;
+    while (last.x !== cell.x || last.y !== cell.y) {
+      const dx: number = cell.x - last.x;
+      const dy: number = cell.y - last.y;
+      const next: Cell = Math.abs(dx) >= Math.abs(dy) ? { x: last.x + Math.sign(dx), y: last.y } : { x: last.x, y: last.y + Math.sign(dy) };
+      path.push(next);
+      last = next;
+    }
   };
   canvas.onpointerleave = () => {
     if (!down) aim = null;
@@ -390,6 +403,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const dy = event.clientY - down.y;
     const { cell, path, held: wasHeld } = down;
     down = null;
+    extend(path, renderer.cellAt(event.clientX, event.clientY));
     // A finger lifted is no longer anywhere; a mouse still is.
     if (aims && event.pointerType !== "mouse") aim = null;
     if (wasHeld) return;

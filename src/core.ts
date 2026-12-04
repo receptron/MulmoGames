@@ -283,7 +283,9 @@ defineAction(
     for (const [name, src] of Object.entries(params.with ?? {})) event[name] = evalExpr(ctx, src, scope);
     const timers = (ctx.state.timers ??= []);
     if (timers.length >= 256) throw new GameScriptError("more than 256 timers are waiting; a rule is probably starting one every tick");
-    timers.push({ event: params.emit, left: ticks, ...(params.repeat ? { every: ticks } : {}), ...(params.with ? { with: event } : {}) });
+    // What the event carries is copied as it is now; an entity in it is found again by its id when the timer runs out.
+    const carried = params.with ? { with: JSON.parse(JSON.stringify(event)) as Record<string, unknown> } : {};
+    timers.push({ event: params.emit, left: ticks, ...(params.repeat ? { every: ticks } : {}), ...carried });
   },
 );
 defineAction("cancel", z.string(), (ctx, params) => {

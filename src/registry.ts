@@ -142,6 +142,9 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
         if (args.length !== own.args.length)
           throw new GameScriptError(`${fn}(${own.args.join(", ")}) takes ${own.args.length} argument${own.args.length === 1 ? "" : "s"}, got ${args.length}`);
         if (ctx.depth >= MAX_DEPTH) throw new GameScriptError(`'${fn}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
+        // Depth alone does not bound the work (f(n-1) + f(n-1)); every call is paid for from the same budget as actions.
+        if (--ctx.budget < 0)
+          throw new GameScriptError(`this input ran more than the allowed amount of work; '${fn}' is probably calling itself far too often`);
         const inner = Object.fromEntries(own.args.map((name, i) => [name, evaluate(args[i]!, host)]));
         ctx.depth++;
         try {

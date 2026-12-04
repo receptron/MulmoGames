@@ -10,7 +10,7 @@ import { createEntity } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, runActions, withScripted, type Action, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, type Game, type Level, type View } from "./schema.ts";
-import { cloneState, extent, GameScriptError, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
+import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
 
 /** How many actions one input may run before it is stopped as runaway. */
 const ACTION_BUDGET = 20000;
@@ -84,7 +84,8 @@ export function loadGame(doc: unknown): Game {
       if (name === "spawn") knownType((params as { type: string }).type, `${path}.type`);
     }),
   );
-  problems.push(...checkNames(game));
+  // The checker reads the actions' schemas again, which must know the script's own functions as the parse did.
+  problems.push(...withScripted(Object.keys(game.functions ?? {}), () => checkNames(game)));
   if (problems.length > 0) throw new GameScriptError("The game document is not valid GameScript.", problems);
   return game;
 }
@@ -130,6 +131,17 @@ export function loadLevel(game: Game, doc: unknown): Level {
   }
   if (problems.length > 0) throw new GameScriptError("The level document is not valid.", problems);
   return level;
+}
+
+/**
+ * A copy of what a timer carries, for the state it runs out in: an entity is the one with that id
+ * now, or — when it is gone — a copy that `alive()` says no to. Nothing of an earlier state is shared.
+ */
+function rebind(value: unknown, state: GameState): unknown {
+  if (isEntity(value)) return state.entities.find((e) => e.id === value.id) ?? JSON.parse(JSON.stringify(value));
+  if (Array.isArray(value)) return value.map((item) => rebind(item, state));
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, rebind(inner, state)]));
+  return value;
 }
 
 function hashSeed(text: string): number {
@@ -262,7 +274,7 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
       for (const timer of ctx.state.timers) {
         if (timer.left > 1) waiting.push({ ...timer, left: timer.left - 1 });
         else {
-          ctx.queue.push({ ...timer.with, type: timer.event });
+          ctx.queue.push({ ...(rebind(timer.with ?? {}, ctx.state) as Record<string, unknown>), type: timer.event });
           if (timer.every) waiting.push({ ...timer, left: timer.every });
         }
       }
