@@ -31,8 +31,11 @@ function fields(schema: z.ZodType, value: unknown, path: string, visit: Visit): 
     case "default":
     case "readonly":
       return fields(def.innerType as z.ZodType, value, path, visit);
-    case "pipe":
-      return fields(def.in as z.ZodType, value, path, visit);
+    case "pipe": {
+      // A schema that tidies what was written before reading it (z.preprocess): the loaded value has the shape of what comes after.
+      const before = def.in as z.ZodType & { def: { type: string } };
+      return fields(before.def.type === "transform" ? (def.out as z.ZodType) : before, value, path, visit);
+    }
     case "lazy":
       return fields((def.getter as () => z.ZodType)(), value, path, visit);
     case "object":

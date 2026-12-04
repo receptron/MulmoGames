@@ -6,7 +6,8 @@
 //   yarn eval --generate --only cards --repairs 3 --out eval/runs/try1
 //
 // --generate calls the Claude API and costs money. It needs credentials the SDK can find
-// (`ant auth login`, or ANTHROPIC_API_KEY). The model is GAMESCRIPT_EVAL_MODEL, or the default below.
+// (`ant auth login`, or ANTHROPIC_API_KEY — in the shell or in a `.env` file here). The model is
+// GAMESCRIPT_EVAL_MODEL, or the default below.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,10 @@ import { judge, type Verdict } from "../src/judge.ts";
 import { build } from "./make-docs.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+// A `.env` beside package.json may hold the key and the model. What the shell already set wins over it.
+if (existsSync(join(ROOT, ".env"))) process.loadEnvFile(join(ROOT, ".env"));
+// An empty key would hide a sign-in the SDK could have found by itself.
+if (process.env.ANTHROPIC_API_KEY === "") delete process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.GAMESCRIPT_EVAL_MODEL ?? "claude-opus-5-5";
 
 type Task = { id: string; prompt: string };

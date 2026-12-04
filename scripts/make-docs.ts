@@ -9,8 +9,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadGame, loadLevel, solve, startLevel } from "../src/index.ts";
-import { actions, actionSchema, functions, kitEvents } from "../src/registry.ts";
-import { gameSchema, levelSchema } from "../src/schema.ts";
+import { actions, actionSchema, expr, functions, kitEvents } from "../src/registry.ts";
+import { gameSchema, levelSchema, viewText } from "../src/schema.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -232,24 +232,39 @@ function shapeOf(schema: unknown, depth = 0): string {
 /** JSON Schema of a zod schema; wherever an action goes, it points at the one definition of an action. */
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
   const MARK = "x-gamescript-action";
+  const EXPR = "x-gamescript-expr";
+  const SHORT = "x-gamescript-text";
+  const anExpr = { description: "An expression, as a string. A plain number or true/false is read as that value.", type: ["string", "number", "boolean"] };
   const made = z.toJSONSchema(schema, {
     unrepresentable: "any",
     override: (context) => {
       if ((context.zodSchema as unknown) === actionSchema) (context.jsonSchema as Record<string, unknown>)[MARK] = true;
+      if ((context.zodSchema as unknown) === expr) (context.jsonSchema as Record<string, unknown>)[EXPR] = true;
+      if ((context.zodSchema as unknown) === viewText) (context.jsonSchema as Record<string, unknown>)[SHORT] = true;
     },
   });
   const pointed = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(pointed);
     if (typeof node !== "object" || node === null) return node;
     if ((node as Record<string, unknown>)[MARK]) return { $ref: "#/$defs/action" };
-    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, pointed(value)]));
+    if ((node as Record<string, unknown>)[EXPR]) return anExpr;
+    const rest = Object.fromEntries(
+      Object.entries(node)
+        .filter(([key]) => key !== SHORT)
+        .map(([key, value]) => [key, pointed(value)]),
+    );
+    // The words on an entity: the expression alone, or the object that also gives a colour and a size.
+    return (node as Record<string, unknown>)[SHORT] ? { anyOf: [anExpr, rest] } : rest;
   };
   return pointed(made) as Record<string, unknown>;
 }
 
 /** Marks expressions, templates and lists of actions in an action's own schema, for `shapeOf`. */
 function marked(schema: z.ZodType): unknown {
-  const marks = new Map<unknown, string>([[actionSchema, "actions"]]);
+  const marks = new Map<unknown, string>([
+    [actionSchema, "actions"],
+    [expr, "expr"],
+  ]);
   return z.toJSONSchema(schema, {
     unrepresentable: "any",
     override: (context) => {
@@ -347,6 +362,8 @@ function guide(): string {
     "- An entity's components with a dot: `it.pos.x`, `hero.facing`. Its archetype is `it.type`, its number `it.id`.",
     '- **Text needs quotes inside the string**: `"dir": "\'left\'"` is the text left; `"dir": "event.dir"` is a value.',
     "  An archetype is named the same way: `count('gem')`.",
+    '- A plain number or true/false may be written without the string: `"seconds": 2`, `"lit": true`. Text may not:',
+    '  a bare `"left"` is read as the variable `left`.',
     "- `+ - * / %`, `== != < <= > >=`, `&& || !`, `cond ? a : b`, lists `[1, 2]`, records `{ x: 1, y: 2 }`, `list[0]`, `record.name`.",
     "- A function of each item is written `item => …`: `filter('card', c => c.rank > 10)`. Plain `it` also works",
     "  (`count('lamp', it.lit)`) but cannot be used inside another such function — name the item instead.",
@@ -384,6 +401,13 @@ function guide(): string {
     "over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: " +
       "`square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar`. An entity with a component `cells: { w, h }` covers several cells.",
     "A `pos` may carry a `z`: height, which a tilted camera (`camera.tilt`) shows.",
+    '`text` draws words or a number on the entity: `"text": "it.value"`, or `{ value, color?, size? }`.',
+    "",
+    "## Buttons",
+    "",
+    "`controls.buttons` is `{ name: { label, keys?, when?, release? } }`. A button is always drawn on screen; `keys`",
+    '(`["z", " "]`) adds keyboard keys for it. `when` shows it only while a condition holds; `release: true` also',
+    "sends `input.release` when it is let go.",
     "",
     "## Limits",
     "",

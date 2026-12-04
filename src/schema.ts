@@ -17,7 +17,11 @@ const inner = z.object({ shape, color, size: size.optional() }).strict();
  * changes — "it.value", "it.hp + '/' + it.max". Nothing is drawn for null or ''. `size` is the
  * height of the letters as a fraction of a cell (default 0.45).
  */
-const text = z.object({ value: expr, color: hex.optional(), size: z.number().min(0.1).max(1).optional() }).strict();
+export const viewText = z.preprocess(
+  // The expression alone — "text": "it.value" — is the short way to write it.
+  (written) => (typeof written === "string" || typeof written === "number" ? { value: written } : written),
+  z.object({ value: expr, color: hex.optional(), size: z.number().min(0.1).max(1).optional() }).strict(),
+);
 
 /** One cell of a sheet, counted from 0 along its rows; or several, shown in turn. */
 const frames = z.union([z.number().int().min(0), z.array(z.number().int().min(0)).min(1).max(32)]);
@@ -77,7 +81,7 @@ const view = z
     /** A second, smaller shape drawn on top. */
     inner: inner.optional(),
     /** Text drawn on top of everything else of the entity, picture included. */
-    text: text.optional(),
+    text: viewText.optional(),
     /** Overrides applied while `when` holds for this entity (`it`). Later entries win. */
     states: z
       .array(
@@ -94,7 +98,7 @@ const view = z
             size: size.optional(),
             inner: inner.optional(),
             sprite: sprite.optional(),
-            text: text.optional(),
+            text: viewText.optional(),
           })
           .strict(),
       )
@@ -152,12 +156,16 @@ const controls = z
      */
     drop: z.object({ on: z.string().optional() }).strict().optional(),
     /**
-     * Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values; the shell also draws a button.
+     * Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values and may be left out: the shell always draws
+     * a button to press.
      * `label` may hold {expressions}. With `when`, the button is there only while it holds, and a press at another
      * time does nothing. With `release`, letting go sends input.release { name } (a throw charged while held).
      */
     buttons: z
-      .record(z.string(), z.object({ label: template, keys: z.array(z.string()).min(1), when: expr.optional(), release: z.literal(true).optional() }).strict())
+      .record(
+        z.string(),
+        z.object({ label: template, keys: z.array(z.string()).min(1).optional(), when: expr.optional(), release: z.literal(true).optional() }).strict(),
+      )
       .optional(),
   })
   .strict();

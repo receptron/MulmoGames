@@ -36,7 +36,8 @@ function tokenize(src: string): Token[] {
       continue;
     }
     if (/[0-9]/.test(ch)) {
-      const m = /^[0-9]+(\.[0-9]+)?/.exec(src.slice(i))!;
+      // 2, 2.5, and the way JSON writes the very large and the very small: 1e21, 1e-7.
+      const m = /^[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?/.exec(src.slice(i))!;
       out.push({ t: "num", v: m[0], at: i });
       i += m[0].length;
       continue;

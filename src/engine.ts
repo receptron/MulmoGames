@@ -523,7 +523,7 @@ export function buttonsOf(game: Game, state: GameState): ShownButton[] {
   const ctx = viewCtx(game, state);
   return Object.entries(game.controls.buttons ?? {})
     .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
-    .map(([name, button]) => ({ name, label: fill(ctx, button.label, {}), keys: button.keys, release: button.release === true }));
+    .map(([name, button]) => ({ name, label: fill(ctx, button.label, {}), keys: button.keys ?? [], release: button.release === true }));
 }
 
 export type ShownPanel = { name: string; title: string; items: { label: string; event: string; with: Record<string, unknown> }[] };

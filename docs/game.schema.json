@@ -75,7 +75,12 @@
           "additionalProperties": false
         },
         "zoom": {
-          "type": "string"
+          "description": "An expression, as a string. A plain number or true/false is read as that value.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
         },
         "tilt": {
           "type": "number",
@@ -255,7 +260,12 @@
                 }
               },
               "when": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "release": {
                 "type": "boolean",
@@ -263,8 +273,7 @@
               }
             },
             "required": [
-              "label",
-              "keys"
+              "label"
             ],
             "additionalProperties": false
           }
@@ -291,7 +300,12 @@
             }
           },
           "value": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           }
         },
         "required": [
@@ -411,28 +425,63 @@
                 ]
               },
               "angle": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "scale": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "opacity": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "flipX": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "flipY": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "bar": {
                 "type": "object",
                 "properties": {
                   "value": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   },
                   "max": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   },
                   "color": {
                     "type": "string",
@@ -443,7 +492,12 @@
                     "pattern": "^#[0-9a-fA-F]{6}$"
                   },
                   "when": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   }
                 },
                 "required": [
@@ -629,25 +683,42 @@
                 "additionalProperties": false
               },
               "text": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "type": "string"
+                "anyOf": [
+                  {
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   },
-                  "color": {
-                    "type": "string",
-                    "pattern": "^#[0-9a-fA-F]{6}$"
-                  },
-                  "size": {
-                    "type": "number",
-                    "minimum": 0.1,
-                    "maximum": 1
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ]
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "size": {
+                        "type": "number",
+                        "minimum": 0.1,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "value"
-                ],
-                "additionalProperties": false
+                ]
               },
               "states": {
                 "type": "array",
@@ -655,22 +726,52 @@
                   "type": "object",
                   "properties": {
                     "when": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     },
                     "angle": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     },
                     "scale": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     },
                     "opacity": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     },
                     "flipX": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     },
                     "flipY": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     },
                     "shape": {
                       "type": "string",
@@ -863,25 +964,42 @@
                       "additionalProperties": false
                     },
                     "text": {
-                      "type": "object",
-                      "properties": {
-                        "value": {
-                          "type": "string"
+                      "anyOf": [
+                        {
+                          "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         },
-                        "color": {
-                          "type": "string",
-                          "pattern": "^#[0-9a-fA-F]{6}$"
-                        },
-                        "size": {
-                          "type": "number",
-                          "minimum": 0.1,
-                          "maximum": 1
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            },
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$"
+                            },
+                            "size": {
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "value"
+                          ],
+                          "additionalProperties": false
                         }
-                      },
-                      "required": [
-                        "value"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
@@ -989,11 +1107,21 @@
               "type": "string"
             },
             "additionalProperties": {
-              "type": "string"
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             }
           },
           "when": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           },
           "do": {
             "type": "array",
@@ -1022,7 +1150,12 @@
             ]
           },
           "when": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           },
           "message": {
             "type": "string"
@@ -1042,7 +1175,12 @@
         "type": "object",
         "properties": {
           "check": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           },
           "message": {
             "type": "string"
@@ -1064,13 +1202,23 @@
             "type": "string"
           },
           "value": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           },
           "bar": {
             "type": "object",
             "properties": {
               "max": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "color": {
                 "type": "string",
@@ -1083,7 +1231,12 @@
             "additionalProperties": false
           },
           "when": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           }
         },
         "required": [
@@ -1106,13 +1259,23 @@
             "type": "string"
           },
           "when": {
-            "type": "string"
+            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           },
           "items": {
             "type": "object",
             "properties": {
               "in": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "as": {
                 "type": "string",
@@ -1131,7 +1294,12 @@
                   "type": "string"
                 },
                 "additionalProperties": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 }
               }
             },
@@ -1281,7 +1449,12 @@
       }
     },
     "music": {
-      "type": "string"
+      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
     },
     "random": {
       "type": "string",
@@ -1363,7 +1536,12 @@
                 "type": "string"
               },
               "additionalProperties": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               }
             }
           },
@@ -1379,7 +1557,12 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "set": {
                   "type": "object",
@@ -1387,7 +1570,12 @@
                     "type": "string"
                   },
                   "additionalProperties": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   }
                 }
               },
@@ -1407,7 +1595,12 @@
           "type": "object",
           "properties": {
             "destroy": {
-              "type": "string"
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -1425,7 +1618,12 @@
                   "type": "string"
                 },
                 "at": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "with": {
                   "type": "object",
@@ -1433,7 +1631,12 @@
                     "type": "string"
                   },
                   "additionalProperties": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   }
                 }
               },
@@ -1459,7 +1662,12 @@
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
               },
               "additionalProperties": {
-                "type": "string"
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               }
             }
           },
@@ -1490,7 +1698,12 @@
                         "type": "string"
                       },
                       "additionalProperties": {
-                        "type": "string"
+                        "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ]
                       }
                     }
                   },
@@ -1514,7 +1727,12 @@
               "type": "object",
               "properties": {
                 "when": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "then": {
                   "type": "array",
@@ -1548,7 +1766,12 @@
               "type": "object",
               "properties": {
                 "in": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "as": {
                   "type": "string"
@@ -1592,7 +1815,12 @@
                         "type": "string"
                       },
                       "additionalProperties": {
-                        "type": "string"
+                        "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ]
                       }
                     }
                   },
@@ -1668,10 +1896,20 @@
               "type": "object",
               "properties": {
                 "ticks": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "seconds": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "emit": {
                   "type": "string",
@@ -1683,7 +1921,12 @@
                     "type": "string"
                   },
                   "additionalProperties": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   }
                 },
                 "repeat": {
@@ -1750,7 +1993,12 @@
                           "type": "string"
                         },
                         "frame": {
-                          "type": "string"
+                          "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         }
                       },
                       "required": [
@@ -1796,7 +2044,12 @@
                       "type": "string"
                     },
                     "frame": {
-                      "type": "string"
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     }
                   },
                   "required": [
@@ -1827,7 +2080,12 @@
                               "type": "string"
                             },
                             "additionalProperties": {
-                              "type": "string"
+                              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
                             }
                           }
                         },
@@ -1842,7 +2100,12 @@
                       "type": "object",
                       "properties": {
                         "in": {
-                          "type": "string"
+                          "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         },
                         "as": {
                           "type": "string"
@@ -1860,7 +2123,12 @@
                             "type": "string"
                           },
                           "additionalProperties": {
-                            "type": "string"
+                            "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ]
                           }
                         }
                       },
@@ -1893,10 +2161,20 @@
               "type": "object",
               "properties": {
                 "to": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "at": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 }
               },
               "required": [
@@ -1944,10 +2222,20 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "dir": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "push": {
                   "type": "integer",
@@ -2028,10 +2316,20 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "dir": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "far": {
                   "type": "boolean",
@@ -2057,7 +2355,12 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "turn": {
                   "type": "string",
@@ -2092,10 +2395,20 @@
                   "type": "string"
                 },
                 "shape": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "at": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "with": {
                   "type": "object",
@@ -2103,7 +2416,12 @@
                     "type": "string"
                   },
                   "additionalProperties": {
-                    "type": "string"
+                    "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
                   }
                 }
               },
@@ -2148,10 +2466,20 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "dir": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "merge": {
                   "type": "string"
@@ -2176,10 +2504,20 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 },
                 "dir": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 }
               },
               "required": [
@@ -2201,7 +2539,12 @@
               "type": "object",
               "properties": {
                 "entity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 }
               },
               "required": [
@@ -2222,7 +2565,12 @@
               "type": "object",
               "properties": {
                 "gravity": {
-                  "type": "string"
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 }
               },
               "additionalProperties": false

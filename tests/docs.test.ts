@@ -27,6 +27,11 @@ describe("the documents written from the code", () => {
     expect(named).toEqual([...actions.keys()].sort());
     expect(schema.properties.rules.items.properties.do.items).toEqual({ $ref: "#/$defs/action" });
     expect(schema.properties.kits.items.enum).toEqual(["grid", "platform", "physics"]);
+    // What the loader accepts, the schema accepts: a literal for an expression, and the short form of an entity's text.
+    const view = schema.properties.archetypes.additionalProperties.properties.view.properties;
+    expect(view.angle.type).toEqual(["string", "number", "boolean"]);
+    expect(view.text.anyOf.map((option: { type: unknown }) => option.type)).toEqual([["string", "number", "boolean"], "object"]);
+    expect(view.states.items.properties.text.anyOf).toHaveLength(2);
   });
 
   test("the guide lists the events and carries its example", () => {

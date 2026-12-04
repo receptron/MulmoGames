@@ -210,6 +210,8 @@ Fields marked `expr` below are **expression strings**. Inside one:
 - An entity's components with a dot: `it.pos.x`, `hero.facing`. Its archetype is `it.type`, its number `it.id`.
 - **Text needs quotes inside the string**: `"dir": "'left'"` is the text left; `"dir": "event.dir"` is a value.
   An archetype is named the same way: `count('gem')`.
+- A plain number or true/false may be written without the string: `"seconds": 2`, `"lit": true`. Text may not:
+  a bare `"left"` is read as the variable `left`.
 - `+ - * / %`, `== != < <= > >=`, `&& || !`, `cond ? a : b`, lists `[1, 2]`, records `{ x: 1, y: 2 }`, `list[0]`, `record.name`.
 - A function of each item is written `item => …`: `filter('card', c => c.rank > 10)`. Plain `it` also works
   (`count('lamp', it.lit)`) but cannot be used inside another such function — name the item instead.
@@ -256,6 +258,13 @@ faded by expressions of the entity (`it`): `angle` (radians, clockwise; a pictur
 points along `atan2(dy, dx)`), `scale`, `opacity`, `flipX`, `flipY`. `bar: { value, max }` draws a small gauge
 over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: `square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar`. An entity with a component `cells: { w, h }` covers several cells.
 A `pos` may carry a `z`: height, which a tilted camera (`camera.tilt`) shows.
+`text` draws words or a number on the entity: `"text": "it.value"`, or `{ value, color?, size? }`.
+
+## Buttons
+
+`controls.buttons` is `{ name: { label, keys?, when?, release? } }`. A button is always drawn on screen; `keys`
+(`["z", " "]`) adds keyboard keys for it. `when` shows it only while a condition holds; `release: true` also
+sends `input.release` when it is let go.
 
 ## Limits
 
