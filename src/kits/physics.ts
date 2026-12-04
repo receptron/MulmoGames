@@ -8,7 +8,7 @@
 //         { gravity }         how strongly the world's gravity pulls it (1 by default, 0 floats)
 //         { accel, airAccel } how fast `drive` changes its speed, on the ground and in the air
 //         { friction }        how fast it slows down on the ground when nothing drives it
-//         { maxFall }         its top falling speed
+//         { maxFall }         its top falling speed (nothing at all goes faster than 60 cells a second)
 //         { kinematic: true } it goes where its `vel` says and nothing stops it: a moving
 //                             platform. Other bodies stand on it and are carried along.
 //   vel   { x, y }            cells per second; y grows downward
@@ -32,6 +32,8 @@ const REACH = 0.3;
 /** Positions and speeds are kept to this fraction, so states stay short and equal on every machine. */
 const GRAIN = 4096;
 const EDGE = 1e-6;
+/** No body goes faster than this many cells a second, whatever a script sets. */
+const TOP_SPEED = 60;
 /** Slower than this after a bounce, a body comes to rest. */
 const REST = 1.5;
 
@@ -148,12 +150,12 @@ defineAction("physics.step", z.object({ gravity: expr.optional() }).strict(), (c
   const world = worldOf(ctx);
   const bodies = ctx.state.entities.filter((e) => specOf(e) && posOf(e) && specOf(e)!.kinematic !== true);
   const before = JSON.stringify([...bodies, ...world.kinematic].map((e) => e.c.pos));
-  const was = new Map(bodies.map((e) => [e.id, boxOf(e)]));
 
   // Platforms first; whoever stands on one goes with it.
   const carried = new Map<number, Cell>();
   for (const platform of world.kinematic) {
     const vel = velOf(platform);
+    for (const axis of ["x", "y"] as const) vel[axis] = Number.isFinite(vel[axis]) ? Math.max(-TOP_SPEED, Math.min(TOP_SPEED, vel[axis])) : 0;
     const from = posOf(platform)!;
     const to = { x: fine(from.x + vel.x * dt), y: fine(from.y + vel.y * dt) };
     platform.c.pos = to;
@@ -166,87 +168,96 @@ defineAction("physics.step", z.object({ gravity: expr.optional() }).strict(), (c
     body.c.pos = { x: posOf(body)!.x, y: posOf(body)!.y + ride.y };
   }
 
-  for (const body of bodies) {
+  // Every body's speed for this tick: its motor, then gravity.
+  type Moving = { body: Entity; vel: Cell; bounce: number; onGround: boolean; grounded: boolean; standing: number | null; reported: Set<Side> };
+  const moving: Moving[] = bodies.map((body) => {
     const spec = specOf(body)!;
     const vel = velOf(body);
     const onGround = body.c.grounded === true;
     // The motor: toward the speed it is driven at; with no drive, the ground slows it.
-    const drive = typeof body.c.drive === "number" ? body.c.drive : null;
+    const drive = typeof body.c.drive === "number" && Number.isFinite(body.c.drive) ? body.c.drive : null;
     const rate = drive !== null ? (onGround ? num(spec, "accel", 40) : num(spec, "airAccel", num(spec, "accel", 40))) : onGround ? num(spec, "friction", 0) : 0;
     const want = drive ?? 0;
     vel.x = vel.x < want ? Math.min(want, vel.x + rate * dt) : Math.max(want, vel.x - rate * dt);
     vel.y = Math.min(vel.y + gravity * num(spec, "gravity", 1) * dt, num(spec, "maxFall", 30));
-    const bounce = num(spec, "bounce", 0);
-    const steps = Math.max(1, Math.ceil((Math.max(Math.abs(vel.x), Math.abs(vel.y)) * dt) / REACH));
-    let grounded = false;
-    let standing: number | null = null;
-    const reported = new Set<Side>();
-    for (let i = 0; i < steps; i++) {
+    // Whatever a script asks for, nothing goes faster than TOP_SPEED: the work of a step stays bounded.
+    for (const axis of ["x", "y"] as const) vel[axis] = Number.isFinite(vel[axis]) ? Math.max(-TOP_SPEED, Math.min(TOP_SPEED, vel[axis])) : 0;
+    return { body, vel, bounce: num(spec, "bounce", 0), onGround, grounded: false, standing: null, reported: new Set() };
+  });
+
+  // All bodies advance together, a sub-step at a time, and are set against each other after each:
+  // a fast body cannot be past another before the two are compared.
+  const fastest = Math.max(0, ...moving.flatMap((m) => [Math.abs(m.vel.x), Math.abs(m.vel.y)]));
+  const steps = Math.max(1, Math.ceil((fastest * dt) / REACH));
+  const met = new Set<string>();
+  for (let i = 0; i < steps; i++) {
+    const was = new Map(bodies.map((e) => [e.id, boxOf(e)]));
+    for (const m of moving) {
       for (const axis of ["x", "y"] as const) {
-        const speed = vel[axis];
-        const hit = slide(world, body, axis, (speed * dt) / steps);
-        if (axis === "y") grounded = false;
+        const speed = m.vel[axis];
+        if (speed === 0) continue;
+        // Moving up or down, it is in the air until something below says otherwise.
+        if (axis === "y") m.grounded = false;
+        const hit = slide(world, m.body, axis, (speed * dt) / steps);
         if (!hit) continue;
-        vel[axis] = Math.abs(speed) * bounce > REST ? -speed * bounce : 0;
-        if (hit.side === "down" && vel.y === 0) {
-          grounded = true;
-          standing = hit.into.find((e) => specOf(e)?.kinematic === true)?.id ?? null;
+        m.vel[axis] = Math.abs(speed) * m.bounce > REST ? -speed * m.bounce : 0;
+        if (hit.side === "down" && m.vel.y === 0) {
+          m.grounded = true;
+          m.standing = hit.into.find((e) => specOf(e)?.kinematic === true)?.id ?? null;
         }
         // Standing still is not news: a landing is reported, a bumped head, a wall run into.
-        if (reported.has(hit.side) || (hit.side === "down" && onGround) || Math.abs(speed) < EDGE) continue;
-        reported.add(hit.side);
-        emit(ctx, { type: "physics.hit", entity: body, side: hit.side, into: hit.into, speed: fine(Math.abs(speed)) });
+        if (m.reported.has(hit.side) || (hit.side === "down" && m.onGround)) continue;
+        m.reported.add(hit.side);
+        emit(ctx, { type: "physics.hit", entity: m.body, side: hit.side, into: hit.into, speed: fine(Math.abs(speed)) });
       }
     }
-    body.c.vel = { x: fine(vel.x), y: fine(vel.y) };
-    body.c.pos = { x: fine(posOf(body)!.x), y: fine(posOf(body)!.y) };
-    body.c.grounded = grounded;
-    body.c.standing = standing;
-    body.c.air = grounded ? 0 : (typeof body.c.air === "number" ? body.c.air : 0) + 1;
+    // Bodies against each other. Every meeting is reported once a tick, both ways round; the two
+    // are pushed apart only when both have a mass.
+    for (let j = 0; j < moving.length; j++) {
+      for (let k = j + 1; k < moving.length; k++) {
+        const [ma, mb] = [moving[j]!, moving[k]!];
+        const [a, b] = [ma.body, mb.body];
+        const [boxA, boxB] = [boxOf(a), boxOf(b)];
+        if (!overlap(boxA, boxB)) continue;
+        const side = sideOf(boxA, boxB, was.get(a.id)!, was.get(b.id)!);
+        const [massA, massB] = [num(specOf(a), "mass", 0), num(specOf(b), "mass", 0)];
+        if (massA > 0 && massB > 0) {
+          const axis = side === "left" || side === "right" ? "x" : "y";
+          const sign = side === "right" || side === "down" ? 1 : -1;
+          const depth =
+            axis === "x" ? Math.min(boxA.x + boxA.w - boxB.x, boxB.x + boxB.w - boxA.x) : Math.min(boxA.y + boxA.h - boxB.y, boxB.y + boxB.h - boxA.y);
+          // The lighter one gives way more; what a wall will not let one give, the other gives instead.
+          const startA = posOf(a)![axis];
+          slide(world, a, axis, (-sign * depth * massB) / (massA + massB));
+          const gaveA = Math.abs(posOf(a)![axis] - startA);
+          const startB = posOf(b)![axis];
+          slide(world, b, axis, sign * (depth - gaveA));
+          const gaveB = Math.abs(posOf(b)![axis] - startB);
+          if (gaveA + gaveB < depth - EDGE) slide(world, a, axis, -sign * (depth - gaveA - gaveB));
+          if ((ma.vel[axis] - mb.vel[axis]) * sign > 0) {
+            const shared = (massA * ma.vel[axis] + massB * mb.vel[axis]) / (massA + massB);
+            ma.vel[axis] = shared;
+            mb.vel[axis] = shared;
+          }
+          // The one on top is standing on the other.
+          const upper = side === "down" ? ma : side === "up" ? mb : null;
+          if (upper && upper.vel.y >= 0) upper.grounded = true;
+        }
+        const pair = `${a.id},${b.id}`;
+        if (met.has(pair)) continue;
+        met.add(pair);
+        emit(ctx, { type: "physics.contact", entity: a, other: b, side });
+        emit(ctx, { type: "physics.contact", entity: b, other: a, side: OPPOSITE[side] });
+      }
+    }
   }
-
-  // Bodies against each other. Every meeting is reported, both ways round; the two are pushed
-  // apart only when both have a mass.
-  for (let i = 0; i < bodies.length; i++) {
-    for (let j = i + 1; j < bodies.length; j++) {
-      const [a, b] = [bodies[i]!, bodies[j]!];
-      const [boxA, boxB] = [boxOf(a), boxOf(b)];
-      if (!overlap(boxA, boxB)) continue;
-      const side = sideOf(boxA, boxB, was.get(a.id)!, was.get(b.id)!);
-      const [massA, massB] = [num(specOf(a), "mass", 0), num(specOf(b), "mass", 0)];
-      if (massA > 0 && massB > 0) {
-        const axis = side === "left" || side === "right" ? "x" : "y";
-        const sign = side === "right" || side === "down" ? 1 : -1;
-        const depth =
-          axis === "x" ? Math.min(boxA.x + boxA.w - boxB.x, boxB.x + boxB.w - boxA.x) : Math.min(boxA.y + boxA.h - boxB.y, boxB.y + boxB.h - boxA.y);
-        // The lighter one gives way more; what a wall will not let one give, the other gives instead.
-        const shareA = massB / (massA + massB);
-        const startA = posOf(a)![axis];
-        slide(world, a, axis, -sign * depth * shareA);
-        const gaveA = Math.abs(posOf(a)![axis] - startA);
-        const startB = posOf(b)![axis];
-        slide(world, b, axis, sign * (depth - gaveA));
-        const gaveB = Math.abs(posOf(b)![axis] - startB);
-        if (gaveA + gaveB < depth - EDGE) slide(world, a, axis, -sign * (depth - gaveA - gaveB));
-        const [velA, velB] = [velOf(a), velOf(b)];
-        if ((velA[axis] - velB[axis]) * sign > 0) {
-          const shared = (massA * velA[axis] + massB * velB[axis]) / (massA + massB);
-          velA[axis] = fine(shared);
-          velB[axis] = fine(shared);
-          a.c.vel = velA;
-          b.c.vel = velB;
-        }
-        // The one on top is standing on the other.
-        const upper = side === "down" ? a : side === "up" ? b : null;
-        if (upper) {
-          upper.c.grounded = true;
-          upper.c.air = 0;
-        }
-        for (const e of [a, b]) e.c.pos = { x: fine(posOf(e)!.x), y: fine(posOf(e)!.y) };
-      }
-      emit(ctx, { type: "physics.contact", entity: a, other: b, side });
-      emit(ctx, { type: "physics.contact", entity: b, other: a, side: OPPOSITE[side] });
-    }
+  for (const m of moving) {
+    const { body } = m;
+    body.c.vel = { x: fine(m.vel.x), y: fine(m.vel.y) };
+    body.c.pos = { x: fine(posOf(body)!.x), y: fine(posOf(body)!.y) };
+    body.c.grounded = m.grounded;
+    body.c.standing = m.standing;
+    body.c.air = m.grounded ? 0 : (typeof body.c.air === "number" ? body.c.air : 0) + 1;
   }
   if (JSON.stringify([...bodies, ...world.kinematic].map((e) => e.c.pos)) !== before) beat(ctx);
 });

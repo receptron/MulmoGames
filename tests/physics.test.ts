@@ -70,6 +70,40 @@ describe("physics: falling and landing", () => {
   });
 });
 
+describe("physics: what a script cannot break", () => {
+  const withBody = (state: GameState, type: string, c: Record<string, unknown>): GameState => ({
+    ...state,
+    entities: state.entities.map((e) => (e.type === type ? { ...e, c: { ...e.c, ...c } } : e)),
+  });
+
+  test("a body that lands part-way through a tick is on the ground at the end of it", () => {
+    // A tenth of a cell above the floor and falling fast: it lands in the first of several sub-steps.
+    let state = room("...", "h.D");
+    state = withBody(state, "hare", { pos: { x: 0, y: 0.9 }, vel: { x: 0, y: 20 } });
+    state = dispatch(g, state, tick()).state;
+    expect(one(state, "hare").c).toMatchObject({ pos: { x: 0, y: 1 }, grounded: true, air: 0 });
+  });
+
+  test("an absurd speed is capped: the step still ends, and the body is still inside the map", () => {
+    let state = room("h.......D");
+    state = withBody(state, "hare", { vel: { x: 1e12, y: 0 } });
+    const started = performance.now();
+    state = dispatch(g, state, tick()).state;
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(at(one(state, "hare")).x).toBeLessThan(8.2);
+    state = dispatch(g, withBody(state, "hare", { vel: { x: 0 / 0, y: 1 / 0 } }), tick()).state;
+    expect(Number.isFinite(at(one(state, "hare")).y)).toBe(true);
+  });
+
+  test("a fast body does not pass through another: it meets it, and the meeting is reported", () => {
+    let state = room("h.L.....D");
+    state = withBody(state, "hare", { vel: { x: 50, y: 0 }, drive: 50 });
+    state = dispatch(g, state, tick()).state;
+    expect(at(one(state, "hare")).x).toBeLessThan(at(one(state, "log")).x);
+    expect((one(state, "log").c.vel as { x: number }).x).toBeGreaterThan(5);
+  });
+});
+
 describe("physics: running", () => {
   test("the motor brings it up to speed and back to rest, not in one step", () => {
     let state = room("............", "h..........D");

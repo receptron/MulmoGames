@@ -37,7 +37,7 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "glowroot/1": "e2c14f956a36a350",
       "glowroot/4": "908ced4308679611",
       "juniper-hop/1": "26826ff1e1317dd6",
-      "juniper-hop/4": "e8601fabc64afa6d",
+      "juniper-hop/4": "724cda0a6701e5db",
       "lantern-keeper/1": "9b032765b5a399b7",
       "lantern-keeper/4": "8b46e68f1ea80308",
       "mosaic-drop/1": "52c30ea33452ae12",
