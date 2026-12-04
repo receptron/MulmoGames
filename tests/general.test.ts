@@ -1094,6 +1094,19 @@ describe("what JSON invites is accepted", () => {
     expect(state.vars.out).toBe(-1.5);
   });
 
+  test("a number is read however JSON writes it, and the very large and very small are numbers in an expression too", () => {
+    const game = make({ state: { out: 0, text: "", tiny: 0 }, rules: [{ on: "start", do: [{ set: { out: 1e21, tiny: 0.0000001 } }] }] });
+    expect(begin(game).vars).toMatchObject({ out: 1e21, tiny: 1e-7 });
+    expect(value("2.5e3 + 1E-2")).toBe(2500.01);
+  });
+
+  test("an action deep inside others is read once: loading does not double with each level", () => {
+    let action: Record<string, unknown> = { set: { out: 1 } };
+    for (let depth = 0; depth < 40; depth++) action = { if: { when: true, then: [action] } };
+    const game = make({ rules: [{ on: "start", do: [action] }] });
+    expect(begin(game).vars.out).toBe(1);
+  });
+
   test("text is still an expression: a bare word is a name, and an unknown one is refused", () => {
     expect(problems({ rules: [{ on: "start", do: [{ set: { text: "left" } }] }] })).toEqual([
       expect.stringMatching(/^rules\.0\.do\.0\.set\.text: unknown name 'left'/),

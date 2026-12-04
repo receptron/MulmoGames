@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadGame, loadLevel, solve, startLevel } from "../src/index.ts";
 import { actions, actionSchema, expr, functions, kitEvents } from "../src/registry.ts";
-import { gameSchema, levelSchema } from "../src/schema.ts";
+import { gameSchema, levelSchema, viewText } from "../src/schema.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -233,20 +233,28 @@ function shapeOf(schema: unknown, depth = 0): string {
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
   const MARK = "x-gamescript-action";
   const EXPR = "x-gamescript-expr";
+  const SHORT = "x-gamescript-text";
+  const anExpr = { description: "An expression, as a string. A plain number or true/false is read as that value.", type: ["string", "number", "boolean"] };
   const made = z.toJSONSchema(schema, {
     unrepresentable: "any",
     override: (context) => {
       if ((context.zodSchema as unknown) === actionSchema) (context.jsonSchema as Record<string, unknown>)[MARK] = true;
       if ((context.zodSchema as unknown) === expr) (context.jsonSchema as Record<string, unknown>)[EXPR] = true;
+      if ((context.zodSchema as unknown) === viewText) (context.jsonSchema as Record<string, unknown>)[SHORT] = true;
     },
   });
   const pointed = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(pointed);
     if (typeof node !== "object" || node === null) return node;
     if ((node as Record<string, unknown>)[MARK]) return { $ref: "#/$defs/action" };
-    if ((node as Record<string, unknown>)[EXPR])
-      return { description: "An expression, as a string. A plain number or true/false is read as that value.", type: ["string", "number", "boolean"] };
-    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, pointed(value)]));
+    if ((node as Record<string, unknown>)[EXPR]) return anExpr;
+    const rest = Object.fromEntries(
+      Object.entries(node)
+        .filter(([key]) => key !== SHORT)
+        .map(([key, value]) => [key, pointed(value)]),
+    );
+    // The words on an entity: the expression alone, or the object that also gives a colour and a size.
+    return (node as Record<string, unknown>)[SHORT] ? { anyOf: [anExpr, rest] } : rest;
   };
   return pointed(made) as Record<string, unknown>;
 }

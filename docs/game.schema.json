@@ -683,9 +683,8 @@
                 "additionalProperties": false
               },
               "text": {
-                "type": "object",
-                "properties": {
-                  "value": {
+                "anyOf": [
+                  {
                     "description": "An expression, as a string. A plain number or true/false is read as that value.",
                     "type": [
                       "string",
@@ -693,20 +692,33 @@
                       "boolean"
                     ]
                   },
-                  "color": {
-                    "type": "string",
-                    "pattern": "^#[0-9a-fA-F]{6}$"
-                  },
-                  "size": {
-                    "type": "number",
-                    "minimum": 0.1,
-                    "maximum": 1
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ]
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "size": {
+                        "type": "number",
+                        "minimum": 0.1,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "value"
-                ],
-                "additionalProperties": false
+                ]
               },
               "states": {
                 "type": "array",
@@ -952,9 +964,8 @@
                       "additionalProperties": false
                     },
                     "text": {
-                      "type": "object",
-                      "properties": {
-                        "value": {
+                      "anyOf": [
+                        {
                           "description": "An expression, as a string. A plain number or true/false is read as that value.",
                           "type": [
                             "string",
@@ -962,20 +973,33 @@
                             "boolean"
                           ]
                         },
-                        "color": {
-                          "type": "string",
-                          "pattern": "^#[0-9a-fA-F]{6}$"
-                        },
-                        "size": {
-                          "type": "number",
-                          "minimum": 0.1,
-                          "maximum": 1
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            },
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$"
+                            },
+                            "size": {
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "value"
+                          ],
+                          "additionalProperties": false
                         }
-                      },
-                      "required": [
-                        "value"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
