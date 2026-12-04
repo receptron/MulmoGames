@@ -1,0 +1,691 @@
+{
+  "format": "gamescript/0",
+  "id": "backroom-poker",
+  "title": "Backroom Draw Poker",
+  "description": "Five-card draw against one rival. Reading a hand — pairs, straights, flushes, and which of two is the better — is a dozen small functions of the script.",
+  "howToPlay": "Deal puts in the ante. Tap the cards you want to keep (they rise), then Draw to change the rest. After the draw: Raise, Check or Fold. The rival draws too, folds weak hands to a raise and bets strong ones — then Check / Call answers the bet. The better five cards take the pot. Reach the goal to win.",
+  "kits": ["grid"],
+  "random": "fresh",
+  "assets": {
+    "sheets": {
+      "cards": {
+        "src": "assets/cards.png",
+        "cell": [168, 252]
+      }
+    }
+  },
+  "data": {
+    "names": ["a high card", "a pair", "two pair", "three of a kind", "a straight", "a flush", "a full house", "four of a kind", "a straight flush"]
+  },
+  "controls": {
+    "pointer": {
+      "on": "card"
+    },
+    "buttons": {
+      "deal": {
+        "label": "Deal",
+        "keys": ["Enter"]
+      },
+      "draw": {
+        "label": "Draw",
+        "keys": ["d"]
+      },
+      "raise": {
+        "label": "Raise",
+        "keys": ["r"]
+      },
+      "check": {
+        "label": "Check / Call",
+        "keys": ["c"]
+      },
+      "fold": {
+        "label": "Fold",
+        "keys": ["f"]
+      }
+    }
+  },
+  "functions": {
+    "v": {
+      "args": ["c"],
+      "value": "c % 13 == 0 ? 12 : c % 13 - 1"
+    },
+    "suit": {
+      "args": ["c"],
+      "value": "floor(c / 13)"
+    },
+    "same": {
+      "args": ["h", "c"],
+      "value": "count(h, d => v(d) == v(c))"
+    },
+    "suited": {
+      "args": ["h", "c"],
+      "value": "count(h, d => suit(d) == suit(c))"
+    },
+    "shape": {
+      "args": ["h"],
+      "value": "sum(h, c => same(h, c))"
+    },
+    "top": {
+      "args": ["h"],
+      "value": "fold(h, 0, (m, c) => max(m, v(c)))"
+    },
+    "low": {
+      "args": ["h"],
+      "value": "fold(h, 12, (m, c) => min(m, v(c)))"
+    },
+    "wheel": {
+      "args": ["h"],
+      "value": "shape(h) == 5 && top(h) == 12 && sum(h, c => v(c)) == 18"
+    },
+    "straight": {
+      "args": ["h"],
+      "value": "shape(h) == 5 && (top(h) - low(h) == 4 || wheel(h))"
+    },
+    "flush": {
+      "args": ["h"],
+      "value": "suited(h, first(h)) == 5"
+    },
+    "cat": {
+      "args": ["h"],
+      "value": "straight(h) && flush(h) ? 8 : shape(h) == 17 ? 7 : shape(h) == 13 ? 6 : flush(h) ? 5 : straight(h) ? 4 : shape(h) == 11 ? 3 : shape(h) == 9 ? 2 : shape(h) == 7 ? 1 : 0"
+    },
+    "tie": {
+      "args": ["h"],
+      "value": "wheel(h) ? 0 : fold(reverse(sortBy(h, c => same(h, c) * 13 + v(c))), 0, (t, c) => t * 13 + v(c))"
+    },
+    "score": {
+      "args": ["h"],
+      "value": "cat(h) * 400000 + tie(h)"
+    },
+    "hand": {
+      "args": ["who"],
+      "value": "map(sortBy(filter('card', c => c.owner == who), c => c.n), c => c.value)"
+    },
+    "second": {
+      "args": ["h"],
+      "value": "v(reverse(sortBy(h, c => v(c)))[1])"
+    },
+    "keeps": {
+      "args": ["h", "c"],
+      "value": "cat(h) >= 4 || same(h, c) >= 2 || suited(h, c) >= 4 || (shape(h) == 5 && all(h, x => suited(h, x) < 4) && v(c) >= second(h))"
+    }
+  },
+  "procedures": {
+    "showdown": {
+      "args": [],
+      "do": [
+        {
+          "update": {
+            "entity": "'card'",
+            "set": {
+              "face": "it.value",
+              "held": "0"
+            }
+          }
+        },
+        {
+          "let": {
+            "mine": "hand('you')",
+            "theirs": "hand('rival')"
+          }
+        },
+        {
+          "let": {
+            "gain": "score(mine) > score(theirs) ? pot : score(mine) == score(theirs) ? floor(pot / 2) : 0"
+          }
+        },
+        {
+          "set": {
+            "chips": "chips + gain",
+            "phase": "'over'"
+          }
+        },
+        {
+          "sound": "chip"
+        },
+        {
+          "if": {
+            "when": "gain == pot",
+            "then": [
+              {
+                "sound": "won"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "gain == 0",
+                  "then": [
+                    {
+                      "sound": "lost"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "sound": "even"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "say": {
+            "who": "Showdown",
+            "then": "cleared",
+            "text": "You show {data.names[cat(mine)]}; the rival shows {data.names[cat(theirs)]}. {gain == pot ? 'The pot of ' + pot + ' is yours' : gain == 0 ? 'The rival takes the pot of ' + pot : 'The pot is split'}."
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "chips": 100,
+    "goal": 200,
+    "ante": 10,
+    "raise": 20,
+    "pot": 0,
+    "deck": [],
+    "phase": "ante",
+    "drew": 0
+  },
+  "archetypes": {
+    "card": {
+      "components": {
+        "value": 0,
+        "face": "back",
+        "owner": "you",
+        "n": 0,
+        "held": 0,
+        "cells": {
+          "w": 2,
+          "h": 3
+        }
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#fbf8f0",
+        "size": 0.96,
+        "layer": 2,
+        "sprite": {
+          "sheet": "cards",
+          "by": "face",
+          "frames": {
+            "0": 0,
+            "1": 1,
+            "2": 2,
+            "3": 3,
+            "4": 4,
+            "5": 5,
+            "6": 6,
+            "7": 7,
+            "8": 8,
+            "9": 9,
+            "10": 10,
+            "11": 11,
+            "12": 12,
+            "13": 13,
+            "14": 14,
+            "15": 15,
+            "16": 16,
+            "17": 17,
+            "18": 18,
+            "19": 19,
+            "20": 20,
+            "21": 21,
+            "22": 22,
+            "23": 23,
+            "24": 24,
+            "25": 25,
+            "26": 26,
+            "27": 27,
+            "28": 28,
+            "29": 29,
+            "30": 30,
+            "31": 31,
+            "32": 32,
+            "33": 33,
+            "34": 34,
+            "35": 35,
+            "36": 36,
+            "37": 37,
+            "38": 38,
+            "39": 39,
+            "40": 40,
+            "41": 41,
+            "42": 42,
+            "43": 43,
+            "44": 44,
+            "45": 45,
+            "46": 46,
+            "47": 47,
+            "48": 48,
+            "49": 49,
+            "50": 50,
+            "51": 51,
+            "back": 52
+          }
+        },
+        "lift": {
+          "by": "held",
+          "dx": 0,
+          "dy": 0.35
+        }
+      }
+    }
+  },
+  "legend": {},
+  "rules": [
+    {
+      "on": "input.button",
+      "when": "event.name == 'deal' && phase == 'ante' && chips >= ante",
+      "do": [
+        {
+          "destroy": "'card'"
+        },
+        {
+          "if": {
+            "when": "length(deck) < 25",
+            "then": [
+              {
+                "set": {
+                  "deck": "shuffle(range(52))"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "chips": "chips - ante",
+            "pot": "ante * 2",
+            "phase": "'hold'"
+          }
+        },
+        {
+          "sound": "chip"
+        },
+        {
+          "each": {
+            "in": "range(5)",
+            "as": "i",
+            "do": [
+              {
+                "spawn": {
+                  "type": "card",
+                  "at": "{ x: i * 2, y: 4 }",
+                  "with": {
+                    "value": "deck[i * 2]",
+                    "face": "deck[i * 2]",
+                    "owner": "'you'",
+                    "n": "i"
+                  }
+                }
+              },
+              {
+                "spawn": {
+                  "type": "card",
+                  "at": "{ x: i * 2, y: 0 }",
+                  "with": {
+                    "value": "deck[i * 2 + 1]",
+                    "owner": "'rival'",
+                    "n": "i"
+                  }
+                }
+              },
+              {
+                "sound": "card"
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "deck": "slice(deck, 10)"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "c": "first(filter(at(event.cell, 'card'), c => c.owner == 'you'))"
+      },
+      "when": "phase == 'hold' && c != null",
+      "do": [
+        {
+          "update": {
+            "entity": "c",
+            "set": {
+              "held": "1 - it.held"
+            }
+          }
+        },
+        {
+          "sound": "card"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'draw' && phase == 'hold'",
+      "do": [
+        {
+          "each": {
+            "in": "sortBy(filter('card', c => c.owner == 'you' && c.held == 0), c => c.n)",
+            "as": "c",
+            "do": [
+              {
+                "update": {
+                  "entity": "c",
+                  "set": {
+                    "value": "first(deck)",
+                    "face": "it.owner == 'you' ? first(deck) : 'back'"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "deck": "slice(deck, 1)"
+                }
+              },
+              {
+                "sound": "card"
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "'card'",
+            "set": {
+              "held": "0"
+            }
+          }
+        },
+        {
+          "let": {
+            "theirs": "hand('rival')"
+          }
+        },
+        {
+          "set": {
+            "drew": "count(theirs, c => !keeps(theirs, c))"
+          }
+        },
+        {
+          "each": {
+            "in": "sortBy(filter('card', c => c.owner == 'rival' && !keeps(theirs, c.value)), c => c.n)",
+            "as": "c",
+            "do": [
+              {
+                "update": {
+                  "entity": "c",
+                  "set": {
+                    "value": "first(deck)",
+                    "face": "it.owner == 'you' ? first(deck) : 'back'"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "deck": "slice(deck, 1)"
+                }
+              },
+              {
+                "sound": "card"
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "phase": "'bet'"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'raise' && phase == 'bet'",
+      "do": [
+        {
+          "let": {
+            "amount": "min(raise, chips)",
+            "theirs": "hand('rival')"
+          }
+        },
+        {
+          "set": {
+            "chips": "chips - amount",
+            "pot": "pot + amount"
+          }
+        },
+        {
+          "sound": "chip"
+        },
+        {
+          "if": {
+            "when": "cat(theirs) >= 1 || top(theirs) == 12",
+            "then": [
+              {
+                "set": {
+                  "pot": "pot + amount"
+                }
+              },
+              {
+                "call": "showdown"
+              }
+            ],
+            "else": [
+              {
+                "set": {
+                  "chips": "chips + pot",
+                  "phase": "'over'"
+                }
+              },
+              {
+                "sound": "won"
+              },
+              {
+                "say": {
+                  "who": "The rival",
+                  "text": "Too rich for me. The pot of {pot} is yours.",
+                  "then": "cleared"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'check' && (phase == 'bet' || phase == 'call')",
+      "do": [
+        {
+          "if": {
+            "when": "phase == 'call'",
+            "then": [
+              {
+                "let": {
+                  "amount": "min(raise, chips)"
+                }
+              },
+              {
+                "set": {
+                  "chips": "chips - amount",
+                  "pot": "pot + amount * 2"
+                }
+              },
+              {
+                "sound": "chip"
+              },
+              {
+                "call": "showdown"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "cat(hand('rival')) >= 2 && chips > 0",
+                  "then": [
+                    {
+                      "set": {
+                        "phase": "'call'"
+                      }
+                    },
+                    {
+                      "sound": "chip"
+                    },
+                    {
+                      "say": {
+                        "who": "The rival",
+                        "text": "I bet {min(raise, chips)}. Call, or fold."
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "call": "showdown"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'fold' && (phase == 'bet' || phase == 'call')",
+      "do": [
+        {
+          "set": {
+            "phase": "'over'"
+          }
+        },
+        {
+          "sound": "lost"
+        },
+        {
+          "say": {
+            "who": "The rival",
+            "text": "The pot of {pot} comes to me.",
+            "then": "cleared"
+          }
+        }
+      ]
+    },
+    {
+      "on": "cleared",
+      "do": [
+        {
+          "set": {
+            "phase": "'ante'",
+            "pot": "0"
+          }
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "phase == 'ante' && chips >= goal",
+      "message": "You clean out the back room."
+    },
+    {
+      "result": "lose",
+      "when": "phase == 'ante' && chips < ante",
+      "message": "Not enough left for the ante."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Chips",
+      "value": "chips"
+    },
+    {
+      "label": "Pot",
+      "value": "pot"
+    },
+    {
+      "label": "Goal",
+      "value": "goal"
+    },
+    {
+      "label": "Hand",
+      "value": "count('card') == 0 ? '–' : data.names[cat(hand('you'))]"
+    },
+    {
+      "label": "Rival drew",
+      "value": "phase == 'bet' || phase == 'call' ? drew : '–'"
+    }
+  ],
+  "sounds": {
+    "card": {
+      "tone": {
+        "freq": 2400,
+        "ms": 60,
+        "wave": "noise",
+        "slideTo": 600
+      }
+    },
+    "chip": {
+      "tone": {
+        "freq": 1400,
+        "ms": 70,
+        "wave": "triangle",
+        "slideTo": 1900
+      }
+    },
+    "won": {
+      "notes": [
+        {
+          "freq": 523,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 659,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 784,
+          "ms": 220,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "lost": {
+      "notes": [
+        {
+          "freq": 330,
+          "ms": 160,
+          "wave": "triangle"
+        },
+        {
+          "freq": 247,
+          "ms": 280,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "even": {
+      "tone": {
+        "freq": 440,
+        "ms": 200,
+        "wave": "sine"
+      }
+    }
+  },
+  "theme": {
+    "background": "#0f1f1a",
+    "board": "#1f5a44",
+    "cell": "#1f5a44"
+  }
+}

@@ -14,10 +14,14 @@ export class Session {
   private readonly initial: GameState;
   private history: GameState[] = [];
 
-  constructor(game: Game, level: Level) {
+  /** The seed this play began from, when the shell chose one (a game with `random: 'fresh'`); a replay needs it. */
+  readonly seed: number | undefined;
+
+  constructor(game: Game, level: Level, seed?: number) {
     this.game = game;
     this.level = level;
-    this.initial = startLevel(game, level);
+    this.seed = seed;
+    this.initial = startLevel(game, level, seed === undefined ? {} : { seed });
     this.state = this.initial;
   }
 
@@ -49,8 +53,8 @@ export class Session {
 }
 
 /** Runs an input log from the start of a level; what a leaderboard uses to confirm a result. */
-export function replay(game: Game, level: Level, inputs: GameEvent[]): GameState {
-  let state = startLevel(game, level);
+export function replay(game: Game, level: Level, inputs: GameEvent[], seed?: number): GameState {
+  let state = startLevel(game, level, seed === undefined ? {} : { seed });
   for (const input of inputs) state = dispatch(game, state, input).state;
   return state;
 }

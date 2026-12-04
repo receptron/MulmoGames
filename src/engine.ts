@@ -8,28 +8,18 @@ import "./kits/physics.ts";
 import { checkNames } from "./check.ts";
 import { createEntity } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
-import { evalExpr, runActions, withScripted, type Action, type Ctx, type Frame } from "./registry.ts";
+import { evalExpr, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, type Game, type Level, type View } from "./schema.ts";
 import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
+
+/** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
+const MAX_STATE = 4_000_000;
 
 /** How many actions one input may run before it is stopped as runaway. */
 const ACTION_BUDGET = 20000;
 
 function problemsOf(error: z.ZodError): Problem[] {
   return error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
-}
-
-/** Every action in a rule list, including those nested in `if` and `each`. */
-function eachAction(list: Action[], path: string, visit: (name: string, params: unknown, path: string) => void): void {
-  list.forEach((action, i) => {
-    const name = Object.keys(action)[0]!;
-    const params = action[name] as Record<string, unknown>;
-    visit(name, params, `${path}.${i}.${name}`);
-    if (name === "if") {
-      eachAction(params.then as Action[], `${path}.${i}.if.then`, visit);
-      if (params.else) eachAction(params.else as Action[], `${path}.${i}.if.else`, visit);
-    } else if (name === "each") eachAction(params.do as Action[], `${path}.${i}.each.do`, visit);
-  });
 }
 
 /** Checks a game document and returns it typed. Throws a GameScriptError listing every problem. */
@@ -71,19 +61,6 @@ export function loadGame(doc: unknown): Game {
   if (game.controls.aim && !game.clock)
     problems.push({ path: "controls.aim", message: '\'aim\' travels in the ticks of a clock: add "clock": { "ticksPerSecond": … }' });
   if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
-  game.rules.forEach((rule, r) =>
-    eachAction(rule.do, `rules.${r}.do`, (name, params, path) => {
-      if (name === "set") {
-        for (const key of Object.keys(params as object)) {
-          if (!Object.hasOwn(game.state, key))
-            problems.push({ path: `${path}.${key}`, message: `'${key}' is not declared in state — declared: ${Object.keys(game.state).join(", ") || "none"}` });
-        }
-      }
-      if (name === "sound" && !game.sounds?.[params as string])
-        problems.push({ path, message: `unknown sound '${params as string}' — sounds: ${Object.keys(game.sounds ?? {}).join(", ") || "none declared"}` });
-      if (name === "spawn") knownType((params as { type: string }).type, `${path}.type`);
-    }),
-  );
   // The checker reads the actions' schemas again, which must know the script's own functions as the parse did.
   problems.push(...withScripted(Object.keys(game.functions ?? {}), () => checkNames(game)));
   if (problems.length > 0) throw new GameScriptError("The game document is not valid GameScript.", problems);
@@ -101,7 +78,13 @@ export function loadLevel(game: Game, doc: unknown): Level {
   const allowed = (char: string) => char === " " || Object.hasOwn(game.legend, char);
   const parts = level.maps
     ? Object.entries(level.maps).map(([name, part]) => ({ path: `maps.${name}.`, ...part }))
-    : [{ path: "", map: level.map ?? [], things: level.things }];
+    : [
+        {
+          path: "",
+          map: level.map ?? (level.board ? Array.from({ length: level.board.height }, () => " ".repeat(level.board!.width)) : []),
+          things: level.things,
+        },
+      ];
   for (const part of parts) {
     part.map.forEach((row, y) => {
       [...row].forEach((char, x) => {
@@ -178,21 +161,24 @@ function settleOutcome(ctx: Ctx): void {
   }
 }
 
-/** Builds the starting state of a level, runs the `start` rules, and applies the game's level checks. */
-export function startLevel(game: Game, level: Level): GameState {
+/**
+ * Builds the starting state of a level, runs the `start` rules, and applies the game's level checks.
+ * `seed` is for a game with `random: 'fresh'`: the shell picks it and keeps it with the inputs, so the play can be run again.
+ */
+export function startLevel(game: Game, level: Level, options: { seed?: number } = {}): GameState {
   const state: GameState = {
     vars: { ...game.state, ...level.vars },
     entities: [],
     nextId: 1,
     width: 0,
     height: 0,
-    rng: level.seed ?? hashSeed(`${game.id}/${level.title}`),
+    rng: level.seed ?? options.seed ?? hashSeed(`${game.id}/${level.title}`),
     outcome: null,
     map: "main",
     stash: {},
     messages: [],
   };
-  let rows = level.map ?? [];
+  let rows = level.map ?? (level.board ? Array.from({ length: level.board.height }, () => " ".repeat(level.board!.width)) : []);
   if (level.generate) {
     const generator = { ...state, rng: level.generate.seed };
     const symbols = [...level.generate.symbols];
@@ -265,7 +251,8 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     const chosen = input.type === "input.choose" && typeof input.index === "number" ? message.choices?.[input.index] : undefined;
     if (!(chosen || (input.type === "input.confirm" && !message.choices))) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
     ctx.state.messages.shift();
-    if (chosen) ctx.queue.push({ type: chosen.event });
+    if (chosen) ctx.queue.push({ ...chosen.with, type: chosen.event });
+    else if (message.event) ctx.queue.push({ type: message.event });
   } else {
     ctx.queue.push(input);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
@@ -290,7 +277,18 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     if (error instanceof GameScriptError) return { state, changed: false, sounds: [], warped: [], frames: [], request: null, error: error.message };
     throw error;
   }
-  const changed = JSON.stringify(ctx.state) !== JSON.stringify(state);
+  const after = JSON.stringify(ctx.state);
+  if (after.length > MAX_STATE)
+    return {
+      state,
+      changed: false,
+      sounds: [],
+      warped: [],
+      frames: [],
+      request: null,
+      error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end`,
+    };
+  const changed = after !== JSON.stringify(state);
   if (!changed) return { state, changed, sounds: ctx.sounds, warped: [], frames: [], request: null };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];
@@ -370,6 +368,13 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
         }
       : {}),
   };
+}
+
+/** The name of the sound to play behind the game now, or null: the game's `music`, worked out for this state. */
+export function musicOf(game: Game, state: GameState): string | null {
+  if (game.music === undefined) return null;
+  const name = evalExpr(newCtx(game, state), game.music, {});
+  return typeof name === "string" && game.sounds?.[name] ? name : null;
 }
 
 /** The HUD read-outs with their current values. */

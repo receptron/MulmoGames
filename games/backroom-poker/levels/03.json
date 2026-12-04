@@ -1,0 +1,16 @@
+{
+  "format": "gamescript-level/0",
+  "game": "backroom-poker",
+  "author": "GameScript",
+  "title": "The Last Hand",
+  "board": {
+    "width": 10,
+    "height": 10
+  },
+  "vars": {
+    "chips": 150,
+    "goal": 500,
+    "ante": 20,
+    "raise": 40
+  }
+}

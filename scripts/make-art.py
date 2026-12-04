@@ -464,3 +464,120 @@ cut_out("ivy-trail", "sprites", ["centre:head", "centre:head", "centre:head", "c
 pipes()
 cut_out("orchard-tumble", "sprites", ["centre:fruit"] * 5 + ["centre", "centre", "centre"])
 cut_out("pantry-run", "sprites", [*["centre:mouse"] * 4, *["centre:cat"] * 4, "centre", "centre", "fill", "fill"])
+
+
+def cards(games):
+    """
+    A deck of playing cards, drawn so every rank and pip is exact: 52 faces (clubs, diamonds,
+    hearts, spades; ace to king within each) and the back as frame 52, in rows of 13.
+    A cell is 2 by 3, the shape of a card lying on two cells by three.
+    """
+    from PIL import ImageDraw, ImageFont
+
+    w, h, scale = 168, 252, 3
+    W, H = w * scale, h * scale
+    first = lambda fonts: next((f for f in fonts if Path(f).exists()), None)
+    letters = first(["/System/Library/Fonts/Supplemental/Georgia Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", "C:/Windows/Fonts/georgiab.ttf"])
+    symbols = first(["/System/Library/Fonts/Apple Symbols.ttf", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/seguisym.ttf"])
+    assert letters and symbols, "no font with letters and card suits was found"
+    red, black, paper, edge = "#c8272d", "#1d2230", "#fbf8f0", "#b9b2a3"
+    suits = [("♣", black), ("♦", red), ("♥", red), ("♠", black)]
+    ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+    # Where the pips of each number stand, as fractions of the card; those below the middle are drawn upside down.
+    left, mid, right = 0.3, 0.5, 0.7
+    rows = {1: 0.2, 2: 0.35, 3: 0.4, 4: 0.5, 5: 0.6, 6: 0.65, 7: 0.8}
+    pips = {
+        1: [(mid, 0.5)],
+        2: [(mid, 0.2), (mid, 0.8)],
+        3: [(mid, 0.2), (mid, 0.5), (mid, 0.8)],
+        4: [(left, 0.2), (right, 0.2), (left, 0.8), (right, 0.8)],
+        5: [(left, 0.2), (right, 0.2), (mid, 0.5), (left, 0.8), (right, 0.8)],
+        6: [(left, 0.2), (right, 0.2), (left, 0.5), (right, 0.5), (left, 0.8), (right, 0.8)],
+        7: [(left, 0.2), (right, 0.2), (mid, 0.35), (left, 0.5), (right, 0.5), (left, 0.8), (right, 0.8)],
+        8: [(left, 0.2), (right, 0.2), (mid, 0.35), (left, 0.5), (right, 0.5), (mid, 0.65), (left, 0.8), (right, 0.8)],
+        9: [(left, 0.2), (right, 0.2), (left, 0.4), (right, 0.4), (mid, 0.5), (left, 0.6), (right, 0.6), (left, 0.8), (right, 0.8)],
+        10: [(left, 0.2), (right, 0.2), (mid, 0.3), (left, 0.4), (right, 0.4), (left, 0.6), (right, 0.6), (mid, 0.7), (left, 0.8), (right, 0.8)],
+    }
+    del rows
+
+    def blank(fill):
+        card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        pen = ImageDraw.Draw(card)
+        m = round(0.02 * W)
+        pen.rounded_rectangle((m, m, W - m, H - m), radius=round(0.09 * W), fill=fill, outline=edge, width=round(0.012 * W))
+        return card, pen
+
+    def stamp(card, text, font, colour, x, y, turned=False):
+        """Draws text centred on a point of the card; `turned` draws it upside down."""
+        box = font.getbbox(text)
+        tile = Image.new("RGBA", (box[2] - box[0] + 8, box[3] - box[1] + 8), (0, 0, 0, 0))
+        ImageDraw.Draw(tile).text((4 - box[0], 4 - box[1]), text, font=font, fill=colour)
+        if turned:
+            tile = tile.rotate(180)
+        card.alpha_composite(tile, (round(x * W - tile.width / 2), round(y * H - tile.height / 2)))
+
+    def face(suit, rank):
+        symbol, colour = suits[suit]
+        card, pen = blank(paper)
+        index = ImageFont.truetype(letters, round((0.15 if ranks[rank] != "10" else 0.125) * W))
+        small = ImageFont.truetype(symbols, round(0.17 * W))
+        for turned in (False, True):
+            x, y = (0.13, 0.085) if not turned else (0.87, 0.915)
+            stamp(card, ranks[rank], index, colour, x, y, turned)
+            stamp(card, symbol, small, colour, x, y + (0.09 if not turned else -0.09), turned)
+        if rank < 10:
+            size = 0.62 if rank == 0 else 0.27
+            pip = ImageFont.truetype(symbols, round(size * W))
+            for x, y in pips[rank + 1]:
+                stamp(card, symbol, pip, colour, x, y, y > 0.5)
+        else:
+            # A court card: its letter in a frame, a suit at two corners of the frame.
+            x0, y0, x1, y1 = 0.25 * W, 0.17 * H, 0.75 * W, 0.83 * H
+            pen.rounded_rectangle((x0, y0, x1, y1), radius=round(0.03 * W), fill="#f1e9d2", outline=colour, width=round(0.012 * W))
+            stamp(card, ranks[rank], ImageFont.truetype(letters, round(0.42 * W)), colour, 0.5, 0.5)
+            corner = ImageFont.truetype(symbols, round(0.2 * W))
+            stamp(card, symbol, corner, colour, 0.36, 0.25)
+            stamp(card, symbol, corner, colour, 0.64, 0.75, True)
+        return card
+
+    def back():
+        card, pen = blank(paper)
+        m = round(0.08 * W)
+        inner = Image.new("RGBA", (W - 2 * m, H - 2 * m), "#27407a")
+        ink = ImageDraw.Draw(inner)
+        step = round(0.11 * W)
+        for i in range(-inner.height, inner.width + inner.height, step):
+            ink.line((i, 0, i + inner.height, inner.height), fill="#5b78c0", width=round(0.012 * W))
+            ink.line((i, inner.height, i + inner.height, 0), fill="#5b78c0", width=round(0.012 * W))
+        mask = Image.new("L", inner.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, inner.width - 1, inner.height - 1), radius=round(0.05 * W), fill=255)
+        card.paste(inner, (m, m), mask)
+        pen.rounded_rectangle((m, m, W - m, H - m), radius=round(0.05 * W), outline="#e0af68", width=round(0.014 * W))
+        return card
+
+    faces = [face(suit, rank) for suit in range(4) for rank in range(13)] + [back()]
+    columns = 13
+    out = Image.new("RGBA", (columns * w, -(-len(faces) // columns) * h), (0, 0, 0, 0))
+    for i, card in enumerate(faces):
+        out.alpha_composite(card.resize((w, h), Image.LANCZOS), ((i % columns) * w, (i // columns) * h))
+    for game in games:
+        (GAMES / game / "assets").mkdir(parents=True, exist_ok=True)
+        out.save(GAMES / game / "assets" / "cards.png")
+        print(f"{game}/cards.png: {len(faces)} cards")
+
+
+cards(["backroom-blackjack", "backroom-poker"])
+
+
+def scenes(game, names, size, columns):
+    """The pictures behind a story, one frame each in the order given: every source cropped to the frame's shape and put in one sheet."""
+    w, h = size
+    out = Image.new("RGB", (columns * w, -(-len(names) // columns) * h))
+    for i, name in enumerate(names):
+        picture = ImageOps.fit(Image.open(GAMES / game / "assets" / "source" / f"{name}.jpg").convert("RGB"), size, Image.LANCZOS)
+        out.paste(picture, ((i % columns) * w, (i // columns) * h))
+    out.save(GAMES / game / "assets" / "scenes.jpg", quality=86)
+    print(f"{game}/scenes.jpg: {len(names)} pictures")
+
+
+scenes("foghorn-night", ["cape", "stairs", "lamp", "desk", "pier", "dawn"], (960, 540), 3)

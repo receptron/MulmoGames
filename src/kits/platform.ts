@@ -3,9 +3,12 @@
 // It moves nothing by itself — rules decide who moves and when, usually on `tick`.
 import { z } from "zod";
 import { select } from "../core.ts";
-import { beat, defineAction, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
+import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
 import { GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
 import { DIRS } from "./grid.ts";
+
+beginKit("platform");
+defineEvents("platform.blocked", "platform.moved", "platform.fell");
 
 /** What each cell holds, as far as movement cares. Built once per question, not once per cell. */
 type Terrain = { state: GameState; solid: Set<number>; climbable: Set<number>; hangable: Set<number>; standable: Set<number> };

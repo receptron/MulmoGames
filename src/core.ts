@@ -1,15 +1,18 @@
 // The core kit: actions and functions every game has, whatever its world looks like.
 import { z } from "zod";
-import { truthy, type Node } from "./expr.ts";
+import { MAX_TEXT, truthy, type Node } from "./expr.ts";
 import {
   actionList,
   beat,
+  beginKit,
   defineAction,
   defineFunction,
   defineLazyFunction,
+  defineEvents,
   emit,
   evalExpr,
   evalNode,
+  eventName,
   expr,
   fill,
   MAX_DEPTH,
@@ -21,9 +24,18 @@ import {
 import { cloneEntities, GameScriptError, isCell, isEntity, randomInt, type Cell, type Entity, type GameState } from "./types.ts";
 import type { Game } from "./schema.ts";
 
+beginKit("core");
+
+/** The most entities a map may hold: a rule that spawns without end is stopped here, not when memory runs out. */
+export const MAX_ENTITIES = 4096;
+
+defineEvents("map.entered");
+
 export function createEntity(game: Game, state: GameState, type: string, pos: Cell | undefined, overrides: Record<string, unknown> = {}): Entity {
   const archetype = game.archetypes[type];
   if (!archetype) throw new GameScriptError(`unknown archetype '${type}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`);
+  if (state.entities.length >= MAX_ENTITIES)
+    throw new GameScriptError(`more than ${MAX_ENTITIES} entities on the map; a rule is probably spawning without end, or the map is too crowded`);
   const c: Record<string, unknown> = { ...JSON.parse(JSON.stringify(archetype.components ?? {})), ...overrides };
   if (pos) c.pos = { x: pos.x, y: pos.y };
   const entity = { id: state.nextId++, type, c };
@@ -58,17 +70,32 @@ export function items(ctx: Ctx, value: unknown): unknown[] {
   throw new GameScriptError(`expected an archetype name in quotes or a list, got ${JSON.stringify(value)}`);
 }
 
+/**
+ * Works out `node` for one item. Written plainly, the item is `it`: count('lamp', it.lit). Written
+ * as a function, it has the name given — which is what lets one go inside another:
+ * filter(hand, c => count(hand, d => d.rank == c.rank) == 2).
+ */
+function forItem(ctx: Ctx, node: Node, scope: Scope, name: string, ...values: unknown[]): unknown {
+  if (node.k !== "fn") return evalNode(ctx, node, { ...scope, it: values[0] });
+  if (node.params.length > values.length)
+    throw new GameScriptError(
+      `${name} gives its function ${values.length} value${values.length === 1 ? "" : "s"}; '${node.params.join(", ")} => …' asks for more`,
+    );
+  return evalNode(ctx, node.body, { ...scope, ...Object.fromEntries(node.params.map((param, i) => [param, values[i]])) });
+}
+
 function matching(ctx: Ctx, args: Node[], scope: Scope, name: string): unknown[] {
   if (args.length < 1 || args.length > 2) throw new GameScriptError(`${name}(what, condition?) takes one or two arguments`);
   const list = items(ctx, evalNode(ctx, args[0]!, scope));
   const pred = args[1];
-  return pred ? list.filter((it) => truthy(evalNode(ctx, pred, { ...scope, it }))) : list;
+  return pred ? list.filter((it) => truthy(forItem(ctx, pred, scope, name, it))) : list;
 }
 
-/** The value of `it`-expression `args[1]` for every item of `args[0]`. */
+/** The value of `args[1]` for every item of `args[0]`. */
 function valuesOf(ctx: Ctx, args: Node[], scope: Scope, name: string): { item: unknown; value: unknown }[] {
-  if (args.length !== 2) throw new GameScriptError(`${name}(what, value) takes two arguments; the second is worked out for each item, as 'it'`);
-  return items(ctx, evalNode(ctx, args[0]!, scope)).map((it) => ({ item: it, value: evalNode(ctx, args[1]!, { ...scope, it }) }));
+  if (args.length !== 2)
+    throw new GameScriptError(`${name}(what, value) takes two arguments; the second is worked out for each item, as 'it' or as a function (c => c.value)`);
+  return items(ctx, evalNode(ctx, args[0]!, scope)).map((it) => ({ item: it, value: forItem(ctx, args[1]!, scope, name, it) }));
 }
 
 function numberOf(value: unknown, name: string): number {
@@ -118,6 +145,13 @@ defineLazyFunction(
     valuesOf(ctx, args, scope, "least").reduce<{ item: unknown; value: unknown } | null>((low, v) => (low && order(low.value, v.value) <= 0 ? low : v), null)
       ?.item ?? null,
 );
+/** fold(list, start, (total, item) => …): goes through the list carrying a value along; the result is what is carried at the end. */
+defineLazyFunction("fold", (ctx, args, scope) => {
+  const step = args[2];
+  if (args.length !== 3 || step?.k !== "fn" || step.params.length !== 2)
+    throw new GameScriptError("fold(list, start, (total, item) => …) takes a list, a starting value and a function of two names");
+  return items(ctx, evalNode(ctx, args[0]!, scope)).reduce((total, item) => forItem(ctx, step, scope, "fold", total, item), evalNode(ctx, args[1]!, scope));
+});
 /** range(n) is 0 … n-1; range(a, b) is a … b-1. */
 defineFunction("range", (_ctx, [a, b]) => {
   const [from, to] = b === undefined ? [0, a] : [a, b];
@@ -135,11 +169,13 @@ defineFunction("chars", (_ctx, [text]) => [...textOf(text, "chars(text)")]);
 defineFunction("length", (ctx, [value]) => (typeof value === "string" ? [...value].length : items(ctx, value).length));
 defineFunction("upper", (_ctx, [text]) => textOf(text, "upper(text)").toUpperCase());
 defineFunction("lower", (_ctx, [text]) => textOf(text, "lower(text)").toLowerCase());
-defineFunction("join", (ctx, [list, between]) =>
-  items(ctx, list)
+defineFunction("join", (ctx, [list, between]) => {
+  const text = items(ctx, list)
     .map((v) => (v === null || v === undefined ? "" : String(v)))
-    .join(typeof between === "string" ? between : ""),
-);
+    .join(typeof between === "string" ? between : "");
+  if (text.length > MAX_TEXT) throw new GameScriptError(`join would make a text of ${text.length} characters; the most is ${MAX_TEXT}`);
+  return text;
+});
 /** number('7') is 7; null for text that is not a number. */
 defineFunction("number", (_ctx, [value]) => {
   if (typeof value === "number") return value;
@@ -161,6 +197,36 @@ defineFunction("concat", (ctx, lists) => {
 defineFunction("contains", (ctx, [list, value]) =>
   items(ctx, list).some((v) => (isEntity(v) && isEntity(value) ? v.id === value.id : JSON.stringify(v) === JSON.stringify(value))),
 );
+/** shuffle(list): the same items in an order drawn from the game's seeded randomness — a deck of cards. */
+defineFunction("shuffle", (ctx, [list]) => {
+  const out = [...items(ctx, list)];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(ctx.state, i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+});
+/** put(list, index, value): the list with that place holding the value; a list is never changed, a new one is made. */
+defineFunction("put", (ctx, [list, index, value]) => {
+  const out = [...items(ctx, list)];
+  if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= out.length)
+    throw new GameScriptError(`put(list, index, value): ${JSON.stringify(index)} is not a place in a list of ${out.length}`);
+  out[index] = value;
+  return out;
+});
+/** indexOf(list, value): where the value first is, counted from 0; -1 when it is not there. */
+defineFunction("indexOf", (ctx, [list, value]) =>
+  items(ctx, list).findIndex((v) => (isEntity(v) && isEntity(value) ? v.id === value.id : JSON.stringify(v) === JSON.stringify(value))),
+);
+// Records: { x: 1, y: 2 }. keys and values list what one holds; merge(a, b) is a with b's fields over it.
+const recordOf = (value: unknown, name: string): Record<string, unknown> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || isEntity(value))
+    throw new GameScriptError(`${name} needs a record like { x: 1 }, got ${JSON.stringify(value)}`);
+  return value as Record<string, unknown>;
+};
+defineFunction("keys", (_ctx, [record]) => Object.keys(recordOf(record, "keys(record)")));
+defineFunction("values", (_ctx, [record]) => Object.values(recordOf(record, "values(record)")));
+defineFunction("merge", (_ctx, records) => Object.assign({}, ...records.map((record) => recordOf(record, "merge(a, b)"))));
 /** unique(list): the list without repeats, in the order first met. */
 defineFunction("unique", (ctx, [list]) => {
   const seen = new Set<string>();
@@ -239,7 +305,12 @@ defineAction("spawn", z.object({ type: z.string(), at: expr, with: z.record(z.st
   beat(ctx);
 });
 
-defineAction("emit", z.union([z.string(), z.object({ event: z.string(), with: z.record(z.string(), expr).optional() }).strict()]), (ctx, params, scope) => {
+// A name for the rest of this list of actions: { "let": { "total": "hard(hand) + 10" } }. It is not state and is gone when the rule ends.
+defineAction("let", z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "a name is letters, digits and _"), expr), (ctx, params, scope) => {
+  for (const [name, src] of Object.entries(params)) scope[name] = evalExpr(ctx, src, scope);
+});
+
+defineAction("emit", z.union([eventName, z.object({ event: eventName, with: z.record(z.string(), expr).optional() }).strict()]), (ctx, params, scope) => {
   if (typeof params === "string") return emit(ctx, { type: params });
   const event: Record<string, unknown> = {};
   for (const [name, src] of Object.entries(params.with ?? {})) event[name] = evalExpr(ctx, src, scope);
@@ -292,7 +363,7 @@ defineAction(
     .object({
       ticks: expr.optional(),
       seconds: expr.optional(),
-      emit: z.string(),
+      emit: eventName,
       with: z.record(z.string(), expr).optional(),
       repeat: z.literal(true).optional(),
     })
@@ -327,21 +398,44 @@ defineAction("sound", z.string(), (ctx, params) => {
 
 // Messages: the one piece of interface a game can raise from its rules. Talk, shops and
 // turn-based fights are all a message, or a message with choices.
-defineAction("say", z.union([template, z.object({ who: template.optional(), text: template }).strict()]), (ctx, params, scope) => {
+// `then` names an event raised once the message has been read: a story goes on from there.
+defineAction("say", z.union([template, z.object({ who: template.optional(), text: template, then: eventName.optional() }).strict()]), (ctx, params, scope) => {
   const message = typeof params === "string" ? { text: params } : params;
   const who = message.who === undefined ? "" : fill(ctx, message.who, scope);
-  ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope) });
+  const then = typeof params === "string" ? undefined : params.then;
+  ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope), ...(then ? { event: then } : {}) });
 });
 
-const choice = z.object({ label: template, emit: z.string() }).strict();
-defineAction("ask", z.object({ who: template.optional(), text: template, choices: z.array(choice).min(1).max(6) }).strict(), (ctx, params, scope) => {
-  const who = params.who === undefined ? "" : fill(ctx, params.who, scope);
-  ctx.state.messages.push({
-    ...(who ? { who } : {}),
-    text: fill(ctx, params.text, scope),
-    choices: params.choices.map((c) => ({ label: fill(ctx, c.label, scope), event: c.emit })),
-  });
-});
+/** What the events of choices carry must be plain values: they wait in the state with the message. */
+function carried(ctx: Ctx, fields: Record<string, string> | undefined, scope: Scope): { with?: Record<string, unknown> } {
+  if (!fields) return {};
+  const out: Record<string, unknown> = {};
+  for (const [name, src] of Object.entries(fields)) out[name] = JSON.parse(JSON.stringify(evalExpr(ctx, src, scope) ?? null));
+  return { with: out };
+}
+
+const MAX_CHOICES = 6;
+const choice = z.object({ label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict();
+// The choices are written out, or made from a list: { "in": "scene.choices", "as": "c", "label": "{c.label}", "emit": "go", "with": { "to": "c.to" } }.
+const choicesFrom = z.object({ in: expr, as: z.string().optional(), label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict();
+defineAction(
+  "ask",
+  z.object({ who: template.optional(), text: template, choices: z.union([z.array(choice).min(1).max(MAX_CHOICES), choicesFrom]) }).strict(),
+  (ctx, params, scope) => {
+    const who = params.who === undefined ? "" : fill(ctx, params.who, scope);
+    const asked = params.choices;
+    const choices = Array.isArray(asked)
+      ? asked.map((c) => ({ label: fill(ctx, c.label, scope), event: c.emit, ...carried(ctx, c.with, scope) }))
+      : items(ctx, evalExpr(ctx, asked.in, scope)).map((item) => {
+          const inner = { ...scope, [asked.as ?? "it"]: item };
+          return { label: fill(ctx, asked.label, inner), event: asked.emit, ...carried(ctx, asked.with, inner) };
+        });
+    if (choices.length < 1 || choices.length > MAX_CHOICES)
+      throw new GameScriptError(`'ask' needs between 1 and ${MAX_CHOICES} choices; the list gave ${choices.length}`);
+    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, params.text, scope), choices });
+  },
+  { binds: (params) => (typeof params.choices === "object" && !Array.isArray(params.choices) ? [String((params.choices as { as?: string }).as ?? "it")] : []) },
+);
 
 /** Moves every entity with `travels: true` to another map of the level; the map left behind is kept as it is. */
 defineAction("travel", z.object({ to: expr, at: expr }).strict(), (ctx, params, scope) => {

@@ -1,6 +1,6 @@
 // Scripted players for games that cannot be searched move by move. They know how a genre is
 // played, not how the engine works: everything they learn comes from `dispatch`.
-import { dispatch, posOf, type Game, type GameEvent, type GameState } from "../src/index.ts";
+import { dispatch, inputsFor, posOf, stateKey, type Game, type GameEvent, type GameState } from "../src/index.ts";
 
 /** A tick of the clock, with the direction and the buttons being held, as the browser shell sends it. */
 const tick = (dir: string | null, held: string[] = []): GameEvent => ({ type: "tick", dir, buttons: Object.fromEntries(held.map((name) => [name, true])) });
@@ -530,4 +530,45 @@ export function evade(game: Game, start: GameState, names: { hero: string; food:
     state = dispatch(game, state, input).state;
   }
   return played;
+}
+
+/**
+ * A card table: hand after hand until the level ends. Within one hand it tries every line of play
+ * and takes the one that leaves most chips — the deck is part of the state and the simulation is
+ * exact, so it knows how each line ends. That shows a level can be won; it is not how a person plays.
+ * `rest` is the value of `phase` between hands.
+ */
+export function playHands(game: Game, start: GameState, names: { chips: string; phase: string; rest: string }, maxHands = 400): GameEvent[] {
+  const resting = (state: GameState) => state.messages.length === 0 && state.vars[names.phase] === names.rest;
+  const chips = (state: GameState) => Number(state.vars[names.chips]);
+  const inputs: GameEvent[] = [];
+  let state = start;
+  for (let hand = 0; hand < maxHands && !state.outcome; hand++) {
+    const seen = new Map<string, { value: number; line: GameEvent[]; end: GameState } | null>();
+    const best = (from: GameState, depth: number): { value: number; line: GameEvent[]; end: GameState } | null => {
+      const key = stateKey(game, from);
+      if (seen.has(key)) return seen.get(key)!;
+      seen.set(key, null); // on the way: a line that comes back here leads nowhere
+      let top: { value: number; line: GameEvent[]; end: GameState } | null = null;
+      if (depth < 24) {
+        for (const input of inputsFor(game, from)) {
+          const result = dispatch(game, from, input);
+          if (!result.changed) continue;
+          const next = result.state;
+          const over = next.outcome !== null || resting(next);
+          // Between hands only what starts a hand counts: changing the stake and stopping there is not a line of play.
+          if (over && resting(from)) continue;
+          const rest = over ? { value: chips(next), line: [], end: next } : best(next, depth + 1);
+          if (rest && (!top || rest.value > top.value)) top = { value: rest.value, line: [input, ...rest.line], end: rest.end };
+        }
+      }
+      seen.set(key, top);
+      return top;
+    };
+    const line = best(state, 0);
+    if (!line) break;
+    inputs.push(...line.line);
+    state = line.end;
+  }
+  return inputs;
 }

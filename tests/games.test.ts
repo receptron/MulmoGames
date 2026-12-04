@@ -2,8 +2,11 @@ import { describe, expect, test } from "vitest";
 import {
   dispatch,
   GameScriptError,
+  hudValues,
+  inputsFor,
   loadGame,
   loadLevel,
+  musicOf,
   playBest,
   posOf,
   replay,
@@ -15,7 +18,7 @@ import {
   type GameEvent,
   type GameState,
 } from "../src/index.ts";
-import { chase, dropPairs, evade, fillNumbers, guessWords, keepUp, runAndJump, stackBlocks, sweep, takePairs, turnPipes } from "./bots.ts";
+import { chase, dropPairs, evade, fillNumbers, guessWords, keepUp, playHands, runAndJump, stackBlocks, sweep, takePairs, turnPipes } from "./bots.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -26,10 +29,13 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("nineteen games share one engine", () =>
+  test("twenty-two games share one engine", () =>
     expect(gameIds.sort()).toEqual([
+      "backroom-blackjack",
+      "backroom-poker",
       "bramble-patch",
       "dawn-bell",
+      "foghorn-night",
       "glassworks",
       "glowroot",
       "grove-doubles",
@@ -67,6 +73,9 @@ describe("every bundled game", () => {
       turnPipes(g, start, { pipe: "pipe", kind: "kind", turns: "turns", source: "source", ends: (g.data as { kinds: Record<string, string> }).kinds }),
     // The hunters' moves can be known ahead: the simulation is exact, and the bot looks a few ticks into it.
     "pantry-run": (g, start) => evade(g, start, { hero: "mouse", food: "crumb", lives: "lives" }),
+    // The deck is in the state: the bot tries every line of a hand before it plays one.
+    "backroom-blackjack": (g, start) => playHands(g, start, { chips: "chips", phase: "phase", rest: "bet" }),
+    "backroom-poker": (g, start) => playHands(g, start, { chips: "chips", phase: "phase", rest: "ante" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 
@@ -749,6 +758,269 @@ describe("pantry-run (a maze with hunters, in the script alone)", () => {
   test("gathering the last crumb wins, with cats still about", () => {
     const state = tick(make(["#####", "#m.A#", "#####"]), "right");
     expect(state.outcome?.result).toBe("win");
+  });
+});
+
+// A card is a number: its suit (clubs, diamonds, hearts, spades) times 13, plus ace … king as 0 … 12.
+const card = (name: string) =>
+  "CDHS".indexOf(name.at(-1)!) * 13 + ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].indexOf(name.slice(0, -1));
+/** A whole deck with the cards named on top, in that order. */
+const stacked = (top: string) => {
+  const first = top.split(" ").map(card);
+  return [...first, ...Array.from({ length: 52 }, (_unused, i) => i).filter((c) => !first.includes(c))];
+};
+const press = (name: string) => ({ type: "input.button", name });
+
+describe("backroom-blackjack (a deck kept as a list, and no kit)", () => {
+  const g = game("backroom-blackjack");
+  // The deal goes you, house, you, house (face down); what is drawn after comes next in the deck.
+  const table = (top: string, vars: Record<string, unknown> = {}) => {
+    const start = startLevel(g, levels(g)[0]!);
+    return { ...start, vars: { ...start.vars, deck: stacked(top), ...vars } };
+  };
+  const play = (state: GameState, ...names: string[]) => names.reduce((s, name) => dispatch(g, s, press(name)).state, state);
+  const read = (state: GameState) => dispatch(g, state, { type: "input.confirm" }).state;
+
+  test("it uses the core alone, and deals two cards each with one of the house's face down", () => {
+    expect(g.kits).toEqual([]);
+    const state = play(table("10C 5D 9H KS"), "deal");
+    const cards = state.entities.map((e) => [e.c.owner, e.c.face]);
+    expect(cards).toEqual([
+      ["you", card("10C")],
+      ["dealer", card("5D")],
+      ["you", card("9H")],
+      ["dealer", "back"],
+    ]);
+    expect(state.vars).toMatchObject({ phase: "play", stake: 10, chips: 100 });
+    expect((state.vars.deck as number[]).length).toBe(48);
+    expect(Object.fromEntries(hudValues(g, state).map((item) => [item.label, item.value]))).toMatchObject({ You: "19", House: "5" });
+  });
+
+  test("an ace and a ten-card dealt together pay three to two", () => {
+    const state = play(table("AS 5D KS 6C"), "deal");
+    expect(state.messages[0]?.text).toBe("Blackjack. The house has 11. You win 15.");
+    expect(read(state).vars).toMatchObject({ chips: 115, phase: "bet" });
+  });
+
+  test("going over 21 loses the stake at once; an ace counts 1 when 11 would be too many", () => {
+    const bust = play(table("10C 9D 6H 7S KD"), "deal", "hit");
+    expect(bust.messages[0]?.text).toMatch(/^Bust at 26\. The house has 16\. You lose 10\.$/);
+    expect(bust.vars.chips).toBe(90);
+    const soft = play(table("AC 9D 6H 7S 9S"), "deal", "hit");
+    expect(soft.vars.phase, "ace, six and nine are 16").toBe("play");
+    expect(hudValues(g, soft).find((item) => item.label === "You")?.value).toBe("16");
+  });
+
+  test("on a stand the house turns its card and draws until it has 17", () => {
+    const state = play(table("10C 5D 9H 6S 2C 4D KD"), "deal", "stand");
+    expect(state.entities.filter((e) => e.c.owner === "dealer").map((e) => e.c.face)).toEqual([card("5D"), card("6S"), card("2C"), card("4D")]);
+    expect(state.messages[0]?.text).toBe("You have 19. The house has 17. You win 10.");
+    const push = play(table("10C 10D 9H 9S"), "deal", "stand");
+    expect(push.messages[0]?.text).toMatch(/A push/);
+    expect(push.vars.chips).toBe(100);
+  });
+
+  test("a double doubles the stake for exactly one card, and only on the first two", () => {
+    const state = play(table("5C 10D 6H 7S 10S"), "deal", "double");
+    expect(state.messages[0]?.text).toBe("You have 21. The house has 17. You win 20.");
+    const late = play(table("2C 10D 3H 7S 4S 5S"), "deal", "hit");
+    expect(dispatch(g, late, press("double")).changed).toBe(false);
+  });
+
+  test("the stake follows the Bet button between hands, and the table is won at the goal", () => {
+    let state = play(table("AS 5D KS 6C", { chips: 140 }), "bet");
+    expect(state.vars.bet).toBe(20);
+    expect(dispatch(g, play(state, "deal"), press("bet")).changed, "not during a hand").toBe(false);
+    state = read(play(state, "deal"));
+    expect(state.vars.chips).toBe(170);
+    expect(state.outcome?.result).toBe("win");
+  });
+
+  test("a play begun from a seed of the shell's deals differently, and replays from that seed", () => {
+    expect(g.random).toBe("fresh");
+    const lv = levels(g)[0]!;
+    const deal = (seed: number) => {
+      const session = new Session(g, lv, seed);
+      session.send(press("deal"));
+      return session;
+    };
+    const faces = (state: GameState) => state.entities.map((e) => e.c.value);
+    expect(faces(deal(7).state)).toEqual(faces(deal(7).state));
+    expect([8, 9, 10].some((seed) => JSON.stringify(faces(deal(seed).state)) !== JSON.stringify(faces(deal(7).state)))).toBe(true);
+    const session = deal(7);
+    expect(replay(g, lv, session.log, session.seed)).toEqual(session.state);
+  });
+});
+
+describe("backroom-poker (reading a hand, in the script)", () => {
+  const g = game("backroom-poker");
+  // The deal alternates: your five are the 1st, 3rd, … cards of the deck, the rival's the 2nd, 4th, …
+  const table = (mine: string, theirs: string, rest = "") => {
+    const [a, b] = [mine.split(" "), theirs.split(" ")];
+    const start = startLevel(g, levels(g)[0]!);
+    const top = [...a.flatMap((c, i) => [c, b[i]!]), ...(rest ? rest.split(" ") : [])].join(" ");
+    return dispatch(g, { ...start, vars: { ...start.vars, deck: stacked(top) } }, press("deal")).state;
+  };
+  const hud = (state: GameState, label: string) => hudValues(g, state).find((item) => item.label === label)?.value;
+  const play = (state: GameState, ...names: string[]) => names.reduce((s, name) => dispatch(g, s, press(name)).state, state);
+  const dull = "2C 4D 6H 8S 10C";
+
+  test("every kind of hand is named", () => {
+    const hands: [string, string][] = [
+      ["2C 5D 9H JS KC", "a high card"],
+      ["2C 2D 9H JS KC", "a pair"],
+      ["2C 2D 9H 9S KC", "two pair"],
+      ["2C 2D 2H JS KC", "three of a kind"],
+      ["5C 6D 7H 8S 9C", "a straight"],
+      ["AC 2D 3H 4S 5C", "a straight"],
+      ["10C JD QH KS AC", "a straight"],
+      ["QC KD AH 2S 3C", "a high card"],
+      ["2H 5H 9H JH KH", "a flush"],
+      ["2C 2D 2H JS JC", "a full house"],
+      ["2C 2D 2H 2S KC", "four of a kind"],
+      ["5S 6S 7S 8S 9S", "a straight flush"],
+    ];
+    for (const [cards, name] of hands) expect(hud(table(cards, dull), "Hand"), cards).toBe(name);
+  });
+
+  test("the better hand takes the pot: by kind, then by the cards that make it, then by the rest", () => {
+    const wins = (mine: string, theirs: string) => {
+      // Keep all five, draw none, check: a rival without two pair checks behind, and the hands are shown.
+      let state = table(mine, theirs);
+      for (const x of [0, 2, 4, 6, 8]) state = dispatch(g, state, select(x, 5)).state;
+      state = play(state, "draw", "check");
+      if (state.vars.phase === "call") state = play(dispatch(g, state, { type: "input.confirm" }).state, "check");
+      return Number(state.vars.chips) > 100;
+    };
+    expect(wins("2C 2D 9H JS KC", "3C 5D 9S JD AC"), "a pair beats ace high").toBe(true);
+    expect(wins("KC KD 9H JS 2C", "AC AD 3S 4D 6C"), "aces beat kings").toBe(false);
+    expect(wins("KC KD 9H JS AC", "KH KS 9S JD QC"), "the same pair: the ace beside it decides").toBe(true);
+    expect(wins("5C 6D 7H 8S 9C", "AC 2D 3H 4S 5D"), "a straight to the nine beats one to the five").toBe(true);
+    expect(wins("2H 5H 9H JH KH", "10C JD QH KS AC"), "a flush beats a straight").toBe(true);
+    expect(wins("2C 2D 2H JS JC", "3H 6H 9D JH KD"), "a full house beats king high").toBe(true);
+  });
+
+  test("tapped cards are kept and the rest are changed for the next of the deck", () => {
+    let state = table("KC KD 3H 7S 9C", dull, "AS AH 2S");
+    state = dispatch(g, dispatch(g, state, select(0, 5)).state, select(3, 4)).state;
+    expect(state.entities.filter((e) => e.c.held === 1).map((e) => e.c.value)).toEqual([card("KC"), card("KD")]);
+    expect(dispatch(g, state, select(0, 1)).changed, "the rival's cards are not yours to keep").toBe(false);
+    state = play(state, "draw");
+    expect(
+      state.entities
+        .filter((e) => e.c.owner === "you")
+        .sort((a, b) => Number(a.c.n) - Number(b.c.n))
+        .map((e) => e.c.value),
+    ).toEqual(["KC", "KD", "AS", "AH", "2S"].map(card));
+    expect(hud(state, "Hand")).toBe("two pair");
+    expect(state.vars.phase).toBe("bet");
+  });
+
+  test("the rival keeps what it has made and changes the rest, face down", () => {
+    const state = play(table(dull, "QC QD 3H 7S 9C", "2S 3S 4S"), "draw");
+    // You changed all five first; the rival then took three for the cards beside its queens.
+    expect(state.vars.drew).toBe(3);
+    const rival = state.entities.filter((e) => e.c.owner === "rival");
+    expect(rival.map((e) => e.c.face)).toEqual(["back", "back", "back", "back", "back"]);
+    expect(rival.filter((e) => e.c.value === card("QC") || e.c.value === card("QD"))).toHaveLength(2);
+  });
+
+  test("a raise drives out a rival with nothing, and is called by one with a pair", () => {
+    const keep = (state: GameState) => [0, 2, 4, 6, 8].reduce((s, x) => dispatch(g, s, select(x, 5)).state, state);
+    // Nothing, and no ace: it changes three and still has nothing (the next cards are low and unsuited).
+    const weak = play(keep(table("KC KD 3H 7S 9C", "2D 4H 6S 8C 10D", "3C 5H 7D")), "draw", "raise");
+    expect(weak.messages[0]?.text).toMatch(/Too rich for me/);
+    expect(weak.vars.chips).toBe(110);
+    const strong = play(keep(table("KC KD 3H 7S 9C", "AC AD 4S 6C 8D", "2H 3S 5D")), "draw", "raise");
+    expect(strong.messages[0]?.who).toBe("Showdown");
+    expect(strong.vars).toMatchObject({ chips: 70, pot: 60 });
+  });
+
+  test("checked to, a rival with two pair bets; calling shows the hands, folding gives up the pot", () => {
+    const keep = (state: GameState) => [0, 2, 4, 6, 8].reduce((s, x) => dispatch(g, s, select(x, 5)).state, state);
+    let state = play(keep(table("AC AD AH 7S 9C", "KC KD QH QS 2D", "3C")), "draw", "check");
+    expect(state.vars.phase).toBe("call");
+    state = dispatch(g, state, { type: "input.confirm" }).state;
+    const folded = play(state, "fold");
+    expect(folded.vars.chips).toBe(90);
+    const called = play(state, "check");
+    expect(called.messages[0]?.text).toMatch(/You show three of a kind; the rival shows two pair\. The pot of 60 is yours\./);
+    expect(called.vars.chips).toBe(130);
+  });
+});
+
+describe("foghorn-night (a story as data, with pictures and sound)", () => {
+  const g = game("foghorn-night");
+  const story = (g.data as { story: Record<string, { lines: unknown[] }> }).story;
+  const start = () => startLevel(g, levels(g)[0]!);
+  /** Reads on to the next choice, then takes the one whose label has the words given. */
+  const choose = (state: GameState, words: string) => {
+    while (state.messages[0] && !state.messages[0].choices) state = dispatch(g, state, { type: "input.confirm" }).state;
+    const index = state.messages[0]!.choices!.findIndex((choice) => choice.label.includes(words));
+    expect(index, `a choice with '${words}' among ${state.messages[0]!.choices!.map((c) => c.label).join(" / ")}`).toBeGreaterThanOrEqual(0);
+    return dispatch(g, state, { type: "input.choose", index }).state;
+  };
+  const toEnd = (state: GameState) => {
+    while (state.messages[0] && !state.messages[0].choices) state = dispatch(g, state, { type: "input.confirm" }).state;
+    return state;
+  };
+
+  test("it opens on the first line, with the picture and the sound of its scene", () => {
+    const state = start();
+    expect(state.messages).toHaveLength(1);
+    expect(state.messages[0]?.text).toMatch(/^灯ヶ崎の灯台/);
+    expect(state.entities[0]?.c.picture).toBe("cape");
+    expect(musicOf(g, state)).toBe("sea");
+    const inside = choose(state, "当直室");
+    expect(inside.entities[0]?.c.picture).toBe("desk");
+    expect(musicOf(g, inside)).toBe("drone");
+    expect(dispatch(g, inside, { type: "input.confirm" }).sounds, "the radio crackles on its line").toEqual([]);
+    expect(dispatch(g, dispatch(g, inside, { type: "input.confirm" }).state, { type: "input.confirm" }).sounds).toEqual(["static"]);
+  });
+
+  test("every scene can be reached, and each of the four endings", () => {
+    const scenes = new Set<string>();
+    const endings = new Set<string>();
+    const seen = new Set<string>();
+    const walk = (state: GameState): void => {
+      scenes.add(String(state.vars.scene));
+      if (state.outcome) return void endings.add(String(state.vars.ending));
+      const key = JSON.stringify([state.vars, state.messages]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      for (const input of inputsFor(g, state)) {
+        const result = dispatch(g, state, input);
+        expect(result.error).toBeUndefined();
+        if (result.changed) walk(result.state);
+      }
+    };
+    walk(start());
+    expect([...scenes].sort()).toEqual(Object.keys(story).sort());
+    expect([...endings].sort()).toEqual(["adrift", "dawn", "late", "together"]);
+  });
+
+  test("what was chosen is remembered: the oil can be poured only once it has been fetched", () => {
+    let state = choose(choose(start(), "灯室へ上がる"), "かまわず上へ");
+    const labels = () => toEnd(state).messages[0]!.choices!.map((choice) => choice.label);
+    expect(labels().some((label) => label.includes("油を注ぐ"))).toBe(false);
+    state = choose(choose(state, "油を取りに行く"), "灯室へ走る");
+    expect(state.vars.flags).toEqual(["oil"]);
+    expect(labels().some((label) => label.includes("油を注ぐ"))).toBe(true);
+    expect(
+      labels().some((label) => label.includes("油を取りに行く")),
+      "and there is no going for it twice",
+    ).toBe(false);
+    state = toEnd(choose(state, "油を注ぐ"));
+    expect(state.outcome).toMatchObject({ result: "win" });
+    expect(state.vars.ending).toBe("dawn");
+  });
+
+  test("carrying the keeper first is in time only if the ship was asked to wait or the wick was trimmed", () => {
+    const carry = (first: GameState) => toEnd(choose(choose(choose(first, "降りて戸を開ける"), "桟橋へ"), "源さんを先に運ぶ"));
+    expect(carry(choose(start(), "灯室へ上がる")).vars.ending).toBe("late");
+    const asked = carry(choose(choose(start(), "当直室"), "無線に応える"));
+    expect(asked.vars.ending).toBe("together");
+    expect(asked.outcome?.result).toBe("win");
   });
 });
 

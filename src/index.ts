@@ -3,6 +3,7 @@ export {
   hudValues,
   loadGame,
   loadLevel,
+  musicOf,
   resolveView,
   startLevel,
   countedVars,

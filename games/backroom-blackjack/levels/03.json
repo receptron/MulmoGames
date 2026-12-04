@@ -1,0 +1,15 @@
+{
+  "format": "gamescript-level/0",
+  "game": "backroom-blackjack",
+  "author": "GameScript",
+  "title": "The High Table",
+  "board": {
+    "width": 8,
+    "height": 9
+  },
+  "vars": {
+    "chips": 200,
+    "goal": 600,
+    "bet": 50
+  }
+}

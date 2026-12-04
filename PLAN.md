@@ -392,3 +392,23 @@ at share time or in the browser — decided per type when each is integrated.
   - _Pantry Run_ (a maze with hunters, 6 levels) — the nineteenth game, again a script alone: each cat's habit
     is one expression (`least(ways(c), dist(…))`), a bell turns the hunt round, and a bot that looks a few ticks
     into the exact simulation wins every level.
+- **Generalising, after a review of the language** (`GENERALIZATION_PLAN.md`; phase 1, and what three new
+  genres needed of phases 2 and 3).
+  - _Checked before play_: a game may use only what its listed kits define (`kits` may be empty: the core alone);
+    every event must have someone who raises it and a rule that waits for it; what a procedure sets, sounds and
+    spawns is checked like a rule's. All nineteen games passed unchanged.
+  - _Bounded_: a text is at most 16384 characters, a map 4096 entities, a state 4 MB of JSON; the cache of
+    parsed expressions is bounded.
+  - _Language_: `state` holds lists and records; records `{ x: 1 }`; text escapes; a function of each item
+    (`c => …`, so one list can be gone through inside another) and `fold`; `shuffle`, `put`, `indexOf`, `keys`,
+    `values`, `merge`; a `let` action. Trigonometry was left out on purpose: its last bits differ between
+    engines, which would break "the same inputs give the same state".
+  - _World and interface_: a level may be an empty `board`; `say` can raise an event once read (`then`); `ask`
+    can make its choices from a list, and a choice's event can carry values; `random: 'fresh'` lets the shell
+    pick the seed of each play (kept with the session for a replay); sounds can be tunes (`notes`) and hiss
+    (`noise`), and `music` names the sound that plays behind the state.
+  - _Three games_ (22 in all): **Backroom Blackjack** (no kit at all; 3 tables), **Backroom Draw Poker** (hand
+    ranking as a dozen script functions; 3 tables) — both won by a bot that tries every line of a hand — and
+    **霧笛の夜**, a sound novel whose story is a table of data (17 scenes, 4 endings), searched by the solver.
+  - Not done yet from that plan: a screen-space interface layer, continuous pointer input, view rotation and
+    opacity, a generated JSON Schema and authoring guide, the one-shot evaluation harness, and performance work.

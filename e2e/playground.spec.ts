@@ -82,8 +82,11 @@ async function open(page: Page, id: string, title: string): Promise<void> {
 test("the playground lists every game and draws the first one", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#games button strong")).toHaveText([
+    "Backroom Blackjack",
+    "Backroom Draw Poker",
     "Bramble Patch",
     "The Dawn Bell",
+    "霧笛の夜",
     "Glassworks",
     "Glowroot",
     "Grove Doubles",
@@ -102,7 +105,9 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Pebble Pop",
     "Stoneloft",
   ]);
-  await expect(page.locator("#games button.active strong")).toHaveText("Bramble Patch");
+  await expect(page.locator("#games button.active strong")).toHaveText("Backroom Blackjack");
+  await page.locator("#games button", { hasText: "Bramble Patch" }).click();
+  await expect(page.locator(".gs-title")).toHaveText("Bramble Patch");
   expect(await coloursDrawn(page), "the canvas should show the lawn and the board around it").toBeGreaterThanOrEqual(5);
   await page.locator("#games button", { hasText: "Pebble Pop" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Pebble Pop");
@@ -432,10 +437,55 @@ test("Pantry Run: the mouse waits for a direction, then runs and gathers crumbs"
   expect((await summary(page)).entities).toBeLessThan(before);
 });
 
+test("Backroom Blackjack: a hand is dealt from a fresh deck, played and settled", async ({ page }) => {
+  await open(page, "backroom-blackjack", "Backroom Blackjack");
+  await page.getByRole("button", { name: /Deal/ }).click();
+  await expect.poll(async () => (await summary(page)).entities).toBe(4);
+  // A hand dealt 21 is settled at once; any other is stood on.
+  if (((await summary(page)).vars.phase as unknown) === "play") await page.getByRole("button", { name: /Stand/ }).click();
+  await expect.poll(async () => (await summary(page)).messages).toBe(1);
+  await expect(page.locator(".gs-dialog .gs-text")).toHaveText(/You (win|lose) \d+|A push/);
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await summary(page)).vars.phase as unknown).toBe("bet");
+  expect([90, 100, 110, 115]).toContain((await summary(page)).vars.chips);
+});
+
+test("Backroom Draw Poker: a tapped card is kept, the others are drawn again", async ({ page }) => {
+  await open(page, "backroom-poker", "Backroom Draw Poker");
+  await page.getByRole("button", { name: /Deal/ }).click();
+  await expect.poll(async () => (await summary(page)).entities).toBe(10);
+  await expect.poll(async () => (await summary(page)).vars.phase as unknown).toBe("hold");
+  // Your five lie on rows 4 to 6, two cells wide each: the middle of the second card.
+  await page.mouse.click(...(await cellPoint(page, 2.5, 5)));
+  await expect(page.locator(".gs-chip", { hasText: "Hand" })).toBeVisible();
+  const before = ((await summary(page)).vars.deck as unknown as number[]).length;
+  await page.getByRole("button", { name: /^Draw/ }).click();
+  await expect.poll(async () => (await summary(page)).vars.phase as unknown).toBe("bet");
+  const after = ((await summary(page)).vars.deck as unknown as number[]).length;
+  expect(before - after, "four of yours changed, and whatever the rival drew").toBeGreaterThanOrEqual(4);
+  expect(before - after).toBeLessThanOrEqual(9);
+  await page.getByRole("button", { name: /Fold/ }).click();
+  await expect(page.locator(".gs-dialog .gs-text")).toHaveText(/The pot of 20 comes to me/);
+});
+
+test("霧笛の夜: lines are read one by one, a choice changes the picture's scene", async ({ page }) => {
+  await open(page, "foghorn-night", "霧笛の夜");
+  await expect(page.locator(".gs-dialog .gs-text")).toHaveText(/^灯ヶ崎の灯台/);
+  await expect(page.locator(".gs-levels"), "one story: nothing to pick").toBeHidden();
+  for (let line = 1; line <= 4; line++) {
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await summary(page)).vars.line).toBe(line);
+  }
+  await expect(page.locator(".gs-choice")).toHaveText([/灯室へ上がる/, /当直室/]);
+  await page.locator(".gs-choice", { hasText: "当直室" }).click();
+  await expect.poll(async () => (await summary(page)).vars.scene as unknown).toBe("desk");
+  await expect(page.locator(".gs-dialog .gs-text")).toHaveText(/ストーブ/);
+});
+
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(19);
+  await expect(page.locator("#games button")).toHaveCount(22);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -451,8 +501,11 @@ test("on a phone the page is the list of games, then one game with a way back", 
 
 // One test per game: a single test over every level of every game outgrew the time a test is given on CI.
 for (const id of [
+  "backroom-blackjack",
+  "backroom-poker",
   "bramble-patch",
   "dawn-bell",
+  "foghorn-night",
   "glassworks",
   "glowroot",
   "grove-doubles",

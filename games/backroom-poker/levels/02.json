@@ -1,0 +1,14 @@
+{
+  "format": "gamescript-level/0",
+  "game": "backroom-poker",
+  "author": "GameScript",
+  "title": "Past Midnight",
+  "board": {
+    "width": 10,
+    "height": 10
+  },
+  "vars": {
+    "chips": 100,
+    "goal": 250
+  }
+}

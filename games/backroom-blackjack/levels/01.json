@@ -1,0 +1,15 @@
+{
+  "format": "gamescript-level/0",
+  "game": "backroom-blackjack",
+  "author": "GameScript",
+  "title": "The Side Table",
+  "board": {
+    "width": 8,
+    "height": 9
+  },
+  "vars": {
+    "chips": 100,
+    "goal": 150,
+    "bet": 10
+  }
+}

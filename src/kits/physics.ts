@@ -24,8 +24,11 @@
 // smaller steps as it takes for nothing to move more than a part of a cell at a time.
 import { z } from "zod";
 import { select } from "../core.ts";
-import { beat, defineAction, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
+import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
 import { GameScriptError, isCell, isEntity, posOf, type Cell, type Entity } from "../types.ts";
+
+beginKit("physics");
+defineEvents("physics.hit", "physics.contact");
 
 /** No body moves further than this in one sub-step, so none passes through a wall or another body. */
 const REACH = 0.3;

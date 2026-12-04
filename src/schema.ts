@@ -4,7 +4,6 @@ import { actionList, expr } from "./registry.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is written #rrggbb");
 const json: z.ZodType<unknown> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(json), z.record(z.string(), json)]));
-const scalar = z.union([z.string(), z.number(), z.boolean()]);
 const direction = z.enum(["up", "down", "left", "right"]);
 
 export const SHAPES = ["square", "rounded", "circle", "diamond", "ring", "ladder", "bar"] as const;
@@ -131,10 +130,17 @@ const tone = z
   .object({
     freq: z.number().min(40).max(4000),
     ms: z.number().min(10).max(2000),
-    wave: z.enum(["sine", "square", "triangle", "sawtooth"]).optional(),
+    /** 'noise' is a hiss with `freq` as how bright it is: rain, wind, surf. */
+    wave: z.enum(["sine", "square", "triangle", "sawtooth", "noise"]).optional(),
     slideTo: z.number().min(40).max(4000).optional(),
+    /** How loud, 1 being as loud as a sound gets; default 1. */
+    gain: z.number().min(0.05).max(1).optional(),
   })
   .strict();
+/** One note of a tune: a tone, or a silence of `rest` milliseconds. */
+const note = z.union([tone, z.object({ rest: z.number().min(10).max(4000) }).strict()]);
+/** A sound is one tone, or a tune of notes played one after another. */
+const soundSchema = z.union([z.object({ tone }).strict(), z.object({ notes: z.array(note).min(1).max(64) }).strict()]);
 
 export const gameSchema = z
   .object({
@@ -144,7 +150,8 @@ export const gameSchema = z
     title: z.string().min(1),
     description: z.string().optional(),
     howToPlay: z.string().optional(),
-    kits: z.array(z.enum(["grid", "platform", "physics"])).min(1),
+    /** The kits whose actions, functions and events the game uses. The core is always there: a card table or a story may list none. */
+    kits: z.array(z.enum(["grid", "platform", "physics"])),
     /**
      * Makes the game real-time: the event `tick` arrives this many times a second. With `dpad`,
      * the direction being held travels in it as `event.dir` (null when none) instead of input.move.
@@ -190,20 +197,33 @@ export const gameSchema = z
      */
     functions: z.record(name, scriptFunction).optional(),
     procedures: z.record(name, procedure).optional(),
-    state: z.record(z.string(), scalar).default({}),
+    /** The game's variables and what they start as: numbers, text, true and false — and lists and records of those (a deck, a hand). */
+    state: z.record(z.string(), json).default({}),
     archetypes: z.record(z.string(), archetype),
     legend: z.record(z.string().length(1), z.union([legendEntry, z.array(legendEntry)])),
     rules: z.array(rule),
     outcomes: z.array(z.object({ result: z.enum(["win", "lose"]), when: expr, message: z.string() }).strict()),
     levelChecks: z.array(z.object({ check: expr, message: z.string() }).strict()).optional(),
     hud: z.array(z.object({ label: z.string(), value: expr }).strict()).optional(),
-    sounds: z.record(z.string(), z.object({ tone }).strict()).optional(),
+    sounds: z.record(z.string(), soundSchema).optional(),
+    /**
+     * What plays again and again behind the game: an expression giving the name of a sound, or
+     * null for silence. It is worked out from the state, so it follows undo and a restart.
+     */
+    music: expr.optional(),
+    /**
+     * 'fresh': every play starts from a seed the player's shell picks, so the cards fall differently
+     * each time (a level's own `seed` still wins). Without it a level plays the same every time.
+     */
+    random: z.literal("fresh").optional(),
     theme: z.object({ background: hex.optional(), board: hex.optional(), cell: hex.optional() }).strict().optional(),
   })
   .strict();
 
 export type Game = z.infer<typeof gameSchema>;
 export type View = z.infer<typeof view>;
+export type Tone = z.infer<typeof tone>;
+export type Note = z.infer<typeof note>;
 
 const thing = z
   .object({ type: z.string(), at: z.tuple([z.number().int().min(0), z.number().int().min(0)]), with: z.record(z.string(), json).optional() })
@@ -218,6 +238,11 @@ export const levelSchema = z
     author: z.string().optional(),
     /** Rows of legend characters, top row first. Short rows are padded with spaces. */
     map: z.array(z.string()).min(1).optional(),
+    /** An empty board of this size, for a game that has no map to draw: a card table, the page of a story. `things` may stand on it. */
+    board: z
+      .object({ width: z.number().int().min(1).max(40), height: z.number().int().min(1).max(40) })
+      .strict()
+      .optional(),
     /** Entities placed on top of the map, with values of their own: a villager and what they say, a door and where it leads. */
     things: z.array(thing).optional(),
     /** Several named maps instead of one; play begins on `start`. The `travel` action moves between them. */
@@ -229,12 +254,12 @@ export const levelSchema = z
       .strict()
       .optional(),
     /** Starting values for variables the game declared in `state`. */
-    vars: z.record(z.string(), scalar).optional(),
+    vars: z.record(z.string(), json).optional(),
     seed: z.number().int().optional(),
   })
   .strict()
-  .refine((level) => [level.map, level.generate, level.maps].filter((part) => part !== undefined).length === 1, {
-    message: "a level has exactly one of 'map', 'generate' and 'maps'",
+  .refine((level) => [level.map, level.board, level.generate, level.maps].filter((part) => part !== undefined).length === 1, {
+    message: "a level has exactly one of 'map', 'board', 'generate' and 'maps'",
   })
   .refine((level) => level.maps === undefined || (level.start !== undefined && Object.hasOwn(level.maps, level.start)), {
     message: "a level with 'maps' names one of them in 'start'",

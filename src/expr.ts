@@ -1,5 +1,7 @@
 // The expression language of GameScript: literals, names, member access, arithmetic, comparison,
-// logic, ?:, lists ([1, 2, 3]) and calls. No assignment, no loops, no access to the host. Parsed once, then cached.
+// logic, ?:, lists ([1, 2, 3]), records ({ x: 1, y: 2 }), calls, and — as an argument of a call —
+// a function of each item (c => c.value > 3, (total, c) => total + c). No assignment, no loops, no
+// access to the host. Parsed once, then cached.
 import { isEntity } from "./types.ts";
 
 export type Node =
@@ -11,13 +13,18 @@ export type Node =
   | { k: "bin"; op: string; l: Node; r: Node }
   | { k: "cond"; c: Node; a: Node; b: Node }
   | { k: "list"; items: Node[] }
+  | { k: "rec"; fields: { key: string; value: Node }[] }
+  | { k: "fn"; params: string[]; body: Node }
   | { k: "call"; fn: string; args: Node[] };
 
 export class ExprError extends Error {}
 
 type Token = { t: "num" | "str" | "id" | "op" | "end"; v: string; at: number };
 
-const OPS = ["||", "&&", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "!", "(", ")", "[", "]", ",", ".", "?", ":"];
+/** The longest text an expression may build; a script cannot double a text until memory runs out. */
+export const MAX_TEXT = 16384;
+
+const OPS = ["=>", "{", "}", "||", "&&", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "!", "(", ")", "[", "]", ",", ".", "?", ":"];
 
 function tokenize(src: string): Token[] {
   const out: Token[] = [];
@@ -41,9 +48,21 @@ function tokenize(src: string): Token[] {
       continue;
     }
     if (ch === "'" || ch === '"') {
-      const end = src.indexOf(ch, i + 1);
-      if (end < 0) throw new ExprError(`unterminated string starting at column ${i + 1}`);
-      out.push({ t: "str", v: src.slice(i + 1, end), at: i });
+      // \' \" \\ and \n stand for the character itself and a new line.
+      let text = "";
+      let end = i + 1;
+      for (; end < src.length && src[end] !== ch; end++) {
+        if (src[end] !== "\\") text += src[end];
+        else {
+          const next = src[++end];
+          if (next === undefined) break;
+          if (next !== "n" && next !== "\\" && next !== "'" && next !== '"')
+            throw new ExprError(`unknown escape '\\${next}' at column ${end} — a text may hold \\n, \\\\, \\' and \\"`);
+          text += next === "n" ? "\n" : next;
+        }
+      }
+      if (end >= src.length) throw new ExprError(`unterminated string starting at column ${i + 1}`);
+      out.push({ t: "str", v: text, at: i });
       i = end + 1;
       continue;
     }
@@ -120,7 +139,7 @@ function parseTokens(tokens: Token[]): Node {
         p++;
         const args: Node[] = [];
         if (!isOp(")")) {
-          do args.push(ternary());
+          do args.push(argument());
           while (isOp(",") && ++p);
         }
         expect(")");
@@ -137,6 +156,19 @@ function parseTokens(tokens: Token[]): Node {
       expect("]");
       return { k: "list", items };
     }
+    if (tok.t === "op" && tok.v === "{") {
+      const fields: { key: string; value: Node }[] = [];
+      if (!isOp("}")) {
+        do {
+          const key = tokens[p++]!;
+          if (key.t !== "id" && key.t !== "str") throw new ExprError(`expected a field name at column ${key.at + 1}, found '${key.v || "end of expression"}'`);
+          expect(":");
+          fields.push({ key: key.v, value: ternary() });
+        } while (isOp(",") && ++p);
+      }
+      expect("}");
+      return { k: "rec", fields };
+    }
     if (tok.t === "op" && tok.v === "(") {
       const inner = ternary();
       expect(")");
@@ -145,42 +177,78 @@ function parseTokens(tokens: Token[]): Node {
     throw new ExprError(`unexpected '${tok.v || "end of expression"}' at column ${tok.at + 1}`);
   }
 
+  /** An argument of a call: an expression, or a function of each item — `c => …`, `(a, b) => …`. */
+  function argument(): Node {
+    const params: string[] = [];
+    let q = p;
+    if (tokens[q]!.t === "id") params.push(tokens[q++]!.v);
+    else if (tokens[q]!.t === "op" && tokens[q]!.v === "(") {
+      q++;
+      while (tokens[q]!.t === "id") {
+        params.push(tokens[q++]!.v);
+        if (tokens[q]!.t === "op" && tokens[q]!.v === ",") q++;
+        else break;
+      }
+      if (!(tokens[q]!.t === "op" && tokens[q]!.v === ")")) return ternary();
+      q++;
+    }
+    if (params.length === 0 || !(tokens[q]!.t === "op" && tokens[q]!.v === "=>")) return ternary();
+    p = q + 1;
+    return { k: "fn", params, body: ternary() };
+  }
+
   const node = ternary();
-  if (peek().t !== "end") throw new ExprError(`unexpected '${peek().v}' at column ${peek().at + 1}`);
+  if (peek().t !== "end") {
+    const hint = peek().v === "=>" ? " — a function of each item is written as an argument: map(list, n => n * 2)" : "";
+    throw new ExprError(`unexpected '${peek().v}' at column ${peek().at + 1}${hint}`);
+  }
   return node;
 }
 
+/** Parsed expressions, by their text. Bounded: a server that checks many games must not keep them all. */
+const MAX_CACHED = 5000;
 const cache = new Map<string, Node>();
 
 export function parse(src: string): Node {
   let node = cache.get(src);
   if (!node) {
     node = parseTokens(tokenize(src));
+    if (cache.size >= MAX_CACHED) cache.clear();
     cache.set(src, node);
   }
   return node;
 }
 
+/** The nodes directly inside a node. */
+export function childrenOf(node: Node): Node[] {
+  switch (node.k) {
+    case "mem":
+      return [node.obj];
+    case "idx":
+      return [node.obj, node.index];
+    case "un":
+      return [node.arg];
+    case "bin":
+      return [node.l, node.r];
+    case "cond":
+      return [node.c, node.a, node.b];
+    case "call":
+      return node.args;
+    case "list":
+      return node.items;
+    case "rec":
+      return node.fields.map((field) => field.value);
+    case "fn":
+      return [node.body];
+    default:
+      return [];
+  }
+}
+
 /** Every node of an expression, for static checks. */
 export function walk(node: Node, visit: (n: Node) => void): void {
   visit(node);
-  const children: Node[] =
-    node.k === "mem"
-      ? [node.obj]
-      : node.k === "idx"
-        ? [node.obj, node.index]
-        : node.k === "un"
-          ? [node.arg]
-          : node.k === "bin"
-            ? [node.l, node.r]
-            : node.k === "cond"
-              ? [node.c, node.a, node.b]
-              : node.k === "call"
-                ? node.args
-                : node.k === "list"
-                  ? node.items
-                  : [];
-  for (const child of children) walk(child, visit);
+  for (const child of childrenOf(node)) walk(child, visit);
 }
 
 export interface Host {
@@ -242,6 +310,12 @@ export function evaluate(node: Node, host: Host): unknown {
       return host.call(node.fn, node.args);
     case "list":
       return node.items.map((item) => evaluate(item, host));
+    case "rec":
+      return Object.fromEntries(node.fields.map((field) => [field.key, evaluate(field.value, host)]));
+    case "fn":
+      throw new ExprError(
+        `'${node.params.join(", ")} => …' stands alone here; a function of each item is an argument of filter, map, count, any, all, sum, sortBy, most, least or fold`,
+      );
     case "bin": {
       if (node.op === "&&") {
         const l = evaluate(node.l, host);
@@ -259,7 +333,12 @@ export function evaluate(node: Node, host: Host): unknown {
         case "!=":
           return !same(l, r);
         case "+":
-          return typeof l === "string" || typeof r === "string" ? String(l) + String(r) : num(l, "+") + num(r, "+");
+          if (typeof l === "string" || typeof r === "string") {
+            const text = String(l) + String(r);
+            if (text.length > MAX_TEXT) throw new ExprError(`'+' would make a text of ${text.length} characters; the most is ${MAX_TEXT}`);
+            return text;
+          }
+          return num(l, "+") + num(r, "+");
         case "-":
           return num(l, "-") - num(r, "-");
         case "*":
