@@ -58,14 +58,12 @@
             "type": "array",
             "prefixItems": [
               {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
+                "type": "number",
+                "minimum": 0
               },
               {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
+                "type": "number",
+                "minimum": 0
               }
             ],
             "items": false,
@@ -116,14 +114,12 @@
                   "type": "array",
                   "prefixItems": [
                     {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "type": "number",
+                      "minimum": 0
                     },
                     {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "type": "number",
+                      "minimum": 0
                     }
                   ],
                   "items": false,
@@ -183,8 +179,7 @@
       "required": [
         "width",
         "height",
-        "symbols",
-        "seed"
+        "symbols"
       ],
       "additionalProperties": false
     },
@@ -603,6 +598,40 @@
           },
           "required": [
             "toast"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pop": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                }
+              },
+              "required": [
+                "at",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "pop"
           ],
           "additionalProperties": false
         },

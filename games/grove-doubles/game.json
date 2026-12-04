@@ -16,7 +16,8 @@
   "controls": {
     "dpad": true,
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "state": {
     "score": 0,
@@ -232,15 +233,22 @@
   "hud": [
     {
       "label": "Score",
-      "value": "score"
+      "value": "score",
+      "place": "top",
+      "size": "large"
     },
     {
       "label": "Best stone",
-      "value": "best"
+      "value": "best",
+      "place": "top-right",
+      "size": "medium",
+      "color": "#e0af68"
     },
     {
       "label": "Moves",
-      "value": "moves"
+      "value": "moves",
+      "place": "top-left",
+      "size": "small"
     }
   ],
   "sounds": {
@@ -263,6 +271,10 @@
   "theme": {
     "background": "#141a17",
     "board": "#1b2420",
-    "cell": "#222e28"
-  }
+    "cell": "#222e28",
+    "font": "rounded",
+    "accent": "#9ece6a",
+    "readout": "plate"
+  },
+  "best": "score"
 }

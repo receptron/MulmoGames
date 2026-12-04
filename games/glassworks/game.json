@@ -22,7 +22,10 @@
     "buttons": {
       "serve": {
         "label": "Serve",
-        "keys": [" ", "x", "ArrowUp"]
+        "keys": [" ", "x", "ArrowUp"],
+        "place": "bottom",
+        "size": "large",
+        "color": "#2f6f8f"
       }
     },
     "aim": true
@@ -384,15 +387,22 @@
   "hud": [
     {
       "label": "Score",
-      "value": "score"
+      "value": "score",
+      "place": "top-left",
+      "size": "large"
     },
     {
       "label": "Panes",
-      "value": "count('pane')"
+      "value": "count('pane')",
+      "place": "top-right",
+      "size": "medium"
     },
     {
       "label": "Marbles",
-      "value": "marbles"
+      "value": "marbles",
+      "place": "top-right",
+      "size": "small",
+      "color": "#f7768e"
     }
   ],
   "sounds": {
@@ -437,6 +447,9 @@
   "theme": {
     "background": "#12131c",
     "board": "#181a26",
-    "cell": "#181a26"
+    "cell": "#181a26",
+    "font": "rounded",
+    "accent": "#7dcfff",
+    "buttonShape": "pill"
   }
 }

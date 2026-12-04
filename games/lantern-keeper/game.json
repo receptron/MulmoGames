@@ -16,7 +16,8 @@
   "controls": {
     "dpad": true,
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "state": {
     "moves": 0,
@@ -246,15 +247,22 @@
   "hud": [
     {
       "label": "Moves",
-      "value": "moves"
+      "value": "moves",
+      "place": "top-left",
+      "size": "small"
     },
     {
       "label": "Pushes",
-      "value": "pushes"
+      "value": "pushes",
+      "place": "top-left",
+      "size": "small"
     },
     {
       "label": "Lit",
-      "value": "count('lantern', on(it, 'pedestal')) + ' / ' + count('lantern')"
+      "value": "count('lantern', on(it, 'pedestal')) + ' / ' + count('lantern')",
+      "place": "top",
+      "size": "large",
+      "color": "#ffd166"
     }
   ],
   "sounds": {
@@ -291,6 +299,8 @@
   "theme": {
     "background": "#16161e",
     "board": "#1f2335",
-    "cell": "#24283b"
+    "cell": "#24283b",
+    "font": "serif",
+    "accent": "#e0af68"
   }
 }

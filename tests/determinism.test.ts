@@ -52,8 +52,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "grove-doubles/4": "e8c7d082881f8379",
       "harbour-fresco/1": "d764f184cc91cd3f",
       "harbour-fresco/4": "eaddd97e0fac87c5",
-      "ivory-pairs/1": "59de59be9fd46e82",
-      "ivory-pairs/4": "8aa09a9ce794ca9d",
+      "ivory-pairs/1": "a28e1ded28106a82",
+      "ivory-pairs/4": "2666a07c1d2fa401",
       "ivy-trail/1": "5bbc669abb186ca9",
       "ivy-trail/4": "e645ec6a37aec9fe",
       "juniper-hop/1": "26826ff1e1317dd6",
@@ -70,14 +70,14 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "mosaic-drop/4": "37ca175afdef0152",
       "moth-watch/1": "5be3abdf868b0c9e",
       "moth-watch/4": "53e1cab59bc0bb19",
-      "ninefold/1": "66e89c8b36f1a72a",
-      "ninefold/4": "c920392e163462fa",
+      "ninefold/1": "f5b80487fb371b7b",
+      "ninefold/4": "cd90c1ef686ee9d1",
       "orchard-tumble/1": "8132075c2cd52c24",
       "orchard-tumble/4": "263a84d56a0254be",
       "pantry-run/1": "30eadec0eeccf538",
       "pantry-run/4": "84d3d46531549ff5",
-      "pebble-pop/1": "ac1411f82378f7e8",
-      "pebble-pop/4": "bf4656a3160ccbab",
+      "pebble-pop/1": "2d8ced36d9367f74",
+      "pebble-pop/4": "0b282753ecb9d343",
       "stoneloft/1": "17f9fd7f4a5df4f2",
       "stoneloft/4": "c39404a5d6fa25f5",
       "thistle-drift/1": "12141b7498533c2d",
@@ -93,13 +93,11 @@ test("a generated board is a fixed board", () => {
     .map((lv) => [lv.title, fingerprint(startLevel(g, lv))]);
   expect(Object.fromEntries(boards)).toMatchInlineSnapshot(`
     {
-      "Breakwater": "064aea398aeee2c5",
-      "Cove": "978bedd96cdbcc73",
-      "Handful": "f8e5a73233fc8f8e",
-      "Pebble Path": "4e5204b38b0a7100",
-      "Riverbed": "ca9150905172a1d8",
-      "Shoreline": "bc8d921cdbfaf78b",
-      "Tide Pool": "9fccb1ea8f3ded7d",
+      "Breakwater": "431598d2835f7864",
+      "Cove": "17f9d69022e1005a",
+      "Handful": "2918b22cf6c171b7",
+      "Long Beach": "37e40a9358bc6beb",
+      "Shoreline": "0d4fe05517279727",
     }
   `);
 });

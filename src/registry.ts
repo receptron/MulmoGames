@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { evaluate, ExprError, MAX_TEXT, parse, walk, type Host, type Node } from "./expr.ts";
 import type { Game } from "./schema.ts";
-import { cloneState, GameScriptError, type Entity, type GameEvent, type GameState } from "./types.ts";
+import { cloneState, GameScriptError, type Entity, type GameEvent, type GameState, type Pop } from "./types.ts";
 
 export type Scope = Record<string, unknown>;
 export type Action = Record<string, unknown>;
@@ -16,6 +16,8 @@ export type Ctx = {
   sounds: string[];
   /** Short notices to show for a moment, in order: not state, like sounds. */
   toasts: string[];
+  /** Words to show for a moment at places of the map (`pop`), in order: not state either. */
+  pops: Pop[];
   /** How hard the picture is to be shaken for this input, from 0 to 1: not state either. */
   shake: number;
   /** Set by `break` and `return` until the loop or the procedure they end has seen it. */

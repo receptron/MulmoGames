@@ -25,27 +25,38 @@
       "deal": {
         "label": "Deal (ante {ante})",
         "keys": ["Enter"],
-        "when": "phase == 'ante'"
+        "when": "phase == 'ante'",
+        "place": "bottom",
+        "size": "large"
       },
       "draw": {
         "label": "Draw {5 - count('card', c => c.held == 1)}",
         "keys": ["d"],
-        "when": "phase == 'hold'"
+        "when": "phase == 'hold'",
+        "place": "bottom",
+        "size": "large"
       },
       "raise": {
         "label": "Raise {min(raise, chips)}",
         "keys": ["r"],
-        "when": "phase == 'bet'"
+        "when": "phase == 'bet'",
+        "place": "bottom",
+        "size": "medium"
       },
       "check": {
         "label": "{phase == 'call' ? 'Call ' + min(raise, chips) : 'Check'}",
         "keys": ["c"],
-        "when": "phase == 'bet' || phase == 'call'"
+        "when": "phase == 'bet' || phase == 'call'",
+        "place": "bottom",
+        "size": "medium"
       },
       "fold": {
         "label": "Fold",
         "keys": ["f"],
-        "when": "phase == 'bet' || phase == 'call'"
+        "when": "phase == 'bet' || phase == 'call'",
+        "place": "bottom",
+        "size": "medium",
+        "color": "#5a1e1e"
       }
     }
   },
@@ -611,23 +622,35 @@
   "hud": [
     {
       "label": "Chips",
-      "value": "chips"
+      "value": "chips",
+      "place": "bottom-left",
+      "size": "large",
+      "color": "#f5d98b"
     },
     {
       "label": "Pot",
-      "value": "pot"
+      "value": "pot",
+      "place": "top",
+      "size": "large",
+      "color": "#f5d98b"
     },
     {
       "label": "Goal",
-      "value": "goal"
+      "value": "goal",
+      "place": "top-right",
+      "size": "small"
     },
     {
       "label": "Hand",
-      "value": "count('card') == 0 ? '–' : data.names[cat(hand('you'))]"
+      "value": "count('card') == 0 ? '–' : data.names[cat(hand('you'))]",
+      "place": "bottom-left",
+      "size": "medium"
     },
     {
       "label": "Rival drew",
-      "value": "phase == 'bet' || phase == 'call' ? drew : '–'"
+      "value": "phase == 'bet' || phase == 'call' ? drew : '–'",
+      "place": "top-left",
+      "size": "small"
     }
   ],
   "sounds": {
@@ -691,6 +714,12 @@
   "theme": {
     "background": "#0f1f1a",
     "board": "#1f5a44",
-    "cell": "#1f5a44"
+    "cell": "#1f5a44",
+    "font": "serif",
+    "accent": "#e0b85a",
+    "button": "#1d3f6e",
+    "buttonText": "#f3f6ff",
+    "buttonShape": "pill",
+    "readout": "plate"
   }
 }

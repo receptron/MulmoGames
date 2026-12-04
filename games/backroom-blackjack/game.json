@@ -23,24 +23,33 @@
       "deal": {
         "label": "Deal for {min(bet, chips)}",
         "keys": ["Enter"],
-        "when": "phase == 'bet'"
+        "when": "phase == 'bet'",
+        "place": "bottom",
+        "size": "large"
       },
       "hit": {
         "label": "Hit",
         "keys": ["h"],
-        "when": "phase == 'play'"
+        "when": "phase == 'play'",
+        "place": "bottom",
+        "size": "large"
       },
       "stand": {
         "label": "Stand",
         "keys": ["s"],
-        "when": "phase == 'play'"
+        "when": "phase == 'play'",
+        "place": "bottom",
+        "size": "large"
       },
       "double": {
         "label": "Double",
         "keys": ["d"],
-        "when": "phase == 'play' && count('card', c => c.owner == 'you') == 2 && chips >= stake * 2"
+        "when": "phase == 'play' && count('card', c => c.owner == 'you') == 2 && chips >= stake * 2",
+        "place": "bottom",
+        "size": "medium"
       }
-    }
+    },
+    "tools": "top-right"
   },
   "panels": {
     "stake": {
@@ -54,7 +63,8 @@
         "with": {
           "amount": "b"
         }
-      }
+      },
+      "place": "bottom"
     }
   },
   "functions": {
@@ -536,23 +546,34 @@
   "hud": [
     {
       "label": "Chips",
-      "value": "chips"
+      "value": "chips",
+      "place": "bottom-left",
+      "size": "large",
+      "color": "#f5d98b"
     },
     {
       "label": "Stake",
-      "value": "phase == 'bet' ? bet : stake"
+      "value": "phase == 'bet' ? bet : stake",
+      "place": "bottom-left",
+      "size": "medium"
     },
     {
       "label": "Goal",
-      "value": "goal"
+      "value": "goal",
+      "place": "top-right",
+      "size": "small"
     },
     {
       "label": "You",
-      "value": "count('card') == 0 ? '–' : shown('you')"
+      "value": "count('card') == 0 ? '–' : shown('you')",
+      "place": "right",
+      "size": "large"
     },
     {
       "label": "House",
-      "value": "count('card') == 0 ? '–' : shown('dealer')"
+      "value": "count('card') == 0 ? '–' : shown('dealer')",
+      "place": "top-left",
+      "size": "large"
     }
   ],
   "sounds": {
@@ -616,6 +637,12 @@
   "theme": {
     "background": "#0f1f1a",
     "board": "#1f5a44",
-    "cell": "#1f5a44"
+    "cell": "#1f5a44",
+    "font": "serif",
+    "accent": "#e0b85a",
+    "button": "#7a1f2b",
+    "buttonText": "#fff3d6",
+    "buttonShape": "pill",
+    "readout": "plate"
   }
 }

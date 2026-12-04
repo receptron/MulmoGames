@@ -4,12 +4,8 @@
   "title": "Handful",
   "author": "GameScript",
   "generate": {
-    "width": 6,
-    "height": 5,
-    "symbols": "RGB",
-    "seed": 3
-  },
-  "vars": {
-    "goal": 120
+    "width": 8,
+    "height": 6,
+    "symbols": "RGB"
   }
 }

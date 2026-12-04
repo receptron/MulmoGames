@@ -18,7 +18,9 @@
     "buttons": {
       "herb": {
         "label": "Use herb",
-        "keys": ["h"]
+        "keys": ["h"],
+        "place": "bottom-right",
+        "size": "medium"
       }
     }
   },
@@ -1218,23 +1220,35 @@
   "hud": [
     {
       "label": "HP",
-      "value": "hp + ' / ' + maxHp"
+      "value": "hp + ' / ' + maxHp",
+      "place": "top-left",
+      "size": "large",
+      "color": "#f7768e"
     },
     {
       "label": "Lv",
-      "value": "level"
+      "value": "level",
+      "place": "top-left",
+      "size": "small"
     },
     {
       "label": "Gold",
-      "value": "gold"
+      "value": "gold",
+      "place": "top-right",
+      "size": "medium",
+      "color": "#e0af68"
     },
     {
       "label": "Herbs",
-      "value": "herbs"
+      "value": "herbs",
+      "place": "top-right",
+      "size": "small"
     },
     {
       "label": "Keys",
-      "value": "keys"
+      "value": "keys",
+      "place": "top-right",
+      "size": "small"
     }
   ],
   "sounds": {
@@ -1310,6 +1324,11 @@
   "theme": {
     "background": "#16161e",
     "board": "#16161e",
-    "cell": "#16161e"
+    "cell": "#16161e",
+    "font": "mono",
+    "accent": "#e0af68",
+    "readout": "plate",
+    "buttonShape": "square",
+    "button": "#2b2f4a"
   }
 }

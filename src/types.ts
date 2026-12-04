@@ -5,7 +5,10 @@ export type Cell = { x: number; y: number };
 /** An entity: an id, the archetype it was made from, and its components (data only). */
 export type Entity = { id: number; type: string; c: Record<string, unknown> };
 
-export type Outcome = { result: "win" | "lose"; message: string };
+/** `end`: the play is over and is neither won nor lost — a score to beat next time. */
+export type Outcome = { result: "win" | "lose" | "end"; message: string };
+/** Words shown for a moment at a place of the map, rising and fading: "+12" where the points were made. Not state. */
+export type Pop = { x: number; y: number; text: string; color: string };
 
 /** Something the game says to the player. With `choices`, the player answers; each choice raises an event. */
 export type Message = {

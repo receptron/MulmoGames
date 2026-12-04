@@ -534,15 +534,22 @@
   "hud": [
     {
       "label": "Crumbs",
-      "value": "count('crumb')"
+      "value": "count('crumb')",
+      "place": "top-right",
+      "size": "medium"
     },
     {
       "label": "Lives",
-      "value": "lives"
+      "value": "lives",
+      "place": "top-left",
+      "size": "medium",
+      "color": "#f7768e"
     },
     {
       "label": "Score",
-      "value": "score"
+      "value": "score",
+      "place": "top",
+      "size": "large"
     }
   ],
   "sounds": {
@@ -581,6 +588,9 @@
   "theme": {
     "background": "#17120e",
     "board": "#231b14",
-    "cell": "#2b2119"
+    "cell": "#2b2119",
+    "font": "rounded",
+    "accent": "#e0af68",
+    "readout": "plain"
   }
 }

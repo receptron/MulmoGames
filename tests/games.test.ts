@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  bestOf,
   panelsOf,
   buttonsOf,
   dispatch,
@@ -194,10 +195,13 @@ describe("pebble-pop", () => {
   const g = game("pebble-pop");
 
   test("a lone pebble cannot be removed; a cluster is, the rest fall and columns close up", () => {
-    const state = startLevel(g, level(g, ["GR.", "RBB", "RBG"], { goal: 5 }));
+    const state = startLevel(g, level(g, ["GR.", "RBB", "RBG"]));
     expect(dispatch(g, state, select(0, 0)).changed).toBe(false);
-    const after = dispatch(g, state, select(0, 1)).state;
+    const taken = dispatch(g, state, select(0, 1));
+    const after = taken.state;
     expect(after.vars.score).toBe(2);
+    // What the move was worth is shown where it was made, for a moment: it is not part of the state.
+    expect(taken.pops).toEqual([{ x: 0, y: 1, text: "+2", color: "#fff1b8" }]);
     expect(after.entities.map((e) => `${String(e.c.color)}@${(e.c.pos as { x: number }).x},${(e.c.pos as { y: number }).y}`).sort()).toEqual([
       "blue@1,1",
       "blue@1,2",
@@ -206,9 +210,11 @@ describe("pebble-pop", () => {
       "green@2,2",
       "red@1,0",
     ]);
+    expect(after.outcome).toBeNull();
     const end = dispatch(g, after, select(1, 1)).state;
     expect(end.vars.score).toBe(8);
-    expect(end.outcome?.result).toBe("win");
+    // No cluster is left: the play is over, neither won nor lost, and says what it came to.
+    expect(end.outcome).toEqual({ result: "end", message: "8 points — 3 left" });
     expect(where(end, "pebble")).toEqual([
       { x: 0, y: 2 },
       { x: 1, y: 2 },
@@ -216,14 +222,18 @@ describe("pebble-pop", () => {
     ]);
   });
 
-  test("clearing the whole board earns the bonus; falling short of the goal loses", () => {
-    expect(dispatch(g, startLevel(g, level(g, ["RR"], { goal: 100 })), select(0, 0)).state).toMatchObject({ vars: { score: 102 }, outcome: { result: "win" } });
-    expect(dispatch(g, startLevel(g, level(g, ["RRG"], { goal: 100 })), select(0, 0)).state.outcome?.result).toBe("lose");
+  test("clearing the whole beach earns the bonus, and the score is what a best is kept of", () => {
+    const end = dispatch(g, startLevel(g, level(g, ["RR"])), select(0, 0)).state;
+    expect(end).toMatchObject({ vars: { score: 102 }, outcome: { result: "end", message: "102 points — the beach is clear" } });
+    expect(bestOf(g, end)).toBe(102);
   });
 
-  test("a generated board is the same every time", () => {
+  test("a beach is dealt from the seed of the play: the same seed the same beach, another seed another", () => {
     const lv = levels(g).find((l) => l.generate)!;
+    const colours = (state: GameState) => state.entities.map((e) => e.c.color).join();
     expect(startLevel(g, lv)).toEqual(startLevel(g, lv));
+    expect(colours(startLevel(g, lv, { seed: 7 }))).toBe(colours(startLevel(g, lv, { seed: 7 })));
+    expect(colours(startLevel(g, lv, { seed: 7 }))).not.toBe(colours(startLevel(g, lv, { seed: 8 })));
   });
 });
 
@@ -485,31 +495,46 @@ describe("grove-doubles", () => {
 });
 
 describe("three games that needed almost nothing new", () => {
-  test("ivory-pairs: a tile under another, or shut in on both sides, cannot be taken", () => {
+  test("ivory-pairs: a tile with another resting on any part of it, or shut in on both sides, cannot be taken", () => {
     const g = game("ivory-pairs");
     const start = startLevel(g, levels(g)[0]!);
-    const tile = (x: number, y: number, z: number) => start.entities.find((e) => posOf(e)!.x === x && posOf(e)!.y === y && e.c.z === z)!;
-    expect(tile(2, 2, 0).c.free, "covered").toBe(false);
-    expect(tile(3, 1, 0).c.free, "a neighbour on each side").toBe(false);
-    expect(tile(1, 1, 0).c.free, "open on the left").toBe(true);
-    expect(tile(2, 2, 1).c.free, "on top, open on the left").toBe(true);
+    // Places are counted in half tiles (hx, hy): a layer lies half a tile across the one below, each tile on four.
+    const tile = (hx: number, hy: number, z: number) => start.entities.find((e) => e.c.hx === hx && e.c.hy === hy && e.c.z === z)!;
+    expect(posOf(tile(1, 1, 1)), "half a tile across and down from the corner tile").toEqual({ x: 1, y: 1.1667 });
+    expect(posOf(tile(0, 0, 0))).toEqual({ x: 0.5, y: 0.5 });
+    expect(tile(0, 0, 0).c, "a corner under the corner of an upper tile").toMatchObject({ cover: 1, free: false });
+    expect(tile(2, 2, 0).c, "four tiles rest on it").toMatchObject({ cover: 4, free: false });
+    expect(tile(3, 1, 1).c, "on top, with a neighbour on each side").toMatchObject({ cover: 0, l: 1, r: 1, free: false });
+    expect(tile(1, 1, 1).c.free, "on top, open on the left").toBe(true);
+    expect(tile(10, 6, 0).c.free, "nothing on it, open on the right").toBe(true);
+    const at = (e: { c: Record<string, unknown> }): GameEvent => ({ type: "input.select", cell: posOf(e as never)! });
     // Clicking a shut-in tile changes nothing; clicking two open tiles that differ only moves the choice.
-    const shut = dispatch(g, start, { type: "input.select", cell: { x: 3, y: 1 } });
-    expect(shut.state.entities.filter((e) => e.c.chosen === true)).toHaveLength(0);
-    const two = [
-      { x: 1, y: 1 },
-      { x: 1, y: 2 },
-    ].reduce((s, cell) => dispatch(g, s, { type: "input.select", cell }).state, start);
-    expect(two.entities).toHaveLength(32);
-    expect(two.entities.filter((e) => e.c.chosen === true).map((e) => posOf(e))).toEqual([{ x: 1, y: 2 }]);
+    expect(dispatch(g, start, at(tile(3, 1, 1))).state.entities.filter((e) => e.c.chosen === true)).toHaveLength(0);
+    const open = start.entities.filter((e) => e.c.free === true);
+    const [one, other] = [open[0]!, open.find((e) => e.c.kind !== open[0]!.c.kind)!];
+    const two = [one, other].reduce((s, e) => dispatch(g, s, at(e)).state, start);
+    expect(two.entities).toHaveLength(38);
+    expect(two.entities.filter((e) => e.c.chosen === true).map((e) => e.id)).toEqual([other.id]);
+    // Two alike go, and what they rested on or stood beside is opened.
+    const twin = open.find((e) => e.id !== one.id && e.c.kind === one.c.kind);
+    if (twin) {
+      const gone = [one, twin].reduce((s, e) => dispatch(g, s, at(e)).state, start);
+      expect(gone.entities).toHaveLength(36);
+      for (const e of gone.entities) {
+        const over = gone.entities.filter(
+          (u) => u.c.z === Number(e.c.z) + 1 && Math.abs(Number(u.c.hx) - Number(e.c.hx)) < 2 && Math.abs(Number(u.c.hy) - Number(e.c.hy)) < 2,
+        );
+        expect(e.c.cover, "the count kept is the count there is").toBe(over.length);
+      }
+    }
   });
 
-  test("ivory-pairs: a tile lying on others is drawn lifted, by its layer", () => {
+  test("ivory-pairs: a tile is taller than wide, and one lying on others is drawn lifted, by its layer", () => {
     const g = game("ivory-pairs");
     const start = startLevel(g, levels(g)[0]!);
     const upper = start.entities.find((e) => e.c.z === 1)!;
     const lower = start.entities.find((e) => e.c.z === 0)!;
-    expect(resolveView(g, start, upper).lift).toEqual({ x: -0.1, y: -0.14, z: 1 });
+    expect(resolveView(g, start, upper)).toMatchObject({ size: 1, width: 1.3333, lift: { x: -0.07, y: -0.1, z: 1 } });
     expect(resolveView(g, start, lower).lift).toEqual({ x: -0, y: -0, z: 0 });
   });
 
@@ -571,12 +596,13 @@ describe("six games written as scripts alone", () => {
     expect(cellAt(clashing, x, y).c.n).toBe(inRow.c.n);
     expect(resolveView(g, clashing, cellAt(clashing, x, y)).text?.color, "drawn in red").toBe("#ff6b81");
     expect(clashing.outcome).toBeNull();
-    // The same number again clears it; a given number cannot be changed; a number too large for the board is ignored.
+    // The same number again clears it; a given number cannot be changed.
     expect(cellAt(play(g, clashing, [key(String(inRow.c.n))]), x, y).c.n).toBe(0);
     const given = posOf(inRow)!;
     expect(cellAt(play(g, start, [click(given.x, given.y), key("1"), key("2")]), given.x, given.y).c.n).toBe(inRow.c.n);
-    expect(cellAt(play(g, start, [click(x, y), key("9")]), x, y).c.n).toBe(0);
-    expect(start.entities.filter((e) => e.type === "key").map((e) => e.c.n)).toEqual([1, 2, 3, 4]);
+    // Every level is nine by nine, the first included.
+    expect(levels(g).every((lv) => startLevel(g, lv).entities.filter((e) => e.type === "cell").length === 81)).toBe(true);
+    expect(start.entities.filter((e) => e.type === "key").map((e) => e.c.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   test("letter-loom: marks follow the letters, and a repeated letter is marked only as often as the word has it", () => {
@@ -591,8 +617,16 @@ describe("six games written as scripts alone", () => {
     let state = guess(start, "odour");
     // The first o is elsewhere in the word; the second is in its place; d, u and r are not in it.
     expect(row(state, 0)).toEqual(["o:near", "d:none", "o:exact", "u:none", "r:none"]);
-    state = guess(state, "ooooo");
-    expect(row(state, 1), "only the two in place count").toEqual(["o:none", "o:none", "o:exact", "o:exact", "o:none"]);
+    // Only a word of the lexicon is judged: anything else stays typed, is refused aloud, and costs no guess.
+    const refused = dispatch(
+      g,
+      [..."ooooo"].map(key).reduce((s, input) => dispatch(g, s, input).state, state),
+      key("enter"),
+    );
+    expect(refused.state.vars).toMatchObject({ typed: "ooooo", row: 1 });
+    expect(refused).toMatchObject({ sounds: ["no"], toasts: ["OOOOO is not a word"] });
+    state = guess(state, "ovolo");
+    expect(row(state, 1), "bloom has two: the one in place, and one more").toEqual(["o:near", "v:none", "o:exact", "l:near", "o:none"]);
     expect(state.entities.find((e) => e.type === "key" && e.c.letter === "o")!.c.mark, "a key keeps its best mark").toBe("exact");
     // Too short a word is not judged; DEL takes a letter back.
     const short = play(g, state, [key("b"), key("l"), key("enter"), key("backspace")]);

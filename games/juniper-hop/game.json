@@ -33,7 +33,11 @@
     "buttons": {
       "jump": {
         "label": "Jump",
-        "keys": [" ", "x", "ArrowUp", "w"]
+        "keys": [" ", "x", "ArrowUp", "w"],
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#3f8f4f"
       }
     }
   },
@@ -766,11 +770,16 @@
   "hud": [
     {
       "label": "Acorns",
-      "value": "acorns"
+      "value": "acorns",
+      "place": "top-left",
+      "size": "large",
+      "color": "#f0c674"
     },
     {
       "label": "Squashed",
-      "value": "squashed"
+      "value": "squashed",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -818,6 +827,9 @@
   "theme": {
     "background": "#1b2a3a",
     "board": "#22364a",
-    "cell": "#22364a"
+    "cell": "#22364a",
+    "font": "rounded",
+    "accent": "#e0af68",
+    "readout": "plain"
   }
 }

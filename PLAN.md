@@ -464,3 +464,17 @@ at share time or in the browser — decided per type when each is integrated.
     mark, goes round whoever is in its way and brakes for sharp turns.
   - Not done: a third axis in the grid and physics kits (layers, `above`/`below`), models (ShapeScript, M5),
     shadows, a camera that hides what stands between it and the player, a look control for a first-person view.
+- **Feedback on the games themselves — the interface belongs to each game**:
+  - _Placement and look_: read-outs, buttons, panels and Undo/Restart take a `place` (eight edges and corners) and a
+    `size`; buttons a `shape` and `color`; `theme` a `font`, colours for labels and buttons, a button shape and a
+    kind of read-out. The board is drawn in the room left over. All twenty-five games were given their own.
+  - _Pebble Pop is played for a score_: a new beach on every play, an outcome that is `end` rather than won or lost,
+    a best kept by the shell (`best`), and `pop` — the points of a move shown where it was made.
+  - _Letter Loom takes only words_: a lexicon of 8,636 five-letter words (from the public-domain ENABLE list).
+  - _Ninefold is nine by nine from the first level_ (seven new puzzles with one solution each).
+  - _Ivory Pairs has tall tiles, each layer half a tile across the one below_ (a tile rests on four); `things` may
+    lie between cells, a picture may be taller than wide. Ten new layouts, each dealt so that it can be cleared
+    and cleared by the bot.
+  - Fingerprints of ivory-pairs, ninefold and pebble-pop changed, on purpose.
+  - Not done: the request to bring in the levels of an existing open-source game under its name (see open
+    question 5: shipped games stay original takes; more levels come from a generator checked by the solver).

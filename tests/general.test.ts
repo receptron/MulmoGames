@@ -2,6 +2,7 @@
 // defines, timers, text in a view, entities of several cells, and names checked before play.
 import { describe, expect, test } from "vitest";
 import {
+  bestOf,
   buttonsOf,
   cameraOf,
   dispatch,
@@ -860,6 +861,81 @@ describe("the interface a script declares", () => {
     const result = dispatch(game, begin(game), { type: "input.button", name: "wait" });
     expect(result.toasts).toEqual(["Now 2"]);
     expect(JSON.stringify(result.state)).not.toContain("Now 2");
+  });
+
+  test("a game says where its read-outs, buttons and panels go, how large they are and how they look", () => {
+    const game = make({
+      controls: {
+        dpad: true,
+        tools: "bottom-right",
+        buttons: { go: { label: "Go", place: "bottom-left", size: "large", shape: "circle", color: "#aa0000" }, wait: { label: "Wait" } },
+      },
+      hud: [
+        { label: "Out", value: "out", place: "top", size: "large", color: "#ffee00" },
+        { label: "Plain", value: "out" },
+      ],
+      panels: { shop: { place: "right", items: { in: "[1]", as: "g", label: "{g}", emit: "buy" } } },
+      theme: { font: "serif", accent: "#00aa88", button: "#223344", buttonText: "#ffffff", buttonShape: "pill", readout: "plate" },
+      rules: [
+        { on: "input.button", do: [] },
+        { on: "buy", do: [] },
+      ],
+    });
+    const state = begin(game);
+    expect(hudValues(game, state)).toEqual([
+      { label: "Out", value: "0", place: "top", size: "large", color: "#ffee00" },
+      { label: "Plain", value: "0" },
+    ]);
+    expect(buttonsOf(game, state)).toEqual([
+      { name: "go", label: "Go", keys: [], release: false, place: "bottom-left", size: "large" },
+      { name: "wait", label: "Wait", keys: [], release: false },
+    ]);
+    expect(panelsOf(game, state)[0]).toMatchObject({ name: "shop", place: "right" });
+    expect(game.theme).toMatchObject({ font: "serif", buttonShape: "pill", readout: "plate" });
+    // A place, a size or a look that does not exist is refused with the ones that do.
+    expect(problems({ hud: [{ label: "Out", value: "out", place: "middle" }] }).join()).toContain("top-left");
+    expect(problems({ hud: [{ label: "Out", value: "out", size: "huge" }] }).join()).toContain("large");
+    expect(problems({ theme: { font: "comic" } }).join()).toContain("serif");
+  });
+
+  test("`pop` shows words at a place for a moment: they leave with the input, like a sound, and are never state", () => {
+    const game = make({
+      rules: [
+        {
+          on: "input.move",
+          do: [
+            { set: { out: "out + 3" } },
+            { pop: { at: "{ x: 1, y: 0 }", text: "+{out}", color: "#ffee00" } },
+            { pop: { at: "first(filter('dot', d => d.pos.x == 0))", text: "hit" } },
+          ],
+        },
+      ],
+    });
+    const result = dispatch(game, begin(game), { type: "input.move", dir: "left" });
+    expect(result.pops).toEqual([
+      { x: 1, y: 0, text: "+3", color: "#ffee00" },
+      { x: 0, y: 0, text: "hit", color: "#ffffff" },
+    ]);
+    expect(JSON.stringify(result.state)).not.toContain("hit");
+    expect(problems({ rules: [{ on: "input.move", do: [{ pop: { at: "nowhere", text: "x" } }] }] }).join()).toContain("nowhere");
+  });
+
+  test("a play can end neither won nor lost, its message filled in from the state; `best` is what the shell keeps the highest of", () => {
+    const game = make({
+      best: "out * 2",
+      rules: [{ on: "input.move", do: [{ set: { out: "out + 4" } }] }],
+      outcomes: [{ result: "end", when: "out >= 8", message: "{out} points, {out > 9 ? 'a lot' : 'enough'}" }],
+    });
+    const one = dispatch(game, begin(game), { type: "input.move", dir: "left" }).state;
+    expect(one.outcome).toBeNull();
+    expect(bestOf(game, one)).toBe(8);
+    const two = dispatch(game, one, { type: "input.move", dir: "left" }).state;
+    expect(two.outcome).toEqual({ result: "end", message: "8 points, enough" });
+    expect(dispatch(game, two, { type: "input.move", dir: "left" }).changed, "over is over").toBe(false);
+    expect(bestOf(make({}), begin(make({})))).toBeNull();
+    expect(problems({ outcomes: [{ result: "end", when: "out > 1", message: "{nothing} points" }] }).join()).toContain("nothing");
+    expect(problems({ best: "nothing" }).join()).toContain("nothing");
+    expect(problems({ outcomes: [{ result: "draw", when: "out > 1", message: "x" }] }).join()).toContain("end");
   });
 
   test("a read-out can be a gauge, and can be there only at times", () => {

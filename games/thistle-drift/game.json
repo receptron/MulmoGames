@@ -25,7 +25,11 @@
     "buttons": {
       "fire": {
         "label": "Fire",
-        "keys": [" "]
+        "keys": [" "],
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#8a6d1f"
       }
     }
   },
@@ -439,15 +443,21 @@
       "bar": {
         "max": "3",
         "color": "#e0af68"
-      }
+      },
+      "place": "top-left",
+      "size": "large"
     },
     {
       "label": "Gloom",
-      "value": "count('gloom')"
+      "value": "count('gloom')",
+      "place": "top-right",
+      "size": "medium"
     },
     {
       "label": "Score",
-      "value": "score"
+      "value": "score",
+      "place": "top",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -489,6 +499,9 @@
   "theme": {
     "background": "#0b1020",
     "board": "#121a2e",
-    "cell": "#141d33"
+    "cell": "#141d33",
+    "font": "condensed",
+    "accent": "#bb9af7",
+    "readout": "plain"
   }
 }

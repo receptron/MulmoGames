@@ -216,7 +216,11 @@ export function checkNames(game: Game): Problem[] {
     checkExpr(fn.value, `functions.${name}.value`, fn.args);
   }
   for (const [name, procedure] of Object.entries(game.procedures ?? {})) checkActions(procedure.do, `procedures.${name}.do`, procedure.args);
-  game.outcomes.forEach((outcome, i) => checkExpr(outcome.when, `outcomes.${i}.when`, []));
+  game.outcomes.forEach((outcome, i) => {
+    checkExpr(outcome.when, `outcomes.${i}.when`, []);
+    checkTemplate(outcome.message, `outcomes.${i}.message`, []);
+  });
+  if (game.best !== undefined) checkExpr(game.best, "best", []);
   game.levelChecks?.forEach((check, i) => checkExpr(check.check, `levelChecks.${i}.check`, []));
   game.hud?.forEach((item, i) => {
     checkExpr(item.value, `hud.${i}.value`, []);

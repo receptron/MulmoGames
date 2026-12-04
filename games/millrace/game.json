@@ -19,7 +19,8 @@
       "hold": true
     },
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "data": {
     "kinds": {
@@ -329,11 +330,16 @@
   "hud": [
     {
       "label": "Dry",
-      "value": "count('pipe', !it.wet)"
+      "value": "count('pipe', !it.wet)",
+      "place": "top-left",
+      "size": "large",
+      "color": "#e0af68"
     },
     {
       "label": "Turns",
-      "value": "moves"
+      "value": "moves",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -349,6 +355,8 @@
   "theme": {
     "background": "#0f141c",
     "board": "#141b26",
-    "cell": "#141b26"
+    "cell": "#141b26",
+    "font": "slab",
+    "accent": "#7dcfff"
   }
 }

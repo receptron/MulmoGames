@@ -309,11 +309,16 @@
   "hud": [
     {
       "label": "Dew",
-      "value": "eaten + ' / ' + goal"
+      "value": "eaten + ' / ' + goal",
+      "place": "top-left",
+      "size": "large",
+      "color": "#7dcfff"
     },
     {
       "label": "Length",
-      "value": "length"
+      "value": "length",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -337,6 +342,9 @@
   "theme": {
     "background": "#0f1a14",
     "board": "#15241a",
-    "cell": "#192b1f"
+    "cell": "#192b1f",
+    "font": "rounded",
+    "accent": "#9ece6a",
+    "readout": "plain"
   }
 }

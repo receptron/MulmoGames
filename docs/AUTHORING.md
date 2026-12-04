@@ -22,7 +22,8 @@ every field.
 | `legend` | Which character of a level's map makes which entities. |
 | `functions`, `procedures` | The script's own: `{ args, value }` called like any function; `{ args, do }` run by `call`. |
 | `rules` | `{ on, let?, when?, do }`: on an event, if the condition holds, run the actions. |
-| `outcomes` | `{ result: "win" | "lose", when, message }`, checked after every input. |
+| `outcomes` | `{ result: "win" | "lose" | "end", when, message }`, checked after every input. `end` is over without either: a game played again for a higher score. `message` may hold `{expressions}`. |
+| `best` | The number a play is measured by (`"score"`); the shell remembers the highest and shows it. |
 | `levelChecks` | Conditions every level must meet when it starts. |
 | `hud`, `panels`, `sounds`, `music`, `camera`, `theme`, `assets` | What is shown and heard around the board. |
 
@@ -275,9 +276,41 @@ turned by). The simulation stays what it was: `pos` on the map, a heading the sc
 
 ## Buttons
 
-`controls.buttons` is `{ name: { label, keys?, when?, release? } }`. A button is always drawn on screen; `keys`
+`controls.buttons` is `{ name: { label, keys?, when?, release?, place?, size?, color?, shape? } }`. A button is always drawn on screen; `keys`
 (`["z", " "]`) adds keyboard keys for it. `when` shows it only while a condition holds; `release: true` also
 sends `input.release` when it is let go.
+
+## Where the interface goes, and how it looks
+
+Every game lays out its own interface: decide where the player's eye and thumb should be, do not leave it to the default.
+A read-out (`hud`), a button (`controls.buttons`), a panel (`panels`) and the Undo/Restart pair (`controls.tools`) each take
+a `place`: `top-left`, `top`, `top-right`, `left`, `right`, `bottom-left`, `bottom`, `bottom-right`. The board is drawn in
+the room that is left; under a camera that follows or chases, they lie over the world instead.
+
+- A read-out takes `size` (`small`, `medium`, `large`) and `color` for its value: the number the game is about is `large`,
+  what is only kept count of is `small`.
+- A button takes `size`, `color` and `shape` (`rounded`, `pill`, `square`, `circle`): the action under the thumb is a
+  `large` `circle` at `bottom-right` or `bottom-left`.
+- `theme` sets the look of the whole game: `font` (`system`, `serif`, `mono`, `rounded`, `slab`, `condensed`), `text`,
+  `accent` (labels), `button` and `buttonText` (colours), `buttonShape`, and `readout` (`pill`, `plate`, `plain` — plain is
+  bare text with a shadow, for over a world).
+
+```json
+"hud": [{ "label": "Score", "value": "score", "place": "top", "size": "large", "color": "#fff1b8" }],
+"controls": { "tools": "bottom-right", "buttons": { "jump": { "label": "Jump", "place": "bottom-right", "size": "large", "shape": "circle" } } },
+"theme": { "font": "rounded", "accent": "#7dcfff", "readout": "plain" }
+```
+
+## Points where they are won, and a play that just ends
+
+`{ "pop": { "at": "event.cell", "text": "+{n * 10}", "color": "#fff1b8" } }` shows words at a cell or an entity for a
+moment, rising and fading: what a move was worth, where it was made. It is not state.
+A game played again and again for a score has no `win`: its outcome is `"result": "end"`, with a message filled in
+from the state (`"{score} points"`). `best` (an expression, usually `"score"`) is what the shell keeps the highest of and
+shows as Best. With `random: "fresh"` and a `generate` without a `seed`, every play is a new board.
+
+A level's `things` may lie between cells (`"at": [2.5, 1.5]`): a tile laid across the joint of others. A view's `width`
+makes a picture taller or shorter than its `size` (a sheet's `cell` may be `[w, h]`).
 
 ## Limits
 
@@ -386,6 +419,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `return` | `true` | Ends the procedure it is in — or, in a rule, the rule. |
 | `shake` | `number` | Shakes the picture for a moment, from 0 to 1. |
 | `toast` | `text with {expr}` | Shows a short notice for a moment, without stopping the game. |
+| `pop` | `{ at: expr, text: text with {expr}, color?: expr }` | Shows words for a moment at a place of the map, rising and fading: the points a move made, where it made them. |
 | `after` | `{ ticks?: expr, seconds?: expr, emit: string, with?: { name: expr }, repeat?: true }` | Raises an event some ticks or seconds from now, once or again and again (a game with a clock). |
 | `cancel` | `string` | Stops the timers waiting to raise that event. |
 | `sound` | `string` | Plays a sound declared in `sounds`. |

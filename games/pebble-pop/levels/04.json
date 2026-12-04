@@ -1,15 +1,11 @@
 {
   "format": "gamescript-level/0",
   "game": "pebble-pop",
-  "title": "Shoreline",
+  "title": "Breakwater",
   "author": "GameScript",
   "generate": {
-    "width": 10,
-    "height": 8,
-    "symbols": "RGBY",
-    "seed": 7
-  },
-  "vars": {
-    "goal": 170
+    "width": 15,
+    "height": 10,
+    "symbols": "RGBY"
   }
 }

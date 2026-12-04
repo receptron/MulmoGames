@@ -1,10 +1,11 @@
 {
   "format": "gamescript-level/0",
   "game": "pebble-pop",
-  "title": "Stripes",
+  "title": "Cove",
   "author": "GameScript",
-  "map": ["RRGGBB", "RRGGBB", "BBRRGG", "BBRRGG"],
-  "vars": {
-    "goal": 100
+  "generate": {
+    "width": 10,
+    "height": 8,
+    "symbols": "RGBY"
   }
 }

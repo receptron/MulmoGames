@@ -10,7 +10,8 @@
     "pointer": true,
     "typing": "digits",
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "functions": {
     "clash": {
@@ -369,11 +370,15 @@
   "hud": [
     {
       "label": "Empty",
-      "value": "count('cell', it.n == 0)"
+      "value": "count('cell', it.n == 0)",
+      "place": "top-left",
+      "size": "large"
     },
     {
       "label": "Moves",
-      "value": "moves"
+      "value": "moves",
+      "place": "top-right",
+      "size": "small"
     }
   ],
   "sounds": {
@@ -388,6 +393,9 @@
   "theme": {
     "background": "#10131f",
     "board": "#161a2b",
-    "cell": "#161a2b"
+    "cell": "#161a2b",
+    "font": "serif",
+    "accent": "#7dcfff",
+    "buttonShape": "square"
   }
 }

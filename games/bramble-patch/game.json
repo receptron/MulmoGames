@@ -18,7 +18,8 @@
       "on": "plot",
       "hold": true
     },
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "functions": {
     "around": {
@@ -366,11 +367,16 @@
   "hud": [
     {
       "label": "Brambles",
-      "value": "thorns - count('plot', it.flag)"
+      "value": "thorns - count('plot', it.flag)",
+      "place": "top-left",
+      "size": "large",
+      "color": "#f7768e"
     },
     {
       "label": "To dig",
-      "value": "count('plot', !it.shown) - thorns"
+      "value": "count('plot', !it.shown) - thorns",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -400,6 +406,9 @@
   "theme": {
     "background": "#0f1a14",
     "board": "#16241b",
-    "cell": "#16241b"
+    "cell": "#16241b",
+    "font": "rounded",
+    "accent": "#9ece6a",
+    "buttonShape": "pill"
   }
 }

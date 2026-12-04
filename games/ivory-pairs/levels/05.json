@@ -3,406 +3,409 @@
   "game": "ivory-pairs",
   "title": "Stepping Stones",
   "author": "GameScript",
-  "map": [".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", "......."],
+  "board": {
+    "width": 12,
+    "height": 8
+  },
   "things": [
     {
       "type": "tile",
-      "at": [0, 0],
+      "at": [0.5, 0.5],
       "with": {
+        "hx": 0,
+        "hy": 0,
         "z": 0,
-        "kind": "bamboo1"
+        "kind": "red"
       }
     },
     {
       "type": "tile",
-      "at": [1, 0],
+      "at": [1.5, 0.5],
       "with": {
-        "z": 0,
-        "kind": "bamboo2"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 0],
-      "with": {
-        "z": 0,
-        "kind": "wan4"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 0],
-      "with": {
-        "z": 0,
-        "kind": "wan4"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [5, 0],
-      "with": {
-        "z": 0,
-        "kind": "green"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [6, 0],
-      "with": {
-        "z": 0,
-        "kind": "circle5"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [0, 1],
-      "with": {
-        "z": 0,
-        "kind": "white"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [1, 1],
-      "with": {
+        "hx": 2,
+        "hy": 0,
         "z": 0,
         "kind": "wan1"
       }
     },
     {
       "type": "tile",
-      "at": [2, 1],
+      "at": [3.5, 0.5],
       "with": {
+        "hx": 6,
+        "hy": 0,
         "z": 0,
         "kind": "circle6"
       }
     },
     {
       "type": "tile",
-      "at": [4, 1],
+      "at": [4.5, 0.5],
       "with": {
+        "hx": 8,
+        "hy": 0,
         "z": 0,
-        "kind": "circle3"
+        "kind": "circle8"
       }
     },
     {
       "type": "tile",
-      "at": [5, 1],
+      "at": [6.5, 0.5],
       "with": {
-        "z": 0,
-        "kind": "east"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [6, 1],
-      "with": {
-        "z": 0,
-        "kind": "circle5"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [0, 2],
-      "with": {
-        "z": 0,
-        "kind": "circle7"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [1, 2],
-      "with": {
-        "z": 0,
-        "kind": "north"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 2],
-      "with": {
-        "z": 0,
-        "kind": "circle9"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 2],
-      "with": {
-        "z": 0,
-        "kind": "circle3"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [5, 2],
-      "with": {
-        "z": 0,
-        "kind": "north"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [6, 2],
-      "with": {
-        "z": 0,
-        "kind": "bamboo9"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 3],
-      "with": {
-        "z": 0,
-        "kind": "south"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [3, 3],
-      "with": {
-        "z": 0,
-        "kind": "wan8"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 3],
-      "with": {
-        "z": 0,
-        "kind": "bamboo7"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 4],
-      "with": {
-        "z": 0,
-        "kind": "bamboo5"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [3, 4],
-      "with": {
-        "z": 0,
-        "kind": "circle4"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 4],
-      "with": {
-        "z": 0,
-        "kind": "bamboo5"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 5],
-      "with": {
-        "z": 0,
-        "kind": "bamboo1"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [3, 5],
-      "with": {
-        "z": 0,
-        "kind": "wan8"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 5],
-      "with": {
-        "z": 0,
-        "kind": "wan6"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [0, 6],
-      "with": {
-        "z": 0,
-        "kind": "bamboo4"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [1, 6],
-      "with": {
-        "z": 0,
-        "kind": "bamboo9"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 6],
-      "with": {
-        "z": 0,
-        "kind": "circle9"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 6],
-      "with": {
-        "z": 0,
-        "kind": "wan1"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [5, 6],
-      "with": {
-        "z": 0,
-        "kind": "bamboo3"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [6, 6],
-      "with": {
-        "z": 0,
-        "kind": "circle7"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [0, 7],
-      "with": {
-        "z": 0,
-        "kind": "wan2"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [1, 7],
-      "with": {
-        "z": 0,
-        "kind": "bamboo3"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 7],
-      "with": {
-        "z": 0,
-        "kind": "west"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 7],
-      "with": {
+        "hx": 12,
+        "hy": 0,
         "z": 0,
         "kind": "green"
       }
     },
     {
       "type": "tile",
-      "at": [5, 7],
+      "at": [7.5, 0.5],
       "with": {
+        "hx": 14,
+        "hy": 0,
         "z": 0,
-        "kind": "circle6"
+        "kind": "bamboo3"
       }
     },
     {
       "type": "tile",
-      "at": [6, 7],
+      "at": [9.5, 0.5],
       "with": {
+        "hx": 18,
+        "hy": 0,
         "z": 0,
-        "kind": "circle1"
+        "kind": "wan1"
       }
     },
     {
       "type": "tile",
-      "at": [0, 8],
+      "at": [10.5, 0.5],
       "with": {
-        "z": 0,
-        "kind": "east"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [1, 8],
-      "with": {
-        "z": 0,
-        "kind": "wan2"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [2, 8],
-      "with": {
-        "z": 0,
-        "kind": "south"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 8],
-      "with": {
-        "z": 0,
-        "kind": "circle1"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [5, 8],
-      "with": {
-        "z": 0,
-        "kind": "bamboo7"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [6, 8],
-      "with": {
+        "hx": 20,
+        "hy": 0,
         "z": 0,
         "kind": "wan6"
       }
     },
     {
       "type": "tile",
-      "at": [1, 1],
+      "at": [0.5, 1.8333],
       "with": {
-        "z": 1,
-        "kind": "bamboo2"
+        "hx": 0,
+        "hy": 2,
+        "z": 0,
+        "kind": "circle7"
       }
     },
     {
       "type": "tile",
-      "at": [5, 1],
+      "at": [1.5, 1.8333],
       "with": {
-        "z": 1,
-        "kind": "west"
+        "hx": 2,
+        "hy": 2,
+        "z": 0,
+        "kind": "bamboo3"
       }
     },
     {
       "type": "tile",
-      "at": [3, 4],
+      "at": [3.5, 1.8333],
       "with": {
-        "z": 1,
+        "hx": 6,
+        "hy": 2,
+        "z": 0,
+        "kind": "wan3"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [4.5, 1.8333],
+      "with": {
+        "hx": 8,
+        "hy": 2,
+        "z": 0,
+        "kind": "wan7"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [6.5, 1.8333],
+      "with": {
+        "hx": 12,
+        "hy": 2,
+        "z": 0,
+        "kind": "wan3"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [7.5, 1.8333],
+      "with": {
+        "hx": 14,
+        "hy": 2,
+        "z": 0,
+        "kind": "red"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [9.5, 1.8333],
+      "with": {
+        "hx": 18,
+        "hy": 2,
+        "z": 0,
         "kind": "bamboo4"
       }
     },
     {
       "type": "tile",
-      "at": [1, 7],
+      "at": [10.5, 1.8333],
       "with": {
-        "z": 1,
+        "hx": 20,
+        "hy": 2,
+        "z": 0,
+        "kind": "circle1"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [0.5, 4.5],
+      "with": {
+        "hx": 0,
+        "hy": 6,
+        "z": 0,
+        "kind": "bamboo4"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [1.5, 4.5],
+      "with": {
+        "hx": 2,
+        "hy": 6,
+        "z": 0,
+        "kind": "circle7"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [3.5, 4.5],
+      "with": {
+        "hx": 6,
+        "hy": 6,
+        "z": 0,
+        "kind": "circle4"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [4.5, 4.5],
+      "with": {
+        "hx": 8,
+        "hy": 6,
+        "z": 0,
+        "kind": "bamboo7"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [6.5, 4.5],
+      "with": {
+        "hx": 12,
+        "hy": 6,
+        "z": 0,
+        "kind": "west"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [7.5, 4.5],
+      "with": {
+        "hx": 14,
+        "hy": 6,
+        "z": 0,
         "kind": "white"
       }
     },
     {
       "type": "tile",
-      "at": [5, 7],
+      "at": [9.5, 4.5],
       "with": {
+        "hx": 18,
+        "hy": 6,
+        "z": 0,
+        "kind": "wan8"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [10.5, 4.5],
+      "with": {
+        "hx": 20,
+        "hy": 6,
+        "z": 0,
+        "kind": "white"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [0.5, 5.8333],
+      "with": {
+        "hx": 0,
+        "hy": 8,
+        "z": 0,
+        "kind": "circle1"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [1.5, 5.8333],
+      "with": {
+        "hx": 2,
+        "hy": 8,
+        "z": 0,
+        "kind": "bamboo9"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [3.5, 5.8333],
+      "with": {
+        "hx": 6,
+        "hy": 8,
+        "z": 0,
+        "kind": "bamboo9"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [4.5, 5.8333],
+      "with": {
+        "hx": 8,
+        "hy": 8,
+        "z": 0,
+        "kind": "wan8"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [6.5, 5.8333],
+      "with": {
+        "hx": 12,
+        "hy": 8,
+        "z": 0,
+        "kind": "west"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [7.5, 5.8333],
+      "with": {
+        "hx": 14,
+        "hy": 8,
+        "z": 0,
+        "kind": "circle8"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [9.5, 5.8333],
+      "with": {
+        "hx": 18,
+        "hy": 8,
+        "z": 0,
+        "kind": "wan6"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [10.5, 5.8333],
+      "with": {
+        "hx": 20,
+        "hy": 8,
+        "z": 0,
+        "kind": "wan7"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [1.0, 1.1667],
+      "with": {
+        "hx": 1,
+        "hy": 1,
+        "z": 1,
+        "kind": "green"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [4.0, 1.1667],
+      "with": {
+        "hx": 7,
+        "hy": 1,
+        "z": 1,
+        "kind": "circle2"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [7.0, 1.1667],
+      "with": {
+        "hx": 13,
+        "hy": 1,
+        "z": 1,
+        "kind": "wan5"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [10.0, 1.1667],
+      "with": {
+        "hx": 19,
+        "hy": 1,
         "z": 1,
         "kind": "circle4"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [1.0, 5.1667],
+      "with": {
+        "hx": 1,
+        "hy": 7,
+        "z": 1,
+        "kind": "bamboo7"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [4.0, 5.1667],
+      "with": {
+        "hx": 7,
+        "hy": 7,
+        "z": 1,
+        "kind": "circle6"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [7.0, 5.1667],
+      "with": {
+        "hx": 13,
+        "hy": 7,
+        "z": 1,
+        "kind": "wan5"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [10.0, 5.1667],
+      "with": {
+        "hx": 19,
+        "hy": 7,
+        "z": 1,
+        "kind": "circle2"
       }
     }
   ]

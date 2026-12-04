@@ -22,11 +22,19 @@
     "buttons": {
       "turn": {
         "label": "Turn",
-        "keys": ["x", "ArrowUp", "w"]
+        "keys": ["x", "ArrowUp", "w"],
+        "place": "bottom-left",
+        "size": "large",
+        "shape": "circle",
+        "color": "#6b4f9e"
       },
       "drop": {
         "label": "Drop",
-        "keys": [" ", "c"]
+        "keys": [" ", "c"],
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#a8496b"
       }
     }
   },
@@ -466,15 +474,22 @@
   "hud": [
     {
       "label": "Chain",
-      "value": "best + ' / ' + need"
+      "value": "best + ' / ' + need",
+      "place": "top-left",
+      "size": "medium",
+      "color": "#ffd166"
     },
     {
       "label": "Score",
-      "value": "goal > 0 ? score + ' / ' + goal : score"
+      "value": "goal > 0 ? score + ' / ' + goal : score",
+      "place": "top",
+      "size": "large"
     },
     {
       "label": "Next",
-      "value": "data.hues[nextA] + ' + ' + data.hues[nextB]"
+      "value": "data.hues[nextA] + ' + ' + data.hues[nextB]",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -504,6 +519,9 @@
   "theme": {
     "background": "#17121d",
     "board": "#2a2236",
-    "cell": "#3a3049"
+    "cell": "#3a3049",
+    "font": "rounded",
+    "accent": "#f7768e",
+    "buttonShape": "pill"
   }
 }
