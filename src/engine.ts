@@ -137,6 +137,15 @@ function newCtx(game: Game, state: GameState, frames = false): Ctx {
   return { game, state, queue: [], sounds: [], warped: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, depth: 0, request: null };
 }
 
+/**
+ * For working out what is shown (a view, the HUD, the music): the state is looked at, never
+ * changed. An expression that draws a random number draws it from a copy, so that looking at a
+ * state cannot change how the play goes on.
+ */
+function viewCtx(game: Game, state: GameState): Ctx {
+  return newCtx(game, { ...state });
+}
+
 function drain(ctx: Ctx): void {
   for (let event = ctx.queue.shift(); event && !ctx.request; event = ctx.queue.shift()) {
     for (const rule of ctx.game.rules) {
@@ -335,7 +344,7 @@ function resolveColor(color: View["color"], entity: Entity): string {
 export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
   const view = game.archetypes[entity.type]!.view;
   let { shape, color, size, inner, sprite, text } = view;
-  const ctx = newCtx(game, state);
+  const ctx = viewCtx(game, state);
   if (view.states) {
     for (const variant of view.states) {
       if (!truthy(evalExpr(ctx, variant.when, { it: entity }))) continue;
@@ -373,13 +382,13 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
 /** The name of the sound to play behind the game now, or null: the game's `music`, worked out for this state. */
 export function musicOf(game: Game, state: GameState): string | null {
   if (game.music === undefined) return null;
-  const name = evalExpr(newCtx(game, state), game.music, {});
+  const name = evalExpr(viewCtx(game, state), game.music, {});
   return typeof name === "string" && game.sounds?.[name] ? name : null;
 }
 
 /** The HUD read-outs with their current values. */
 export function hudValues(game: Game, state: GameState): { label: string; value: string }[] {
-  const ctx = newCtx(game, state);
+  const ctx = viewCtx(game, state);
   return (game.hud ?? []).map((item) => ({ label: item.label, value: String(evalExpr(ctx, item.value, {})) }));
 }
 

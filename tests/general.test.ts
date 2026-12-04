@@ -1,7 +1,21 @@
 // The general building blocks of the script language: lists, functions and procedures a script
 // defines, timers, text in a view, entities of several cells, and names checked before play.
 import { describe, expect, test } from "vitest";
-import { dispatch, GameScriptError, inputsFor, loadGame, loadLevel, posOf, resolveView, solve, startLevel, type Game, type GameState } from "../src/index.ts";
+import {
+  dispatch,
+  GameScriptError,
+  hudValues,
+  inputsFor,
+  loadGame,
+  loadLevel,
+  musicOf,
+  posOf,
+  resolveView,
+  solve,
+  startLevel,
+  type Game,
+  type GameState,
+} from "../src/index.ts";
 
 const base = {
   format: "gamescript/0",
@@ -521,6 +535,13 @@ describe("records, functions of each item, and lists kept in the state", () => {
       expect.stringMatching(/unknown name 'twice'/),
     ]);
     expect(problems({ rules: [{ on: "start", do: [{ let: { out: "1" } }] }] })).toEqual([expect.stringMatching(/the state already has/)]);
+    // A name given inside an `if` ends with it: the one outside is as it was.
+    const nested = make({
+      rules: [
+        { on: "start", do: [{ let: { n: "1" } }, { if: { when: "true", then: [{ let: { n: "2" } }, { set: { text: "'' + n" } }] } }, { set: { out: "n" } }] },
+      ],
+    });
+    expect(begin(nested).vars).toEqual({ out: 1, text: "2" });
   });
 });
 
@@ -640,5 +661,22 @@ describe("a script cannot take all the memory", () => {
       { state: { out: 0, text: "", big: [] } },
     );
     expect(result.error).toMatch(/the state grew past/);
+  });
+});
+
+describe("looking at a state does not change it", () => {
+  test("music, the HUD and a view that draw a random number leave the state's randomness alone", () => {
+    const game = make({
+      music: "pick(['a', 'b'])",
+      sounds: { a: { tone: { freq: 440, ms: 100 } }, b: { notes: [{ freq: 220, ms: 100 }, { rest: 50 }] } },
+      hud: [{ label: "Dice", value: "random(6)" }],
+      archetypes: { ...base.archetypes, dot: { components: { n: 0 }, view: { shape: "circle", color: "#ffffff", text: { value: "random(9)" } } } },
+    });
+    const state = begin(game);
+    const before = JSON.stringify(state);
+    expect(["a", "b"]).toContain(musicOf(game, state));
+    hudValues(game, state);
+    resolveView(game, state, state.entities[0]!);
+    expect(JSON.stringify(state)).toBe(before);
   });
 });

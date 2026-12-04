@@ -204,7 +204,9 @@ export function evalExpr(ctx: Ctx, src: string, scope: Scope): unknown {
   }
 }
 
-export function runActions(ctx: Ctx, list: Action[], scope: Scope): void {
+export function runActions(ctx: Ctx, list: Action[], given: Scope): void {
+  // Each list has names of its own: a `let` inside an `if` is gone when the `if` ends.
+  const scope = { ...given };
   for (const action of list) {
     if (ctx.request) return;
     if (--ctx.budget < 0)
