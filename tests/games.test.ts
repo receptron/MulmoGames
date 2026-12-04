@@ -717,6 +717,22 @@ describe("pantry-run (a maze with hunters, in the script alone)", () => {
     expect(state.outcome?.result).toBe("lose");
   });
 
+  test("one meeting costs one life, however the mouse and the cats came together in that tick", () => {
+    let worst = 0;
+    let caught = 0;
+    for (let wait = 0; wait < 10; wait++) {
+      let state = tick(make(["###########", "#m....AA..#", "#.#########", "###########"]), null, wait);
+      for (let i = 0; i < 60 && !state.outcome; i++) {
+        const before = Number(state.vars.lives);
+        state = tick(state, "right");
+        worst = Math.max(worst, before - Number(state.vars.lives));
+      }
+      caught += 3 - Number(state.vars.lives);
+    }
+    expect(caught, "the mouse did run into the cats").toBeGreaterThan(0);
+    expect(worst).toBe(1);
+  });
+
   test("a bell turns the hunt round: cats flee, and one that is run down goes back to its basket for points", () => {
     let state = make(["##########", "#mo...A..#", "#.########", "##########"]);
     state = tick(state, "right");

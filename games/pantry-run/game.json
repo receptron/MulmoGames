@@ -98,8 +98,13 @@
         },
         {
           "if": {
-            "when": "any('cat', !it.scared && step > it.wait && on(it, 'mouse'))",
+            "when": "hit != step && any('cat', !it.scared && step > it.wait && on(it, 'mouse'))",
             "then": [
+              {
+                "set": {
+                  "hit": "step"
+                }
+              },
               {
                 "emit": "caught"
               }
@@ -134,7 +139,8 @@
     "dir": "none",
     "want": "none",
     "scare": 0,
-    "step": 0
+    "step": 0,
+    "hit": -1
   },
   "archetypes": {
     "wall": {
