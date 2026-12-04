@@ -219,13 +219,17 @@ test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the pla
   await expect(page.locator(".gs-place-top .gs-chip.gs-size-large")).toContainText("Score0");
   await expect(page.locator(".gs-header .gs-chip")).toHaveCount(0);
 
-  // Some pebble of the bottom row touches one of its colour: the first click that scores says how large its cluster was.
+  // The deal is by chance, so no one row is sure to hold a cluster: the beach is searched from the bottom up, and the
+  // first click that scores says how large its cluster was. (A beach of three colours with no cluster at all would
+  // already be over.)
   let first = 0;
-  for (let x = 0; x < 8 && first === 0; x++) {
-    await page.mouse.click(...(await cellPoint(page, x, 5)));
-    // The pebbles are shown falling before the state is written: wait for the move to be over.
-    await page.waitForTimeout(400);
-    first = Number((await summary(page)).vars.score);
+  for (let y = 5; y >= 0 && first === 0; y--) {
+    for (let x = 0; x < 8 && first === 0; x++) {
+      await page.mouse.click(...(await cellPoint(page, x, y)));
+      // The pebbles are shown falling before the state is written: wait for the move to be over.
+      await page.waitForTimeout(400);
+      first = Number((await summary(page)).vars.score);
+    }
   }
   expect(first).toBeGreaterThan(0);
   const taken = 48 - (await summary(page)).entities;
