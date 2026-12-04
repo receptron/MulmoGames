@@ -293,3 +293,60 @@ defineAction("grid.clearLines", z.object({ type: z.string() }).strict(), (ctx, p
   emit(ctx, { type: "grid.cleared", lines: full.length });
   beat(ctx);
 });
+
+defineFunction("emptyCells", (ctx) => {
+  const taken = new Set(ctx.state.entities.filter((e) => posOf(e)).map((e) => key(posOf(e)!)));
+  const out: Cell[] = [];
+  for (let y = 0; y < ctx.state.height; y++) for (let x = 0; x < ctx.state.width; x++) if (!taken.has(key({ x, y }))) out.push({ x, y });
+  return out;
+});
+
+// Everything named slides as far as it can go, the ones nearest the far side first. With `merge`
+// (a component name), a sliding entity that runs into another of the same archetype with the same
+// value of that component joins it: it is removed, and `grid.merged { entity, value }` names the
+// one that stays. An entity takes part in one merge a slide. What the merge makes of the survivor
+// (double its value, score it) is for a rule to say.
+defineAction("grid.slide", z.object({ entity: expr, dir: expr, merge: z.string().optional() }).strict(), (ctx, params, scope) => {
+  const group = onGrid(ctx, evalExpr(ctx, params.entity, scope));
+  const d = asDir(evalExpr(ctx, params.dir, scope));
+  const own = new Set(group.map((e) => e.id));
+  const blocked = new Set(ctx.state.entities.filter((e) => posOf(e) && !own.has(e.id) && e.c.solid === true).map((e) => key(posOf(e)!)));
+  const settled = new Map<number, Entity>();
+  const merged = new Set<number>();
+  const joins: { gone: Entity; into: Entity }[] = [];
+  let moved = 0;
+  for (const e of [...group].sort((a, b) => posOf(b)!.x * d.x + posOf(b)!.y * d.y - (posOf(a)!.x * d.x + posOf(a)!.y * d.y))) {
+    let pos = posOf(e)!;
+    const start = pos;
+    for (;;) {
+      const next = { x: pos.x + d.x, y: pos.y + d.y };
+      if (!inBounds(ctx.state, next) || blocked.has(key(next))) break;
+      const other = settled.get(key(next));
+      if (other) {
+        const same = params.merge !== undefined && other.type === e.type && other.c[params.merge] === e.c[params.merge];
+        if (same && !merged.has(other.id)) {
+          merged.add(other.id);
+          joins.push({ gone: e, into: other });
+          pos = next;
+        }
+        break;
+      }
+      pos = next;
+    }
+    if (pos !== start) {
+      e.c.pos = pos;
+      moved++;
+    }
+    if (!joins.some((join) => join.gone === e)) settled.set(key(pos), e);
+  }
+  if (moved === 0) return;
+  // First everything is seen arriving; then the ones that joined another are gone.
+  beat(ctx);
+  if (joins.length > 0) {
+    const gone = new Set(joins.map((join) => join.gone.id));
+    ctx.state.entities = ctx.state.entities.filter((e) => !gone.has(e.id));
+    for (const join of joins) emit(ctx, { type: "grid.merged", entity: join.into, value: join.into.c[params.merge!] });
+  }
+  // No step of its own for the removal: what the rules make of the merge is shown with it.
+  emit(ctx, { type: "grid.slid", dir: evalExpr(ctx, params.dir, scope), count: moved, merges: joins.length });
+});

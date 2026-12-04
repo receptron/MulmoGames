@@ -1,0 +1,10 @@
+{
+  "format": "gamescript-level/0",
+  "game": "grove-doubles",
+  "title": "Old Grove",
+  "author": "GameScript",
+  "map": ["....", "..2.", ".2..", "...."],
+  "vars": {
+    "goal": 1024
+  }
+}

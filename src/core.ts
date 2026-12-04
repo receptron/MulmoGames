@@ -65,6 +65,14 @@ defineFunction("is", (_ctx, [entity, type]) => isEntity(entity) && entity.type =
 defineFunction("random", (ctx, [n]) => randomInt(ctx.state, typeof n === "number" && n >= 1 ? Math.floor(n) : 1));
 // An event can outlive what it names: two rules may both have dealt with the same entity.
 defineFunction("alive", (ctx, [entity]) => isEntity(entity) && ctx.state.entities.some((e) => e.id === entity.id));
+/** maxOf(what, 'component'): the largest value of a numeric component among the entities named; null when there are none. */
+defineFunction("maxOf", (ctx, [what, comp]) => {
+  if (typeof comp !== "string") throw new GameScriptError("maxOf(what, component) needs the component name in quotes, e.g. maxOf('stone', 'value')");
+  const values = select(ctx, what)
+    .map((e) => e.c[comp])
+    .filter((v): v is number => typeof v === "number");
+  return values.length > 0 ? Math.max(...values) : null;
+});
 defineFunction("pick", (ctx, [list]) => (Array.isArray(list) && list.length > 0 ? list[randomInt(ctx.state, list.length)] : null));
 defineFunction("mapWidth", (ctx) => ctx.state.width);
 defineFunction("mapHeight", (ctx) => ctx.state.height);

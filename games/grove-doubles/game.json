@@ -1,0 +1,277 @@
+{
+  "format": "gamescript/0",
+  "id": "grove-doubles",
+  "title": "Grove Doubles",
+  "description": "Slide every stone across the grove at once. Two stones of the same number that meet grow into one of twice the number.",
+  "howToPlay": "Arrow keys slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. Standing stones do not move and block the way. Make the number the level asks for before the grove fills up. Z takes a move back, R restarts.",
+  "kits": ["grid"],
+  "assets": {
+    "sheets": {
+      "stones": {
+        "src": "assets/stones.png",
+        "cell": 64
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "undo": true,
+    "restart": true
+  },
+  "state": {
+    "score": 0,
+    "goal": 256,
+    "best": 2,
+    "moves": 0
+  },
+  "archetypes": {
+    "pillar": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#565f89",
+        "size": 0.92,
+        "layer": 1,
+        "inner": {
+          "shape": "rounded",
+          "color": "#414868",
+          "size": 0.5
+        },
+        "sprite": {
+          "sheet": "stones",
+          "frames": 12
+        }
+      }
+    },
+    "stone": {
+      "components": {
+        "value": 2
+      },
+      "view": {
+        "shape": "rounded",
+        "color": {
+          "by": "value",
+          "map": {
+            "2": "#3b5d4a",
+            "4": "#4c7a55",
+            "8": "#5f9960",
+            "16": "#7fb069",
+            "32": "#a7c957",
+            "64": "#d4d05a",
+            "128": "#e9c46a",
+            "256": "#f4a261",
+            "512": "#e76f51",
+            "1024": "#d1495b",
+            "2048": "#9d4edd",
+            "4096": "#5a67d8"
+          },
+          "default": "#5a67d8"
+        },
+        "size": 0.92,
+        "layer": 2,
+        "sprite": {
+          "sheet": "stones",
+          "frames": {
+            "2": 0,
+            "4": 1,
+            "8": 2,
+            "16": 3,
+            "32": 4,
+            "64": 5,
+            "128": 6,
+            "256": 7,
+            "512": 8,
+            "1024": 9,
+            "2048": 10,
+            "4096": 11
+          },
+          "by": "value"
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "#": "pillar",
+    "2": {
+      "type": "stone",
+      "with": {
+        "value": 2
+      }
+    },
+    "4": {
+      "type": "stone",
+      "with": {
+        "value": 4
+      }
+    },
+    "8": {
+      "type": "stone",
+      "with": {
+        "value": 8
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "best": "maxOf('stone', 'value')"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "do": [
+        {
+          "grid.slide": {
+            "entity": "'stone'",
+            "dir": "event.dir",
+            "merge": "value"
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.merged",
+      "do": [
+        {
+          "update": {
+            "entity": "event.entity",
+            "set": {
+              "value": "it.value * 2"
+            }
+          }
+        },
+        {
+          "set": {
+            "score": "score + event.value * 2"
+          }
+        },
+        {
+          "sound": "merge"
+        }
+      ]
+    },
+    {
+      "on": "grid.slid",
+      "let": {
+        "spot": "pick(emptyCells())"
+      },
+      "do": [
+        {
+          "set": {
+            "moves": "moves + 1"
+          }
+        },
+        {
+          "if": {
+            "when": "spot != null",
+            "then": [
+              {
+                "spawn": {
+                  "type": "stone",
+                  "at": "spot",
+                  "with": {
+                    "value": "random(10) == 0 ? 4 : 2"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "best": "maxOf('stone', 'value')"
+          }
+        },
+        {
+          "sound": "slide"
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "best >= goal",
+      "message": "The grove has grown its great stone."
+    },
+    {
+      "result": "lose",
+      "when": "size(emptyCells()) == 0 && size(groups('stone', 'value', 2)) == 0",
+      "message": "The grove is full, and no two stones match."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('stone') >= 2",
+      "message": "A level starts with at least two stones (2, 4 or 8)."
+    },
+    {
+      "check": "goal >= 8",
+      "message": "vars.goal is the number to reach: 8 or more, a power of two."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Goal",
+      "value": "goal"
+    },
+    {
+      "label": "Best",
+      "value": "best"
+    },
+    {
+      "label": "Score",
+      "value": "score"
+    },
+    {
+      "label": "Moves",
+      "value": "moves"
+    }
+  ],
+  "sounds": {
+    "slide": {
+      "tone": {
+        "freq": 220,
+        "ms": 50,
+        "wave": "triangle"
+      }
+    },
+    "merge": {
+      "tone": {
+        "freq": 520,
+        "ms": 120,
+        "wave": "sine",
+        "slideTo": 780
+      }
+    }
+  },
+  "theme": {
+    "background": "#141a17",
+    "board": "#1b2420",
+    "cell": "#222e28"
+  }
+}

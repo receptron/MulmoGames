@@ -318,3 +318,11 @@ at share time or in the browser — decided per type when each is integrated.
   Glowroot 4 → 7. Candidates came from random generation filtered by the solver (Mosaic Drop,
   Pebble Pop) or were drawn by hand and solved (Lantern Keeper, Glowroot); four-lantern rooms
   were dropped because the search did not finish in test time.
+- **Grove Doubles** (slide and merge). Every stone slides at once; equal stones that meet become
+  one of double the number; a new stone appears after each slide. Its own take: standing stones
+  that block the way, boards of different sizes, and a goal per level (64 up to 2048).
+  New in the grid kit: `grid.slide { entity, dir, merge }` — the kit moves and joins, and reports
+  `grid.merged`; doubling and scoring are a rule — and `emptyCells()`. The loss test is the
+  script's: no empty cell and no `groups('stone', 'value', 2)`. The numbered stones are drawn by
+  `scripts/make-art.py` with Pillow rather than generated, because a number must be exact.
+  `playBest` on the score wins every level, the last after about 1600 moves.
