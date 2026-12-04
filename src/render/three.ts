@@ -112,6 +112,8 @@ export class GridRenderer {
   /** Sheets that have loaded. Until one has, its sprites show as their shapes. */
   private readonly sheets = new Map<string, Sheet>();
   private readonly pictures = new Map<string, THREE.MeshBasicMaterial>();
+  /** Where each entity with a `lift` is drawn, for finding what a pointer is over. */
+  private lifted: { cell: Cell; x: number; y: number; z: number; half: number }[] = [];
   /** The same pictures as white silhouettes, for the flash of a vanishing piece. */
   private readonly flashes = new Map<string, THREE.MeshBasicMaterial>();
   /** Seconds a walking sprite takes to cross a cell: a tick of the game's clock, or the walking pace. */
@@ -253,6 +255,7 @@ export class GridRenderer {
     const follow = this.game.camera?.follow;
     this.followId = follow ? (state.entities.find((e) => e.type === follow)?.id ?? null) : null;
     const alive = new Set<number>();
+    this.lifted = [];
     for (const entity of state.entities) {
       const pos = posOf(entity);
       if (!pos) continue;
@@ -261,7 +264,10 @@ export class GridRenderer {
       const signature = JSON.stringify(view);
       const target = this.worldOf(pos, view.layer);
       // y grows downward in a map and upward on screen; a lifted entity is also nearer, within its layer.
-      if (view.lift) target.add(new THREE.Vector3(view.lift.x, -view.lift.y, Math.min(view.lift.z, 9) * 0.09));
+      if (view.lift) {
+        target.add(new THREE.Vector3(view.lift.x, -view.lift.y, Math.min(view.lift.z, 9) * 0.09));
+        this.lifted.push({ cell: { x: pos.x, y: pos.y }, x: target.x, y: target.y, z: target.z, half: view.size / 2 });
+      }
       let visual = this.visuals.get(entity.id);
       if (!visual) {
         visual = {
@@ -406,6 +412,11 @@ export class GridRenderer {
   cellAt(clientX: number, clientY: number): Cell | null {
     const rect = this.canvas.getBoundingClientRect();
     const point = new THREE.Vector3(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1, 0).unproject(this.camera);
+    // An entity drawn away from its cell is clicked where it is seen; the nearest one under the pointer wins.
+    const seen = this.lifted
+      .filter((v) => Math.abs(point.x - v.x) <= v.half && Math.abs(point.y - v.y) <= v.half)
+      .reduce<{ cell: Cell; z: number } | null>((top, v) => (top && top.z >= v.z ? top : v), null);
+    if (seen) return seen.cell;
     const cell = { x: Math.floor(point.x), y: Math.floor(this.height - point.y) };
     return cell.x >= 0 && cell.y >= 0 && cell.x < this.width && cell.y < this.height ? cell : null;
   }

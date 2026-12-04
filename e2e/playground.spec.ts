@@ -317,6 +317,14 @@ test("Ivory Pairs: two open tiles with the same picture are taken away by two cl
   await expect(page.locator(".gs-hud")).toContainText("Tiles30");
   await page.keyboard.press("z");
   await expect(page.locator(".gs-hud")).toContainText("Tiles32");
+  // An upper tile is drawn up and to the left of its cell: a click on the part of it that lies over
+  // the next cell still takes that tile. (2,2) and (6,1) are the two moons.
+  const [x, y] = await cellPoint(page, 2, 2);
+  const [nx] = await cellPoint(page, 3, 2);
+  const cellSize = nx - x;
+  await page.mouse.click(x - cellSize * 0.52, y - cellSize * 0.56);
+  await page.mouse.click(...(await cellPoint(page, 6, 1)));
+  await expect(page.locator(".gs-hud")).toContainText("Tiles30");
 });
 
 test("every level of every game opens from the level picker", async ({ page }) => {
