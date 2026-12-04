@@ -324,7 +324,7 @@ export class GridRenderer {
   /** Where a place of the map is drawn. A `z` in it is height: nearer the viewer, and with a tilted camera raised off the ground. */
   private worldOf(cell: Cell & { z?: unknown }, layer: number): THREE.Vector3 {
     const height = typeof cell.z === "number" && Number.isFinite(cell.z) ? Math.max(0, Math.min(cell.z, 64)) : 0;
-    return new THREE.Vector3(cell.x + 0.5, this.height - cell.y - 0.5, layer * this.step + (this.tilt > 0 ? height : Math.min(height, 9) * 0.09));
+    return new THREE.Vector3(cell.x + 0.5, this.height - cell.y - 0.5, layer * this.step + (this.tilt > 0 || this.chase ? height : Math.min(height, 9) * 0.09));
   }
 
   private buildBoard(): void {
@@ -618,8 +618,10 @@ export class GridRenderer {
       const [fx, fy] = [Math.cos(this.heading), -Math.sin(this.heading)];
       const back = this.chase.distance / this.zoom;
       this.camera.up.set(0, 0, 1);
-      this.camera.position.set(x - fx * back, y - fy * back, this.chase.height / this.zoom);
-      this.camera.lookAt(x + fx * back * 1.5, y + fy * back * 1.5, 0.2);
+      // As high above what it follows as above the ground: a car that jumps, or a craft that flies, is kept in the picture.
+      const up = at?.z ?? 0;
+      this.camera.position.set(x - fx * back, y - fy * back, up + this.chase.height / this.zoom);
+      this.camera.lookAt(x + fx * back * 1.5, y + fy * back * 1.5, up + 0.2);
     } else if (this.camera instanceof THREE.PerspectiveCamera) {
       // It stands back from what it looks at, towards the bottom of the map, and looks up the board.
       const away = this.distance / this.zoom;
