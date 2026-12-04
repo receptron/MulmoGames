@@ -3,8 +3,8 @@
   "game": "letter-loom",
   "title": "First Thread",
   "author": "GameScript",
-  "map": ["   ____   ", "   ____   ", "   ____   ", "   ____   ", "   ____   ", "   ____   ", "          ", "abcdefghij", "klmnopqrst", " uvwxyz<> "],
+  "map": [" _____ ", " _____ ", " _____ ", " _____ ", " _____ ", " _____ ", "       ", "abcdefg", "hijklmn", "opqrstu", "vwxyz<>"],
   "vars": {
-    "answer": "moon"
+    "answer": "bloom"
   }
 }

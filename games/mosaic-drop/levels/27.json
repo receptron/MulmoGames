@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Bell Tower",
+  "author": "GameScript",
+  "map": ["########", "#....d.#", "#...ca.#", "#..###.#", "#....#.#", "#d.bacb#", "########"]
+}

@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Clay Pit",
+  "author": "GameScript",
+  "map": ["##########", "#....b...#", "#..bcac..#", "#..###a..#", "#...###c.#", "##########"]
+}

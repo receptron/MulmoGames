@@ -49,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The eighteen games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The nineteen games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -86,6 +86,13 @@ Consequences that span files:
   screen are entities the script draws), `controls.pointer.hold` (input.hold; also a right click), `controls.drag.path` (input.path with the
   cells crossed) and `controls.aim` (ticks carry `event.pointer`). The solver lists holds; a path
   and an aim have too many values, so such a game needs a bot.
+- **Art is painted, except the RPG.** Sheets are 128-pixel cells drawn smoothed; a sheet with `pixelated: true`
+  (Dawn Bell) keeps hard pixels. Faces that must be exact (numbers, mahjong tiles, pipes) are drawn by
+  `scripts/make-art.py` itself, not generated.
+- **The playground is built for a phone first** (`playground/style.css`): the list of games, then one game filling
+  the screen with a way back; `src/player.ts` adds a direction pad under the thumb (shown where the pointer is
+  coarse), large action buttons, and folds the instructions away. A game of one level shows no picker, and a game
+  with no `win` outcome (Grove Doubles) is endless — `tests/games.test.ts` skips the "can be won" test for it.
 - **Sprites are a view, not state.** `assets.sheets` plus `view.sprite` (frames, or frames chosen
   `by` a component); the renderer picks the frame from its own clock, so nothing about animation
   reaches `dispatch`. Every view keeps `shape` and `color` as the fallback, and tests never load
@@ -105,7 +112,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`
@@ -119,7 +126,8 @@ Consequences that span files:
 
 - Shipped games are **original takes on a genre** — their own names, art and levels. A well-known
   game is a reference for a mechanic, never something to recreate, and third-party level packs
-  are not imported (PLAN.md, open question 5).
+  are not imported, whatever their licence (PLAN.md, open question 5). More levels come from a
+  generator checked by the solver or the game's bot.
 - **Never ship a level on judgement.** `tests/games.test.ts` wins every bundled level headlessly
   (`solve` for move-counted games, `playBest` on score otherwise) and replays the winning inputs.
   Hand-drawn levels are often unsolvable; run the solver before adding one.

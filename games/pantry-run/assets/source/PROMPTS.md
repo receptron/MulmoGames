@@ -1,0 +1,9 @@
+# Where the picture came from
+
+`sprites.jpg` was made with an image generator (MulmoTerminal's `generateImage`) on 2026-12-03,
+from the prompt below, for this game. It is an original design: no existing game's art was given
+to the generator. `scripts/make-art.py` cuts it into the sprite sheet one folder up.
+
+## sprites.jpg
+
+A sprite sheet for an original top-down maze game about a mouse gathering crumbs in a pantry while cats prowl. Polished high-resolution 2D game art: smooth hand-painted digital illustration with soft shading, clean crisp anti-aliased edges and rich colour — NOT pixel art, no visible pixels, no blocky edges. On a completely flat pure magenta (#FF00FF) background. No text, no letters, no numbers, no borders, no grid lines, no shadows on the background. Exactly 3 rows by 4 columns, 12 separate subjects, evenly spaced with wide magenta gaps so nothing touches, every subject seen from directly above (bird's-eye top-down view). Row 1, left to right, the same small brown field mouse with round ears and a long tail seen from directly above: (1) walking toward the TOP of the image, nose pointing up; (2) nose pointing RIGHT; (3) nose pointing DOWN; (4) nose pointing LEFT. Row 2, left to right, four cats seen from directly above, each curled slightly and prowling, nose pointing up, identical in size: (5) a ginger orange tabby cat; (6) a grey cat; (7) a black cat with white paws; (8) a frightened pale-blue cat with fur standing on end and wide eyes. Row 3, left to right: (9) a small golden bread crumb; (10) a shiny brass hand bell seen from above; (11) a perfectly square wooden pantry crate block seen from directly above, filling its square, dark walnut planks with iron corners; (12) a perfectly square woven wicker cat basket with a red cushion seen from directly above. Wide image.

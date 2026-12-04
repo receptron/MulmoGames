@@ -1,0 +1,10 @@
+{
+  "format": "gamescript-level/0",
+  "game": "letter-loom",
+  "title": "Batten",
+  "author": "GameScript",
+  "map": [" _____ ", " _____ ", " _____ ", " _____ ", " _____ ", " _____ ", "       ", "abcdefg", "hijklmn", "opqrstu", "vwxyz<>"],
+  "vars": {
+    "answer": "prism"
+  }
+}

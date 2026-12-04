@@ -478,3 +478,56 @@ export function dropPairs(
   }
   return played;
 }
+
+/**
+ * Gathers everything in a maze while being hunted: before each step it tries every way to go, plays a few ticks ahead
+ * of each (the simulation is exact, so the hunters' moves are known), and takes the one that keeps its lives and
+ * brings the nearest thing to gather closest.
+ */
+export function evade(game: Game, start: GameState, names: { hero: string; food: string; lives: string }, maxTicks = 6000, ahead = 7): GameEvent[] {
+  const steps = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+  type Dir = keyof typeof steps;
+  const walls = new Set(start.entities.filter((e) => e.c.solid === true).map((e) => `${posOf(e)!.x},${posOf(e)!.y}`));
+  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < start.width && y < start.height && !walls.has(`${x},${y}`);
+  /** The first step of the shortest way to the nearest thing to gather, and how far it is. */
+  const toFood = (state: GameState): { dir: Dir | null; far: number } => {
+    const hero = state.entities.find((e) => e.type === names.hero);
+    if (!hero) return { dir: null, far: Infinity };
+    const food = new Set(state.entities.filter((e) => e.type === names.food).map((e) => `${posOf(e)!.x},${posOf(e)!.y}`));
+    const from = posOf(hero)!;
+    const seen = new Set([`${from.x},${from.y}`]);
+    const queue: { x: number; y: number; first: Dir | null; far: number }[] = [{ ...from, first: null, far: 0 }];
+    for (let i = 0; i < queue.length; i++) {
+      const c = queue[i]!;
+      if (food.has(`${c.x},${c.y}`)) return { dir: c.first, far: c.far };
+      for (const d of Object.keys(steps) as Dir[]) {
+        const n = { x: c.x + steps[d][0], y: c.y + steps[d][1] };
+        if (!free(n.x, n.y) || seen.has(`${n.x},${n.y}`)) continue;
+        seen.add(`${n.x},${n.y}`);
+        queue.push({ ...n, first: c.first ?? d, far: c.far + 1 });
+      }
+    }
+    return { dir: null, far: Infinity };
+  };
+  let state = start;
+  const played: GameEvent[] = [];
+  for (let t = 0; t < maxTicks && !state.outcome; t++) {
+    const lives = Number(state.vars[names.lives]);
+    const hero = posOf(state.entities.find((e) => e.type === names.hero)!)!;
+    const tries = [null, ...(Object.keys(steps) as Dir[]).filter((d) => free(hero.x + steps[d][0], hero.y + steps[d][1]))];
+    let best: { dir: Dir | null; worth: number } | undefined;
+    for (const dir of tries) {
+      let sim = dispatch(game, state, { type: "tick", dir }).state;
+      for (let i = 0; i < ahead && !sim.outcome && Number(sim.vars[names.lives]) === lives; i++)
+        sim = dispatch(game, sim, { type: "tick", dir: toFood(sim).dir }).state;
+      const lost = Number(sim.vars[names.lives]) < lives || sim.outcome?.result === "lose";
+      const left = sim.entities.filter((e) => e.type === names.food).length;
+      const worth = (lost ? -1e6 : 0) - left * 100 - (sim.outcome?.result === "win" ? 0 : toFood(sim).far);
+      if (!best || worth > best.worth) best = { dir, worth };
+    }
+    const input: GameEvent = { type: "tick", dir: best!.dir };
+    played.push(input);
+    state = dispatch(game, state, input).state;
+  }
+  return played;
+}

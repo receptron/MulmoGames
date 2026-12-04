@@ -1,9 +1,9 @@
 {
   "format": "gamescript-level/0",
   "game": "ninefold",
-  "title": "Kitchen Plot",
+  "title": "Herb Bed",
   "author": "GameScript",
-  "map": ["..2..3", "1..25.", ".1....", "6..3..", "24.6..", ".6.5..", "      ", "      "],
+  "map": ["12..46", "43....", ".4165.", "6...1.", ".6.431", "3..5..", "      ", "      "],
   "vars": {
     "bw": 3,
     "bh": 2

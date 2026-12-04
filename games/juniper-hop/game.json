@@ -19,11 +19,11 @@
     "sheets": {
       "sprites": {
         "src": "assets/sprites.png",
-        "cell": 48
+        "cell": 128
       },
       "parts": {
         "src": "assets/parts.png",
-        "cell": 48
+        "cell": 128
       }
     }
   },
@@ -745,7 +745,7 @@
     {
       "result": "lose",
       "when": "hurt == 2",
-      "message": "Ouch \u2014 thorns."
+      "message": "Ouch — thorns."
     },
     {
       "result": "lose",

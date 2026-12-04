@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "Abbot's Stair",
+  "author": "GameScript",
+  "map": ["#######", "#.#.._#", "#..#..#", "#..oo.#", "#.k#..#", "#._...#", "#######"]
+}

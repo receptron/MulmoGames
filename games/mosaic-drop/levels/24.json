@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Sun Terrace",
+  "author": "GameScript",
+  "map": ["########", "#......#", "#..a...#", "#.d##..#", "#.c#..d#", "#ba.c.b#", "########"]
+}

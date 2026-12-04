@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "Great Nave",
+  "author": "GameScript",
+  "map": ["#########", "#....#k_#", "#..#o._.#", "#....o..#", "#.#...#.#", "#########"]
+}

@@ -3,14 +3,78 @@
   "game": "ivory-pairs",
   "title": "Garden Wall",
   "author": "GameScript",
-  "map": ["............", "............", "............", "............", "............", "............", "............", "............"],
+  "map": [".......", ".......", ".......", ".......", ".......", ".......", ".......", "......."],
   "things": [
+    {
+      "type": "tile",
+      "at": [0, 0],
+      "with": {
+        "z": 0,
+        "kind": "south"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [1, 0],
+      "with": {
+        "z": 0,
+        "kind": "wan3"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [2, 0],
+      "with": {
+        "z": 0,
+        "kind": "circle5"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [3, 0],
+      "with": {
+        "z": 0,
+        "kind": "circle5"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [4, 0],
+      "with": {
+        "z": 0,
+        "kind": "circle3"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [5, 0],
+      "with": {
+        "z": 0,
+        "kind": "wan9"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [6, 0],
+      "with": {
+        "z": 0,
+        "kind": "east"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [0, 1],
+      "with": {
+        "z": 0,
+        "kind": "circle9"
+      }
+    },
     {
       "type": "tile",
       "at": [1, 1],
       "with": {
         "z": 0,
-        "kind": "wave"
+        "kind": "circle2"
       }
     },
     {
@@ -18,7 +82,7 @@
       "at": [2, 1],
       "with": {
         "z": 0,
-        "kind": "cat"
+        "kind": "bamboo1"
       }
     },
     {
@@ -26,7 +90,7 @@
       "at": [3, 1],
       "with": {
         "z": 0,
-        "kind": "bamboo"
+        "kind": "west"
       }
     },
     {
@@ -34,7 +98,7 @@
       "at": [4, 1],
       "with": {
         "z": 0,
-        "kind": "wave"
+        "kind": "circle1"
       }
     },
     {
@@ -42,7 +106,7 @@
       "at": [5, 1],
       "with": {
         "z": 0,
-        "kind": "fish"
+        "kind": "circle8"
       }
     },
     {
@@ -50,39 +114,15 @@
       "at": [6, 1],
       "with": {
         "z": 0,
-        "kind": "sun"
+        "kind": "bamboo6"
       }
     },
     {
       "type": "tile",
-      "at": [7, 1],
+      "at": [0, 2],
       "with": {
         "z": 0,
-        "kind": "leaf"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [8, 1],
-      "with": {
-        "z": 0,
-        "kind": "lantern"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [9, 1],
-      "with": {
-        "z": 0,
-        "kind": "butterfly"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [10, 1],
-      "with": {
-        "z": 0,
-        "kind": "leaf"
+        "kind": "wan4"
       }
     },
     {
@@ -90,31 +130,31 @@
       "at": [1, 2],
       "with": {
         "z": 0,
-        "kind": "bamboo"
+        "kind": "bamboo5"
       }
     },
     {
       "type": "tile",
-      "at": [2, 2],
+      "at": [5, 2],
       "with": {
         "z": 0,
-        "kind": "lantern"
+        "kind": "circle4"
       }
     },
     {
       "type": "tile",
-      "at": [9, 2],
+      "at": [6, 2],
       "with": {
         "z": 0,
-        "kind": "lotus"
+        "kind": "bamboo2"
       }
     },
     {
       "type": "tile",
-      "at": [10, 2],
+      "at": [0, 3],
       "with": {
         "z": 0,
-        "kind": "cherry"
+        "kind": "bamboo6"
       }
     },
     {
@@ -122,23 +162,15 @@
       "at": [1, 3],
       "with": {
         "z": 0,
-        "kind": "cone"
+        "kind": "north"
       }
     },
     {
       "type": "tile",
-      "at": [2, 3],
+      "at": [3, 3],
       "with": {
         "z": 0,
-        "kind": "crane"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 3],
-      "with": {
-        "z": 0,
-        "kind": "mountain"
+        "kind": "bamboo2"
       }
     },
     {
@@ -146,7 +178,7 @@
       "at": [5, 3],
       "with": {
         "z": 0,
-        "kind": "moon"
+        "kind": "wan5"
       }
     },
     {
@@ -154,31 +186,15 @@
       "at": [6, 3],
       "with": {
         "z": 0,
-        "kind": "iris"
+        "kind": "wan7"
       }
     },
     {
       "type": "tile",
-      "at": [7, 3],
+      "at": [0, 4],
       "with": {
         "z": 0,
-        "kind": "shell"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [9, 3],
-      "with": {
-        "z": 0,
-        "kind": "cherry"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [10, 3],
-      "with": {
-        "z": 0,
-        "kind": "fish"
+        "kind": "bamboo3"
       }
     },
     {
@@ -186,23 +202,15 @@
       "at": [1, 4],
       "with": {
         "z": 0,
-        "kind": "frog"
+        "kind": "circle6"
       }
     },
     {
       "type": "tile",
-      "at": [2, 4],
+      "at": [3, 4],
       "with": {
         "z": 0,
-        "kind": "mountain"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [4, 4],
-      "with": {
-        "z": 0,
-        "kind": "frog"
+        "kind": "wan1"
       }
     },
     {
@@ -210,7 +218,7 @@
       "at": [5, 4],
       "with": {
         "z": 0,
-        "kind": "wave"
+        "kind": "green"
       }
     },
     {
@@ -218,31 +226,15 @@
       "at": [6, 4],
       "with": {
         "z": 0,
-        "kind": "bamboo"
+        "kind": "wan1"
       }
     },
     {
       "type": "tile",
-      "at": [7, 4],
+      "at": [0, 5],
       "with": {
         "z": 0,
-        "kind": "moon"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [9, 4],
-      "with": {
-        "z": 0,
-        "kind": "lotus"
-      }
-    },
-    {
-      "type": "tile",
-      "at": [10, 4],
-      "with": {
-        "z": 0,
-        "kind": "butterfly"
+        "kind": "wan8"
       }
     },
     {
@@ -250,31 +242,31 @@
       "at": [1, 5],
       "with": {
         "z": 0,
-        "kind": "cat"
+        "kind": "circle4"
       }
     },
     {
       "type": "tile",
-      "at": [2, 5],
+      "at": [5, 5],
       "with": {
         "z": 0,
-        "kind": "crane"
+        "kind": "circle6"
       }
     },
     {
       "type": "tile",
-      "at": [9, 5],
+      "at": [6, 5],
       "with": {
         "z": 0,
-        "kind": "leaf"
+        "kind": "wan4"
       }
     },
     {
       "type": "tile",
-      "at": [10, 5],
+      "at": [0, 6],
       "with": {
         "z": 0,
-        "kind": "bell"
+        "kind": "bamboo5"
       }
     },
     {
@@ -282,7 +274,7 @@
       "at": [1, 6],
       "with": {
         "z": 0,
-        "kind": "cone"
+        "kind": "red"
       }
     },
     {
@@ -290,7 +282,7 @@
       "at": [2, 6],
       "with": {
         "z": 0,
-        "kind": "cherry"
+        "kind": "south"
       }
     },
     {
@@ -298,7 +290,7 @@
       "at": [3, 6],
       "with": {
         "z": 0,
-        "kind": "lantern"
+        "kind": "wan7"
       }
     },
     {
@@ -306,7 +298,7 @@
       "at": [4, 6],
       "with": {
         "z": 0,
-        "kind": "sun"
+        "kind": "wan5"
       }
     },
     {
@@ -314,7 +306,7 @@
       "at": [5, 6],
       "with": {
         "z": 0,
-        "kind": "bamboo"
+        "kind": "bamboo1"
       }
     },
     {
@@ -322,135 +314,143 @@
       "at": [6, 6],
       "with": {
         "z": 0,
-        "kind": "cat"
+        "kind": "bamboo8"
       }
     },
     {
       "type": "tile",
-      "at": [7, 6],
+      "at": [0, 7],
       "with": {
         "z": 0,
-        "kind": "frog"
+        "kind": "bamboo3"
       }
     },
     {
       "type": "tile",
-      "at": [8, 6],
+      "at": [1, 7],
       "with": {
         "z": 0,
-        "kind": "fish"
+        "kind": "circle8"
       }
     },
     {
       "type": "tile",
-      "at": [9, 6],
+      "at": [2, 7],
       "with": {
         "z": 0,
-        "kind": "leaf"
+        "kind": "circle1"
       }
     },
     {
       "type": "tile",
-      "at": [10, 6],
+      "at": [3, 7],
       "with": {
         "z": 0,
-        "kind": "butterfly"
+        "kind": "circle3"
       }
     },
     {
       "type": "tile",
-      "at": [1, 1],
+      "at": [4, 7],
       "with": {
-        "z": 1,
-        "kind": "frog"
+        "z": 0,
+        "kind": "wan9"
       }
     },
     {
       "type": "tile",
-      "at": [2, 1],
+      "at": [5, 7],
       "with": {
-        "z": 1,
-        "kind": "shell"
+        "z": 0,
+        "kind": "bamboo9"
       }
     },
     {
       "type": "tile",
-      "at": [9, 1],
+      "at": [6, 7],
       "with": {
-        "z": 1,
-        "kind": "bell"
+        "z": 0,
+        "kind": "bamboo8"
       }
     },
     {
       "type": "tile",
-      "at": [10, 1],
+      "at": [1, 0],
       "with": {
         "z": 1,
-        "kind": "butterfly"
+        "kind": "green"
       }
     },
     {
       "type": "tile",
-      "at": [5, 3],
+      "at": [2, 0],
       "with": {
         "z": 1,
-        "kind": "fish"
+        "kind": "north"
       }
     },
     {
       "type": "tile",
-      "at": [6, 3],
+      "at": [3, 0],
       "with": {
         "z": 1,
-        "kind": "lantern"
+        "kind": "circle2"
       }
     },
     {
       "type": "tile",
-      "at": [5, 4],
+      "at": [4, 0],
       "with": {
         "z": 1,
-        "kind": "sun"
+        "kind": "west"
       }
     },
     {
       "type": "tile",
-      "at": [6, 4],
+      "at": [5, 0],
       "with": {
         "z": 1,
-        "kind": "wave"
+        "kind": "bamboo9"
       }
     },
     {
       "type": "tile",
-      "at": [1, 6],
+      "at": [1, 7],
       "with": {
         "z": 1,
-        "kind": "cat"
+        "kind": "wan3"
       }
     },
     {
       "type": "tile",
-      "at": [2, 6],
+      "at": [2, 7],
       "with": {
         "z": 1,
-        "kind": "sun"
+        "kind": "circle9"
       }
     },
     {
       "type": "tile",
-      "at": [9, 6],
+      "at": [3, 7],
       "with": {
         "z": 1,
-        "kind": "iris"
+        "kind": "wan8"
       }
     },
     {
       "type": "tile",
-      "at": [10, 6],
+      "at": [4, 7],
       "with": {
         "z": 1,
-        "kind": "cherry"
+        "kind": "east"
+      }
+    },
+    {
+      "type": "tile",
+      "at": [5, 7],
+      "with": {
+        "z": 1,
+        "kind": "red"
       }
     }
   ]

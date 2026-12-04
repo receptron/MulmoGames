@@ -16,7 +16,9 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 GAMES = Path(__file__).resolve().parent.parent / "games"
 ROOT = GAMES / "dawn-bell" / "assets"
+# Pixel art (the RPG) is cut into small cells with hard edges; everything else into large, smooth ones.
 CELL = 48
+SMOOTH = 128
 
 
 def runs(flags, min_len):
@@ -32,13 +34,19 @@ def runs(flags, min_len):
     return out
 
 
-def figures(path):
+def figures(path, soft=False):
     """Every figure of a picture on magenta, as RGBA crops, row by row and left to right."""
     rgb = np.asarray(Image.open(path).convert("RGB")).astype(int)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     # Magenta at any brightness (the lines between cells are a dark one): red and blue equal and
     # well above green. A violet has less red than blue, a pink more green; both are kept.
     solid = ~((r - g > 60) & (b - g > 60) & (abs(r - b) < 40))
+    if soft:
+        # A painting has violets and pinks of its own: only the flat background itself is taken for magenta, and
+        # then whatever is tinted with it in a narrow band along each outline (a glow, a blended edge).
+        solid = ~((r > 190) & (b > 190) & (g < 90) & (abs(r - b) < 50))
+        inner = np.asarray(Image.fromarray((solid * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(13))) > 0
+        solid &= inner | ~((r - g > 60) & (b - g > 60) & (r > b - 30))
     # The generator drew thin black lines between cells: a line is black nearly all the way across.
     black = rgb.max(axis=2) < 70
     # (Not merely mostly black: a column through two heads of dark hair is that too.)
@@ -54,6 +62,8 @@ def figures(path):
             # Pull the edge in by a pixel: what is left of the magenta after JPEG compression lives there.
             alpha = Image.fromarray((solid[y0:y1, left:right] * 255).astype(np.uint8))
             alpha = alpha.filter(ImageFilter.MinFilter(3))
+            if soft:  # a painted edge is blended with the magenta for a pixel or two more; take that off, then soften
+                alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
             crop = Image.fromarray(rgb[y0:y1, left:right].astype(np.uint8)).convert("RGBA")
             crop.putalpha(alpha)
             row.append(crop)
@@ -61,11 +71,16 @@ def figures(path):
     return out
 
 
-def shrink(figure, size):
-    """A figure resized to (w, h) with crisp edges: a pixel is there or it is not."""
+def shrink(figure, size, soft=False):
+    """A figure resized to (w, h): with crisp edges (a pixel is there or it is not), or `soft`, with smooth ones."""
     w, h = max(1, round(size[0])), max(1, round(size[1]))
     premultiplied = np.asarray(figure).astype(float)
     premultiplied[..., :3] *= premultiplied[..., 3:] / 255
+    if soft:
+        small = np.asarray(Image.fromarray(premultiplied.astype(np.uint8)).resize((w, h), Image.LANCZOS)).astype(float)
+        alpha = small[..., 3:]
+        colour = np.where(alpha > 0, small[..., :3] * 255 / np.maximum(alpha, 1), 0)
+        return Image.fromarray(np.dstack([colour, alpha]).clip(0, 255).astype(np.uint8))
     small = np.asarray(Image.fromarray(premultiplied.astype(np.uint8)).resize((w, h), Image.BOX)).astype(float)
     alpha = small[..., 3:]
     colour = np.where(alpha > 0, small[..., :3] * 255 / np.maximum(alpha, 1), 0)
@@ -77,25 +92,26 @@ PLACE = ("stand", "centre", "fill", "tall", "top")
 THICKEN = 2.2
 
 
-def place(figure, how, scale):
+def place(figure, how, scale, cell_size=CELL):
     """One figure in a transparent cell. `how` is one of PLACE; `scale` is shared by the figure's group."""
+    CELL, soft = cell_size, cell_size != 48
     cell = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
     if how == "fill":  # a block that is the whole cell
-        cell.alpha_composite(shrink(figure, (CELL, CELL)))
+        cell.alpha_composite(shrink(figure, (CELL, CELL), soft))
     elif how == "tall":  # reaches the top and the bottom, so stacked cells join (a vine)
-        small = shrink(figure, (min(CELL, THICKEN * figure.width * CELL / figure.height), CELL))
+        small = shrink(figure, (min(CELL, THICKEN * figure.width * CELL / figure.height), CELL), soft)
         cell.alpha_composite(small, ((CELL - small.width) // 2, 0))
     elif how == "top":  # reaches both sides, along the top of the cell (something to hang from)
-        small = shrink(figure, (CELL, THICKEN * figure.height * CELL / figure.width))
-        cell.alpha_composite(small, (0, 5))
+        small = shrink(figure, (CELL, THICKEN * figure.height * CELL / figure.width), soft)
+        cell.alpha_composite(small, (0, round(CELL * 0.1)))
     else:  # whole, on the bottom edge ("stand") or in the middle ("centre")
-        small = shrink(figure, (figure.width * scale, figure.height * scale))
-        y = CELL - small.height - 1 if how == "stand" else (CELL - small.height) // 2
+        small = shrink(figure, (figure.width * scale, figure.height * scale), soft)
+        y = CELL - small.height - round(CELL / 48) if how == "stand" else (CELL - small.height) // 2
         cell.alpha_composite(small, ((CELL - small.width) // 2, y))
     return cell
 
 
-def sheet(cells, columns):
+def sheet(cells, columns, CELL=CELL):
     rows = -(-len(cells) // columns)
     out = Image.new("RGBA", (columns * CELL, rows * CELL), (0, 0, 0, 0))
     for i, cell in enumerate(cells):
@@ -103,14 +119,14 @@ def sheet(cells, columns):
     return out
 
 
-def cut_out(game, name, plan, columns=4, pick=None):
+def cut_out(game, name, plan, columns=4, pick=None, cell=SMOOTH):
     """Writes games/<game>/assets/<name>.png from source/<name>.jpg.
 
     `plan` gives, for each figure in reading order, how to place it and which group it scales
     with: "stand:keeper". One entry alone is used for every figure.
     """
     assets = GAMES / game / "assets"
-    found = figures(assets / "source" / f"{name}.jpg")
+    found = figures(assets / "source" / f"{name}.jpg", soft=cell != CELL)
     chosen = pick(found) if pick else [figure for row in found for figure in row]
     plan = plan * len(chosen) if len(plan) == 1 else plan
     assert len(plan) == len(chosen), f"{game}/{name}: {len(chosen)} figures found, {len(plan)} planned"
@@ -119,8 +135,8 @@ def cut_out(game, name, plan, columns=4, pick=None):
     largest = {}
     for figure, group in zip(chosen, groups):
         largest[group] = max(largest.get(group, 0), figure.width, figure.height)
-    cells = [place(figure, how, (CELL - 4) / largest[group]) for figure, how, group in zip(chosen, hows, groups)]
-    sheet(cells, columns).save(assets / f"{name}.png")
+    cells = [place(figure, how, cell * (1 - 4 / 48) / largest[group], cell) for figure, how, group in zip(chosen, hows, groups)]
+    sheet(cells, columns, cell).save(assets / f"{name}.png")
     print(f"{game}/{name}.png: {len(chosen)} figures")
 
 
@@ -155,8 +171,8 @@ def hero(rows):
 
 
 terrain()
-cut_out("dawn-bell", "hero", ["stand:hero"], pick=hero)
-cut_out("dawn-bell", "things", ["stand:all"])
+cut_out("dawn-bell", "hero", ["stand:hero"], pick=hero, cell=CELL)
+cut_out("dawn-bell", "things", ["stand:all"], cell=CELL)
 cut_out("lantern-keeper", "sprites", ["fill", "centre", *["stand:lantern"] * 3, *["stand:keeper"] * 3])
 cut_out("pebble-pop", "sprites", ["centre:pebble"], columns=5)
 cut_out("mosaic-drop", "sprites", ["fill"], columns=5)
@@ -164,18 +180,17 @@ cut_out(
     "glowroot",
     "sprites",
     ["fill", "fill", "tall", "top", "centre:seed", "centre:seed", "centre", "stand:beetle", "stand:beetle", *["stand:spirit"] * 3],
+    # The generator drew the beetle four times: the two in the second row are kept.
+    pick=lambda rows: [*rows[0], *rows[1][:5], *rows[2][2:]],
 )
 
 
 def both_ways(rows):
     """The picture's 16 figures, then the hare and the grubs again looking the other way."""
     flat = [figure for row in rows for figure in row]
-    return [*flat, *[ImageOps.mirror(f) for f in flat[12:16]], *[ImageOps.mirror(f) for f in flat[10:12]]]
-
-
-def one_of_each(rows):
-    """The generator drew the moths and the keeper twice: the first moths, the second keeper (no glow), the last row."""
-    return [*rows[0][:4], rows[1][4], *rows[2]]
+    # The grubs were drawn looking right; the sheet has them looking left first.
+    grubs = flat[10:12]
+    return [*flat[:10], *[ImageOps.mirror(f) for f in grubs], *flat[12:], *[ImageOps.mirror(f) for f in flat[12:16]], *grubs]
 
 
 cut_out(
@@ -189,22 +204,20 @@ cut_out(
     "sprites",
     ["centre:moth", "centre:moth", "centre:hawk", "centre:hawk", "stand", "fill", "fill", "fill", "centre", "centre"],
     columns=5,
-    pick=one_of_each,
 )
 cut_out("stoneloft", "sprites", ["fill"])
-# The generator drew some of these twice; one of each is taken.
-cut_out("juniper-hop", "parts", ["top", "fill", "fill", "fill"], pick=lambda rows: [rows[0][0], rows[0][1], rows[1][2], rows[0][2]])
+cut_out("juniper-hop", "parts", ["top", "fill", "fill", "fill"])
 
 
 def stones():
     """Grove Doubles: the numbered stones are drawn here, not generated — a number has to be exact.
 
-    Twelve stones, 2 to 4096, growing from moss to gold to violet, and one standing stone.
+    Seventeen stones, 2 to 131072 (the game has no last one), growing from moss to gold to violet to night, and one standing stone.
     """
     from PIL import ImageDraw, ImageFont
 
-    size = 64
-    hues = ["#3b5d4a", "#4c7a55", "#5f9960", "#7fb069", "#a7c957", "#d4d05a", "#e9c46a", "#f4a261", "#e76f51", "#d1495b", "#9d4edd", "#5a67d8"]
+    size = 128
+    hues = ["#3b5d4a", "#4c7a55", "#5f9960", "#7fb069", "#a7c957", "#d4d05a", "#e9c46a", "#f4a261", "#e76f51", "#d1495b", "#9d4edd", "#5a67d8", "#3d7fc4", "#2a9d8f", "#264653", "#3a2a55", "#1c1c2b"]
     fonts = ["/System/Library/Fonts/Supplemental/Arial Rounded Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf"]
     path = next((f for f in fonts if Path(f).exists()), None)
 
@@ -220,7 +233,7 @@ def stones():
         draw.rounded_rectangle((12, 12, s - 12, s - 28), radius=44, fill=shade(colour, 1.0))
         draw.rounded_rectangle((28, 24, s - 28, 60), radius=18, fill=shade(colour, 1.18))
         if label:
-            points = {1: 132, 2: 116, 3: 92, 4: 74}[len(label)]
+            points = {1: 132, 2: 116, 3: 92, 4: 74, 5: 60, 6: 50}[len(label)]
             font = ImageFont.truetype(path, points) if path else ImageFont.load_default(points)
             dark = int(colour[1:3], 16) * 0.3 + int(colour[3:5], 16) * 0.59 + int(colour[5:7], 16) * 0.11 > 150
             box = draw.textbbox((0, 0), label, font=font)
@@ -229,9 +242,9 @@ def stones():
         return cell.resize((size, size), Image.LANCZOS)
 
     cells = [stone(hue, str(2 ** (i + 1))) for i, hue in enumerate(hues)] + [stone("#565f89", "")]
-    out = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+    out = Image.new("RGBA", (size * 6, size * 3), (0, 0, 0, 0))
     for i, cell in enumerate(cells):
-        out.alpha_composite(cell, ((i % 4) * size, (i // 4) * size))
+        out.alpha_composite(cell, ((i % 6) * size, (i // 6) * size))
     out.save(GAMES / "grove-doubles" / "assets" / "stones.png")
     print(f"grove-doubles/stones.png: {len(cells)} stones")
 
@@ -250,9 +263,144 @@ def picture(game, name, across, cell):
     print(f"{game}/{name}.png: {across * across} pieces")
 
 
-picture("harbour-fresco", "picture", 4, 96)
-cut_out("glassworks", "sprites", [*["fill"] * 7, "centre", "fill", "fill", "fill", "centre"])
-cut_out("ivory-pairs", "tiles", ["fill"], columns=6)
+picture("harbour-fresco", "picture", 4, 160)
+cut_out(
+    "glassworks",
+    "sprites",
+    [*["fill"] * 7, "centre", "fill", "fill", "fill", "centre"],
+    # Five panes, two marbles and four pieces of tray were drawn; the game has four, one and three.
+    pick=lambda rows: [*rows[0][:4], *rows[1][:4], rows[2][0], rows[2][1], rows[2][3], rows[2][4]],
+)
+
+
+def mahjong():
+    """Ivory Pairs: the faces of a mahjong set, drawn here — numbers and characters have to be exact.
+
+    34 tiles in rows of 9: circles 1-9, bamboo 1-9, characters 1-9, then the four winds and the three dragons.
+    """
+    from PIL import ImageFont
+
+    cell, scale = SMOOTH, 3
+    big = cell * scale
+    fonts = [
+        "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSerifCJK-Bold.ttc",
+        "C:/Windows/Fonts/msmincho.ttc",
+    ]
+    path = next((f for f in fonts if Path(f).exists()), None)
+    assert path, "mahjong tiles need a font with Chinese characters; none of the known ones is installed"
+    red, green, blue, ink = "#c0392b", "#1e8449", "#1f4e9c", "#1c2733"
+
+    def blank():
+        tile = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        pen = ImageDraw.Draw(tile)
+        m, r = 0.045 * big, 0.14 * big
+        pen.rounded_rectangle((m, m, big - m, big - m), radius=r, fill="#3a3226")
+        pen.rounded_rectangle((m + 5, m + 5, big - m - 5, big - m - 5), radius=r - 4, fill="#c9a86a")
+        pen.rounded_rectangle((m + 5, m + 5, big - m - 5, big - m - 0.085 * big), radius=r - 4, fill="#fbf6e6")
+        pen.rounded_rectangle((m + 14, m + 12, big - m - 14, m + 0.1 * big), radius=r - 10, fill="#fffdf4")
+        return tile, pen
+
+    # The face is drawn in a square from 0.16 to 0.84 across and 0.13 to 0.81 down.
+    def at(u, v):
+        return (0.16 + 0.68 * u) * big, (0.13 + 0.68 * v) * big
+
+    spots = {
+        1: [(0.5, 0.5)],
+        2: [(0.5, 0.24), (0.5, 0.76)],
+        3: [(0.2, 0.2), (0.5, 0.5), (0.8, 0.8)],
+        4: [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)],
+        5: [(0.2, 0.2), (0.8, 0.2), (0.5, 0.5), (0.2, 0.8), (0.8, 0.8)],
+        6: [(0.28, 0.18), (0.72, 0.18), (0.28, 0.5), (0.72, 0.5), (0.28, 0.82), (0.72, 0.82)],
+        7: [(0.18, 0.12), (0.5, 0.24), (0.82, 0.36), (0.28, 0.62), (0.72, 0.62), (0.28, 0.88), (0.72, 0.88)],
+        8: [(0.28, y) for y in (0.14, 0.38, 0.62, 0.86)] + [(0.72, y) for y in (0.14, 0.38, 0.62, 0.86)],
+        9: [(x, y) for y in (0.18, 0.5, 0.82) for x in (0.18, 0.5, 0.82)],
+    }
+    spot_colours = {
+        1: [red],
+        2: [green, blue],
+        3: [blue, red, green],
+        4: [blue, green, green, blue],
+        5: [blue, green, red, green, blue],
+        6: [green, green, red, red, red, red],
+        7: [green, green, green, red, red, red, red],
+        8: [blue] * 8,
+        9: [blue] * 3 + [red] * 3 + [green] * 3,
+    }
+
+    def circles(n):
+        tile, pen = blank()
+        radius = {1: 0.3, 2: 0.2, 3: 0.15, 4: 0.17, 5: 0.14, 6: 0.135, 7: 0.115, 8: 0.11, 9: 0.125}[n] * 0.68 * big
+        for (u, v), colour in zip(spots[n], spot_colours[n]):
+            x, y = at(u, v)
+            pen.ellipse((x - radius, y - radius, x + radius, y + radius), fill=colour)
+            pen.ellipse((x - radius * 0.72, y - radius * 0.72, x + radius * 0.72, y + radius * 0.72), fill="#fbf6e6")
+            pen.ellipse((x - radius * 0.5, y - radius * 0.5, x + radius * 0.5, y + radius * 0.5), fill=colour)
+            if n == 1:
+                for k in range(8):
+                    a = k * np.pi / 4
+                    px, py = x + radius * 0.86 * np.cos(a), y + radius * 0.86 * np.sin(a)
+                    pen.ellipse((px - radius * 0.07, py - radius * 0.07, px + radius * 0.07, py + radius * 0.07), fill="#fbf6e6")
+                pen.ellipse((x - radius * 0.2, y - radius * 0.2, x + radius * 0.2, y + radius * 0.2), fill="#fbf6e6")
+        return tile
+
+    sticks = {
+        1: [(0.5, 0.5)],
+        2: [(0.5, 0.25), (0.5, 0.75)],
+        3: [(0.5, 0.25), (0.28, 0.75), (0.72, 0.75)],
+        4: [(0.28, 0.25), (0.72, 0.25), (0.28, 0.75), (0.72, 0.75)],
+        5: [(0.2, 0.25), (0.8, 0.25), (0.5, 0.5), (0.2, 0.75), (0.8, 0.75)],
+        6: [(x, y) for y in (0.25, 0.75) for x in (0.2, 0.5, 0.8)],
+        7: [(0.5, 0.17)] + [(x, y) for y in (0.5, 0.83) for x in (0.2, 0.5, 0.8)],
+        8: [(x, y) for y in (0.25, 0.75) for x in (0.14, 0.38, 0.62, 0.86)],
+        9: [(x, y) for y in (0.17, 0.5, 0.83) for x in (0.2, 0.5, 0.8)],
+    }
+    stick_colours = {5: [green, green, red, green, green], 7: [red] + [green] * 6, 9: [green, red, green] * 3, 1: [green]}
+
+    def bamboo(n):
+        tile, pen = blank()
+        tall = {1: 0.74, 2: 0.4, 3: 0.4, 4: 0.4, 5: 0.34, 6: 0.4, 7: 0.27, 8: 0.4, 9: 0.27}[n] * 0.68 * big
+        wide = (0.2 if n == 1 else 0.11) * 0.68 * big
+        colours = stick_colours.get(n, [green] * n)
+        for (u, v), colour in zip(sticks[n], colours):
+            x, y = at(u, v)
+            pen.rounded_rectangle((x - wide / 2, y - tall / 2, x + wide / 2, y + tall / 2), radius=wide * 0.35, fill=colour)
+            for k in (-0.5, 0, 0.5):  # the joints of the cane
+                pen.rounded_rectangle((x - wide * 0.72, y + k * tall - wide * 0.16, x + wide * 0.72, y + k * tall + wide * 0.16), radius=wide * 0.14, fill=colour)
+            pen.line((x - wide * 0.14, y - tall * 0.4, x - wide * 0.14, y + tall * 0.4), fill="#fbf6e6", width=max(2, round(wide * 0.14)))
+        return tile
+
+    def written(top, bottom=None, colour=ink, bottom_colour=red):
+        tile, pen = blank()
+        if bottom is None:
+            font = ImageFont.truetype(path, round(0.56 * big), index=1)
+            pen.text(at(0.5, 0.5), top, font=font, fill=colour, anchor="mm")
+        else:
+            pen.text(at(0.5, 0.22), top, font=ImageFont.truetype(path, round(0.3 * big), index=1), fill=colour, anchor="mm")
+            pen.text(at(0.5, 0.72), bottom, font=ImageFont.truetype(path, round(0.34 * big), index=1), fill=bottom_colour, anchor="mm")
+        return tile
+
+    def frame():
+        """The white dragon: an empty frame."""
+        tile, pen = blank()
+        (x0, y0), (x1, y1) = at(0.1, 0.06), at(0.9, 0.94)
+        pen.rounded_rectangle((x0, y0, x1, y1), radius=0.03 * big, outline=blue, width=round(0.035 * big))
+        pen.rounded_rectangle((x0 + 0.06 * big, y0 + 0.06 * big, x1 - 0.06 * big, y1 - 0.06 * big), radius=0.02 * big, outline=blue, width=round(0.012 * big))
+        return tile
+
+    faces = [circles(n) for n in range(1, 10)] + [bamboo(n) for n in range(1, 10)]
+    faces += [written(numeral, "萬") for numeral in "一二三四五六七八九"]
+    faces += [written(wind, colour=ink) for wind in "東南西北"] + [written("中", colour=red), written("發", colour=green), frame()]
+    columns = 9
+    out = Image.new("RGBA", (columns * cell, -(-len(faces) // columns) * cell), (0, 0, 0, 0))
+    for i, face in enumerate(faces):
+        out.alpha_composite(face.resize((cell, cell), Image.LANCZOS), ((i % columns) * cell, (i // columns) * cell))
+    out.save(GAMES / "ivory-pairs" / "assets" / "tiles.png")
+    print(f"ivory-pairs/tiles.png: {len(faces)} faces")
+
+
+mahjong()
 
 
 def shaded(game, name, by):
@@ -276,7 +424,7 @@ def pipes():
     48 cells in rows of 8: (dry, wet, source) x (end, straight, elbow, tee) x four quarter turns.
     Turn 0 opens: end up; straight up and down; elbow up and right; tee up, right and down.
     """
-    cell, scale = 64, 4
+    cell, scale = 128, 2
     big = cell * scale
     opens = {"end": "u", "straight": "ud", "elbow": "ur", "tee": "urd"}
     looks = [("#5b6472", "#8b95a5", None), ("#2f6fb3", "#59b7ff", None), ("#2f6fb3", "#59b7ff", "#e0af68")]
@@ -315,3 +463,4 @@ cut_out("bramble-patch", "sprites", ["fill", "fill", "fill", "fill", "fill", "ce
 cut_out("ivy-trail", "sprites", ["centre:head", "centre:head", "centre:head", "centre:head", "fill", "centre", "fill", "centre"])
 pipes()
 cut_out("orchard-tumble", "sprites", ["centre:fruit"] * 5 + ["centre", "centre", "centre"])
+cut_out("pantry-run", "sprites", [*["centre:mouse"] * 4, *["centre:cat"] * 4, "centre", "centre", "fill", "fill"])

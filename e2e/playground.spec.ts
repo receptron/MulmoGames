@@ -98,6 +98,7 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Moth Watch",
     "Ninefold",
     "Orchard Tumble",
+    "Pantry Run",
     "Pebble Pop",
     "Stoneloft",
   ]);
@@ -334,7 +335,7 @@ test("Ivory Pairs: two open tiles with the same picture are taken away by two cl
   await open(page, "ivory-pairs", "Ivory Pairs");
   const before = await summary(page);
   expect(before.entities).toBe(32);
-  // The first level is dealt with a mountain at each end of the bottom row; both have an open side.
+  // The first level is dealt with the same tile at each end of the bottom row; both have an open side.
   await page.mouse.click(...(await cellPoint(page, 1, 4)));
   await page.mouse.click(...(await cellPoint(page, 6, 4)));
   await expect(page.locator(".gs-hud")).toContainText("Tiles30");
@@ -345,7 +346,7 @@ test("Ivory Pairs: two open tiles with the same picture are taken away by two cl
   await page.keyboard.press("z");
   await expect(page.locator(".gs-hud")).toContainText("Tiles32");
   // An upper tile is drawn up and to the left of its cell: a click on the part of it that lies over
-  // the next cell still takes that tile. (2,2) and (6,1) are the two moons.
+  // the next cell still takes that tile. (2,2) and (6,1) are dealt the same tile.
   const [x, y] = await cellPoint(page, 2, 2);
   const [nx] = await cellPoint(page, 3, 2);
   const cellSize = nx - x;
@@ -367,12 +368,12 @@ test("Ninefold: a typed number goes into the chosen square, and the arrow keys m
 
 test("Letter Loom: letters are typed, R included, and Enter judges a full word", async ({ page }) => {
   await open(page, "letter-loom", "Letter Loom");
-  for (const letter of "barn") await page.keyboard.press(letter);
-  await expect.poll(async () => (await summary(page)).vars.typed, "r is a letter here, not Restart").toBe("barn");
+  for (const letter of "river") await page.keyboard.press(letter);
+  await expect.poll(async () => (await summary(page)).vars.typed, "r is a letter here, not Restart").toBe("river");
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await summary(page)).vars.row).toBe(1);
-  // The keys on the board can be clicked too: m is the third key of the second row.
-  await page.mouse.click(...(await cellPoint(page, 2, 8)));
+  // The keys on the board can be tapped too: m is the sixth key of the second row.
+  await page.mouse.click(...(await cellPoint(page, 5, 8)));
   await expect.poll(async () => (await summary(page)).vars.typed).toBe("m");
 });
 
@@ -423,6 +424,31 @@ test("Orchard Tumble: a dropped pair lands and the next pair arrives", async ({ 
   await expect(page.getByRole("button", { name: "Turn (X)" })).toBeVisible();
 });
 
+test("Pantry Run: the mouse waits for a direction, then runs and gathers crumbs", async ({ page }) => {
+  await open(page, "pantry-run", "Pantry Run");
+  const before = (await summary(page)).entities;
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await summary(page)).vars.score, { timeout: 5000 }).toBeGreaterThanOrEqual(20);
+  expect((await summary(page)).entities).toBeLessThan(before);
+});
+
+test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/");
+  await expect(page.locator("#games button")).toHaveCount(19);
+  await expect(page.locator(".gs-player")).toHaveCount(0);
+  await page.locator("#games button", { hasText: "Grove Doubles" }).click();
+  await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
+  await expect(page.locator("#games")).toBeHidden();
+  await expect(page.locator(".gs-levels"), "one board: nothing to pick").toBeHidden();
+  const canvas = (await page.locator(".gs-canvas").boundingBox())!;
+  expect(canvas.width, "the board has the width of the screen").toBe(390);
+  expect(canvas.height).toBeGreaterThan(380);
+  await page.locator(".gs-back").click();
+  await expect(page.locator("#games")).toBeVisible();
+  await expect(page.locator(".gs-player")).toHaveCount(0);
+});
+
 // One test per game: a single test over every level of every game outgrew the time a test is given on CI.
 for (const id of [
   "bramble-patch",
@@ -441,6 +467,7 @@ for (const id of [
   "moth-watch",
   "ninefold",
   "orchard-tumble",
+  "pantry-run",
   "pebble-pop",
   "stoneloft",
 ]) {
@@ -453,7 +480,9 @@ for (const id of [
     else await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);
     const count = await page.locator(".gs-levels option").count();
     expect(count).toBeGreaterThanOrEqual(1);
-    for (let i = 0; i < count; i++) {
+    // A game of one board has no picker to show.
+    if (count === 1) await expect(page.locator(".gs-levels")).toBeHidden();
+    for (let i = 0; i < count && count > 1; i++) {
       await page.locator(".gs-levels").selectOption(String(i));
       await expect(page.locator(".gs-player")).toHaveAttribute("data-state", new RegExp(`"level":${i},`));
       expect((await summary(page)).outcome, `${id} level ${i + 1} must not start already finished`).toBeNull();

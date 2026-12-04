@@ -9,7 +9,7 @@
     "sheets": {
       "sprites": {
         "src": "assets/sprites.png",
-        "cell": 48
+        "cell": 128
       }
     }
   },

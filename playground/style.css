@@ -1,5 +1,8 @@
+/* Written for a phone first: one column, the board as large as the screen allows, controls under
+   the thumbs. The rules at the end add the wide layout with the list of games at the side. */
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 html,
 body {
@@ -8,6 +11,7 @@ body {
 }
 body {
   display: flex;
+  flex-direction: column;
   background: #16161e;
   color: #c0caf5;
   font:
@@ -15,41 +19,44 @@ body {
     -apple-system,
     "Segoe UI",
     sans-serif;
+  overscroll-behavior: none;
 }
+
+/* ── The list of games ── */
 aside {
-  width: 300px;
-  flex: none;
-  padding: 24px 20px;
-  border-right: 1px solid #292e42;
+  flex: 1;
   overflow-y: auto;
+  padding: calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
 }
 h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   letter-spacing: 0.02em;
 }
 .tag {
-  margin: 4px 0 20px;
+  margin: 2px 0 16px;
   color: #7982a9;
   font-size: 13px;
 }
 nav {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
 }
 nav button {
+  min-height: 84px;
   text-align: left;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid #292e42;
-  border-radius: 10px;
+  border-radius: 14px;
   background: #1f2335;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-nav button:hover {
-  border-color: #565f89;
+nav button:active {
+  background: #24283b;
 }
 nav button.active {
   border-color: #7aa2f7;
@@ -57,12 +64,20 @@ nav button.active {
 }
 nav button strong {
   display: block;
+  font-size: 16px;
 }
 nav button span {
+  display: -webkit-box;
+  overflow: hidden;
   color: #7982a9;
   font-size: 12.5px;
+  line-height: 1.35;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
-details {
+details#source {
+  display: none;
   margin-top: 24px;
 }
 summary {
@@ -82,52 +97,96 @@ pre {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* On a phone the page shows the list or the game, never both. */
 main {
+  display: none;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+}
+body.playing aside {
+  display: none;
+}
+body.playing main {
   display: flex;
 }
+body.playing {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+/* ── A game ── */
 .gs-player {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .gs-header {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   flex-wrap: wrap;
-  padding: 14px 20px;
-  border-bottom: 1px solid #292e42;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.gs-back {
+  width: 40px;
+  height: 40px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gs-back:active {
+  background: rgba(255, 255, 255, 0.1);
 }
 .gs-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .gs-levels {
-  padding: 6px 10px;
-  border: 1px solid #292e42;
-  border-radius: 8px;
-  background: #1f2335;
+  min-width: 0;
+  max-width: 46vw;
+  height: 36px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
   color: inherit;
   font: inherit;
+  font-size: 14px;
 }
 .gs-hud {
   display: flex;
-  gap: 8px;
-  margin-left: auto;
+  gap: 6px;
   flex-wrap: wrap;
+  flex-basis: 100%;
+}
+.gs-hud:empty {
+  display: none;
 }
 .gs-chip {
   display: flex;
-  gap: 8px;
-  padding: 4px 12px;
+  gap: 6px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: #1f2335;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 13.5px;
 }
 .gs-chip-label {
-  color: #7982a9;
+  color: #8f98bd;
 }
 .gs-chip-value {
   font-variant-numeric: tabular-nums;
@@ -155,7 +214,9 @@ main {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: rgba(22, 22, 30, 0.78);
+  padding: 20px;
+  background: rgba(22, 22, 30, 0.8);
+  text-align: center;
 }
 .gs-overlay.gs-show {
   display: flex;
@@ -163,14 +224,14 @@ main {
 .gs-dialog {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 12px;
   transform: translateX(-50%);
-  width: min(620px, calc(100% - 32px));
+  width: min(620px, calc(100% - 20px));
   display: none;
-  padding: 14px 18px 16px;
+  padding: 14px 18px 18px;
   border: 2px solid #c0caf5;
-  border-radius: 10px;
-  background: rgba(22, 22, 30, 0.94);
+  border-radius: 12px;
+  background: rgba(22, 22, 30, 0.95);
   font-size: 16px;
   line-height: 1.6;
   cursor: pointer;
@@ -196,22 +257,20 @@ main {
 .gs-choices {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   margin-top: 10px;
 }
 .gs-choice {
+  min-height: 44px;
   text-align: left;
-  padding: 5px 12px 5px 26px;
+  padding: 8px 12px 8px 28px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
   color: inherit;
   font: inherit;
   cursor: pointer;
   position: relative;
-}
-.gs-choice:hover {
-  background: #24283b;
 }
 .gs-picked {
   background: #24283b;
@@ -219,10 +278,11 @@ main {
 .gs-picked::before {
   content: "▶";
   position: absolute;
-  left: 8px;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
   color: #e0af68;
   font-size: 12px;
-  top: 9px;
 }
 .gs-result {
   font-size: 30px;
@@ -239,60 +299,196 @@ main {
 }
 .gs-footer {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.gs-controls {
+  display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
-  border-top: 1px solid #292e42;
+  justify-content: space-between;
+  gap: 12px;
 }
 .gs-buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  flex: none;
+  margin-left: auto;
 }
 .gs-button {
-  padding: 7px 14px;
-  border: 1px solid #3b4261;
-  border-radius: 8px;
-  background: #1f2335;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
   color: inherit;
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
 }
-.gs-button:hover {
+.gs-button:active {
   border-color: #7aa2f7;
+  background: rgba(122, 162, 247, 0.25);
+}
+.gs-action {
+  min-width: 76px;
+  min-height: 60px;
+  border-radius: 16px;
+  font-weight: 600;
 }
 .gs-primary {
   margin-top: 8px;
-  padding: 10px 22px;
+  min-height: 48px;
+  padding: 10px 26px;
   border-color: #7aa2f7;
   background: #7aa2f7;
   color: #16161e;
   font-weight: 600;
 }
+/* The direction keys: a cross under the left thumb. */
+.gs-pad {
+  display: grid;
+  grid-template: "a up b" 48px "left c right" 48px "d down e" 48px / 52px 52px 52px;
+  flex: none;
+}
+.gs-pad[hidden] {
+  display: none;
+}
+.gs-pad-key {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.28);
+  color: #c0caf5;
+  font-size: 18px;
+  touch-action: none;
+  cursor: pointer;
+}
+.gs-pad-key:active {
+  background: rgba(122, 162, 247, 0.35);
+}
+.gs-pad-up {
+  grid-area: up;
+  border-radius: 12px 12px 0 0;
+}
+.gs-pad-down {
+  grid-area: down;
+  border-radius: 0 0 12px 12px;
+}
+.gs-pad-left {
+  grid-area: left;
+  border-radius: 12px 0 0 12px;
+}
+.gs-pad-right {
+  grid-area: right;
+  border-radius: 0 12px 12px 0;
+}
 .gs-help {
-  color: #7982a9;
+  color: #8f98bd;
   font-size: 13px;
 }
-@media (max-width: 760px) {
-  body {
-    flex-direction: column;
-  }
-  aside {
-    width: auto;
-    border-right: 0;
-    border-bottom: 1px solid #292e42;
-    padding: 14px 16px;
-  }
-  nav {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-  nav button span,
-  .tag,
-  details {
+.gs-help-title {
+  padding: 4px 0;
+  font-size: 13px;
+}
+.gs-help-text {
+  padding: 2px 0 4px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* A mouse has keys: no pad, and the keyboard hint in a button's name is worth showing. */
+@media (hover: hover) and (pointer: fine) {
+  .gs-pad {
     display: none;
   }
+  .gs-action {
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 10px;
+    font-weight: 400;
+  }
+  nav button:hover,
+  .gs-button:hover {
+    border-color: #7aa2f7;
+  }
+  .gs-choice:hover {
+    background: #24283b;
+  }
+}
+
+/* ── A wide page: the list at the side, a game always open beside it ── */
+@media (min-width: 761px) {
+  body,
+  body.playing {
+    flex-direction: row;
+    height: 100%;
+  }
+  aside,
+  body.playing aside {
+    display: block;
+    flex: none;
+    width: 300px;
+    padding: 24px 20px;
+    border-right: 1px solid #292e42;
+  }
   main {
-    min-height: 70vh;
+    display: flex;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  nav button {
+    min-height: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+  nav button strong {
+    font-size: 15px;
+  }
+  details#source {
+    display: block;
+  }
+  .gs-back {
+    display: none;
+  }
+  .gs-header {
+    gap: 14px;
+    padding: 14px 20px;
+  }
+  .gs-title {
+    font-size: 18px;
+  }
+  .gs-levels {
+    max-width: none;
+    margin-left: 0;
+  }
+  .gs-hud {
+    flex-basis: auto;
+    margin-left: auto;
+    gap: 8px;
+  }
+  .gs-chip {
+    padding: 4px 12px;
+    font-size: 15px;
+    gap: 8px;
+  }
+  .gs-footer {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+  }
+  .gs-controls {
+    flex: none;
+  }
+  .gs-buttons {
+    flex-wrap: nowrap;
+    margin-left: 0;
+  }
+  .gs-help-title {
+    display: none;
   }
 }

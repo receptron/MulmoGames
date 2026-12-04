@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Fountain Rim",
+  "author": "GameScript",
+  "map": ["########", "#.b.ba.#", "#.######", "#......#", "#.....d#", "#c.dca##", "########"]
+}

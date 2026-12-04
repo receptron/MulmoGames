@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Old Chimney",
+  "author": "GameScript",
+  "map": ["#########", "#..b....#", "#d.#...a#", "#c..d..##", "#bac##..#", "#########"]
+}

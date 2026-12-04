@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Cloister Floor",
+  "author": "GameScript",
+  "map": ["##########", "#........#", "#c.......#", "#ac......#", "###.....c#", "##.ab...b#", "##########"]
+}

@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Garden Path",
+  "author": "GameScript",
+  "map": ["#########", "#...b...#", "#...###.#", "#..b....#", "#.###c.##", "#a.b.ac.#", "#########"]
+}

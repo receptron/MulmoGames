@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Harbour Wall",
+  "author": "GameScript",
+  "map": ["##########", "#........#", "#.......a#", "#b.....###", "#a.a.b...#", "##########"]
+}
