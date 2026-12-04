@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { dispatch, GameScriptError, loadGame, playBest, replay, Session, solve, startLevel, type GameState } from "../src/index.ts";
+import { dispatch, GameScriptError, loadGame, playBest, replay, resolveView, Session, solve, startLevel, type GameState } from "../src/index.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
@@ -236,6 +238,72 @@ describe("glowroot (real time)", () => {
     expect(state.outcome).toBeNull();
     state = run(state, tick());
     expect(state.outcome).toEqual({ result: "lose", message: "A beetle caught you." });
+  });
+});
+
+describe("sprites", () => {
+  const g = game("dawn-bell");
+  const state = startLevel(g, levels(g)[0]!);
+  const viewOf = (type: string, s = state) =>
+    resolveView(
+      g,
+      s,
+      s.entities.find((e) => e.type === type)!,
+    );
+  const broken = (change: (doc: Record<string, any>) => void) => {
+    const doc = structuredClone(gameDoc("dawn-bell")) as Record<string, any>;
+    change(doc);
+    try {
+      loadGame(doc);
+    } catch (error) {
+      return (error as GameScriptError).problems;
+    }
+    return [];
+  };
+
+  test("a view names its picture, and keeps its shape for when there are no pictures", () => {
+    expect(viewOf("elder")).toMatchObject({ shape: "circle", sprite: { sheet: "things", frames: [0], fps: 4, animate: "always" } });
+    const water = state.stash.valley!.entities.find((e) => e.type === "water")!;
+    expect(resolveView(g, state, water).sprite).toEqual({ sheet: "terrain", frames: [4, 10], fps: 1.5, animate: "always" });
+  });
+
+  test("frames chosen by a component follow it: the hero faces the way it last tried to go", () => {
+    expect(viewOf("hero").sprite).toEqual({ sheet: "hero", frames: [1, 2, 3, 0], fps: 8, animate: "moving" });
+    const turned = dispatch(g, state, { type: "input.move", dir: "left" }).state;
+    expect(viewOf("hero", turned).sprite!.frames).toEqual([5, 6, 7, 4]);
+    const looks = state.entities.filter((e) => e.type === "villager").map((e) => resolveView(g, state, e).sprite!.frames[0]);
+    expect(looks.sort()).toEqual([2, 3, 4]);
+  });
+
+  test("a sprite must name a declared sheet, and frames by name need 'by'", () => {
+    const problems = broken((d) => {
+      d.archetypes.elder.view.sprite = { sheet: "people", frames: 0 };
+      d.archetypes.hero.view.sprite = { sheet: "hero", frames: { down: [0, 1] } };
+      d.archetypes.wall.view.sprite = { sheet: "terrain", frames: 6, by: "look" };
+    });
+    expect(problems).toContainEqual({
+      path: "archetypes.elder.view.sprite.sheet",
+      message: "unknown sheet 'people' — sheets in assets: terrain, hero, things",
+    });
+    expect(problems.map((p) => p.path)).toEqual(expect.arrayContaining(["archetypes.hero.view.sprite.by", "archetypes.wall.view.sprite.frames"]));
+  });
+
+  test("a sheet cannot point outside the game's folder", () => {
+    expect(broken((d) => (d.assets.sheets.hero.src = "../glowroot/assets/hero.png")).map((p) => p.path)).toEqual(["assets.sheets.hero.src"]);
+  });
+
+  test("every sheet a game names is a file beside it, large enough for every frame used", () => {
+    for (const [name, sheet] of Object.entries(g.assets!.sheets)) {
+      const png = readFileSync(join(import.meta.dirname, "..", "games", g.id, sheet.src));
+      const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+      const cell = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
+      const cells = Math.floor(width / cell[0]!) * Math.floor(height / cell[1]!);
+      const used = Object.values(g.archetypes)
+        .flatMap((a) => [a.view.sprite, ...(a.view.states ?? []).map((v) => v.sprite)])
+        .filter((s) => s?.sheet === name)
+        .flatMap((s) => (typeof s!.frames === "object" && !Array.isArray(s!.frames) ? Object.values(s!.frames).flat() : [s!.frames].flat()));
+      expect(Math.max(...used), `${name}: highest frame used, of ${cells} cells`).toBeLessThan(cells);
+    }
   });
 });
 

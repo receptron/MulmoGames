@@ -44,7 +44,8 @@
           "at": [3, 6],
           "with": {
             "name": "Old Pell",
-            "says": "The Hollow lies east, past the river bridge. Its inner gate has been locked since the bell was taken."
+            "says": "The Hollow lies east, past the river bridge. Its inner gate has been locked since the bell was taken.",
+            "look": "man"
           }
         },
         {
@@ -52,7 +53,8 @@
           "at": [16, 6],
           "with": {
             "name": "Ines",
-            "says": "Keep to the road and little will trouble you. The woods are another matter."
+            "says": "Keep to the road and little will trouble you. The woods are another matter.",
+            "look": "woman"
           }
         },
         {
@@ -60,7 +62,8 @@
           "at": [9, 2],
           "with": {
             "name": "Wren",
-            "says": "The spring in the square mends any wound. Just step into it!"
+            "says": "The spring in the square mends any wound. Just step into it!",
+            "look": "child"
           }
         },
         {
@@ -145,21 +148,21 @@
     },
     "hollow": {
       "map": [
-        "########################",
-        "########################",
-        "#########::::::#########",
-        "#########::::::#########",
-        "#########::::::#########",
-        "############:###########",
-        "############:###########",
-        "############:######;;;;#",
-        "##########:::::####;;;;#",
-        "##########:::::####;;;;#",
-        "##########::::::::;;;;;#",
-        "#;;;;#####:::::####;;;;#",
-        "#;;;;::::::::::####;;;;#",
-        "#;;;;###################",
-        "########################"
+        "%%%%%%%%%%%%%%%%%%%%%%%%",
+        "%%%%%%%%%%%%%%%%%%%%%%%%",
+        "%%%%%%%%%::::::%%%%%%%%%",
+        "%%%%%%%%%::::::%%%%%%%%%",
+        "%%%%%%%%%::::::%%%%%%%%%",
+        "%%%%%%%%%%%%:%%%%%%%%%%%",
+        "%%%%%%%%%%%%:%%%%%%%%%%%",
+        "%%%%%%%%%%%%:%%%%%%;;;;%",
+        "%%%%%%%%%%:::::%%%%;;;;%",
+        "%%%%%%%%%%:::::%%%%;;;;%",
+        "%%%%%%%%%%::::::::;;;;;%",
+        "%;;;;%%%%%:::::%%%%;;;;%",
+        "%;;;;::::::::::%%%%;;;;%",
+        "%;;;;%%%%%%%%%%%%%%%%%%%",
+        "%%%%%%%%%%%%%%%%%%%%%%%%"
       ],
       "things": [
         {

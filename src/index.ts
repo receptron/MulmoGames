@@ -1,4 +1,15 @@
-export { dispatch, hudValues, loadGame, loadLevel, resolveView, startLevel, countedVars, type DispatchResult, type ResolvedView } from "./engine.ts";
+export {
+  dispatch,
+  hudValues,
+  loadGame,
+  loadLevel,
+  resolveView,
+  startLevel,
+  countedVars,
+  type DispatchResult,
+  type ResolvedSprite,
+  type ResolvedView,
+} from "./engine.ts";
 export type { Frame } from "./registry.ts";
 export { replay, Session } from "./session.ts";
 export { inputsFor, playBest, solve, stateKey, type Blur, type Playout, type Solution } from "./solve.ts";

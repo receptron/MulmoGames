@@ -5,30 +5,109 @@
   "description": "Push every lantern onto a pedestal to light the hall.",
   "howToPlay": "Arrow keys or swipe to walk. Walk into a lantern to push it; you can push only one at a time and never pull. Z undoes a step, R restarts.",
   "kits": ["grid"],
-  "controls": { "dpad": true, "undo": true, "restart": true },
-  "state": { "moves": 0, "pushes": 0 },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "undo": true,
+    "restart": true
+  },
+  "state": {
+    "moves": 0,
+    "pushes": 0
+  },
   "archetypes": {
     "wall": {
-      "components": { "solid": true },
-      "view": { "shape": "rounded", "color": "#3b4261", "size": 0.98, "layer": 1 }
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#3b4261",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 0
+        }
+      }
     },
     "pedestal": {
-      "view": { "shape": "ring", "color": "#7dcfff", "size": 0.7, "layer": 0 }
+      "view": {
+        "shape": "ring",
+        "color": "#7dcfff",
+        "size": 0.92,
+        "layer": 0,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 1
+        }
+      }
     },
     "lantern": {
-      "components": { "solid": true, "pushable": true },
+      "components": {
+        "solid": true,
+        "pushable": true
+      },
       "view": {
         "shape": "rounded",
         "color": "#8a6d3b",
-        "size": 0.8,
+        "size": 0.96,
         "layer": 2,
-        "inner": { "shape": "circle", "color": "#4a3a20", "size": 0.36 },
-        "states": [{ "when": "on(it, 'pedestal')", "color": "#e0af68", "inner": { "shape": "circle", "color": "#fff3c4", "size": 0.42 } }]
+        "inner": {
+          "shape": "circle",
+          "color": "#4a3a20",
+          "size": 0.36
+        },
+        "states": [
+          {
+            "when": "on(it, 'pedestal')",
+            "color": "#e0af68",
+            "inner": {
+              "shape": "circle",
+              "color": "#fff3c4",
+              "size": 0.42
+            },
+            "sprite": {
+              "sheet": "sprites",
+              "frames": [3, 4],
+              "fps": 3
+            }
+          }
+        ],
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 2
+        }
       }
     },
     "keeper": {
-      "components": { "solid": true },
-      "view": { "shape": "circle", "color": "#bb9af7", "size": 0.74, "layer": 3, "inner": { "shape": "circle", "color": "#1a1b26", "size": 0.22 } }
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#bb9af7",
+        "size": 0.98,
+        "layer": 3,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.22
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [5, 6, 5, 7],
+          "fps": 8,
+          "animate": "moving"
+        }
+      }
     }
   },
   "legend": {
@@ -41,36 +120,155 @@
     "K": ["pedestal", "keeper"]
   },
   "rules": [
-    { "on": "input.move", "do": [{ "grid.step": { "entity": "'keeper'", "dir": "event.dir", "push": 1 } }] },
-    { "on": "grid.moved", "when": "is(event.entity, 'keeper')", "do": [{ "set": { "moves": "moves + 1" } }, { "sound": "step" }] },
+    {
+      "on": "input.move",
+      "do": [
+        {
+          "grid.step": {
+            "entity": "'keeper'",
+            "dir": "event.dir",
+            "push": 1
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.moved",
+      "when": "is(event.entity, 'keeper')",
+      "do": [
+        {
+          "set": {
+            "moves": "moves + 1"
+          }
+        },
+        {
+          "sound": "step"
+        }
+      ]
+    },
     {
       "on": "grid.pushed",
       "do": [
-        { "set": { "pushes": "pushes + 1" } },
-        { "if": { "when": "on(event.entity, 'pedestal')", "then": [{ "sound": "light" }], "else": [{ "sound": "push" }] } }
+        {
+          "set": {
+            "pushes": "pushes + 1"
+          }
+        },
+        {
+          "if": {
+            "when": "on(event.entity, 'pedestal')",
+            "then": [
+              {
+                "sound": "light"
+              }
+            ],
+            "else": [
+              {
+                "sound": "push"
+              }
+            ]
+          }
+        }
       ]
     },
-    { "on": "grid.blocked", "do": [{ "sound": "bump" }] },
-    { "on": "input.undo", "do": [{ "undo": true }] },
-    { "on": "input.restart", "do": [{ "restart": true }] }
+    {
+      "on": "grid.blocked",
+      "do": [
+        {
+          "sound": "bump"
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
   ],
-  "outcomes": [{ "result": "win", "when": "count('lantern', !on(it, 'pedestal')) == 0", "message": "Every lantern is lit." }],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "count('lantern', !on(it, 'pedestal')) == 0",
+      "message": "Every lantern is lit."
+    }
+  ],
   "levelChecks": [
-    { "check": "count('keeper') == 1", "message": "A level needs exactly one keeper (k or K)." },
-    { "check": "count('lantern') >= 1", "message": "A level needs at least one lantern (o or O)." },
-    { "check": "count('lantern') == count('pedestal')", "message": "A level needs as many pedestals (_ O K) as lanterns (o O)." },
-    { "check": "count('lantern', !on(it, 'pedestal')) > 0", "message": "At least one lantern must start off its pedestal, or the level is already won." }
+    {
+      "check": "count('keeper') == 1",
+      "message": "A level needs exactly one keeper (k or K)."
+    },
+    {
+      "check": "count('lantern') >= 1",
+      "message": "A level needs at least one lantern (o or O)."
+    },
+    {
+      "check": "count('lantern') == count('pedestal')",
+      "message": "A level needs as many pedestals (_ O K) as lanterns (o O)."
+    },
+    {
+      "check": "count('lantern', !on(it, 'pedestal')) > 0",
+      "message": "At least one lantern must start off its pedestal, or the level is already won."
+    }
   ],
   "hud": [
-    { "label": "Moves", "value": "moves" },
-    { "label": "Pushes", "value": "pushes" },
-    { "label": "Lit", "value": "count('lantern', on(it, 'pedestal')) + ' / ' + count('lantern')" }
+    {
+      "label": "Moves",
+      "value": "moves"
+    },
+    {
+      "label": "Pushes",
+      "value": "pushes"
+    },
+    {
+      "label": "Lit",
+      "value": "count('lantern', on(it, 'pedestal')) + ' / ' + count('lantern')"
+    }
   ],
   "sounds": {
-    "step": { "tone": { "freq": 330, "ms": 30, "wave": "triangle" } },
-    "push": { "tone": { "freq": 160, "ms": 70, "wave": "square" } },
-    "light": { "tone": { "freq": 660, "ms": 180, "wave": "sine", "slideTo": 990 } },
-    "bump": { "tone": { "freq": 90, "ms": 50, "wave": "sawtooth" } }
+    "step": {
+      "tone": {
+        "freq": 330,
+        "ms": 30,
+        "wave": "triangle"
+      }
+    },
+    "push": {
+      "tone": {
+        "freq": 160,
+        "ms": 70,
+        "wave": "square"
+      }
+    },
+    "light": {
+      "tone": {
+        "freq": 660,
+        "ms": 180,
+        "wave": "sine",
+        "slideTo": 990
+      }
+    },
+    "bump": {
+      "tone": {
+        "freq": 90,
+        "ms": 50,
+        "wave": "sawtooth"
+      }
+    }
   },
-  "theme": { "background": "#16161e", "board": "#1f2335", "cell": "#24283b" }
+  "theme": {
+    "background": "#16161e",
+    "board": "#1f2335",
+    "cell": "#24283b"
+  }
 }

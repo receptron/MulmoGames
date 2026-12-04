@@ -91,6 +91,9 @@ test("the playground lists every game and draws the first one", async ({ page })
 test("The Dawn Bell: the map scrolls with the hero, talk opens a message, and a door leads to another map", async ({ page }) => {
   await open(page, "dawn-bell", "The Dawn Bell");
   expect(await summary(page)).toMatchObject({ map: "village", width: 20, height: 14, messages: 0 });
+  // Its pictures load from sprite sheets; pixel art has far more colours than the flat shapes did.
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"sheets":\["hero","terrain","things"\]/);
+  expect(await coloursDrawn(page), "the village should be drawn from its sprite sheets").toBeGreaterThanOrEqual(20);
   const canvas = (await page.locator(".gs-canvas").boundingBox())!;
   expect(canvas.width / canvas.height, "the page must be wide enough for this check").toBeGreaterThan(15 / 11);
 
@@ -220,6 +223,8 @@ test("every level of every game opens from the level picker", async ({ page }) =
   for (const id of ["dawn-bell", "glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]) {
     await page.goto(`/#${id}`);
     await page.reload();
+    // Every game draws from sprite sheets, and each of its sheets must load in the built playground.
+    await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
     const count = await page.locator(".gs-levels option").count();
     expect(count).toBeGreaterThanOrEqual(1);
     for (let i = 0; i < count; i++) {

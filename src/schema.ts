@@ -14,10 +14,31 @@ const color = z.union([hex, z.object({ by: z.string(), map: z.record(z.string(),
 const size = z.number().min(0.05).max(1.5);
 const inner = z.object({ shape, color, size: size.optional() }).strict();
 
+/** One cell of a sheet, counted from 0 along its rows; or several, shown in turn. */
+const frames = z.union([z.number().int().min(0), z.array(z.number().int().min(0)).min(1).max(32)]);
+/**
+ * A picture from a sprite sheet, drawn in place of the shape once the sheet has loaded.
+ * `frames` is one cell, a list to play in turn, or — with `by` — a set of those chosen by a
+ * component's value: { "by": "facing", "frames": { "down": [0, 1], "left": [2, 3] } }.
+ */
+const sprite = z
+  .object({
+    sheet: z.string(),
+    frames: z.union([frames, z.record(z.string(), frames)]),
+    by: z.string().optional(),
+    /** Frames a second when there are several; default 4. */
+    fps: z.number().min(0.5).max(30).optional(),
+    /** 'always' (default) keeps playing; 'moving' plays only while the entity moves, and rests on the first frame. */
+    animate: z.enum(["always", "moving"]).optional(),
+  })
+  .strict();
+
 const view = z
   .object({
     shape,
     color,
+    /** A picture to draw instead; the shape and colour stay as what shows without pictures. */
+    sprite: sprite.optional(),
     /** Fraction of a cell, default 0.9. */
     size: size.optional(),
     /** Drawn above lower layers; default 1. */
@@ -26,7 +47,11 @@ const view = z
     inner: inner.optional(),
     /** Overrides applied while `when` holds for this entity (`it`). Later entries win. */
     states: z
-      .array(z.object({ when: expr, shape: shape.optional(), color: color.optional(), size: size.optional(), inner: inner.optional() }).strict())
+      .array(
+        z
+          .object({ when: expr, shape: shape.optional(), color: color.optional(), size: size.optional(), inner: inner.optional(), sprite: sprite.optional() })
+          .strict(),
+      )
       .optional(),
   })
   .strict();
@@ -87,6 +112,24 @@ export const gameSchema = z
      */
     camera: z
       .object({ follow: z.string(), view: z.object({ width: z.number().int().min(3).max(40), height: z.number().int().min(3).max(40) }).strict() })
+      .strict()
+      .optional(),
+    /**
+     * Pictures the views draw from. A sheet is one image cut into equal cells, `cell` pixels
+     * square or [width, height]; `src` is a path beside the game document.
+     */
+    assets: z
+      .object({
+        sheets: z.record(
+          z.string(),
+          z
+            .object({
+              src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
+              cell: z.union([z.number().int().min(1).max(1024), z.tuple([z.number().int().min(1).max(1024), z.number().int().min(1).max(1024)])]),
+            })
+            .strict(),
+        ),
+      })
       .strict()
       .optional(),
     /** Read-only tables the rules can look things up in, as `data.<name>`: foes, prices, lines. */

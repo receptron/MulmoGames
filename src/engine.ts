@@ -43,6 +43,26 @@ export function loadGame(doc: unknown): Game {
   for (const [char, entry] of Object.entries(game.legend)) {
     for (const item of Array.isArray(entry) ? entry : [entry]) knownType(typeof item === "string" ? item : item.type, `legend.${char}`);
   }
+  const sheets = Object.keys(game.assets?.sheets ?? {});
+  for (const [name, archetype] of Object.entries(game.archetypes)) {
+    const sprites = [
+      { sprite: archetype.view.sprite, path: `archetypes.${name}.view.sprite` },
+      ...(archetype.view.states ?? []).map((variant, i) => ({ sprite: variant.sprite, path: `archetypes.${name}.view.states.${i}.sprite` })),
+    ];
+    for (const { sprite, path } of sprites) {
+      if (!sprite) continue;
+      if (!game.assets?.sheets[sprite.sheet])
+        problems.push({ path: `${path}.sheet`, message: `unknown sheet '${sprite.sheet}' — sheets in assets: ${sheets.join(", ") || "none declared"}` });
+      const chosen = typeof sprite.frames === "object" && !Array.isArray(sprite.frames);
+      if (chosen && !sprite.by)
+        problems.push({ path: `${path}.by`, message: 'frames listed by name need \'by\': the component whose value picks one, e.g. "by": "facing"' });
+      if (!chosen && sprite.by)
+        problems.push({
+          path: `${path}.frames`,
+          message: `with 'by', frames must be listed by the values of '${sprite.by}', e.g. { "down": [0, 1], "left": [2, 3] }`,
+        });
+    }
+  }
   if (typeof game.controls.pointer === "object") knownType(game.controls.pointer.on, "controls.pointer.on");
   if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
   game.rules.forEach((rule, r) =>
@@ -251,7 +271,22 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
   return { state: ctx.state, changed, sounds: ctx.sounds, warped: ctx.warped, frames: ctx.frames ? frames : [], request: null };
 }
 
-export type ResolvedView = { shape: View["shape"]; color: string; size: number; layer: number; inner?: { shape: View["shape"]; color: string; size: number } };
+export type ResolvedSprite = { sheet: string; frames: number[]; fps: number; animate: "always" | "moving" };
+export type ResolvedView = {
+  shape: View["shape"];
+  color: string;
+  size: number;
+  layer: number;
+  inner?: { shape: View["shape"]; color: string; size: number };
+  sprite?: ResolvedSprite;
+};
+
+/** The frames an entity shows now. A value of `by` that the sprite does not list falls back to the first listed. */
+function resolveSprite(sprite: NonNullable<View["sprite"]>, entity: Entity): ResolvedSprite {
+  const listed = sprite.frames;
+  const picked = typeof listed === "object" && !Array.isArray(listed) ? (listed[String(entity.c[sprite.by ?? ""])] ?? Object.values(listed)[0] ?? 0) : listed;
+  return { sheet: sprite.sheet, frames: typeof picked === "number" ? [picked] : picked, fps: sprite.fps ?? 4, animate: sprite.animate ?? "always" };
+}
 
 function resolveColor(color: View["color"], entity: Entity): string {
   if (typeof color === "string") return color;
@@ -261,7 +296,7 @@ function resolveColor(color: View["color"], entity: Entity): string {
 /** How an entity looks right now: its archetype's view with the `states` that currently hold. */
 export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
   const view = game.archetypes[entity.type]!.view;
-  let { shape, color, size, inner } = view;
+  let { shape, color, size, inner, sprite } = view;
   if (view.states) {
     const ctx = newCtx(game, state);
     for (const variant of view.states) {
@@ -270,6 +305,7 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
       color = variant.color ?? color;
       size = variant.size ?? size;
       inner = variant.inner ?? inner;
+      sprite = variant.sprite ?? sprite;
     }
   }
   return {
@@ -278,6 +314,7 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
     size: size ?? 0.9,
     layer: view.layer ?? 1,
     ...(inner ? { inner: { shape: inner.shape, color: resolveColor(inner.color, entity), size: inner.size ?? 0.4 } } : {}),
+    ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
   };
 }
 

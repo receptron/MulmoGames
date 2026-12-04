@@ -2,13 +2,13 @@
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
 import { hudValues } from "./engine.ts";
 import type { Frame } from "./registry.ts";
-import { GridRenderer, VANISH_SECONDS } from "./render/three.ts";
+import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
 import { posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
 /** The pace of walking while a direction key is held, in milliseconds a step. */
-const WALK_MS = 160;
+const WALK_MS = STEP_SECONDS * 1000;
 
 /** How long a step that only moves pieces stays on screen before the next one, in milliseconds. */
 const MOVE_MS = 150;
@@ -44,7 +44,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 export type Player = { session: () => Session; dispose: () => void };
 
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
-export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0): Player {
+export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0, assetUrl?: AssetUrl): Player {
   container.replaceChildren();
   const root = el("div", "gs-player");
   root.style.background = game.theme?.background ?? "#16161e";
@@ -67,7 +67,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   root.append(header, stage, footer);
   container.append(root);
 
-  const renderer = new GridRenderer(canvas, game);
+  const renderer = new GridRenderer(canvas, game, assetUrl);
+  renderer.onSheet = () => refresh();
   let index = startAt;
   let session = new Session(game, levels[index]!);
 
@@ -175,6 +176,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       height,
       entities: entities.length,
       ...(followed ? { follow: posOf(followed) } : {}),
+      ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
     });
     showMessage();
     const outcome = session.state.outcome;
