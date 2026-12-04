@@ -68,7 +68,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   container.append(root);
 
   const renderer = new GridRenderer(canvas, game, assetUrl);
-  renderer.onSheet = () => refresh();
+  // A sheet can arrive in the middle of a move. The renderer redraws what it is showing by itself; drawing the
+  // final state here would jump ahead of the frames still to play, which end with a refresh of their own.
+  renderer.onSheet = () => {
+    if (pending.length === 0) refresh();
+  };
   let index = startAt;
   let session = new Session(game, levels[index]!);
 
