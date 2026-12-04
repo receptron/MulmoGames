@@ -42,7 +42,13 @@ function tryOut(game: Game, start: GameState, steps: number, seed: number): { pl
   let changed = false;
   let played = 0;
   for (; played < steps && !state.outcome; played++) {
-    const inputs: GameEvent[] = inputsFor(game, state);
+    // Listing the inputs works out the conditions of buttons and panels, and those can fail like any rule.
+    let inputs: GameEvent[];
+    try {
+      inputs = inputsFor(game, state);
+    } catch (error) {
+      return { played, changed, won: false, error: `the controls could not be worked out: ${told(error, "").join("; ")}` };
+    }
     if (inputs.length === 0)
       return {
         played,

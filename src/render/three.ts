@@ -328,7 +328,11 @@ export class GridRenderer {
       instant = true;
     }
     this.zoomTo = cameraOf(this.game, state).zoom;
-    if (instant) this.zoom = this.zoomTo;
+    if (instant && this.zoom !== this.zoomTo) {
+      // Snapped, not eased: the camera must show it now, since nothing else will ask it to.
+      this.zoom = this.zoomTo;
+      this.project();
+    }
     const follow = this.game.camera?.follow;
     this.followId = follow ? (state.entities.find((e) => e.type === follow)?.id ?? null) : null;
     const alive = new Set<number>();

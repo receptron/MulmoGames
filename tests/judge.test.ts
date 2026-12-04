@@ -46,6 +46,12 @@ describe("judging a game", () => {
     expect(verdict.problems[0]).toMatch(/^levels\[0\]: after \{"type":"input\.move"/);
   });
 
+  test("a button whose condition fails is a problem to mend, not a crash", () => {
+    const verdict = judge({ ...walk, controls: { dpad: true, buttons: { go: { label: "Go", keys: ["g"], when: "pow(2, 0.5)" } } } }, [room]);
+    expect(verdict).toMatchObject({ loads: true, passed: false });
+    expect(verdict.problems[0]).toMatch(/^levels\[0\]: the controls could not be worked out/);
+  });
+
   test("a game whose rules never answer the controls does not pass", () => {
     const verdict = judge({ ...walk, rules: [{ on: "input.move", when: "false", do: [{ set: { steps: "1" } }] }] }, [room]);
     expect(verdict.problems).toEqual([expect.stringMatching(/no input changed anything/)]);
