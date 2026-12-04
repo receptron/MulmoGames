@@ -1,0 +1,22 @@
+[
+  { "id": "push-puzzle", "prompt": "A puzzle on a grid: push blocks onto marked cells. Moves are counted and can be undone." },
+  {
+    "id": "match-clear",
+    "prompt": "A grid of coloured pieces: tap a group of three or more joined pieces of one colour to clear it; what is above falls. Score points; win at a target score."
+  },
+  {
+    "id": "cards",
+    "prompt": "A card game for one player against the house, with a deck shuffled each play, a hand shown on the table, and buttons for the choices."
+  },
+  { "id": "story", "prompt": "A short interactive story told in messages, with choices that are remembered and at least two endings." },
+  {
+    "id": "arena-shooter",
+    "prompt": "A real-time game seen from above: a craft that turns and shoots the way it points, and enemies that come toward it. Positions are not whole cells."
+  },
+  { "id": "board-game", "prompt": "A board game for one player against a simple opponent that moves by a rule, on a small board, with turns." },
+  {
+    "id": "timing",
+    "prompt": "A real-time game of timing: something moves back and forth and the player must press a button at the right moment, several times, with a gauge on screen."
+  },
+  { "id": "maze-chase", "prompt": "A real-time maze: gather everything while a hunter follows by the shortest way. Three lives." }
+]

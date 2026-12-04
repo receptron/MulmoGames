@@ -7,6 +7,12 @@ const read = (path: string) => JSON.parse(readFileSync(path, "utf8")) as unknown
 
 export const gameIds = readdirSync(root).filter((name) => !name.startsWith("."));
 export const gameDoc = (id: string) => read(join(root, id, "game.json")) as Record<string, unknown>;
+/** A game's level documents as they are on disk, not yet loaded. */
+export const levelDocs = (id: string): unknown[] =>
+  readdirSync(join(root, id, "levels"))
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .map((name) => read(join(root, id, "levels", name)));
 export const game = (id: string): Game => loadGame(gameDoc(id));
 export const levels = (g: Game): Level[] =>
   readdirSync(join(root, g.id, "levels"))

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { evaluate, ExprError, MAX_TEXT, parse, walk, type Host, type Node } from "./expr.ts";
 import type { Game } from "./schema.ts";
-import { cloneState, GameScriptError, type GameEvent, type GameState } from "./types.ts";
+import { cloneState, GameScriptError, type Entity, type GameEvent, type GameState } from "./types.ts";
 
 export type Scope = Record<string, unknown>;
 export type Action = Record<string, unknown>;
@@ -16,6 +16,8 @@ export type Ctx = {
   sounds: string[];
   /** Short notices to show for a moment, in order: not state, like sounds. */
   toasts: string[];
+  /** How hard the picture is to be shaken for this input, from 0 to 1: not state either. */
+  shake: number;
   /** Set by `break` and `return` until the loop or the procedure they end has seen it. */
   flow: "break" | "return" | null;
   /** Ids of entities whose position was set outright (`update` of `pos`) rather than moved by a kit: they jumped. */
@@ -29,7 +31,28 @@ export type Ctx = {
   /** How deep in the script's own functions and procedures this dispatch is. */
   depth: number;
   request: "undo" | "restart" | null;
+  /** How many expressions are being worked out, one inside another. */
+  evaluating: number;
+  /**
+   * Entities looked up by archetype and by cell, kept for as long as one expression is being worked out.
+   * An expression changes nothing, so within one the answers stay true; an action may change anything, so
+   * they are thrown away when the expression is done. `asked` counts look-ups: an index is only worth
+   * building for an expression that asks more than once.
+   */
+  index: QueryIndex | null;
 };
+
+export type QueryIndex = {
+  asked: { type: number; cell: number };
+  byType?: Map<string, Entity[]>;
+  /** null: some entity is not on whole cells, so cells cannot be looked up. */
+  byCell?: Map<number, Entity[]> | null;
+};
+
+/** The look-ups of the expression being worked out. */
+export function queryIndex(ctx: Ctx): QueryIndex {
+  return (ctx.index ??= { asked: { type: 0, cell: 0 } });
+}
 
 /** How deep a script's functions and procedures may call each other. */
 export const MAX_DEPTH = 40;
@@ -200,11 +223,15 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
 }
 
 export function evalExpr(ctx: Ctx, src: string, scope: Scope): unknown {
+  ctx.evaluating++;
   try {
     return evalNode(ctx, parse(src), scope);
   } catch (error) {
     if (error instanceof GameScriptError && !error.message.includes(' — in "')) throw new GameScriptError(`${error.message} — in "${src}"`);
     throw error;
+  } finally {
+    // The outermost expression is done: whatever runs next may change the entities.
+    if (--ctx.evaluating === 0) ctx.index = null;
   }
 }
 

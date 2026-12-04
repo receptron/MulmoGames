@@ -1,0 +1,494 @@
+{
+  "format": "gamescript/0",
+  "id": "thistle-drift",
+  "title": "Thistle Drift",
+  "description": "A seed-pod glider turning in a night meadow while gloom gathers round it. Nothing here stands on a cell: headings are angles, the glider and its sparks move by sines and cosines, and every picture is turned, faded and measured by an expression of its own entity.",
+  "howToPlay": "Left and Right turn the glider, Up pushes it forward, Fire sends sparks the way it points. Gloom fades in, then drifts toward you: put it out before it touches the lantern. Three touches and the light is gone. Clear the meadow to win.",
+  "kits": [],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 128
+      }
+    }
+  },
+  "camera": {
+    "zoom": "hurt > 0 ? 1.08 : 1"
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "fire": {
+        "label": "Fire",
+        "keys": [" "]
+      }
+    }
+  },
+  "data": {
+    "turn": 0.11,
+    "push": 0.012,
+    "drag": 0.95,
+    "spark": 0.42,
+    "reach": 0.62,
+    "touch": 0.72
+  },
+  "functions": {
+    "me": {
+      "args": [],
+      "value": "first(entities('glider'))"
+    },
+    "awake": {
+      "args": ["m"],
+      "value": "step >= m.wake"
+    },
+    "far": {
+      "args": ["a", "b"],
+      "value": "hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)"
+    }
+  },
+  "procedures": {
+    "fly": {
+      "args": ["g", "dir"],
+      "do": [
+        {
+          "let": {
+            "a": "g.a + (dir == 'left' ? 0 - data.turn : dir == 'right' ? data.turn : 0)",
+            "on": "dir == 'up' ? data.push : 0"
+          }
+        },
+        {
+          "let": {
+            "vx": "(g.vel.x + cos(a) * on) * data.drag",
+            "vy": "(g.vel.y + sin(a) * on) * data.drag"
+          }
+        },
+        {
+          "update": {
+            "entity": "g",
+            "set": {
+              "a": "a",
+              "vel": "{ x: vx, y: vy }",
+              "pos": "{ x: clamp(g.pos.x + vx, 0, mapWidth() - 1), y: clamp(g.pos.y + vy, 0, mapHeight() - 1) }"
+            }
+          }
+        }
+      ]
+    },
+    "shoot": {
+      "args": ["g"],
+      "do": [
+        {
+          "spawn": {
+            "type": "spark",
+            "at": "{ x: g.pos.x + cos(g.a) * 0.6, y: g.pos.y + sin(g.a) * 0.6 }",
+            "with": {
+              "vel": "{ x: cos(g.a) * data.spark, y: sin(g.a) * data.spark }",
+              "born": "step"
+            }
+          }
+        },
+        {
+          "set": {
+            "cool": "7"
+          }
+        },
+        {
+          "sound": "spark"
+        }
+      ]
+    },
+    "spark": {
+      "args": ["s"],
+      "do": [
+        {
+          "let": {
+            "x": "s.pos.x + s.vel.x",
+            "y": "s.pos.y + s.vel.y"
+          }
+        },
+        {
+          "if": {
+            "when": "x < -0.5 || y < -0.5 || x > mapWidth() - 0.5 || y > mapHeight() - 0.5 || step - s.born > 40",
+            "then": [
+              {
+                "destroy": "s"
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "s",
+            "set": {
+              "pos": "{ x: x, y: y }"
+            }
+          }
+        },
+        {
+          "let": {
+            "hit": "first(filter('gloom', m => awake(m) && hypot(m.pos.x - x, m.pos.y - y) < data.reach * m.girth))"
+          }
+        },
+        {
+          "if": {
+            "when": "hit != null",
+            "then": [
+              {
+                "destroy": "s"
+              },
+              {
+                "shake": 0.15
+              },
+              {
+                "if": {
+                  "when": "hit.hp <= 1",
+                  "then": [
+                    {
+                      "destroy": "hit"
+                    },
+                    {
+                      "set": {
+                        "score": "score + 10 * hit.most"
+                      }
+                    },
+                    {
+                      "sound": "out"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "update": {
+                        "entity": "hit",
+                        "set": {
+                          "hp": "it.hp - 1"
+                        }
+                      }
+                    },
+                    {
+                      "sound": "hit"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "creep": {
+      "args": ["m", "g"],
+      "do": [
+        {
+          "let": {
+            "gap": "max(far(m, g), 0.001)"
+          }
+        },
+        {
+          "update": {
+            "entity": "m",
+            "set": {
+              "pos": "{ x: m.pos.x + (g.pos.x - m.pos.x) / gap * m.pace, y: m.pos.y + (g.pos.y - m.pos.y) / gap * m.pace }"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "hurt == 0 && far(m, g) < data.touch * m.girth",
+            "then": [
+              {
+                "destroy": "m"
+              },
+              {
+                "set": {
+                  "lives": "lives - 1",
+                  "hurt": "45"
+                }
+              },
+              {
+                "shake": 0.8
+              },
+              {
+                "sound": "touch"
+              },
+              {
+                "toast": "{lives > 0 ? 'The lantern gutters' : 'The light is gone'}"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "step": 0,
+    "cool": 0,
+    "hurt": 0,
+    "lives": 3,
+    "score": 0
+  },
+  "archetypes": {
+    "glider": {
+      "components": {
+        "a": -1.5707963267948966,
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#e0af68",
+        "size": 1.1,
+        "layer": 3,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 0
+        },
+        "angle": "it.a",
+        "opacity": "hurt > 0 && step % 6 < 3 ? 0.35 : 1"
+      }
+    },
+    "spark": {
+      "components": {
+        "vel": {
+          "x": 0,
+          "y": 0
+        },
+        "born": 0
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#ffe9a8",
+        "size": 0.38,
+        "layer": 2,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 1
+        },
+        "opacity": "1 - (step - it.born) / 50",
+        "scale": "1 - (step - it.born) / 80"
+      }
+    },
+    "gloom": {
+      "components": {
+        "hp": 2,
+        "most": 2,
+        "wake": 0,
+        "pace": 0.03,
+        "girth": 1
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#5b4b8a",
+        "size": 1.0,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 2
+        },
+        "opacity": "clamp((step - it.wake + 30) / 30, 0, 1) * 0.95",
+        "scale": "it.girth",
+        "angle": "(step + it.id * 17) * 0.02",
+        "flipX": "it.id % 2 == 0",
+        "bar": {
+          "value": "it.hp",
+          "max": "it.most",
+          "color": "#bb9af7",
+          "when": "it.hp < it.most"
+        },
+        "states": [
+          {
+            "when": "it.most > 2",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 3
+            },
+            "angle": "0",
+            "flipX": "false"
+          }
+        ]
+      }
+    }
+  },
+  "legend": {},
+  "rules": [
+    {
+      "on": "tick",
+      "let": {
+        "g": "me()"
+      },
+      "do": [
+        {
+          "set": {
+            "step": "step + 1",
+            "cool": "max(0, cool - 1)",
+            "hurt": "max(0, hurt - 1)"
+          }
+        },
+        {
+          "call": {
+            "name": "fly",
+            "with": {
+              "g": "g",
+              "dir": "event.dir"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "cool == 0 && event.buttons != null && event.buttons.fire == true",
+            "then": [
+              {
+                "call": {
+                  "name": "shoot",
+                  "with": {
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "entities('spark')",
+            "as": "s",
+            "do": [
+              {
+                "call": {
+                  "name": "spark",
+                  "with": {
+                    "s": "s"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('gloom', m => awake(m))",
+            "as": "m",
+            "do": [
+              {
+                "call": {
+                  "name": "creep",
+                  "with": {
+                    "m": "m",
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "let": {
+        "g": "me()"
+      },
+      "when": "event.name == 'fire' && cool == 0",
+      "do": [
+        {
+          "call": {
+            "name": "shoot",
+            "with": {
+              "g": "g"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "lose",
+      "when": "lives <= 0",
+      "message": "The meadow is dark."
+    },
+    {
+      "result": "win",
+      "when": "count('gloom') == 0",
+      "message": "The meadow is clear."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('glider') == 1",
+      "message": "a meadow has exactly one glider"
+    },
+    {
+      "check": "count('gloom') >= 1",
+      "message": "a meadow needs gloom to clear"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Light",
+      "value": "lives",
+      "bar": {
+        "max": "3",
+        "color": "#e0af68"
+      }
+    },
+    {
+      "label": "Gloom",
+      "value": "count('gloom')"
+    },
+    {
+      "label": "Score",
+      "value": "score"
+    }
+  ],
+  "sounds": {
+    "spark": {
+      "tone": {
+        "freq": 1200,
+        "ms": 50,
+        "wave": "triangle",
+        "slideTo": 700,
+        "gain": 0.5
+      }
+    },
+    "hit": {
+      "tone": {
+        "freq": 300,
+        "ms": 60,
+        "wave": "square",
+        "gain": 0.5
+      }
+    },
+    "out": {
+      "tone": {
+        "freq": 500,
+        "ms": 180,
+        "wave": "noise",
+        "slideTo": 120,
+        "gain": 0.7
+      }
+    },
+    "touch": {
+      "tone": {
+        "freq": 160,
+        "ms": 350,
+        "wave": "sawtooth",
+        "slideTo": 60
+      }
+    }
+  },
+  "theme": {
+    "background": "#0b1020",
+    "board": "#121a2e",
+    "cell": "#141d33"
+  }
+}

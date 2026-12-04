@@ -368,6 +368,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       entities: entities.length,
       ...(followed ? { follow: posOf(followed) } : {}),
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
+      // Where what can be picked up is on the page, so that a script driving the page can drag it whatever the camera.
+      ...(game.controls.drop
+        ? {
+            drops: entities
+              .filter((e) => posOf(e) && (!game.controls.drop!.on || e.type === game.controls.drop!.on))
+              .map((e) => ({ type: e.type, ...renderer.clientOf(posOf(e)!) })),
+          }
+        : {}),
     });
     showMessage();
     music();
@@ -426,7 +434,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         dir: held.at(-1) ?? tapped,
         ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
         // Rounded, so that a recorded play is short and the same on every screen.
-        ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null } : {}),
+        ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null, pointerDown: down !== null } : {}),
       });
       tapped = null;
       if (session.state.outcome) stopClock();
@@ -447,6 +455,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const result = session.send(input);
     if (result.error) console.error(`GameScript: ${result.error}`);
     notify(result.toasts);
+    if (result.shake > 0) renderer.shake(result.shake);
     warped = result.warped;
     if (clock) {
       // No step-by-step playback in real time: the next tick is already on its way.

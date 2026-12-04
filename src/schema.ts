@@ -38,10 +38,28 @@ const sprite = z
   })
   .strict();
 
+/** A small gauge drawn over an entity, filled to value / max: health, a charge, time left. Not drawn while `when` fails. */
+const gauge = z.object({ value: expr, max: expr, color: hex.optional(), back: hex.optional(), when: expr.optional() }).strict();
+
 const view = z
   .object({
     shape,
     color,
+    /**
+     * How it is turned, sized and seen through — each an expression for the entity (`it`), worked out
+     * whenever it is drawn, so a component or the state can drive it.
+     * `angle`: turned by so many radians, clockwise as seen; a picture drawn pointing right then points
+     * the way atan2(dy, dx) says. `scale`: so many times its size. `opacity`: 1 solid, 0 unseen.
+     * `flipX` / `flipY`: mirrored when true.
+     */
+    angle: expr.optional(),
+    scale: expr.optional(),
+    opacity: expr.optional(),
+    flipX: expr.optional(),
+    flipY: expr.optional(),
+    bar: gauge.optional(),
+    /** With a camera that looks from the side (`camera.tilt`), drawn standing up and facing the viewer instead of lying on the ground. */
+    stand: z.literal(true).optional(),
     /** A picture to draw instead; the shape and colour stay as what shows without pictures. */
     sprite: sprite.optional(),
     /** Fraction of a cell, default 0.9. */
@@ -66,6 +84,11 @@ const view = z
         z
           .object({
             when: expr,
+            angle: expr.optional(),
+            scale: expr.optional(),
+            opacity: expr.optional(),
+            flipX: expr.optional(),
+            flipY: expr.optional(),
             shape: shape.optional(),
             color: color.optional(),
             size: size.optional(),
@@ -174,11 +197,22 @@ export const gameSchema = z
       .strict()
       .optional(),
     /**
-     * For maps larger than the screen: show `view` cells and keep the first entity of the
-     * archetype `follow` in the middle, stopping at the map's edges. Without it the whole map shows.
+     * How the board is looked at. For maps larger than the screen: show `view` cells and keep the first
+     * entity of the archetype `follow` in the middle, stopping at the map's edges; without `view` the whole
+     * map shows. `zoom` is an expression of the state (1 as it is, 2 twice as near). `tilt` leans the
+     * camera so many degrees from straight down, which shows the board in perspective: far things smaller,
+     * and a `pos` with a `z` raised above the ground.
      */
     camera: z
-      .object({ follow: z.string(), view: z.object({ width: z.number().int().min(3).max(40), height: z.number().int().min(3).max(40) }).strict() })
+      .object({
+        follow: z.string().optional(),
+        view: z
+          .object({ width: z.number().int().min(3).max(40), height: z.number().int().min(3).max(40) })
+          .strict()
+          .optional(),
+        zoom: expr.optional(),
+        tilt: z.number().min(0).max(75).optional(),
+      })
       .strict()
       .optional(),
     /**

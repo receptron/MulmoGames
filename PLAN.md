@@ -428,6 +428,25 @@ at share time or in the browser — decided per type when each is integrated.
     walls and the knocks off other stones as arithmetic in a procedure — no kit. Won by a bot that tries a fan of
     throws in the exact simulation. Blackjack's stake is now a panel and both card games show only the buttons
     that apply; the novel's keeper and captain speak with their faces.
-  - Not done yet from that plan (phases 4 and 5): view rotation and opacity (the aim marker of Frost Bowl
-    cannot turn), the place of the pointer while it is held down, a generated JSON Schema and authoring guide,
-    the one-shot evaluation harness, and performance work.
+- **Generalization, phases 4 and 5** (GENERALIZATION_PLAN.md):
+  - _How a thing looks_: a view takes `angle`, `scale`, `opacity`, `flipX`, `flipY` (expressions of the entity,
+    also inside `states`), a `bar` gauge over the entity and `stand`; `pos` may carry a height `z`.
+  - _Camera_: `camera.zoom` is an expression, `camera.tilt` shows the board leaning (a perspective camera),
+    `follow` is optional; `shake` is an action whose strength comes back from `dispatch` like a sound — never
+    state. Aimed ticks carry `pointerDown`.
+  - _Thistle Drift_ (the twenty-fourth game, 4 levels): a glider that turns by an angle and throws sparks the way
+    it points, at gloom that closes in from every side — no kit, positions in fractions. Won by a bot that turns
+    and shoots. Frost Bowl's rink now leans and its aim marker turns.
+  - _Speed_: look-ups made inside one expression share an index (`select` by archetype, `at`/`on` by cell) that
+    is dropped when the expression ends, so it cannot go stale; `dispatch` writes the state out once instead of
+    twice and remembers what it wrote. Dawn Bell's `dispatch` went from 0.57 to 0.25 ms. No fingerprint changed.
+  - _For the author_: `yarn docs` writes `docs/game.schema.json`, `docs/level.schema.json` and
+    `docs/AUTHORING.md` from the schema and the registry, with an example that is loaded and solved; a test fails
+    when they fall behind or a function or action is not described.
+  - _Measuring_: `judge` (`src/judge.ts`) says whether a game loads, starts and can be played without a rule
+    failing, in words its author can act on. `yarn eval --dir games` judges games on disk;
+    `yarn eval --generate` asks Claude for each kind in `eval/prompts.json` and reports how many pass at the
+    first attempt and after being shown their problems. The generating run has not been made yet: it calls the
+    API and costs money.
+  - Not done from that plan: state that is copied only where it changed (the clone is still whole), 3D models
+    and lights (M8), and a first measured one-shot rate.

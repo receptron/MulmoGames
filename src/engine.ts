@@ -143,6 +143,7 @@ function newCtx(game: Game, state: GameState, frames = false): Ctx {
     queue: [],
     sounds: [],
     toasts: [],
+    shake: 0,
     flow: null,
     warped: [],
     frames: frames ? [] : null,
@@ -150,6 +151,8 @@ function newCtx(game: Game, state: GameState, frames = false): Ctx {
     budget: ACTION_BUDGET,
     depth: 0,
     request: null,
+    evaluating: 0,
+    index: null,
   };
 }
 
@@ -255,6 +258,8 @@ export type DispatchResult = {
   sounds: string[];
   /** Notices to show for a moment (`toast`), in order. */
   toasts: string[];
+  /** How hard the picture is to be shaken (`shake`), from 0 (not at all) to 1. */
+  shake: number;
   /** Ids of entities that jumped to a new place instead of moving there; a renderer should not glide them. */
   warped: number[];
   /**
@@ -270,7 +275,7 @@ export type DispatchResult = {
 
 const ALWAYS = new Set(["input.undo", "input.restart"]);
 /** What an input that does nothing gives back: the state it was given. */
-const idle = (state: GameState): DispatchResult => ({ state, changed: false, sounds: [], toasts: [], warped: [], frames: [], request: null });
+const idle = (state: GameState): DispatchResult => ({ state, changed: false, sounds: [], toasts: [], shake: 0, warped: [], frames: [], request: null });
 
 /** Applies one input. Pure: the state passed in is never modified. */
 export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
@@ -280,7 +285,7 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     // Whether the input counts now is worked out by the script's own expressions, which can fail like any other.
     if (!accept(ctx, game, state, input)) return idle(state);
     drain(ctx);
-    if (ctx.request) return { state, changed: false, sounds: ctx.sounds, toasts: [], warped: [], frames: [], request: ctx.request };
+    if (ctx.request) return { ...idle(state), sounds: ctx.sounds, request: ctx.request };
     settleOutcome(ctx);
   } catch (error) {
     if (error instanceof GameScriptError) return { ...idle(state), error: error.message };
@@ -329,13 +334,38 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
   return true;
 }
 
+/**
+ * A state written out, to tell whether an input changed anything and how large the state has grown.
+ * States are never changed once dispatch has returned them, so what was written is kept: the state one
+ * input ends with is the state the next begins with, and is written once. The maps waiting in `stash`
+ * are shared between states and are most of a large game, so each is written once for all of them.
+ */
+type Written = { text: string; stash: string[]; size: number };
+const writtenStates = new WeakMap<GameState, Written>();
+const writtenMaps = new WeakMap<object, string>();
+function written(state: GameState): Written {
+  let made = writtenStates.get(state);
+  if (!made) {
+    const stash = Object.entries(state.stash).map(([name, map]) => {
+      let text = writtenMaps.get(map);
+      if (text === undefined) writtenMaps.set(map, (text = JSON.stringify(map)));
+      return `${JSON.stringify(name)}:${text}`;
+    });
+    const text = JSON.stringify({ ...state, stash: undefined });
+    made = { text, stash, size: text.length + stash.reduce((total, map) => total + map.length, 0) };
+    writtenStates.set(state, made);
+  }
+  return made;
+}
+
 /** What dispatch gives back once the rules have run. */
 function finish(ctx: Ctx, state: GameState): DispatchResult {
-  const after = JSON.stringify(ctx.state);
-  if (after.length > MAX_STATE)
+  const after = written(ctx.state);
+  if (after.size > MAX_STATE)
     return { ...idle(state), error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end` };
-  const changed = after !== JSON.stringify(state);
-  if (!changed) return { state, changed, sounds: ctx.sounds, toasts: ctx.toasts, warped: [], frames: [], request: null };
+  const before = written(state);
+  const changed = after.text !== before.text || after.stash.length !== before.stash.length || after.stash.some((map, i) => map !== before.stash[i]);
+  if (!changed) return { ...idle(state), sounds: ctx.sounds, toasts: ctx.toasts, shake: ctx.shake };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];
   const rest = ctx.sounds.slice(ctx.framedSounds);
@@ -346,7 +376,16 @@ function finish(ctx: Ctx, state: GameState): DispatchResult {
     last?.sounds.push(...rest);
     frames.push({ state: ctx.state, sounds: last ? [] : rest });
   }
-  return { state: ctx.state, changed, sounds: ctx.sounds, toasts: ctx.toasts, warped: ctx.warped, frames: ctx.frames ? frames : [], request: null };
+  return {
+    state: ctx.state,
+    changed,
+    sounds: ctx.sounds,
+    toasts: ctx.toasts,
+    shake: ctx.shake,
+    warped: ctx.warped,
+    frames: ctx.frames ? frames : [],
+    request: null,
+  };
 }
 
 export type ResolvedSprite = { sheet: string; frames: number[]; fps: number; animate: "always" | "moving" };
@@ -363,7 +402,29 @@ export type ResolvedView = {
   text?: { value: string; color: string; size: number };
   /** How far from its cell it is drawn, in cells, and how much nearer the viewer. */
   lift?: { x: number; y: number; z: number };
+  /** Turned clockwise by so many radians; 0 as drawn. */
+  angle: number;
+  /** So many times its size. */
+  scale: number;
+  /** 1 solid, 0 unseen. */
+  opacity: number;
+  flipX: boolean;
+  flipY: boolean;
+  /** A gauge over it: how full, from 0 to 1. */
+  bar?: { fraction: number; color: string; back: string };
+  /** Drawn standing up when the camera is tilted. */
+  stand: boolean;
 };
+
+/** A number an expression of a view gave, or what to use when it gave something else. */
+const numberOr = (value: unknown, otherwise: number, least: number, most: number): number =>
+  typeof value === "number" && Number.isFinite(value) ? Math.max(least, Math.min(most, value)) : otherwise;
+
+/** How the camera looks at this state: `zoom` worked out, from a quarter to four times. */
+export function cameraOf(game: Game, state: GameState): { zoom: number } {
+  const zoom = game.camera?.zoom;
+  return { zoom: zoom === undefined ? 1 : numberOr(evalExpr(viewCtx(game, state), zoom, {}), 1, 0.25, 4) };
+}
 
 /** The frames an entity shows now. A value of `by` that the sprite does not list falls back to the first listed. */
 function resolveSprite(sprite: NonNullable<View["sprite"]>, entity: Entity): ResolvedSprite {
@@ -380,7 +441,7 @@ function resolveColor(color: View["color"], entity: Entity): string {
 /** How an entity looks right now: its archetype's view with the `states` that currently hold. */
 export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
   const view = game.archetypes[entity.type]!.view;
-  let { shape, color, size, inner, sprite, text } = view;
+  let { shape, color, size, inner, sprite, text, angle, scale, opacity, flipX, flipY } = view;
   const ctx = viewCtx(game, state);
   if (view.states) {
     for (const variant of view.states) {
@@ -391,8 +452,16 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
       inner = variant.inner ?? inner;
       sprite = variant.sprite ?? sprite;
       text = variant.text ?? text;
+      angle = variant.angle ?? angle;
+      scale = variant.scale ?? scale;
+      opacity = variant.opacity ?? opacity;
+      flipX = variant.flipX ?? flipX;
+      flipY = variant.flipY ?? flipY;
     }
   }
+  const worked = (src: string | undefined): unknown => (src === undefined ? undefined : evalExpr(ctx, src, { it: entity }));
+  const bar = view.bar && (view.bar.when === undefined || truthy(worked(view.bar.when))) ? view.bar : undefined;
+  const full = bar ? numberOr(worked(bar.max), 0, 0, Infinity) : 0;
   const written = text ? evalExpr(ctx, text.value, { it: entity }) : null;
   const words = written === null || written === undefined || written === false ? "" : String(written);
   return {
@@ -404,6 +473,15 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
     ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
     ...(extent(entity) ? { cells: extent(entity)! } : {}),
     ...(text && words !== "" ? { text: { value: words.slice(0, 24), color: text.color ?? "#ffffff", size: text.size ?? 0.45 } } : {}),
+    angle: numberOr(worked(angle), 0, -1e6, 1e6),
+    scale: numberOr(worked(scale), 1, 0, 16),
+    opacity: numberOr(worked(opacity), 1, 0, 1),
+    flipX: truthy(worked(flipX)),
+    flipY: truthy(worked(flipY)),
+    stand: view.stand === true,
+    ...(bar
+      ? { bar: { fraction: full > 0 ? numberOr(worked(bar.value), 0, 0, full) / full : 0, color: bar.color ?? "#9ece6a", back: bar.back ?? "#1a1b26" } }
+      : {}),
     ...(view.lift && typeof entity.c[view.lift.by] === "number"
       ? {
           lift: {

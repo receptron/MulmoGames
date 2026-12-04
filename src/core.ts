@@ -16,6 +16,7 @@ import {
   expr,
   fill,
   MAX_DEPTH,
+  queryIndex,
   runActions,
   template,
   type Ctx,
@@ -48,7 +49,18 @@ export function select(ctx: Ctx, value: unknown): Entity[] {
   if (typeof value === "string") {
     if (value === "*") return ctx.state.entities;
     if (!ctx.game.archetypes[value]) throw new GameScriptError(`unknown archetype '${value}' — archetypes: ${Object.keys(ctx.game.archetypes).join(", ")}`);
-    return ctx.state.entities.filter((e) => e.type === value);
+    // Asked once, the list is gone through; asked again within one expression, it is sorted by archetype once.
+    const index = queryIndex(ctx);
+    if (++index.asked.type < 2 || ctx.evaluating === 0) return ctx.state.entities.filter((e) => e.type === value);
+    if (!index.byType) {
+      index.byType = new Map();
+      for (const entity of ctx.state.entities) {
+        const list = index.byType.get(entity.type);
+        if (list) list.push(entity);
+        else index.byType.set(entity.type, [entity]);
+      }
+    }
+    return [...(index.byType.get(value) ?? [])];
   }
   if (Array.isArray(value)) return value.filter(isEntity);
   if (isEntity(value)) return [value];
@@ -435,6 +447,11 @@ defineAction("break", z.literal(true), (ctx) => {
 });
 defineAction("return", z.literal(true), (ctx) => {
   ctx.flow = "return";
+});
+
+// The picture shaken for a moment: a hit, a landing, a blast. `shake: 0.5` is a firm knock; 1 the hardest. Not state.
+defineAction("shake", z.number().min(0).max(1), (ctx, params) => {
+  ctx.shake = Math.max(ctx.shake, params);
 });
 
 // A notice shown for a moment, over the game and without stopping it: "+2", "10 in a row!". Like a sound, it is not state.

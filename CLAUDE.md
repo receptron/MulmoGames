@@ -18,7 +18,7 @@ TypeScript runs directly — there is no build step for the library.
 - `yarn test` — all tests (about 50 s; the level-solving tests dominate)
 - `yarn vitest run tests/expr.test.ts` — one file
 - `yarn vitest run -t "pushes one lantern"` — tests whose name matches
-- `yarn typecheck` — `tsc --noEmit`; covers `src`, `tests`, `playground`, `e2e` only (add a new top-level
+- `yarn typecheck` — `tsc --noEmit`; covers `src`, `tests`, `playground`, `e2e`, `scripts` only (add a new top-level
   folder of `.ts` to `tsconfig.json` or nothing checks it)
 - `yarn lint` — eslint; every warning is an error. It also guards determinism: no `Math.random`,
   clock or DOM in the simulation (everything in `src/` except `src/render/` and `src/player.ts`)
@@ -26,6 +26,10 @@ TypeScript runs directly — there is no build step for the library.
 - `yarn e2e` — Playwright plays each game in Chromium against the built playground
   (`yarn playwright install chromium` once); `yarn playwright test -g "Pebble Pop"` for one
 - `yarn check` — everything CI runs, in CI's order. Run it before committing.
+- `yarn docs` — rewrites `docs/` (JSON Schemas and `AUTHORING.md`) from the schema and the registry; run it after
+  changing either, and describe a new function or action in `scripts/make-docs.ts` — `tests/docs.test.ts` fails otherwise
+- `yarn eval --dir games` — judges games on disk (`src/judge.ts`: loads, starts, plays without a failing rule);
+  `yarn eval --generate` asks Claude to write games from `eval/prompts.json` (calls the API: ask the user first)
 - `yarn dev` — the playground at a vite dev server; every game under `games/` is picked up
   automatically
 
@@ -49,7 +53,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The twenty-three games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The twenty-four games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -119,6 +123,14 @@ Consequences that span files:
   the screen with a way back; `src/player.ts` adds a direction pad under the thumb (shown where the pointer is
   coarse), large action buttons, and folds the instructions away. A game of one level shows no picker, and a game
   with no `win` outcome (Grove Doubles) is endless — `tests/games.test.ts` skips the "can be won" test for it.
+- **A view can turn and fade**: `angle`, `scale`, `opacity`, `flipX`, `flipY` are expressions of the entity (also in
+  `states`); `bar` is a gauge over it. `camera` takes `zoom` (an expression) and `tilt` (a perspective camera; `pos.z`
+  is height). `shake` is an action whose strength leaves `dispatch` like a sound. Under a tilted camera a cell is not
+  where a flat board has it: browser tests read `drops` (page pixels of draggable entities) from `data-state`.
+- **Look-ups inside one expression share an index** (`queryIndex(ctx)` in `src/registry.ts`; `select`, `at`, `on`).
+  It is dropped when the outermost `evalExpr` ends, because actions change entities between expressions — never keep
+  one longer. `written(state)` in the engine remembers a state's JSON by identity, which holds only because states
+  are never changed after `dispatch` returns them.
 - **Sprites are a view, not state.** `assets.sheets` plus `view.sprite` (frames, or frames chosen
   `by` a component); the renderer picks the frame from its own clock, so nothing about animation
   reaches `dispatch`. Every view keeps `shape` and `color` as the fallback, and tests never load
@@ -138,7 +150,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards, throw stones over ice), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards, throw stones over ice, turn and shoot), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`

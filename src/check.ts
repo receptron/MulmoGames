@@ -226,6 +226,9 @@ export function checkNames(game: Game): Problem[] {
     for (const [key, src] of Object.entries(panel.items.with ?? {})) checkExpr(src, `${at}.items.with.${key}`, item);
     raised.push({ name: panel.items.emit, path: `${at}.items.emit` });
   }
+  if (game.camera?.zoom !== undefined) checkExpr(game.camera.zoom, "camera.zoom", []);
+  if (game.camera?.follow !== undefined && !game.archetypes[game.camera.follow])
+    problems.push({ path: "camera.follow", message: `unknown archetype '${game.camera.follow}' — archetypes: ${Object.keys(game.archetypes).join(", ")}` });
   if (game.controls.drop?.on && !game.archetypes[game.controls.drop.on])
     problems.push({
       path: "controls.drop.on",
@@ -235,8 +238,16 @@ export function checkNames(game: Game): Problem[] {
   for (const [name, archetype] of Object.entries(game.archetypes)) {
     const view = archetype.view;
     if (view.text) checkExpr(view.text.value, `archetypes.${name}.view.text.value`, ["it"]);
+    const looks = ["angle", "scale", "opacity", "flipX", "flipY"] as const;
+    for (const key of looks) if (view[key] !== undefined) checkExpr(view[key], `archetypes.${name}.view.${key}`, ["it"]);
+    if (view.bar) {
+      checkExpr(view.bar.value, `archetypes.${name}.view.bar.value`, ["it"]);
+      checkExpr(view.bar.max, `archetypes.${name}.view.bar.max`, ["it"]);
+      if (view.bar.when !== undefined) checkExpr(view.bar.when, `archetypes.${name}.view.bar.when`, ["it"]);
+    }
     view.states?.forEach((variant, i) => {
       checkExpr(variant.when, `archetypes.${name}.view.states.${i}.when`, ["it"]);
+      for (const key of looks) if (variant[key] !== undefined) checkExpr(variant[key], `archetypes.${name}.view.states.${i}.${key}`, ["it"]);
       if (variant.text) checkExpr(variant.text.value, `archetypes.${name}.view.states.${i}.text.value`, ["it"]);
     });
   }

@@ -8,6 +8,9 @@
   "clock": {
     "ticksPerSecond": 30
   },
+  "camera": {
+    "tilt": 38
+  },
   "assets": {
     "sheets": {
       "sprites": {
@@ -357,18 +360,14 @@
       "view": {
         "shape": "diamond",
         "color": "#e0af68",
-        "size": 0.5,
+        "size": 0.6,
         "layer": 3,
         "sprite": {
           "sheet": "sprites",
           "frames": 3
         },
-        "states": [
-          {
-            "when": "it.off",
-            "size": 0.05
-          }
-        ]
+        "angle": "angle",
+        "opacity": "it.off ? 0 : 0.9"
       }
     }
   },

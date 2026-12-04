@@ -1,0 +1,67 @@
+{
+  "format": "gamescript-level/0",
+  "game": "thistle-drift",
+  "title": "Four Corners",
+  "author": "GameScript",
+  "board": {
+    "width": 15,
+    "height": 11
+  },
+  "things": [
+    {
+      "type": "glider",
+      "at": [7, 5]
+    },
+    {
+      "type": "gloom",
+      "at": [0, 0],
+      "with": {
+        "wake": 20,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [14, 0],
+      "with": {
+        "wake": 60,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [14, 10],
+      "with": {
+        "wake": 100,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [0, 10],
+      "with": {
+        "wake": 140,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [7, 0],
+      "with": {
+        "wake": 260,
+        "pace": 0.022,
+        "hp": 5,
+        "most": 5,
+        "girth": 1.5
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [7, 10],
+      "with": {
+        "wake": 330,
+        "pace": 0.032
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // Scripted players for games that cannot be searched move by move. They know how a genre is
 // played, not how the engine works: everything they learn comes from `dispatch`.
-import { dispatch, inputsFor, posOf, stateKey, type Game, type GameEvent, type GameState } from "../src/index.ts";
+import { dispatch, inputsFor, posOf, stateKey, type Entity, type Game, type GameEvent, type GameState } from "../src/index.ts";
 
 /** A tick of the clock, with the direction and the buttons being held, as the browser shell sends it. */
 const tick = (dir: string | null, held: string[] = []): GameEvent => ({ type: "tick", dir, buttons: Object.fromEntries(held.map((name) => [name, true])) });
@@ -615,6 +615,41 @@ export function throwStones(
     if (!best) break;
     out.push(...best.inputs);
     state = best.state;
+  }
+  return out;
+}
+
+/**
+ * A craft that turns and shoots the way it points: it turns toward the nearest thing that is coming
+ * for it and holds fire while that is in line. `angle` is the craft's heading in radians, clockwise from
+ * pointing right; `coming` says whether an enemy is one to mind yet.
+ */
+export function turnAndShoot(
+  game: Game,
+  start: GameState,
+  names: { craft: string; angle: string; enemy: string; coming: (enemy: Entity, state: GameState) => boolean; fire: string },
+  maxTicks = 6000,
+): GameEvent[] {
+  const out: GameEvent[] = [];
+  let state = start;
+  for (let n = 0; n < maxTicks && !state.outcome; n++) {
+    const craft = state.entities.find((e) => e.type === names.craft);
+    const at = craft && posOf(craft);
+    if (!craft || !at) break;
+    const heading = Number(craft.c[names.angle]);
+    let nearest: { turn: number; away: number } | null = null;
+    for (const enemy of state.entities) {
+      const pos = enemy.type === names.enemy && names.coming(enemy, state) ? posOf(enemy) : undefined;
+      if (!pos) continue;
+      const away = Math.hypot(pos.x - at.x, pos.y - at.y);
+      // How far to turn, the short way round.
+      const turn = Math.atan2(Math.sin(Math.atan2(pos.y - at.y, pos.x - at.x) - heading), Math.cos(Math.atan2(pos.y - at.y, pos.x - at.x) - heading));
+      if (!nearest || away < nearest.away) nearest = { turn, away };
+    }
+    const dir = !nearest || Math.abs(nearest.turn) < 0.06 ? null : nearest.turn > 0 ? "right" : "left";
+    const input = tick(dir, nearest && Math.abs(nearest.turn) < 0.2 ? [names.fire] : []);
+    out.push(input);
+    state = dispatch(game, state, input).state;
   }
   return out;
 }

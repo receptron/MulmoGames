@@ -1,0 +1,105 @@
+{
+  "format": "gamescript-level/0",
+  "game": "thistle-drift",
+  "title": "Deep Night",
+  "author": "GameScript",
+  "board": {
+    "width": 15,
+    "height": 11
+  },
+  "things": [
+    {
+      "type": "glider",
+      "at": [7, 5]
+    },
+    {
+      "type": "gloom",
+      "at": [0, 0],
+      "with": {
+        "wake": 20,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [14, 10],
+      "with": {
+        "wake": 50,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [14, 0],
+      "with": {
+        "wake": 110,
+        "pace": 0.022,
+        "hp": 5,
+        "most": 5,
+        "girth": 1.5
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [0, 10],
+      "with": {
+        "wake": 170,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [7, 0],
+      "with": {
+        "wake": 230,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [0, 5],
+      "with": {
+        "wake": 290,
+        "pace": 0.022,
+        "hp": 5,
+        "most": 5,
+        "girth": 1.5
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [14, 5],
+      "with": {
+        "wake": 350,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [7, 10],
+      "with": {
+        "wake": 400,
+        "pace": 0.032
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [2, 0],
+      "with": {
+        "wake": 450,
+        "pace": 0.022,
+        "hp": 5,
+        "most": 5,
+        "girth": 1.5
+      }
+    },
+    {
+      "type": "gloom",
+      "at": [12, 10],
+      "with": {
+        "wake": 500,
+        "pace": 0.032
+      }
+    }
+  ]
+}

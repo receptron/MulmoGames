@@ -598,3 +598,4 @@ cut_out("frost-bowl", "sprites", ["centre:stone", "centre:stone", "centre:stone"
 # The rings of the house are centred in the picture; the outer one is 320 pixels from the middle.
 crop("frost-bowl", "house", "house", (688 - 345, 384 - 345, 690), 640)
 crop("foghorn-night", "faces", "faces", [(0, 0, 688), (688, 0, 688)], 256, columns=2)
+cut_out("thistle-drift", "sprites", ["centre"])
