@@ -327,21 +327,22 @@ test("Ivory Pairs: two open tiles with the same picture are taken away by two cl
   await expect(page.locator(".gs-hud")).toContainText("Tiles30");
 });
 
-test("every level of every game opens from the level picker", async ({ page }) => {
-  for (const id of [
-    "dawn-bell",
-    "glassworks",
-    "glowroot",
-    "grove-doubles",
-    "harbour-fresco",
-    "ivory-pairs",
-    "juniper-hop",
-    "lantern-keeper",
-    "mosaic-drop",
-    "moth-watch",
-    "pebble-pop",
-    "stoneloft",
-  ]) {
+// One test per game: a single test over every level of every game outgrew the time a test is given on CI.
+for (const id of [
+  "dawn-bell",
+  "glassworks",
+  "glowroot",
+  "grove-doubles",
+  "harbour-fresco",
+  "ivory-pairs",
+  "juniper-hop",
+  "lantern-keeper",
+  "mosaic-drop",
+  "moth-watch",
+  "pebble-pop",
+  "stoneloft",
+]) {
+  test(`${id}: every level opens from the level picker`, async ({ page }) => {
     await page.goto(`/#${id}`);
     await page.reload();
     // Every game draws from sprite sheets, and each of its sheets must load in the built playground.
@@ -353,5 +354,5 @@ test("every level of every game opens from the level picker", async ({ page }) =
       await expect(page.locator(".gs-player")).toHaveAttribute("data-state", new RegExp(`"level":${i},`));
       expect((await summary(page)).outcome, `${id} level ${i + 1} must not start already finished`).toBeNull();
     }
-  }
-});
+  });
+}
