@@ -1073,3 +1073,50 @@ describe("looking entities up within one expression", () => {
     expect(value("sum(range(6), i => size(at(cell(i - 3, -1))))")).toBe(0);
   });
 });
+
+describe("what JSON invites is accepted", () => {
+  test("a number or true/false where an expression goes is that value", () => {
+    const game = make({
+      state: { out: 0, text: "", lit: false },
+      clock: { ticksPerSecond: 10 },
+      rules: [
+        { on: "start", when: true, do: [{ set: { lit: true, out: 7 } }, { after: { ticks: 2, emit: "late" } }] },
+        { on: "late", do: [{ set: { out: -1.5 } }] },
+        { on: "tick", when: false, do: [{ set: { out: 99 } }] },
+      ],
+    });
+    // The loaded game holds expressions as strings, however they were written.
+    expect(game.rules[0]!.when).toBe("true");
+    expect(game.rules[0]!.do[0]).toEqual({ set: { lit: "true", out: "7" } });
+    let state = begin(game);
+    expect(state.vars).toMatchObject({ lit: true, out: 7 });
+    for (let i = 0; i < 2; i++) state = dispatch(game, state, { type: "tick", dir: null }).state;
+    expect(state.vars.out).toBe(-1.5);
+  });
+
+  test("text is still an expression: a bare word is a name, and an unknown one is refused", () => {
+    expect(problems({ rules: [{ on: "start", do: [{ set: { text: "left" } }] }] })).toEqual([
+      expect.stringMatching(/^rules\.0\.do\.0\.set\.text: unknown name 'left'/),
+    ]);
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: null } }] }] })[0]).toMatch(/^rules\.0\.do\.0\.set\.out: /);
+  });
+
+  test("a button needs no keys: it is on screen anyway", () => {
+    const game = make({ controls: { buttons: { go: { label: "Go" } } }, rules: [{ on: "input.button", do: [{ set: { out: "out + 1" } }] }] });
+    const state = begin(game);
+    expect(buttonsOf(game, state)).toEqual([{ name: "go", label: "Go", keys: [], release: false }]);
+    expect(dispatch(game, state, { type: "input.button", name: "go" }).state.vars.out).toBe(1);
+  });
+
+  test("the text on an entity may be the expression alone, and its names are still checked", () => {
+    const withText = (text: unknown) => ({
+      archetypes: { ...base.archetypes, dot: { components: { n: 4 }, view: { shape: "circle", color: "#ffffff", text } } },
+    });
+    const game = make(withText("it.n * 2"));
+    expect(game.archetypes.dot!.view.text).toEqual({ value: "it.n * 2" });
+    const state = begin(game);
+    expect(resolveView(game, state, state.entities[0]!).text).toMatchObject({ value: "8" });
+    expect(make(withText({ value: "it.n", size: 0.3 })).archetypes.dot!.view.text).toEqual({ value: "it.n", size: 0.3 });
+    expect(problems(withText("nope + 1"))).toEqual([expect.stringMatching(/^archetypes\.dot\.view\.text\.value: unknown name 'nope'/)]);
+  });
+});

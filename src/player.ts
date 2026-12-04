@@ -179,7 +179,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     for (const [name, node] of buttonNodes) {
       const button = there.get(name);
       node.hidden = !button;
-      if (button) node.textContent = touch ? button.label : `${button.label} (${keyName(button.keys[0]!)})`;
+      if (button) node.textContent = touch || !button.keys?.[0] ? button.label : `${button.label} (${keyName(button.keys[0])})`;
     }
     panels.replaceChildren(
       ...panelsOf(game, state).map((panel) => {
@@ -525,7 +525,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       return;
     }
     const dir = KEYS[event.key];
-    const button = Object.entries(game.controls.buttons ?? {}).find(([, b]) => b.keys.includes(event.key))?.[0];
+    const button = Object.entries(game.controls.buttons ?? {}).find(([, b]) => b.keys?.includes(event.key))?.[0];
     // A button may claim an arrow key (Up to jump or to turn a piece); it then no longer steers.
     if (button) {
       holding.add(button);
@@ -588,7 +588,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const onKeyUp = (event: KeyboardEvent) => {
     const dir = KEYS[event.key];
     if (dir) dirUp(dir);
-    for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys.includes(event.key)) letGo(name);
+    for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys?.includes(event.key)) letGo(name);
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKeyUp);

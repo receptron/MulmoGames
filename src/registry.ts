@@ -113,8 +113,12 @@ export function withScripted<T>(names: Iterable<string>, run: () => T): T {
   }
 }
 
-/** An expression string: must parse, and may only call registered functions. */
-export const expr = z.string().superRefine((src, c) => {
+/**
+ * An expression string: must parse, and may only call registered functions. A plain number or true/false
+ * written where an expression goes — `"seconds": 2`, `"lit": true` — is read as that value: it is what JSON
+ * invites, and it can mean nothing else. The loaded game holds the expression as a string either way.
+ */
+const exprText = z.string().superRefine((src, c) => {
   try {
     walk(parse(src), (n) => {
       if (n.k === "call" && !functions.has(n.fn) && !scripted.has(n.fn)) {
@@ -126,6 +130,10 @@ export const expr = z.string().superRefine((src, c) => {
     c.addIssue({ code: "custom", message: `"${src}" is not a valid expression: ${(error as Error).message}` });
   }
 });
+export const expr = z.preprocess(
+  (value) => ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean" ? String(value) : value),
+  exprText,
+);
 
 /**
  * The name of an event, where an action raises one (`emit`, `after`, a choice of `ask`). Its own
@@ -154,25 +162,33 @@ export function fill(ctx: Ctx, text: string, scope: Scope): string {
 
 /** An action: an object with exactly one key, the action's name; the value is its parameters. */
 export const actionSchema: z.ZodType<Action> = z.lazy(() =>
-  z.record(z.string(), z.unknown()).superRefine((value, c) => {
-    const keys = Object.keys(value);
-    const known = [...actions.keys()].sort().join(", ");
-    if (keys.length !== 1) {
-      c.addIssue({
-        code: "custom",
-        message: `an action is an object with exactly one key (the action name); found ${keys.length}: ${keys.join(", ") || "none"}. Known actions: ${known}`,
-      });
-      return;
-    }
-    const name = keys[0]!;
-    const def = actions.get(name);
-    if (!def) {
-      c.addIssue({ code: "custom", message: `unknown action '${name}' — known actions: ${known}`, path: [name] });
-      return;
-    }
-    const result = def.schema.safeParse(value[name]);
-    if (!result.success) for (const issue of result.error.issues) c.addIssue({ code: "custom", message: issue.message, path: [name, ...issue.path] });
-  }),
+  z
+    .record(z.string(), z.unknown())
+    .superRefine((value, c) => {
+      const keys = Object.keys(value);
+      const known = [...actions.keys()].sort().join(", ");
+      if (keys.length !== 1) {
+        c.addIssue({
+          code: "custom",
+          message: `an action is an object with exactly one key (the action name); found ${keys.length}: ${keys.join(", ") || "none"}. Known actions: ${known}`,
+        });
+        return;
+      }
+      const name = keys[0]!;
+      const def = actions.get(name);
+      if (!def) {
+        c.addIssue({ code: "custom", message: `unknown action '${name}' — known actions: ${known}`, path: [name] });
+        return;
+      }
+      const result = def.schema.safeParse(value[name]);
+      if (!result.success) for (const issue of result.error.issues) c.addIssue({ code: "custom", message: issue.message, path: [name, ...issue.path] });
+    })
+    // What the action is given is what its schema read, not what was written: a number written where an
+    // expression goes has become the expression. Reached only when the check above found nothing.
+    .transform((value) => {
+      const name = Object.keys(value)[0]!;
+      return { [name]: actions.get(name)!.schema.parse(value[name]) } as Action;
+    }),
 );
 export const actionList = z.array(actionSchema);
 

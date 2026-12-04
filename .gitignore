@@ -10,3 +10,7 @@ test-results
 
 # What a model wrote during `yarn eval --generate`
 eval/runs
+
+# Keys for `yarn eval --generate`. Never committed.
+.env
+.env.*
