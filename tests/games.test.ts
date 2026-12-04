@@ -33,6 +33,7 @@ import {
   sweep,
   takePairs,
   throwStones,
+  driveLaps,
   turnAndShoot,
   turnPipes,
 } from "./bots.ts";
@@ -46,7 +47,7 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("twenty-four games share one engine", () =>
+  test("twenty-five games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "backroom-blackjack",
       "backroom-poker",
@@ -62,6 +63,7 @@ describe("every bundled game", () => {
       "ivy-trail",
       "juniper-hop",
       "lantern-keeper",
+      "larkspur-rally",
       "letter-loom",
       "millrace",
       "mosaic-drop",
@@ -104,6 +106,9 @@ describe("every bundled game", () => {
         coming: (enemy, state) => Number(state.vars.step) >= Number(enemy.c.wake) - 30,
         fire: "fire",
       }),
+    // The rivals drive by the same marks; the bot wins by taking them a little faster and going round whoever is in the way.
+    "larkspur-rally": (g, start) =>
+      driveLaps(g, start, { car: "car", angle: "a", speed: "v", next: "next", mark: "mark", order: "n", rival: "rival", brake: "brake" }),
     "frost-bowl": (g, start) =>
       throwStones(g, start, {
         stone: "stone",

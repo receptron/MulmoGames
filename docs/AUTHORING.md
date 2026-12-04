@@ -256,8 +256,21 @@ And any event the script raises itself with `emit`, `after`, a message's `then`,
 A view is `{ shape, color, size?, layer?, inner?, text?, sprite?, lift?, bar?, stand?, states? }` and may be turned and
 faded by expressions of the entity (`it`): `angle` (radians, clockwise; a picture drawn pointing right then
 points along `atan2(dy, dx)`), `scale`, `opacity`, `flipX`, `flipY`. `bar: { value, max }` draws a small gauge
-over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: `square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar`. An entity with a component `cells: { w, h }` covers several cells.
-A `pos` may carry a `z`: height, which a tilted camera (`camera.tilt`) shows.
+over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: `square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar` lie flat; `box`, `sphere`, `cylinder`, `cone` are solid: they stand
+on the ground under a light, `height` cells high (default: `size`) and `width` across where that is not `size` (a car is a
+box longer than it is wide; `size` is its length, the way `angle` points it). An `inner` shape sits on top of a solid one:
+a cabin on a car, a cone of leaves on a trunk. An entity with a component `cells: { w, h }` covers several cells, 16 at most each way.
+A `pos` may carry a `z`: height, which a camera that does not look straight down shows.
+
+## Camera
+
+Without `camera` the whole map is seen from straight above. `camera: { follow, view: { width, height } }` shows part of a
+large map and keeps the first entity of the archetype `follow` in the middle; `zoom` is an expression of the state; `tilt`
+(degrees) leans the camera, which shows the board in perspective. For a game seen from behind what the player steers — driving,
+flying, running into the picture — `camera: { follow: "car", chase: { angle: "it.a", distance?, height? } }` stands the camera
+behind the followed entity, looking the way `angle` points (radians, an expression for that entity; the same angle its view is
+turned by). The simulation stays what it was: `pos` on the map, a heading the script keeps, `cos` and `sin` to move along it.
+`theme.sky` is the colour above the horizon; `theme.board` is the ground, which then reaches as far as can be seen.
 `text` draws words or a number on the entity: `"text": "it.value"`, or `{ value, color?, size? }`.
 
 ## Buttons

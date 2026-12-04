@@ -1014,6 +1014,18 @@ describe("how an entity is turned, sized and seen through", () => {
     ]);
   });
 
+  test("a solid shape has a height and a width of its own; a flat one has no height", () => {
+    expect(drawn({ shape: "box", size: 0.8, width: 0.4, height: 0.2 })).toMatchObject({ shape: "box", size: 0.8, width: 0.4, height: 0.2 });
+    expect(drawn({ shape: "cone", size: 0.6 })).toMatchObject({ width: 0.6, height: 0.6 });
+    expect(drawn({ shape: "circle", size: 0.6, height: 2 })).toMatchObject({ width: 0.6, height: 0 });
+    const car = drawn({ shape: "box", inner: { shape: "sphere", color: "#000000", size: 0.3, height: 0.1 }, states: [{ when: "it.n == 0", height: 1.5 }] });
+    expect(car).toMatchObject({ height: 1.5, inner: { shape: "sphere", size: 0.3, width: 0.3, height: 0.1 } });
+    expect(drawn({ shape: "box", inner: { shape: "ring", color: "#000000" } }).inner).toMatchObject({ size: 0.4, height: 0 });
+    expect(problems({ archetypes: { ...base.archetypes, dot: { view: { shape: "pyramid", color: "#ffffff" } } } })).toEqual([
+      expect.stringMatching(/archetypes\.dot\.view\.shape/),
+    ]);
+  });
+
   test("a place can have a height, which the grid does not mind", () => {
     const game = make({
       rules: [{ on: "start", do: [{ update: { entity: "'dot'", set: { pos: "{ x: 1, y: 0, z: 2 }" } } }, { set: { out: "count(at(cell(1, 0), 'dot'))" } }] }],
@@ -1035,6 +1047,24 @@ describe("the camera and the shake", () => {
     expect(problems({ camera: { zoom: "near" } })).toEqual([expect.stringMatching(/camera\.zoom.*unknown name 'near'/)]);
     expect(problems({ camera: { follow: "ghost" } })).toEqual([expect.stringMatching(/camera\.follow.*ghost/)]);
     expect(problems({ camera: { tilt: 40 } })).toEqual([]);
+  });
+
+  test("a camera that chases looks the way an expression of the followed entity says", () => {
+    const chasing = {
+      camera: { follow: "dot", chase: { angle: "it.a + out", distance: 3 } },
+      archetypes: { ...base.archetypes, dot: { components: { a: 0.5 }, view: { shape: "box", color: "#ffffff" } } },
+      rules: [{ on: "input.move", do: [{ set: { out: "out + 1" } }] }],
+    };
+    const game = make(chasing);
+    const state = begin(game, ["d"]);
+    expect(cameraOf(game, state)).toEqual({ zoom: 1, heading: 0.5 });
+    expect(cameraOf(game, dispatch(game, state, { type: "input.move", dir: "up" }).state)).toEqual({ zoom: 1, heading: 1.5 });
+    expect(cameraOf(game, begin(game, ["."])), "nothing to follow: nothing to look along").toEqual({ zoom: 1 });
+    expect(problems({ ...chasing, camera: { follow: "dot", chase: { angle: "it.a + spin" } } })).toEqual([
+      expect.stringMatching(/camera\.chase\.angle.*unknown name 'spin'/),
+    ]);
+    expect(problems({ camera: { chase: { angle: "0" } } })).toEqual([expect.stringMatching(/camera\.chase.*needs `follow`/)]);
+    expect(problems({ theme: { sky: "#a9d6ee" } })).toEqual([]);
   });
 
   test("a shake is of one input, the hardest asked for, and is not state", () => {

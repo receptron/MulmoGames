@@ -9,7 +9,7 @@ import { checkNames } from "./check.ts";
 import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
-import { gameSchema, levelSchema, type Game, type Level, type View } from "./schema.ts";
+import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type View } from "./schema.ts";
 import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
 
 /** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
@@ -394,7 +394,10 @@ export type ResolvedView = {
   color: string;
   size: number;
   layer: number;
-  inner?: { shape: View["shape"]; color: string; size: number };
+  /** How far a solid shape reaches across and up, in cells; a flat one has no height. */
+  width: number;
+  height: number;
+  inner?: { shape: View["shape"]; color: string; size: number; width: number; height: number };
   sprite?: ResolvedSprite;
   /** For an entity that covers more than its own cell (component `cells`): how many, across and down. */
   cells?: { w: number; h: number };
@@ -420,10 +423,18 @@ export type ResolvedView = {
 const numberOr = (value: unknown, otherwise: number, least: number, most: number): number =>
   typeof value === "number" && Number.isFinite(value) ? Math.max(least, Math.min(most, value)) : otherwise;
 
-/** How the camera looks at this state: `zoom` worked out, from a quarter to four times. */
-export function cameraOf(game: Game, state: GameState): { zoom: number } {
-  const zoom = game.camera?.zoom;
-  return { zoom: zoom === undefined ? 1 : numberOr(evalExpr(viewCtx(game, state), zoom, {}), 1, 0.25, 4) };
+/**
+ * How the camera looks at this state: `zoom` worked out, from a quarter to four times; and, for a camera
+ * that chases, the way it looks (`heading`, in radians) — absent while there is nothing to follow.
+ */
+export function cameraOf(game: Game, state: GameState): { zoom: number; heading?: number } {
+  const { zoom, chase, follow } = game.camera ?? {};
+  const ctx = viewCtx(game, state);
+  const followed = chase && follow ? state.entities.find((entity) => entity.type === follow) : undefined;
+  return {
+    zoom: zoom === undefined ? 1 : numberOr(evalExpr(ctx, zoom, {}), 1, 0.25, 4),
+    ...(chase && followed ? { heading: numberOr(evalExpr(ctx, chase.angle, { it: followed }), 0, -1e6, 1e6) } : {}),
+  };
 }
 
 /** The frames an entity shows now. A value of `by` that the sprite does not list falls back to the first listed. */
@@ -441,7 +452,7 @@ function resolveColor(color: View["color"], entity: Entity): string {
 /** How an entity looks right now: its archetype's view with the `states` that currently hold. */
 export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
   const view = game.archetypes[entity.type]!.view;
-  let { shape, color, size, inner, sprite, text, angle, scale, opacity, flipX, flipY } = view;
+  let { shape, color, size, width, height, inner, sprite, text, angle, scale, opacity, flipX, flipY } = view;
   const ctx = viewCtx(game, state);
   if (view.states) {
     for (const variant of view.states) {
@@ -449,6 +460,8 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
       shape = variant.shape ?? shape;
       color = variant.color ?? color;
       size = variant.size ?? size;
+      width = variant.width ?? width;
+      height = variant.height ?? height;
       inner = variant.inner ?? inner;
       sprite = variant.sprite ?? sprite;
       text = variant.text ?? text;
@@ -464,12 +477,26 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
   const full = bar ? numberOr(worked(bar.max), 0, 0, Infinity) : 0;
   const written = text ? evalExpr(ctx, text.value, { it: entity }) : null;
   const words = written === null || written === undefined || written === false ? "" : String(written);
+  const across = size ?? 0.9;
+  const within = inner?.size ?? 0.4;
   return {
     shape,
     color: resolveColor(color, entity),
-    size: size ?? 0.9,
+    size: across,
+    width: width ?? across,
+    height: SOLIDS.includes(shape) ? (height ?? across) : 0,
     layer: view.layer ?? 1,
-    ...(inner ? { inner: { shape: inner.shape, color: resolveColor(inner.color, entity), size: inner.size ?? 0.4 } } : {}),
+    ...(inner
+      ? {
+          inner: {
+            shape: inner.shape,
+            color: resolveColor(inner.color, entity),
+            size: within,
+            width: inner.width ?? within,
+            height: SOLIDS.includes(inner.shape) ? (inner.height ?? within) : 0,
+          },
+        }
+      : {}),
     ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
     ...(extent(entity) ? { cells: extent(entity)! } : {}),
     ...(text && words !== "" ? { text: { value: words.slice(0, 24), color: text.color ?? "#ffffff", size: text.size ?? 0.45 } } : {}),

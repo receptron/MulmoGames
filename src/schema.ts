@@ -6,12 +6,16 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is written #rrggbb")
 const json: z.ZodType<unknown> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(json), z.record(z.string(), json)]));
 const direction = z.enum(["up", "down", "left", "right"]);
 
-export const SHAPES = ["square", "rounded", "circle", "diamond", "ring", "ladder", "bar"] as const;
+export const SHAPES = ["square", "rounded", "circle", "diamond", "ring", "ladder", "bar", "box", "sphere", "cylinder", "cone"] as const;
+/** The shapes with a height: they stand on the ground and are lit, where the others lie flat on it. */
+export const SOLIDS: readonly string[] = ["box", "sphere", "cylinder", "cone"];
 const shape = z.enum(SHAPES);
 /** A fixed colour, or one chosen by a component's value: { "by": "color", "map": { "red": "#e5484d" } }. */
 const color = z.union([hex, z.object({ by: z.string(), map: z.record(z.string(), hex), default: hex.optional() }).strict()]);
 const size = z.number().min(0.05).max(1.5);
-const inner = z.object({ shape, color, size: size.optional() }).strict();
+/** How far a solid shape reaches up, or across where that differs from `size`: in cells. */
+const reach = z.number().min(0.02).max(8);
+const inner = z.object({ shape, color, size: size.optional(), width: reach.optional(), height: reach.optional() }).strict();
 /**
  * Words or a number drawn on the entity: `value` is worked out for it (`it`) every time the state
  * changes — "it.value", "it.hp + '/' + it.max". Nothing is drawn for null or ''. `size` is the
@@ -69,6 +73,13 @@ const view = z
     /** Fraction of a cell, default 0.9. */
     size: size.optional(),
     /**
+     * For the solid shapes (`box`, `sphere`, `cylinder`, `cone`): `height` is how far it stands up from the
+     * ground, in cells (default: its `size`); `width` is how far it reaches across, where that is not its
+     * `size` — a car is a box longer (`size`, the way it points) than it is wide. An `inner` shape sits on top.
+     */
+    width: reach.optional(),
+    height: reach.optional(),
+    /**
      * Draws the entity moved by a component: `by` times (dx, dy) cells, and that much nearer the
      * viewer. A tile lying on another (z: 1) is drawn a little up and to the side, and on top.
      */
@@ -96,6 +107,8 @@ const view = z
             shape: shape.optional(),
             color: color.optional(),
             size: size.optional(),
+            width: reach.optional(),
+            height: reach.optional(),
             inner: inner.optional(),
             sprite: sprite.optional(),
             text: viewText.optional(),
@@ -209,7 +222,9 @@ export const gameSchema = z
      * entity of the archetype `follow` in the middle, stopping at the map's edges; without `view` the whole
      * map shows. `zoom` is an expression of the state (1 as it is, 2 twice as near). `tilt` leans the
      * camera so many degrees from straight down, which shows the board in perspective: far things smaller,
-     * and a `pos` with a `z` raised above the ground.
+     * and a `pos` with a `z` raised above the ground. `chase` (with `follow`) is the view of a driving game:
+     * the camera stands `distance` cells behind the followed entity and `height` above the ground, and looks
+     * the way `angle` points — an expression for that entity (`it`), in radians like a view's `angle`.
      */
     camera: z
       .object({
@@ -220,6 +235,10 @@ export const gameSchema = z
           .optional(),
         zoom: expr.optional(),
         tilt: z.number().min(0).max(75).optional(),
+        chase: z
+          .object({ angle: expr, distance: z.number().min(0.5).max(20).optional(), height: z.number().min(0.2).max(20).optional() })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
@@ -296,7 +315,11 @@ export const gameSchema = z
      * each time (a level's own `seed` still wins). Without it a level plays the same every time.
      */
     random: z.literal("fresh").optional(),
-    theme: z.object({ background: hex.optional(), board: hex.optional(), cell: hex.optional() }).strict().optional(),
+    /**
+     * Colours: `background` is the page round the picture, `board` the ground, `cell` an empty cell. `sky` fills the
+     * picture itself behind everything drawn — what a camera that looks toward the horizon (`camera.chase`) sees above the ground.
+     */
+    theme: z.object({ background: hex.optional(), board: hex.optional(), cell: hex.optional(), sky: hex.optional() }).strict().optional(),
   })
   .strict();
 

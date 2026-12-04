@@ -1,0 +1,590 @@
+{
+  "format": "gamescript-level/0",
+  "game": "larkspur-rally",
+  "title": "Larkspur Ridge",
+  "author": "GameScript",
+  "board": {
+    "width": 38,
+    "height": 28
+  },
+  "things": [
+    {
+      "type": "road",
+      "at": [3, 2],
+      "with": {
+        "cells": {
+          "w": 16,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [19, 2],
+      "with": {
+        "cells": {
+          "w": 16,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [32, 2],
+      "with": {
+        "cells": {
+          "w": 3,
+          "h": 9
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [12, 8],
+      "with": {
+        "cells": {
+          "w": 16,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [28, 8],
+      "with": {
+        "cells": {
+          "w": 7,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [12, 8],
+      "with": {
+        "cells": {
+          "w": 3,
+          "h": 9
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [12, 14],
+      "with": {
+        "cells": {
+          "w": 16,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [28, 14],
+      "with": {
+        "cells": {
+          "w": 7,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [32, 14],
+      "with": {
+        "cells": {
+          "w": 3,
+          "h": 12
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [3, 23],
+      "with": {
+        "cells": {
+          "w": 16,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [19, 23],
+      "with": {
+        "cells": {
+          "w": 16,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [3, 2],
+      "with": {
+        "cells": {
+          "w": 3,
+          "h": 16
+        }
+      }
+    },
+    {
+      "type": "road",
+      "at": [3, 18],
+      "with": {
+        "cells": {
+          "w": 3,
+          "h": 8
+        }
+      }
+    },
+    {
+      "type": "mark",
+      "at": [9, 3],
+      "with": {
+        "n": 0
+      }
+    },
+    {
+      "type": "mark",
+      "at": [33, 3],
+      "with": {
+        "n": 1
+      }
+    },
+    {
+      "type": "mark",
+      "at": [33, 9],
+      "with": {
+        "n": 2
+      }
+    },
+    {
+      "type": "mark",
+      "at": [13, 9],
+      "with": {
+        "n": 3
+      }
+    },
+    {
+      "type": "mark",
+      "at": [13, 15],
+      "with": {
+        "n": 4
+      }
+    },
+    {
+      "type": "mark",
+      "at": [33, 15],
+      "with": {
+        "n": 5
+      }
+    },
+    {
+      "type": "mark",
+      "at": [33, 24],
+      "with": {
+        "n": 6
+      }
+    },
+    {
+      "type": "mark",
+      "at": [4, 24],
+      "with": {
+        "n": 7
+      }
+    },
+    {
+      "type": "mark",
+      "at": [4, 3],
+      "with": {
+        "n": 8
+      }
+    },
+    {
+      "type": "line",
+      "at": [9, 2],
+      "with": {
+        "cells": {
+          "w": 1,
+          "h": 3
+        }
+      }
+    },
+    {
+      "type": "post",
+      "at": [9, 1]
+    },
+    {
+      "type": "post",
+      "at": [9, 5]
+    },
+    {
+      "type": "car",
+      "at": [10, 4],
+      "with": {
+        "a": 0
+      }
+    },
+    {
+      "type": "rival",
+      "at": [12, 2],
+      "with": {
+        "a": 0,
+        "pace": 0.85,
+        "lane": -0.4,
+        "paint": "blue"
+      }
+    },
+    {
+      "type": "rival",
+      "at": [11, 3],
+      "with": {
+        "a": 0,
+        "pace": 0.9,
+        "lane": 0.3,
+        "paint": "plum"
+      }
+    },
+    {
+      "type": "bale",
+      "at": [36, 1]
+    },
+    {
+      "type": "bale",
+      "at": [36, 12]
+    },
+    {
+      "type": "bale",
+      "at": [10, 12]
+    },
+    {
+      "type": "bale",
+      "at": [36, 27]
+    },
+    {
+      "type": "bale",
+      "at": [1, 27]
+    },
+    {
+      "type": "bale",
+      "at": [1, 1]
+    },
+    {
+      "type": "bale",
+      "at": [10, 6]
+    },
+    {
+      "type": "bale",
+      "at": [30, 12]
+    },
+    {
+      "type": "bale",
+      "at": [30, 21]
+    },
+    {
+      "type": "tree",
+      "at": [29, 19]
+    },
+    {
+      "type": "tree",
+      "at": [18, 12]
+    },
+    {
+      "type": "tree",
+      "at": [23, 20]
+    },
+    {
+      "type": "tree",
+      "at": [37, 18]
+    },
+    {
+      "type": "tree",
+      "at": [0, 0]
+    },
+    {
+      "type": "tree",
+      "at": [37, 7]
+    },
+    {
+      "type": "tree",
+      "at": [1, 10]
+    },
+    {
+      "type": "tree",
+      "at": [1, 23]
+    },
+    {
+      "type": "tree",
+      "at": [0, 6]
+    },
+    {
+      "type": "tree",
+      "at": [19, 19]
+    },
+    {
+      "type": "tree",
+      "at": [9, 6]
+    },
+    {
+      "type": "tree",
+      "at": [17, 19]
+    },
+    {
+      "type": "tree",
+      "at": [0, 8]
+    },
+    {
+      "type": "tree",
+      "at": [28, 20]
+    },
+    {
+      "type": "tree",
+      "at": [8, 10]
+    },
+    {
+      "type": "tree",
+      "at": [22, 0]
+    },
+    {
+      "type": "tree",
+      "at": [10, 20]
+    },
+    {
+      "type": "tree",
+      "at": [30, 0]
+    },
+    {
+      "type": "tree",
+      "at": [36, 5]
+    },
+    {
+      "type": "tree",
+      "at": [8, 6]
+    },
+    {
+      "type": "tree",
+      "at": [10, 13]
+    },
+    {
+      "type": "tree",
+      "at": [37, 16]
+    },
+    {
+      "type": "tree",
+      "at": [0, 11]
+    },
+    {
+      "type": "tree",
+      "at": [36, 26]
+    },
+    {
+      "type": "tree",
+      "at": [28, 18]
+    },
+    {
+      "type": "tree",
+      "at": [2, 27]
+    },
+    {
+      "type": "tree",
+      "at": [19, 20]
+    },
+    {
+      "type": "tree",
+      "at": [1, 8]
+    },
+    {
+      "type": "tree",
+      "at": [37, 14]
+    },
+    {
+      "type": "tree",
+      "at": [22, 6]
+    },
+    {
+      "type": "tree",
+      "at": [36, 22]
+    },
+    {
+      "type": "tree",
+      "at": [36, 2]
+    },
+    {
+      "type": "tree",
+      "at": [23, 21]
+    },
+    {
+      "type": "tree",
+      "at": [10, 7]
+    },
+    {
+      "type": "tree",
+      "at": [6, 0]
+    },
+    {
+      "type": "tree",
+      "at": [7, 11]
+    },
+    {
+      "type": "tree",
+      "at": [35, 0]
+    },
+    {
+      "type": "tree",
+      "at": [10, 10]
+    },
+    {
+      "type": "tree",
+      "at": [37, 21]
+    },
+    {
+      "type": "tree",
+      "at": [1, 14]
+    },
+    {
+      "type": "tree",
+      "at": [9, 7]
+    },
+    {
+      "type": "tree",
+      "at": [9, 18]
+    },
+    {
+      "type": "tree",
+      "at": [36, 15]
+    },
+    {
+      "type": "tree",
+      "at": [1, 16]
+    },
+    {
+      "type": "tree",
+      "at": [15, 18]
+    },
+    {
+      "type": "tree",
+      "at": [25, 19]
+    },
+    {
+      "type": "tree",
+      "at": [36, 25]
+    },
+    {
+      "type": "tree",
+      "at": [22, 20]
+    },
+    {
+      "type": "tree",
+      "at": [29, 27]
+    },
+    {
+      "type": "tree",
+      "at": [14, 27]
+    },
+    {
+      "type": "tree",
+      "at": [27, 20]
+    },
+    {
+      "type": "tree",
+      "at": [9, 9]
+    },
+    {
+      "type": "tree",
+      "at": [19, 27]
+    },
+    {
+      "type": "tree",
+      "at": [37, 8]
+    },
+    {
+      "type": "tree",
+      "at": [16, 12]
+    },
+    {
+      "type": "tree",
+      "at": [10, 18]
+    },
+    {
+      "type": "tree",
+      "at": [0, 5]
+    },
+    {
+      "type": "tree",
+      "at": [0, 7]
+    },
+    {
+      "type": "tree",
+      "at": [11, 0]
+    },
+    {
+      "type": "tree",
+      "at": [10, 14]
+    },
+    {
+      "type": "tree",
+      "at": [10, 27]
+    },
+    {
+      "type": "tree",
+      "at": [35, 12]
+    },
+    {
+      "type": "tree",
+      "at": [9, 12]
+    },
+    {
+      "type": "tree",
+      "at": [7, 7]
+    },
+    {
+      "type": "tree",
+      "at": [36, 3]
+    },
+    {
+      "type": "tree",
+      "at": [10, 16]
+    },
+    {
+      "type": "tree",
+      "at": [18, 18]
+    },
+    {
+      "type": "tree",
+      "at": [36, 21]
+    },
+    {
+      "type": "tree",
+      "at": [0, 18]
+    },
+    {
+      "type": "tree",
+      "at": [32, 12]
+    },
+    {
+      "type": "tree",
+      "at": [21, 18]
+    },
+    {
+      "type": "tree",
+      "at": [36, 14]
+    },
+    {
+      "type": "tree",
+      "at": [7, 14]
+    },
+    {
+      "type": "tree",
+      "at": [29, 18]
+    },
+    {
+      "type": "tree",
+      "at": [36, 4]
+    },
+    {
+      "type": "tree",
+      "at": [21, 6]
+    }
+  ]
+}

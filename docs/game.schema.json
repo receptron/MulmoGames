@@ -86,6 +86,33 @@
           "type": "number",
           "minimum": 0,
           "maximum": 75
+        },
+        "chase": {
+          "type": "object",
+          "properties": {
+            "angle": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "distance": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 20
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "angle"
+          ],
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -386,7 +413,11 @@
                   "diamond",
                   "ring",
                   "ladder",
-                  "bar"
+                  "bar",
+                  "box",
+                  "sphere",
+                  "cylinder",
+                  "cone"
                 ]
               },
               "color": {
@@ -591,6 +622,16 @@
                 "minimum": 0.05,
                 "maximum": 1.5
               },
+              "width": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 8
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 8
+              },
               "lift": {
                 "type": "object",
                 "properties": {
@@ -632,7 +673,11 @@
                       "diamond",
                       "ring",
                       "ladder",
-                      "bar"
+                      "bar",
+                      "box",
+                      "sphere",
+                      "cylinder",
+                      "cone"
                     ]
                   },
                   "color": {
@@ -674,6 +719,16 @@
                     "type": "number",
                     "minimum": 0.05,
                     "maximum": 1.5
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 0.02,
+                    "maximum": 8
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": 0.02,
+                    "maximum": 8
                   }
                 },
                 "required": [
@@ -782,7 +837,11 @@
                         "diamond",
                         "ring",
                         "ladder",
-                        "bar"
+                        "bar",
+                        "box",
+                        "sphere",
+                        "cylinder",
+                        "cone"
                       ]
                     },
                     "color": {
@@ -825,6 +884,16 @@
                       "minimum": 0.05,
                       "maximum": 1.5
                     },
+                    "width": {
+                      "type": "number",
+                      "minimum": 0.02,
+                      "maximum": 8
+                    },
+                    "height": {
+                      "type": "number",
+                      "minimum": 0.02,
+                      "maximum": 8
+                    },
                     "inner": {
                       "type": "object",
                       "properties": {
@@ -837,7 +906,11 @@
                             "diamond",
                             "ring",
                             "ladder",
-                            "bar"
+                            "bar",
+                            "box",
+                            "sphere",
+                            "cylinder",
+                            "cone"
                           ]
                         },
                         "color": {
@@ -879,6 +952,16 @@
                           "type": "number",
                           "minimum": 0.05,
                           "maximum": 1.5
+                        },
+                        "width": {
+                          "type": "number",
+                          "minimum": 0.02,
+                          "maximum": 8
+                        },
+                        "height": {
+                          "type": "number",
+                          "minimum": 0.02,
+                          "maximum": 8
                         }
                       },
                       "required": [
@@ -1472,6 +1555,10 @@
           "pattern": "^#[0-9a-fA-F]{6}$"
         },
         "cell": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "sky": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$"
         }

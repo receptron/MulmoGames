@@ -53,7 +53,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The twenty-four games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The twenty-five games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -127,6 +127,11 @@ Consequences that span files:
   `states`); `bar` is a gauge over it. `camera` takes `zoom` (an expression) and `tilt` (a perspective camera; `pos.z`
   is height). `shake` is an action whose strength leaves `dispatch` like a sound. Under a tilted camera a cell is not
   where a flat board has it: browser tests read `drops` (page pixels of draggable entities) from `data-state`.
+- **Three dimensions are a camera and shapes, not a second engine.** `box`, `sphere`, `cylinder`, `cone` are solid
+  (`SOLIDS` in `src/schema.ts`): lit, standing on the ground, with `height` and `width`; `inner` sits on top.
+  `camera.chase` (with `follow`) stands behind an entity and looks along an expression of it (`cameraOf(...).heading`);
+  `theme.sky` is the scene's background. The simulation is still `pos` on the map and the script's arithmetic
+  (Larkspur Rally: no kit). An entity's `cells` are capped at 16 each way (`extent`), so long roads are laid in pieces.
 - **Look-ups inside one expression share an index** (`queryIndex(ctx)` in `src/registry.ts`; `select`, `at`, `on`).
   It is dropped when the outermost `evalExpr` ends, because actions change entities between expressions — never keep
   one longer. `written(state)` in the engine remembers a state's JSON by identity, which holds only because states
@@ -150,7 +155,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards, throw stones over ice, turn and shoot), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards, throw stones over ice, turn and shoot, drive laps), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`
