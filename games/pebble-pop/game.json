@@ -2,8 +2,8 @@
   "format": "gamescript/0",
   "id": "pebble-pop",
   "title": "Pebble Pop",
-  "description": "Clear clusters of matching pebbles. Bigger clusters score far more.",
-  "howToPlay": "Click or tap a pebble that touches another of the same colour to remove the whole cluster. Pebbles above fall, and empty columns close up. A cluster of n pebbles scores n × (n − 1); clearing the board adds 100. Reach the goal before you run out of clusters.",
+  "description": "Clear clusters of matching pebbles from a beach that is different every time. Bigger clusters score far more — a game to play again for a better score, not a row of levels to get through.",
+  "howToPlay": "Click or tap a pebble that touches another of the same colour to remove the whole cluster. Pebbles above fall, and empty columns close up. A cluster of n pebbles scores n × (n − 1), shown where you took it; clearing the whole beach adds 100. The play ends when no cluster is left: beat your best. Z takes a move back, R deals a new beach.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
@@ -18,11 +18,11 @@
       "on": "pebble"
     },
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "state": {
-    "score": 0,
-    "goal": 0
+    "score": 0
   },
   "archetypes": {
     "pebble": {
@@ -126,6 +126,13 @@
           }
         },
         {
+          "pop": {
+            "at": "event.cell",
+            "text": "+{n * (n - 1)}",
+            "color": "#fff1b8"
+          }
+        },
+        {
           "grid.fall": {
             "dir": "down"
           }
@@ -146,6 +153,9 @@
               },
               {
                 "sound": "clear"
+              },
+              {
+                "toast": "Beach cleared: +100"
               }
             ]
           }
@@ -171,21 +181,12 @@
   ],
   "outcomes": [
     {
-      "result": "win",
-      "when": "size(groups('pebble', 'color', 2)) == 0 && score >= goal",
-      "message": "Goal reached!"
-    },
-    {
-      "result": "lose",
+      "result": "end",
       "when": "size(groups('pebble', 'color', 2)) == 0",
-      "message": "No clusters left, and the goal was not reached."
+      "message": "{score} points — {count('pebble') == 0 ? 'the beach is clear' : count('pebble') + ' left'}"
     }
   ],
   "levelChecks": [
-    {
-      "check": "goal > 0",
-      "message": "A level sets a positive score goal in vars.goal."
-    },
     {
       "check": "size(groups('pebble', 'color', 2)) > 0",
       "message": "A level needs at least one cluster of two or more matching pebbles."
@@ -194,15 +195,16 @@
   "hud": [
     {
       "label": "Score",
-      "value": "score"
-    },
-    {
-      "label": "Goal",
-      "value": "goal"
+      "value": "score",
+      "place": "top",
+      "size": "large",
+      "color": "#fff1b8"
     },
     {
       "label": "Pebbles",
-      "value": "count('pebble')"
+      "value": "count('pebble')",
+      "place": "top-right",
+      "size": "small"
     }
   ],
   "sounds": {
@@ -226,6 +228,11 @@
   "theme": {
     "background": "#16161e",
     "board": "#1f2335",
-    "cell": "#24283b"
-  }
+    "cell": "#24283b",
+    "font": "rounded",
+    "accent": "#7dcfff",
+    "buttonShape": "pill"
+  },
+  "random": "fresh",
+  "best": "score"
 }

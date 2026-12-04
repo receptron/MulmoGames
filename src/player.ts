@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { buttonsOf, hudValues, musicOf, panelsOf } from "./engine.ts";
+import { bestOf, buttonsOf, hudValues, musicOf, panelsOf, type HudItem, type Place } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level, Note, Tone } from "./schema.ts";
@@ -99,6 +99,22 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   container.replaceChildren();
   const root = el("div", "gs-player");
   root.style.background = game.theme?.background ?? "#16161e";
+  // The look a game gives its interface: its lettering, its colours, the outline of its buttons, how a read-out is set.
+  const theme = game.theme ?? {};
+  const FONTS: Record<NonNullable<typeof theme.font>, string> = {
+    system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    serif: 'Georgia, "Iowan Old Style", "Palatino Linotype", "Hiragino Mincho ProN", serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+    rounded: 'ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", system-ui, sans-serif',
+    slab: 'Rockwell, "Roboto Slab", "Courier New", serif',
+    condensed: '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", Impact, sans-serif',
+  };
+  if (theme.font) root.style.fontFamily = FONTS[theme.font];
+  if (theme.text) root.style.color = theme.text;
+  if (theme.accent) root.style.setProperty("--gs-accent", theme.accent);
+  if (theme.button) root.style.setProperty("--gs-button", theme.button);
+  if (theme.buttonText) root.style.setProperty("--gs-button-text", theme.buttonText);
+  root.classList.add(`gs-buttons-${theme.buttonShape ?? "rounded"}`, `gs-readout-${theme.readout ?? "pill"}`);
   const header = el("div", "gs-header");
   const title = el("div", "gs-title", game.title);
   const picker = el("select", "gs-levels");
@@ -119,7 +135,24 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const overlay = el("div", "gs-overlay");
   const dialog = el("div", "gs-dialog");
   const toasts = el("div", "gs-toasts");
-  stage.append(canvas, toasts, dialog, overlay);
+  // Read-outs and buttons a game puts over the picture, at an edge or a corner of it.
+  const PLACES: Place[] = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"];
+  const placed = new Map<Place, { hud: HTMLElement; panels: HTMLElement; buttons: HTMLElement }>();
+  const places = PLACES.map((name) => {
+    const box = el("div", `gs-place gs-place-${name}`);
+    const parts = { hud: el("div", "gs-place-hud"), panels: el("div", "gs-place-panels"), buttons: el("div", "gs-place-buttons") };
+    box.append(parts.hud, parts.panels, parts.buttons);
+    placed.set(name, parts);
+    return box;
+  });
+  // The three along the top share a row, and so do the three along the bottom: on a narrow screen they wrap, never overlap.
+  const row = (side: "top" | "bottom") => {
+    const box = el("div", `gs-edge gs-edge-${side}`);
+    box.append(...places.filter((place) => place.className.includes(`gs-place-${side}`)));
+    return box;
+  };
+  const edges = { top: row("top"), bottom: row("bottom") };
+  stage.append(canvas, edges.top, edges.bottom, ...places.filter((place) => !place.parentElement), toasts, dialog, overlay);
   const footer = el("div", "gs-footer");
   // Folded away on a small screen, where the board needs the room; open where there is space.
   const help = el("details", "gs-help");
@@ -156,24 +189,31 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const show = (state: GameState, instant = false) => {
     renderer.setState(state, instant, warped);
     warped = [];
-    hud.replaceChildren(
-      ...hudValues(game, state).map((item) => {
-        const chip = el("span", "gs-chip");
-        chip.append(el("span", "gs-chip-label", item.label));
-        if (item.bar) {
-          // A gauge: the number is still there for a reader that cannot see the bar.
-          const bar = el("span", "gs-bar");
-          const fill = el("span", "gs-bar-fill");
-          fill.style.width = `${Math.round(item.bar.fraction * 100)}%`;
-          fill.style.background = item.bar.color;
-          bar.append(fill);
-          bar.setAttribute("role", "meter");
-          bar.setAttribute("aria-valuenow", item.value);
-          chip.append(bar);
-        } else chip.append(el("span", "gs-chip-value", item.value));
-        return chip;
-      }),
-    );
+    const chipOf = (item: HudItem) => {
+      const chip = el("span", `gs-chip gs-size-${item.size ?? "medium"}`);
+      chip.append(el("span", "gs-chip-label", item.label));
+      if (item.bar) {
+        // A gauge: the number is still there for a reader that cannot see the bar.
+        const bar = el("span", "gs-bar");
+        const fill = el("span", "gs-bar-fill");
+        fill.style.width = `${Math.round(item.bar.fraction * 100)}%`;
+        fill.style.background = item.bar.color;
+        bar.append(fill);
+        bar.setAttribute("role", "meter");
+        bar.setAttribute("aria-valuenow", item.value);
+        chip.append(bar);
+      } else {
+        const value = el("span", "gs-chip-value", item.value);
+        if (item.color) value.style.color = item.color;
+        chip.append(value);
+      }
+      return chip;
+    };
+    const items = hudValues(game, state);
+    // The best a player ended with on this level, beside what the game shows of itself.
+    const kept = best();
+    hud.replaceChildren(...items.filter((item) => !item.place).map(chipOf), ...(kept === null ? [] : [chipOf({ label: "Best", value: String(kept) })]));
+    for (const [name, parts] of placed) parts.hud.replaceChildren(...items.filter((item) => item.place === name).map(chipOf));
     // Buttons that are there only at times, and their labels as the state has them.
     const there = new Map(buttonsOf(game, state).map((button) => [button.name, button]));
     for (const [name, node] of buttonNodes) {
@@ -181,24 +221,79 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       node.hidden = !button;
       if (button) node.textContent = touch || !button.keys?.[0] ? button.label : `${button.label} (${keyName(button.keys[0])})`;
     }
-    panels.replaceChildren(
-      ...panelsOf(game, state).map((panel) => {
-        const box = el("div", "gs-panel");
-        box.dataset.panel = panel.name;
-        if (panel.title) box.append(el("span", "gs-panel-title", panel.title));
-        panel.items.forEach((item, index) => {
-          const node = el("button", "gs-button gs-panel-item", item.label);
-          node.onclick = () => {
-            startClock();
-            send({ type: "input.pick", panel: panel.name, index });
-          };
-          box.append(node);
-        });
-        return box;
-      }),
-    );
+    const shownPanels = panelsOf(game, state);
+    const panelBox = (panel: (typeof shownPanels)[number]) => {
+      const box = el("div", "gs-panel");
+      box.dataset.panel = panel.name;
+      if (panel.title) box.append(el("span", "gs-panel-title", panel.title));
+      panel.items.forEach((item, index) => {
+        const node = el("button", "gs-button gs-panel-item", item.label);
+        node.onclick = () => {
+          startClock();
+          send({ type: "input.pick", panel: panel.name, index });
+        };
+        box.append(node);
+      });
+      return box;
+    };
+    panels.replaceChildren(...shownPanels.filter((panel) => !panel.place).map(panelBox));
+    for (const [name, parts] of placed) parts.panels.replaceChildren(...shownPanels.filter((panel) => panel.place === name).map(panelBox));
+    layout();
+  };
+  /**
+   * Makes room for what lies over the picture: the board is drawn in what is left of the stage. A camera that
+   * chases shows a world, not a board, and is drawn under the read-outs instead.
+   */
+  let room = "";
+  const layout = () => {
+    // A camera that chases or scrolls shows a world, not a board: that is drawn under the read-outs instead.
+    if (game.camera?.chase || game.camera?.view) return;
+    const filled = (name: Place) => {
+      const parts = placed.get(name)!;
+      return [parts.hud, parts.panels, parts.buttons].some((part) => [...part.children].some((child) => !(child as HTMLElement).hidden));
+    };
+    const taken = (name: Place, side: "width" | "height") => (filled(name) ? Math.ceil(placed.get(name)!.hud.parentElement!.getBoundingClientRect()[side]) : 0);
+    const edge = (side: "top" | "bottom") =>
+      PLACES.some((name) => name.startsWith(side) && filled(name)) ? Math.ceil(edges[side].getBoundingClientRect().height) : 0;
+    const [top, bottom] = [edge("top"), edge("bottom")];
+    const [left, right] = [taken("left", "width"), taken("right", "width")];
+    const inset = `${top} ${right} ${bottom} ${left}`;
+    if (inset === room) return;
+    room = inset;
+    // A canvas does not stretch between its edges as a box does: it is given its place and its size.
+    canvas.style.inset = `${top}px auto auto ${left}px`;
+    canvas.style.width = `calc(100% - ${left + right}px)`;
+    canvas.style.height = `calc(100% - ${top + bottom}px)`;
   };
   const buttonNodes = new Map<string, HTMLButtonElement>();
+  // What a player ended with at best, kept by the browser for each level: never part of the state.
+  const bestKey = () => `gamescript.best.${game.id}.${levels[index]!.title}`;
+  const best = (): number | null => {
+    if (game.best === undefined) return null;
+    try {
+      const kept = window.localStorage.getItem(bestKey());
+      return kept === null || !Number.isFinite(Number(kept)) ? null : Number(kept);
+    } catch {
+      return null;
+    }
+  };
+  /** The state whose end was last looked at, and whether it beat what was kept. */
+  let ended: { state: GameState; beaten: boolean } | null = null;
+  const record = (state: GameState): boolean => {
+    if (ended?.state === state) return ended.beaten;
+    const reached = bestOf(game, state);
+    const before = best();
+    const beaten = reached !== null && (before === null || reached > before);
+    if (beaten) {
+      try {
+        window.localStorage.setItem(bestKey(), String(reached));
+      } catch {
+        // A browser that keeps nothing: the play still ends as it should.
+      }
+    }
+    ended = { state, beaten };
+    return beaten;
+  };
   const keyName = (key: string) => (key === " " ? "Space" : key.toUpperCase());
   /** Shows the notices of an input for a moment each, over the board. */
   const notify = (texts: string[]) => {
@@ -383,10 +478,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     overlay.replaceChildren();
     overlay.classList.toggle("gs-show", outcome !== null);
     if (outcome) {
+      const beaten = record(session.state);
+      if (beaten) show(session.state, instant);
       overlay.append(
-        el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : "Try again"),
+        el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : outcome.result === "end" ? "Game over" : "Try again"),
         el("div", "gs-message", outcome.message),
       );
+      const kept = best();
+      if (kept !== null) overlay.append(el("div", `gs-best${beaten ? " gs-beaten" : ""}`, beaten ? `New best: ${kept}` : `Best: ${kept}`));
       const action = el("button", "gs-button gs-primary", outcome.result === "win" && index + 1 < levels.length ? "Next level" : "Play again");
       action.onclick = () => (outcome.result === "win" && index + 1 < levels.length ? load(index + 1) : send({ type: "input.restart" }));
       overlay.append(action);
@@ -455,6 +554,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const result = session.send(input);
     if (result.error) console.error(`GameScript: ${result.error}`);
     notify(result.toasts);
+    for (const pop of result.pops) renderer.pop(pop);
     if (result.shake > 0) renderer.shake(result.shake);
     warped = result.warped;
     if (clock) {
@@ -473,10 +573,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     else music();
   };
 
+  // Undo and Restart: in the bar below, or small over the picture where the game put them.
+  const tools = game.controls.tools ? placed.get(game.controls.tools)!.buttons : buttons;
+  const tool = game.controls.tools ? "gs-button gs-size-small" : "gs-button";
   if (game.controls.undo) {
-    const undo = el("button", "gs-button", touch ? "Undo" : "Undo (Z)");
+    const undo = el("button", tool, touch ? "Undo" : "Undo (Z)");
     undo.onclick = () => send({ type: "input.undo" });
-    buttons.append(undo);
+    tools.append(undo);
   }
   /** A button let go, by a key or on screen: with `release`, the game hears of it. */
   const letGo = (name: string) => {
@@ -485,7 +588,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
   for (const name of Object.keys(game.controls.buttons ?? {})) {
     // Its words are written when the state is shown: under a finger the name is enough; with a keyboard the key is worth showing.
-    const node = el("button", "gs-button gs-action");
+    const declared = game.controls.buttons![name]!;
+    const node = el("button", `gs-button gs-action gs-size-${declared.size ?? "medium"}${declared.shape ? ` gs-shape-${declared.shape}` : ""}`);
+    if (declared.color) node.style.setProperty("--gs-button", declared.color);
     // Held on screen as on the keyboard: down presses it, up lets it go.
     node.onpointerdown = (event) => {
       node.setPointerCapture(event.pointerId);
@@ -495,15 +600,16 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     node.onpointerup = node.onpointercancel = () => letGo(name);
     node.oncontextmenu = (event) => event.preventDefault();
     buttonNodes.set(name, node);
-    buttons.append(node);
+    // Where the game put it over the picture, or in the bar below.
+    (declared.place ? placed.get(declared.place)!.buttons : buttons).append(node);
   }
   if (game.controls.restart) {
-    const restart = el("button", "gs-button", touch ? "Restart" : "Restart (R)");
+    const restart = el("button", tool, touch ? "Restart" : "Restart (R)");
     restart.onclick = () => {
       stopClock();
       send({ type: "input.restart" });
     };
-    buttons.append(restart);
+    tools.append(restart);
   }
   picker.onchange = () => load(Number(picker.value));
 

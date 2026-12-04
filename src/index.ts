@@ -1,6 +1,7 @@
 export {
   dispatch,
   hudValues,
+  bestOf,
   loadGame,
   buttonsOf,
   cameraOf,
@@ -12,6 +13,7 @@ export {
   countedVars,
   type DispatchResult,
   type HudItem,
+  type Place,
   type ShownButton,
   type ShownPanel,
   type ResolvedSprite,
@@ -21,5 +23,5 @@ export type { Frame } from "./registry.ts";
 export { replay, Session } from "./session.ts";
 export { inputsFor, playBest, solve, stateKey, type Blur, type Playout, type Solution } from "./solve.ts";
 export { gameSchema, levelSchema, SHAPES, type Game, type Level } from "./schema.ts";
-export { GameScriptError, posOf, type Cell, type Entity, type GameEvent, type GameState, type Message, type Outcome, type Problem } from "./types.ts";
+export { GameScriptError, posOf, type Cell, type Entity, type GameEvent, type GameState, type Message, type Outcome, type Pop, type Problem } from "./types.ts";
 export { judge, type Verdict } from "./judge.ts";

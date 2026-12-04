@@ -43,9 +43,14 @@
         "label": "Throw",
         "keys": [" "],
         "release": true,
-        "when": "ready() != null && still()"
+        "when": "ready() != null && still()",
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#c8423f"
       }
-    }
+    },
+    "tools": "top-left"
   },
   "functions": {
     "hx": {
@@ -522,11 +527,15 @@
   "hud": [
     {
       "label": "Score",
-      "value": "score() + ' / ' + goal"
+      "value": "score() + ' / ' + goal",
+      "place": "top",
+      "size": "large"
     },
     {
       "label": "Stones",
-      "value": "left"
+      "value": "left",
+      "place": "top-right",
+      "size": "medium"
     },
     {
       "label": "Power",
@@ -534,7 +543,9 @@
       "bar": {
         "max": "1",
         "color": "#e0af68"
-      }
+      },
+      "place": "bottom",
+      "size": "large"
     }
   ],
   "sounds": {
@@ -574,6 +585,9 @@
   "theme": {
     "background": "#0d1b2a",
     "board": "#cfe6f2",
-    "cell": "#d7ecf6"
+    "cell": "#d7ecf6",
+    "font": "condensed",
+    "accent": "#9fd3f0",
+    "readout": "plain"
   }
 }

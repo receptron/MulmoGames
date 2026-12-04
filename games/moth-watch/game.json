@@ -22,7 +22,11 @@
     "buttons": {
       "fire": {
         "label": "Spark",
-        "keys": [" ", "x", "ArrowUp"]
+        "keys": [" ", "x", "ArrowUp"],
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#b7791f"
       }
     }
   },
@@ -499,15 +503,22 @@
   "hud": [
     {
       "label": "Score",
-      "value": "score"
+      "value": "score",
+      "place": "top",
+      "size": "large"
     },
     {
       "label": "Lives",
-      "value": "lives"
+      "value": "lives",
+      "place": "top-left",
+      "size": "medium",
+      "color": "#f7768e"
     },
     {
       "label": "Moths",
-      "value": "count('moth') + count('hawk')"
+      "value": "count('moth') + count('hawk')",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -546,6 +557,9 @@
   "theme": {
     "background": "#16161e",
     "board": "#1a1b26",
-    "cell": "#1e2030"
+    "cell": "#1e2030",
+    "font": "mono",
+    "accent": "#e0af68",
+    "readout": "plain"
   }
 }

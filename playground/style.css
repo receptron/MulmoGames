@@ -183,7 +183,7 @@ body.playing {
   padding: 3px 10px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.28);
-  font-size: 13.5px;
+  font-size: 15.5px;
 }
 .gs-chip-label {
   color: #8f98bd;
@@ -588,4 +588,251 @@ body.playing {
   border-radius: 10px;
   background-repeat: no-repeat;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+/* Read-outs and buttons a game puts over the picture, at an edge or a corner of it. */
+.gs-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 10px;
+  pointer-events: none;
+  z-index: 1;
+}
+.gs-edge-top {
+  top: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.gs-edge-bottom {
+  bottom: 0;
+  align-items: flex-end;
+  flex-wrap: wrap-reverse;
+}
+.gs-place {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  pointer-events: none;
+}
+.gs-edge .gs-place {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+.gs-edge-bottom .gs-place {
+  flex-direction: column-reverse;
+}
+.gs-place-top-left,
+.gs-place-bottom-left,
+.gs-place-left {
+  align-items: flex-start;
+}
+.gs-place-top,
+.gs-place-bottom {
+  align-items: center;
+}
+.gs-place-top-right,
+.gs-place-bottom-right,
+.gs-place-right {
+  align-items: flex-end;
+}
+.gs-place-left,
+.gs-place-right {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+.gs-place-left {
+  left: 0;
+}
+.gs-place-right {
+  right: 0;
+}
+.gs-place-hud,
+.gs-place-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.gs-place-hud:empty,
+.gs-place-buttons:empty {
+  display: none;
+}
+.gs-place-top-right > *,
+.gs-place-bottom-right > *,
+.gs-place-right > * {
+  justify-content: flex-end;
+}
+.gs-place-top > *,
+.gs-place-bottom > * {
+  justify-content: center;
+}
+.gs-place-left > *,
+.gs-place-right > * {
+  flex-direction: column;
+}
+.gs-place-left > * {
+  align-items: flex-start;
+}
+.gs-place-right > * {
+  align-items: flex-end;
+}
+.gs-place .gs-button {
+  pointer-events: auto;
+  background: rgba(15, 18, 30, 0.72);
+  backdrop-filter: blur(4px);
+}
+/* Over the picture a read-out is written large, on a shade that keeps it readable whatever is behind. */
+.gs-place .gs-chip {
+  align-items: baseline;
+  padding: 5px 14px;
+  background: rgba(15, 18, 30, 0.62);
+  backdrop-filter: blur(4px);
+  font-size: 20px;
+  white-space: nowrap;
+}
+.gs-place .gs-chip-label {
+  color: #c0caf5;
+  font-size: 0.62em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.gs-place .gs-chip.gs-size-small {
+  font-size: 15px;
+}
+.gs-place .gs-chip.gs-size-large {
+  padding: 6px 18px;
+  font-size: 32px;
+}
+.gs-place .gs-chip .gs-bar {
+  width: 110px;
+  height: 12px;
+  align-self: center;
+}
+.gs-place .gs-chip.gs-size-large .gs-bar {
+  width: 160px;
+  height: 16px;
+}
+.gs-chip.gs-size-large {
+  font-size: 17px;
+}
+.gs-button.gs-size-small {
+  min-width: 0;
+  min-height: 40px;
+  font-size: 14px;
+}
+.gs-button.gs-size-large {
+  min-width: 108px;
+  min-height: 76px;
+  padding: 10px 22px;
+  border-radius: 20px;
+  font-size: 22px;
+}
+.gs-best {
+  margin-top: 6px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: #c0caf5;
+}
+.gs-best.gs-beaten {
+  color: #e0af68;
+  font-weight: 700;
+}
+.gs-end {
+  color: #7dcfff;
+}
+
+/* The look a game gives its interface. */
+.gs-player .gs-button {
+  background: var(--gs-button, rgba(0, 0, 0, 0.28));
+  color: var(--gs-button-text, inherit);
+}
+.gs-player .gs-place .gs-button {
+  background: var(--gs-button, rgba(15, 18, 30, 0.72));
+}
+.gs-player .gs-button:active {
+  filter: brightness(1.25);
+}
+.gs-player .gs-chip-label {
+  color: var(--gs-accent, #8f98bd);
+}
+.gs-player .gs-place .gs-chip-label {
+  color: var(--gs-accent, #c0caf5);
+}
+.gs-buttons-pill .gs-button,
+.gs-button.gs-shape-pill {
+  border-radius: 999px;
+}
+.gs-buttons-square .gs-button,
+.gs-button.gs-shape-square {
+  border-radius: 3px;
+}
+.gs-button.gs-shape-rounded {
+  border-radius: 16px;
+}
+.gs-buttons-circle .gs-action,
+.gs-button.gs-shape-circle {
+  border-radius: 50%;
+  width: 78px;
+  height: 78px;
+  padding: 6px;
+  line-height: 1.1;
+  white-space: normal;
+}
+.gs-button.gs-shape-circle.gs-size-large {
+  width: 104px;
+  height: 104px;
+}
+.gs-button.gs-shape-circle.gs-size-small {
+  width: 60px;
+  height: 60px;
+}
+.gs-readout-plate .gs-chip {
+  border-radius: 4px;
+}
+.gs-readout-plain .gs-chip {
+  padding-left: 4px;
+  padding-right: 4px;
+  background: none;
+  backdrop-filter: none;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.85),
+    0 0 12px rgba(0, 0, 0, 0.55);
+}
+.gs-place-panels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: auto;
+}
+.gs-place-panels:empty {
+  display: none;
+}
+.gs-player .gs-button.gs-primary {
+  border-color: var(--gs-accent, #7aa2f7);
+  background: var(--gs-accent, #7aa2f7);
+  color: #16161e;
+}
+@media (max-width: 760px) {
+  .gs-place {
+    padding: 6px 8px;
+  }
+  .gs-place .gs-chip {
+    font-size: 16px;
+  }
+  .gs-place .gs-chip.gs-size-small {
+    font-size: 13px;
+  }
+  .gs-place .gs-chip.gs-size-large {
+    padding: 4px 12px;
+    font-size: 24px;
+  }
+  .gs-place .gs-chip.gs-size-large .gs-bar {
+    width: 110px;
+  }
 }

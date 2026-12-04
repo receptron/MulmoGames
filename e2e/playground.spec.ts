@@ -146,7 +146,7 @@ test("The Dawn Bell: the map scrolls with the hero, talk opens a message, and a 
   await expect(page.locator(".gs-text")).toHaveText("You received the Hollow key.");
   await page.locator(".gs-dialog").click();
   await expect(page.locator(".gs-dialog")).toBeHidden();
-  await expect(page.locator(".gs-hud")).toContainText("Keys1");
+  await expect(page.locator(".gs-player")).toContainText("Keys1");
 
   // The smith asks a question: Down then Enter picks the second choice, which the hero cannot afford.
   for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown"])
@@ -173,13 +173,13 @@ test("Glowroot: the clock waits for the first key, then a held key keeps the spr
 
   // Held right along the bottom corridor: the sprite runs over the seed six cells away.
   await page.keyboard.down("ArrowRight");
-  await expect(page.locator(".gs-hud")).toContainText("Gathered1", { timeout: 5000 });
+  await expect(page.locator(".gs-player")).toContainText("Gathered1", { timeout: 5000 });
   await page.keyboard.up("ArrowRight");
-  await expect(page.locator(".gs-hud")).toContainText("Seeds left2");
+  await expect(page.locator(".gs-player")).toContainText("Seeds left2");
   await expect(page.getByRole("button", { name: "Dig left (Q)" })).toBeVisible();
 
   await page.keyboard.press("r");
-  await expect(page.locator(".gs-hud")).toContainText("Gathered0");
+  await expect(page.locator(".gs-player")).toContainText("Gathered0");
   await page.waitForTimeout(600);
   expect((await summary(page)).vars, "restart stops the clock until the next key").toEqual({ seeds: 0, phase: 0 });
 });
@@ -187,17 +187,17 @@ test("Glowroot: the clock waits for the first key, then a held key keeps the spr
 test("Lantern Keeper: keys move the keeper, undo steps back, winning leads to the next level", async ({ page }) => {
   await open(page, "lantern-keeper", "Lantern Keeper");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".gs-hud")).toContainText("Moves1");
+  await expect(page.locator(".gs-player")).toContainText("Moves1");
   await page.keyboard.press("z");
-  await expect(page.locator(".gs-hud")).toContainText("Moves0");
+  await expect(page.locator(".gs-player")).toContainText("Moves0");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("r");
-  await expect(page.locator(".gs-hud")).toContainText("Moves0");
+  await expect(page.locator(".gs-player")).toContainText("Moves0");
 
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("d");
   await expect(page.locator(".gs-result")).toHaveText("Level complete");
-  await expect(page.locator(".gs-hud")).toContainText("Lit1 / 1");
+  await expect(page.locator(".gs-player")).toContainText("Lit1 / 1");
   expect((await summary(page)).outcome?.result).toBe("win");
 
   await page.keyboard.press("ArrowLeft");
@@ -209,22 +209,45 @@ test("Lantern Keeper: keys move the keeper, undo steps back, winning leads to th
   expect(await summary(page)).toMatchObject({ level: 1, vars: { moves: 0 }, outcome: null });
 });
 
-test("Pebble Pop: a click removes the cluster under the pointer and scores it", async ({ page }) => {
+test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the play ends with a best kept", async ({ page }) => {
   await open(page, "pebble-pop", "Pebble Pop");
-  const before = await summary(page);
-  expect(before).toMatchObject({ entities: 24, vars: { score: 0, goal: 100 } });
+  // The second beach is small: eight by six, three colours, a different deal on every play.
+  await page.locator(".gs-levels").selectOption("1");
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":1/);
+  expect(await summary(page)).toMatchObject({ entities: 48, vars: { score: 0 } });
+  // The score is where the game put it, over the board, not in the bar above.
+  await expect(page.locator(".gs-place-top .gs-chip.gs-size-large")).toContainText("Score0");
+  await expect(page.locator(".gs-header .gs-chip")).toHaveCount(0);
 
-  await page.mouse.click(...(await cellPoint(page, 2, 0)));
-  await expect(page.locator(".gs-hud")).toContainText("Score12");
-  await expect(page.locator(".gs-hud")).toContainText("Pebbles20");
-
-  // An empty cell: nothing to select.
-  await page.mouse.click(...(await cellPoint(page, 2, 0)));
-  expect((await summary(page)).vars.score).toBe(12);
-
+  // Some pebble of the bottom row touches one of its colour: the first click that scores says how large its cluster was.
+  let first = 0;
+  for (let x = 0; x < 8 && first === 0; x++) {
+    await page.mouse.click(...(await cellPoint(page, x, 5)));
+    // The pebbles are shown falling before the state is written: wait for the move to be over.
+    await page.waitForTimeout(400);
+    first = Number((await summary(page)).vars.score);
+  }
+  expect(first).toBeGreaterThan(0);
+  const taken = 48 - (await summary(page)).entities;
+  expect(first).toBe(taken * (taken - 1));
+  await expect(page.locator(".gs-place-top")).toContainText(`Score${first}`);
   await page.getByRole("button", { name: "Undo (Z)" }).click();
-  await expect(page.locator(".gs-hud")).toContainText("Pebbles24");
-  expect(await coloursDrawn(page)).toBeGreaterThanOrEqual(5);
+  await expect(page.locator(".gs-player")).toContainText("Pebbles48");
+  expect(await coloursDrawn(page)).toBeGreaterThanOrEqual(4);
+
+  // Played out: every cell is clicked until no cluster is left. Nothing is won or lost; the score is kept as the best.
+  for (let pass = 0; pass < 12 && (await summary(page)).outcome === null; pass++) {
+    for (let y = 5; y >= 0 && (await summary(page)).outcome === null; y--)
+      for (let x = 0; x < 8; x++) await page.mouse.click(...(await cellPoint(page, x, y)), { delay: 0 });
+  }
+  await expect.poll(async () => (await summary(page)).outcome?.result).toBe("end");
+  const end = await summary(page);
+  await expect(page.locator(".gs-overlay")).toContainText("Game over");
+  await expect(page.locator(".gs-overlay")).toContainText(`${end.vars.score} points`);
+  await expect(page.locator(".gs-overlay .gs-best")).toHaveText(`New best: ${end.vars.score}`);
+  await page.getByRole("button", { name: "Play again", exact: true }).click();
+  expect(await summary(page)).toMatchObject({ entities: 48, vars: { score: 0 }, outcome: null });
+  await expect(page.locator(".gs-player")).toContainText(`Best${end.vars.score}`);
 });
 
 test("Mosaic Drop: dragging slides a tile; the last pair vanishes and the level is won", async ({ page }) => {
@@ -241,7 +264,7 @@ test("Mosaic Drop: dragging slides a tile; the last pair vanishes and the level 
   expect((await summary(page)).vars.moves).toBe(0);
 
   await drag(page, 1, 2, 60);
-  await expect(page.locator(".gs-hud")).toContainText("Moves1");
+  await expect(page.locator(".gs-player")).toContainText("Moves1");
   await drag(page, 2, 2, 60);
   await drag(page, 3, 2, 60);
   await expect(page.locator(".gs-result")).toHaveText("Level complete");
@@ -265,13 +288,13 @@ test("Juniper Hop: a held key runs, a held jump goes high, and the view scrolls 
 
 test("Moth Watch: a spark flies up from the keeper and takes a moth out of the rank", async ({ page }) => {
   await open(page, "moth-watch", "Moth Watch");
-  await expect(page.locator(".gs-hud")).toContainText("Moths14");
+  await expect(page.locator(".gs-player")).toContainText("Moths14");
   // One step left, out from under the paper shade, then fire.
   await page.keyboard.press("ArrowLeft");
   await expect.poll(async () => (await summary(page)).vars.beat, { timeout: 3000 }).toBeGreaterThan(0);
   await page.keyboard.press("Space");
-  await expect(page.locator(".gs-hud")).toContainText("Moths13", { timeout: 5000 });
-  await expect(page.locator(".gs-hud")).toContainText("Score10");
+  await expect(page.locator(".gs-player")).toContainText("Moths13", { timeout: 5000 });
+  await expect(page.locator(".gs-player")).toContainText("Score10");
 });
 
 test("Stoneloft: a piece turns, slides and drops, and the next one arrives", async ({ page }) => {
@@ -289,17 +312,17 @@ test("Grove Doubles: a key slides every stone, a new one appears, and undo takes
   await open(page, "grove-doubles", "Grove Doubles");
   expect(await summary(page)).toMatchObject({ entities: 2, vars: { moves: 0, best: 2 } });
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".gs-hud")).toContainText("Moves1");
+  await expect(page.locator(".gs-player")).toContainText("Moves1");
   expect((await summary(page)).entities).toBe(3);
   await page.keyboard.press("z");
-  await expect(page.locator(".gs-hud")).toContainText("Moves0");
+  await expect(page.locator(".gs-player")).toContainText("Moves0");
   expect((await summary(page)).entities).toBe(2);
 });
 
 test("Harbour Fresco: a click slides a piece into the gap, and so does an arrow key", async ({ page }) => {
   await open(page, "harbour-fresco", "Harbour Fresco");
   await page.locator(".gs-levels").selectOption("2");
-  await expect(page.locator(".gs-hud")).toContainText("Moves0");
+  await expect(page.locator(".gs-player")).toContainText("Moves0");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowUp");
@@ -307,7 +330,7 @@ test("Harbour Fresco: a click slides a piece into the gap, and so does an arrow 
   const moved = Number((await summary(page)).vars.moves);
   expect(moved, "at least one of the four keys has a piece to push").toBeGreaterThanOrEqual(1);
   await page.keyboard.press("z");
-  await expect(page.locator(".gs-hud")).toContainText(`Moves${moved - 1}`);
+  await expect(page.locator(".gs-player")).toContainText(`Moves${moved - 1}`);
 });
 
 test("Harbour Fresco: the Numbers button writes each piece's number on it", async ({ page }) => {
@@ -333,7 +356,7 @@ test("Lantern Keeper: a bench two cells wide is pushed as one piece on the way t
 
 test("Glassworks: the marble waits on the tray, is served, and breaks a pane", async ({ page }) => {
   await open(page, "glassworks", "Glassworks");
-  await expect(page.locator(".gs-hud")).toContainText("Panes27");
+  await expect(page.locator(".gs-player")).toContainText("Panes27");
   await page.keyboard.press("Space");
   await expect.poll(async () => (await summary(page)).vars.score, { timeout: 8000 }).toBeGreaterThanOrEqual(10);
   await expect(page.getByRole("button", { name: "Serve (Space)" })).toBeVisible();
@@ -342,25 +365,26 @@ test("Glassworks: the marble waits on the tray, is served, and breaks a pane", a
 test("Ivory Pairs: two open tiles with the same picture are taken away by two clicks", async ({ page }) => {
   await open(page, "ivory-pairs", "Ivory Pairs");
   const before = await summary(page);
-  expect(before.entities).toBe(32);
-  // The first level is dealt with the same tile at each end of the bottom row; both have an open side.
-  await page.mouse.click(...(await cellPoint(page, 1, 4)));
-  await page.mouse.click(...(await cellPoint(page, 6, 4)));
-  await expect(page.locator(".gs-hud")).toContainText("Tiles30");
+  expect(before.entities).toBe(38);
+  // The upper layer lies half a tile across the lower one, so its tiles stand between cells. In the first
+  // layout two fives of circles are open at (5, 1.17) and (1, 2.5).
+  await page.mouse.click(...(await cellPoint(page, 5, 1.1667)));
+  await page.mouse.click(...(await cellPoint(page, 1, 2.5)));
+  await expect(page.locator(".gs-player")).toContainText("Tiles36");
   // A tile shut in on both sides stays where it is.
-  await page.mouse.click(...(await cellPoint(page, 3, 1)));
-  await page.mouse.click(...(await cellPoint(page, 2, 1)));
-  await expect(page.locator(".gs-hud")).toContainText("Tiles30");
+  await page.mouse.click(...(await cellPoint(page, 2, 1.1667)));
+  await page.mouse.click(...(await cellPoint(page, 3, 1.1667)));
+  await expect(page.locator(".gs-player")).toContainText("Tiles36");
   await page.keyboard.press("z");
-  await expect(page.locator(".gs-hud")).toContainText("Tiles32");
-  // An upper tile is drawn up and to the left of its cell: a click on the part of it that lies over
-  // the next cell still takes that tile. (2,2) and (6,1) are dealt the same tile.
-  const [x, y] = await cellPoint(page, 2, 2);
-  const [nx] = await cellPoint(page, 3, 2);
+  await expect(page.locator(".gs-player")).toContainText("Tiles38");
+  // A tile is taller than it is wide: a click well above its middle, near its left edge, still takes it.
+  // (1, 3.83) and (4, 3.83) are two sevens of bamboo.
+  const [x, y] = await cellPoint(page, 1, 3.8333);
+  const [nx] = await cellPoint(page, 2, 3.8333);
   const cellSize = nx - x;
-  await page.mouse.click(x - cellSize * 0.52, y - cellSize * 0.56);
-  await page.mouse.click(...(await cellPoint(page, 6, 1)));
-  await expect(page.locator(".gs-hud")).toContainText("Tiles30");
+  await page.mouse.click(x - cellSize * 0.4, y - cellSize * 0.55);
+  await page.mouse.click(...(await cellPoint(page, 4, 3.8333)));
+  await expect(page.locator(".gs-player")).toContainText("Tiles36");
 });
 
 test("Ninefold: a typed number goes into the chosen square, and the arrow keys move the choice", async ({ page }) => {
@@ -370,8 +394,8 @@ test("Ninefold: a typed number goes into the chosen square, and the arrow keys m
   await expect.poll(async () => (await summary(page)).vars.moves).toBe(1);
   await page.keyboard.press("Backspace");
   await expect.poll(async () => (await summary(page)).vars.moves).toBe(2);
-  expect((await summary(page)).entities, "four number keys were added to the sixteen squares").toBe(empty);
-  expect(empty).toBe(20);
+  expect((await summary(page)).entities, "nine number keys under the eighty-one squares, from the first level on").toBe(empty);
+  expect(empty).toBe(90);
 });
 
 test("Letter Loom: letters are typed, R included, and Enter judges a full word", async ({ page }) => {
@@ -380,6 +404,12 @@ test("Letter Loom: letters are typed, R included, and Enter judges a full word",
   await expect.poll(async () => (await summary(page)).vars.typed, "r is a letter here, not Restart").toBe("river");
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await summary(page)).vars.row).toBe(1);
+  // Only a word is judged: five letters that are none stay typed, and the player is told.
+  for (const letter of "qwxzv") await page.keyboard.press(letter);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".gs-toast")).toContainText("QWXZV is not a word");
+  expect((await summary(page)).vars).toMatchObject({ row: 1, typed: "qwxzv" });
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Backspace");
   // The keys on the board can be tapped too: m is the sixth key of the second row.
   await page.mouse.click(...(await cellPoint(page, 5, 8)));
   await expect.poll(async () => (await summary(page)).vars.typed).toBe("m");
@@ -389,11 +419,11 @@ test("Bramble Patch: a click digs, a right click plants a flag instead", async (
   await open(page, "bramble-patch", "Bramble Patch");
   await page.mouse.click(...(await cellPoint(page, 3, 3)));
   await expect.poll(async () => (await summary(page)).vars.sown).toBe(1);
-  await expect(page.locator(".gs-hud")).toContainText("Brambles6");
+  await expect(page.locator(".gs-player")).toContainText("Brambles6");
   await page.mouse.click(...(await cellPoint(page, 0, 0)), { button: "right" });
   await page.mouse.click(...(await cellPoint(page, 6, 6)), { button: "right" });
   // One of the two corners may already be dug; a flag on the other lowers the count.
-  await expect.poll(async () => page.locator(".gs-hud").innerText()).toMatch(/Brambles\s*[45]/);
+  await expect.poll(async () => page.locator(".gs-player").innerText()).toMatch(/Brambles\s*[45]/i);
   expect((await summary(page)).vars.burst).toBe(0);
 });
 

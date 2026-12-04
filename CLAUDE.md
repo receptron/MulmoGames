@@ -88,6 +88,16 @@ Consequences that span files:
   `release` (`input.release`); HUD read-outs with `bar` and `when`; `panels` (lists of buttons made from the state;
   `input.pick`); `toast` (a notice of one input, returned by `dispatch` like sounds, never state); `portrait` on
   `say`/`ask`. `buttonsOf`, `panelsOf` and `hudValues` in `src/engine.ts` work them out for the shell and the solver.
+- **Every game lays out and styles its own interface** — nothing is in a fixed bar. A read-out, a button, a panel and
+  `controls.tools` (Undo/Restart) take a `place` (eight edges and corners), `size`, `color`, and a button a `shape`;
+  `theme` carries `font`, `accent`, `button`, `buttonText`, `buttonShape`, `readout`. The shell (`layout()` in
+  `src/player.ts`) draws the board in the room that is left, or lays them over a followed or chased world. A new game must
+  choose these; browser tests read read-outs from `.gs-player`, not from the header.
+- **A play need not be won**: an outcome may be `"end"`, its `message` a template; `best` is what the shell keeps the
+  highest of (localStorage); `generate` without a `seed` deals from the play's seed (Pebble Pop). `pop` shows words at a
+  cell for a moment and leaves `dispatch` like a sound (`pops`), never state.
+- **A thing may lie between cells** (`things.at: [2.5, 1.17]`) and a picture may be taller than wide (`view.width`, a
+  sheet's `cell: [w, h]`): Ivory Pairs lays each layer half a tile across the one below, counted in half tiles (`hx`, `hy`).
 - **A level without a map** is `board: { width, height }` (a card table, a story's page). A game with
   `random: "fresh"` gets its seed from the shell on every play (`Session.seed`, `replay(…, seed)`); tests and
   the solver use the level's fixed default.

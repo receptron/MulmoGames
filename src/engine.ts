@@ -10,7 +10,7 @@ import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type View } from "./schema.ts";
-import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
+import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Pop, type Problem } from "./types.ts";
 
 /** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
 const MAX_STATE = 4_000_000;
@@ -143,6 +143,7 @@ function newCtx(game: Game, state: GameState, frames = false): Ctx {
     queue: [],
     sounds: [],
     toasts: [],
+    pops: [],
     shake: 0,
     flow: null,
     warped: [],
@@ -185,7 +186,7 @@ function settleOutcome(ctx: Ctx): void {
   if (ctx.state.messages.length > 0) return;
   for (const outcome of ctx.game.outcomes) {
     if (truthy(evalExpr(ctx, outcome.when, {}))) {
-      ctx.state.outcome = { result: outcome.result, message: outcome.message };
+      ctx.state.outcome = { result: outcome.result, message: fill(ctx, outcome.message, {}) };
       return;
     }
   }
@@ -210,7 +211,7 @@ export function startLevel(game: Game, level: Level, options: { seed?: number } 
   };
   let rows = level.map ?? (level.board ? Array.from({ length: level.board.height }, () => " ".repeat(level.board!.width)) : []);
   if (level.generate) {
-    const generator = { ...state, rng: level.generate.seed };
+    const generator = { ...state, rng: level.generate.seed ?? state.rng };
     const symbols = [...level.generate.symbols];
     rows = Array.from({ length: level.generate.height }, () =>
       Array.from({ length: level.generate!.width }, () => symbols[randomInt(generator, symbols.length)]!).join(""),
@@ -258,6 +259,8 @@ export type DispatchResult = {
   sounds: string[];
   /** Notices to show for a moment (`toast`), in order. */
   toasts: string[];
+  /** Words to show for a moment at places of the map (`pop`), in order. */
+  pops: Pop[];
   /** How hard the picture is to be shaken (`shake`), from 0 (not at all) to 1. */
   shake: number;
   /** Ids of entities that jumped to a new place instead of moving there; a renderer should not glide them. */
@@ -275,7 +278,17 @@ export type DispatchResult = {
 
 const ALWAYS = new Set(["input.undo", "input.restart"]);
 /** What an input that does nothing gives back: the state it was given. */
-const idle = (state: GameState): DispatchResult => ({ state, changed: false, sounds: [], toasts: [], shake: 0, warped: [], frames: [], request: null });
+const idle = (state: GameState): DispatchResult => ({
+  state,
+  changed: false,
+  sounds: [],
+  toasts: [],
+  pops: [],
+  shake: 0,
+  warped: [],
+  frames: [],
+  request: null,
+});
 
 /** Applies one input. Pure: the state passed in is never modified. */
 export function dispatch(game: Game, state: GameState, input: GameEvent, options: { frames?: boolean } = {}): DispatchResult {
@@ -365,7 +378,7 @@ function finish(ctx: Ctx, state: GameState): DispatchResult {
     return { ...idle(state), error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end` };
   const before = written(state);
   const changed = after.text !== before.text || after.stash.length !== before.stash.length || after.stash.some((map, i) => map !== before.stash[i]);
-  if (!changed) return { ...idle(state), sounds: ctx.sounds, toasts: ctx.toasts, shake: ctx.shake };
+  if (!changed) return { ...idle(state), sounds: ctx.sounds, toasts: ctx.toasts, pops: ctx.pops, shake: ctx.shake };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];
   const rest = ctx.sounds.slice(ctx.framedSounds);
@@ -381,6 +394,7 @@ function finish(ctx: Ctx, state: GameState): DispatchResult {
     changed,
     sounds: ctx.sounds,
     toasts: ctx.toasts,
+    pops: ctx.pops,
     shake: ctx.shake,
     warped: ctx.warped,
     frames: ctx.frames ? frames : [],
@@ -528,7 +542,26 @@ export function musicOf(game: Game, state: GameState): string | null {
   return typeof name === "string" && game.sounds?.[name] ? name : null;
 }
 
-export type HudItem = { label: string; value: string; /** A gauge: how full, from 0 to 1, and its colour. */ bar?: { fraction: number; color: string } };
+export type Place = NonNullable<NonNullable<Game["hud"]>[number]["place"]>;
+export type HudItem = {
+  label: string;
+  value: string;
+  /** A gauge: how full, from 0 to 1, and its colour. */
+  bar?: { fraction: number; color: string };
+  /** Over the picture at that edge or corner; absent, in the bar above it. */
+  place?: Place;
+  /** How large it is written; absent, as the shell usually writes one. */
+  size?: "small" | "medium" | "large";
+  /** The colour of the value, when the game gave it one. */
+  color?: string;
+};
+
+/** The number this play is measured by now (the game's `best`), or null when the game keeps none. */
+export function bestOf(game: Game, state: GameState): number | null {
+  if (game.best === undefined) return null;
+  const value = evalExpr(viewCtx(game, state), game.best, {});
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
 
 /** The HUD read-outs that are there now, with their current values. */
 export function hudValues(game: Game, state: GameState): HudItem[] {
@@ -539,21 +572,35 @@ export function hudValues(game: Game, state: GameState): HudItem[] {
       const value = evalExpr(ctx, item.value, {});
       const max = item.bar ? evalExpr(ctx, item.bar.max, {}) : null;
       const fraction = typeof value === "number" && typeof max === "number" && max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
-      return { label: item.label, value: String(value), ...(item.bar ? { bar: { fraction, color: item.bar.color ?? "#7aa2f7" } } : {}) };
+      return {
+        label: item.label,
+        value: String(value),
+        ...(item.bar ? { bar: { fraction, color: item.bar.color ?? "#7aa2f7" } } : {}),
+        ...(item.place ? { place: item.place } : {}),
+        ...(item.size ? { size: item.size } : {}),
+        ...(item.color ? { color: item.color } : {}),
+      };
     });
 }
 
-export type ShownButton = { name: string; label: string; keys: string[]; release: boolean };
+export type ShownButton = { name: string; label: string; keys: string[]; release: boolean; place?: Place; size?: "small" | "medium" | "large" };
 
 /** The game's buttons that are there now (`when`), with their labels filled in. */
 export function buttonsOf(game: Game, state: GameState): ShownButton[] {
   const ctx = viewCtx(game, state);
   return Object.entries(game.controls.buttons ?? {})
     .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
-    .map(([name, button]) => ({ name, label: fill(ctx, button.label, {}), keys: button.keys ?? [], release: button.release === true }));
+    .map(([name, button]) => ({
+      name,
+      label: fill(ctx, button.label, {}),
+      keys: button.keys ?? [],
+      release: button.release === true,
+      ...(button.place ? { place: button.place } : {}),
+      ...(button.size ? { size: button.size } : {}),
+    }));
 }
 
-export type ShownPanel = { name: string; title: string; items: { label: string; event: string; with: Record<string, unknown> }[] };
+export type ShownPanel = { name: string; title: string; place?: Place; items: { label: string; event: string; with: Record<string, unknown> }[] };
 
 /** The panels that are there now, each with its items as they are in this state. None while a message is showing. */
 export function panelsOf(game: Game, state: GameState): ShownPanel[] {
@@ -564,6 +611,7 @@ export function panelsOf(game: Game, state: GameState): ShownPanel[] {
     .map(([name, panel]) => ({
       name,
       title: panel.title === undefined ? "" : fill(ctx, panel.title, {}),
+      ...(panel.place ? { place: panel.place } : {}),
       items: items(ctx, evalExpr(ctx, panel.items.in, {}))
         .slice(0, MAX_PANEL_ITEMS)
         .map((item) => {

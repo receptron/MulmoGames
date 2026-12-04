@@ -23,9 +23,12 @@
     "buttons": {
       "numbers": {
         "label": "Numbers",
-        "keys": ["n"]
+        "keys": ["n"],
+        "place": "bottom-left",
+        "size": "small"
       }
-    }
+    },
+    "tools": "bottom-right"
   },
   "functions": {
     "home": {
@@ -365,11 +368,15 @@
   "hud": [
     {
       "label": "In place",
-      "value": "placed"
+      "value": "placed",
+      "place": "top-left",
+      "size": "large"
     },
     {
       "label": "Moves",
-      "value": "moves"
+      "value": "moves",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -385,6 +392,8 @@
   "theme": {
     "background": "#10161f",
     "board": "#172130",
-    "cell": "#1d2a3d"
+    "cell": "#1d2a3d",
+    "font": "serif",
+    "accent": "#7aa2f7"
   }
 }

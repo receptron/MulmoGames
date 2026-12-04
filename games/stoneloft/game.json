@@ -80,11 +80,17 @@
     "buttons": {
       "turn": {
         "label": "Turn",
-        "keys": ["x", "ArrowUp", "w"]
+        "keys": ["x", "ArrowUp", "w"],
+        "place": "bottom-left",
+        "size": "large",
+        "color": "#4a5568"
       },
       "drop": {
         "label": "Drop",
-        "keys": [" ", "c"]
+        "keys": [" ", "c"],
+        "place": "bottom-right",
+        "size": "large",
+        "color": "#7a5230"
       }
     }
   },
@@ -400,19 +406,27 @@
   "hud": [
     {
       "label": "Courses",
-      "value": "courses"
+      "value": "courses",
+      "place": "top-left",
+      "size": "medium"
     },
     {
       "label": "Goal",
-      "value": "goal"
+      "value": "goal",
+      "place": "top-left",
+      "size": "small"
     },
     {
       "label": "Score",
-      "value": "score"
+      "value": "score",
+      "place": "top",
+      "size": "large"
     },
     {
       "label": "Next",
-      "value": "data.shapes[next].name"
+      "value": "data.shapes[next].name",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -443,6 +457,10 @@
   "theme": {
     "background": "#16161e",
     "board": "#1a1b26",
-    "cell": "#1e2030"
+    "cell": "#1e2030",
+    "font": "slab",
+    "accent": "#c0a080",
+    "readout": "plate",
+    "buttonShape": "square"
   }
 }

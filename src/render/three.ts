@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
 import { SOLIDS, type Game } from "../schema.ts";
-import { posOf, type Cell, type GameState } from "../types.ts";
+import { posOf, type Cell, type GameState, type Pop } from "../types.ts";
 
 type Visual = {
   group: THREE.Group;
@@ -109,6 +109,8 @@ const FOV = 35;
 const CHASE_FOV = 62;
 /** How far past its edges the ground of a chased map reaches, so that the horizon is ground and not the map's rim. */
 const BEYOND = 300;
+/** How long words shown at a place (`pop`) stay, in seconds. */
+const POP_SECONDS = 1.1;
 /** How long a shake lasts, in seconds, and how far the hardest one throws the picture, in cells. */
 const SHAKE_SECONDS = 0.35;
 const SHAKE_CELLS = 0.3;
@@ -160,7 +162,7 @@ export class GridRenderer {
   private readonly pictures = new Map<string, THREE.MeshBasicMaterial>();
   private readonly written = new Map<string, { material: THREE.MeshBasicMaterial; aspect: number }>();
   /** Where each entity with a `lift` is drawn, for finding what a pointer is over. */
-  private lifted: { cell: Cell; x: number; y: number; z: number; half: number }[] = [];
+  private lifted: { cell: Cell; x: number; y: number; z: number; half: number; tall: number }[] = [];
   /** The same pictures as white silhouettes, for the flash of a vanishing piece. */
   private readonly flashes = new Map<string, THREE.MeshBasicMaterial>();
   /** Seconds a walking sprite takes to cross a cell: a tick of the game's clock, or the walking pace. */
@@ -393,7 +395,7 @@ export class GridRenderer {
       // y grows downward in a map and upward on screen; a lifted entity is also nearer, within its layer.
       if (view.lift) {
         target.add(new THREE.Vector3(view.lift.x, -view.lift.y, Math.min(view.lift.z, 9) * 0.09 * this.step));
-        this.lifted.push({ cell: { x: pos.x, y: pos.y }, x: target.x, y: target.y, z: target.z, half: view.size / 2 });
+        this.lifted.push({ cell: { x: pos.x, y: pos.y }, x: target.x, y: target.y, z: target.z, half: view.size / 2, tall: view.width / 2 });
       }
       let visual = this.visuals.get(entity.id);
       if (!visual) {
@@ -443,7 +445,8 @@ export class GridRenderer {
         const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!, opacity);
         if (view.sprite && picture) {
           const mesh = new THREE.Mesh(GEOMETRY.square, picture);
-          stretch(mesh, view.size);
+          // A picture is as wide as `size` and as tall as `width` says: a tile taller than it is wide.
+          stretch(mesh, view.size, view.width);
           visual.body.add(mesh);
           visual.sprite = { mesh, play: view.sprite };
         } else {
@@ -546,6 +549,27 @@ export class GridRenderer {
     return best?.id ?? null;
   }
 
+  /** Words on their way up and out: each with how long it has been shown. */
+  private popping: { mesh: THREE.Mesh; age: number; from: THREE.Vector3; size: number }[] = [];
+
+  /** Shows words at a place of the map for a moment: they rise a little and fade. The state knows nothing of them. */
+  pop(pop: Pop): void {
+    const words = this.words(pop.text, pop.color);
+    // Its own material, to fade by itself; the picture of the words is shared.
+    const material = words.material.clone();
+    material.depthTest = false;
+    const mesh = new THREE.Mesh(GEOMETRY.square, material);
+    mesh.renderOrder = 10;
+    // Large enough to read on a board of any size.
+    const size = Math.max(0.55, this.shows.y * 0.075);
+    mesh.scale.set(size * words.aspect, size, 1);
+    const from = this.worldOf({ x: pop.x, y: pop.y }, 9);
+    from.z += this.step;
+    mesh.position.copy(from);
+    this.scene.add(mesh);
+    this.popping.push({ mesh, age: 0, from, size });
+  }
+
   /** Shakes the picture for a moment; `strength` from 0 to 1. The state knows nothing of it. */
   shake(strength: number): void {
     this.shaking = { strength: Math.max(0, Math.min(1, strength)), left: SHAKE_SECONDS };
@@ -590,6 +614,19 @@ export class GridRenderer {
       visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
       visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
     }
+    this.popping = this.popping.filter((pop) => {
+      pop.age += dt;
+      const t = pop.age / POP_SECONDS;
+      if (t >= 1) {
+        this.scene.remove(pop.mesh);
+        (pop.mesh.material as THREE.Material).dispose();
+        return false;
+      }
+      // Up by a little more than its own height, quickly at first; seen whole for half its time, then gone.
+      pop.mesh.position.y = pop.from.y + pop.size * 1.4 * (1 - (1 - t) * (1 - t));
+      (pop.mesh.material as THREE.MeshBasicMaterial).opacity = t < 0.5 ? 1 : 1 - (t - 0.5) * 2;
+      return true;
+    });
     if (this.zoom !== this.zoomTo) {
       this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-dt * 8));
       if (Math.abs(this.zoom - this.zoomTo) < 0.001) this.zoom = this.zoomTo;
@@ -711,7 +748,7 @@ export class GridRenderer {
     const point = this.ground(clientX, clientY);
     // An entity drawn away from its cell is clicked where it is seen; the nearest one under the pointer wins.
     const seen = this.lifted
-      .filter((v) => Math.abs(point.x - v.x) <= v.half && Math.abs(point.y - v.y) <= v.half)
+      .filter((v) => Math.abs(point.x - v.x) <= v.half && Math.abs(point.y - v.y) <= v.tall)
       .reduce<{ cell: Cell; z: number } | null>((top, v) => (top && top.z >= v.z ? top : v), null);
     if (seen) return seen.cell;
     const cell = { x: Math.floor(point.x), y: Math.floor(this.height - point.y) };

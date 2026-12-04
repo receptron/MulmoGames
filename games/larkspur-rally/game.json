@@ -2,7 +2,7 @@
   "format": "gamescript/0",
   "id": "larkspur-rally",
   "title": "Larkspur Rally",
-  "description": "Three laps round farm lanes in a small buggy, seen from behind the wheel. The first game in three dimensions: cars, trees and bales are solid shapes under a light, and the camera chases the car and turns with it. The driving itself is the script's own arithmetic \u2014 a heading, a speed, and rectangles of road.",
+  "description": "Three laps round farm lanes in a small buggy, seen from behind the wheel. The first game in three dimensions: cars, trees and bales are solid shapes under a light, and the camera chases the car and turns with it. The driving itself is the script's own arithmetic — a heading, a speed, and rectangles of road.",
   "howToPlay": "The buggy drives by itself: Left and Right steer, Brake (or Down) slows it for a corner. Grass is slow, trees and bales stop you. Pass the yellow rings in order and finish three laps before either rival.",
   "kits": [],
   "clock": {
@@ -22,7 +22,11 @@
     "buttons": {
       "brake": {
         "label": "Brake",
-        "keys": [" ", "z"]
+        "keys": [" ", "z"],
+        "place": "bottom-left",
+        "size": "large",
+        "shape": "circle",
+        "color": "#c8423f"
       }
     }
   },
@@ -557,7 +561,7 @@
     },
     {
       "check": "count('mark') >= 3 && all(range(count('mark')), n => count('mark', m => m.n == n) == 1)",
-      "message": "the marks of a circuit are numbered 0, 1, 2 \u2026 with no gap"
+      "message": "the marks of a circuit are numbered 0, 1, 2 … with no gap"
     },
     {
       "check": "count('rival') >= 1",
@@ -571,11 +575,16 @@
   "hud": [
     {
       "label": "Lap",
-      "value": "min(me().lap + 1, laps) + '/' + laps"
+      "value": "min(me().lap + 1, laps) + '/' + laps",
+      "place": "top-left",
+      "size": "large"
     },
     {
       "label": "Place",
-      "value": "1 + count('rival', r => progress(r) > progress(me()))"
+      "value": "1 + count('rival', r => progress(r) > progress(me()))",
+      "place": "top-right",
+      "size": "large",
+      "color": "#ffd166"
     },
     {
       "label": "Speed",
@@ -583,7 +592,9 @@
       "bar": {
         "max": "100",
         "color": "#e5484d"
-      }
+      },
+      "place": "bottom-right",
+      "size": "large"
     }
   ],
   "sounds": {
@@ -630,6 +641,9 @@
     "background": "#16202c",
     "sky": "#a9d6ee",
     "board": "#5f9e4d",
-    "cell": "#5f9e4d"
+    "cell": "#5f9e4d",
+    "font": "condensed",
+    "accent": "#ffd166",
+    "readout": "plain"
   }
 }

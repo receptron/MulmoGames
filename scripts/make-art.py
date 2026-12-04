@@ -277,11 +277,12 @@ def mahjong():
     """Ivory Pairs: the faces of a mahjong set, drawn here — numbers and characters have to be exact.
 
     34 tiles in rows of 9: circles 1-9, bamboo 1-9, characters 1-9, then the four winds and the three dragons.
+    A tile is taller than it is wide, three to four, as the real ones are.
     """
     from PIL import ImageFont
 
-    cell, scale = SMOOTH, 3
-    big = cell * scale
+    cell, scale = (SMOOTH * 3 // 4, SMOOTH), 3
+    wide_px, big = cell[0] * scale, cell[1] * scale
     fonts = [
         "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc",
         "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
@@ -293,18 +294,20 @@ def mahjong():
     red, green, blue, ink = "#c0392b", "#1e8449", "#1f4e9c", "#1c2733"
 
     def blank():
-        tile = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        tile = Image.new("RGBA", (wide_px, big), (0, 0, 0, 0))
         pen = ImageDraw.Draw(tile)
-        m, r = 0.045 * big, 0.14 * big
-        pen.rounded_rectangle((m, m, big - m, big - m), radius=r, fill="#3a3226")
-        pen.rounded_rectangle((m + 5, m + 5, big - m - 5, big - m - 5), radius=r - 4, fill="#c9a86a")
-        pen.rounded_rectangle((m + 5, m + 5, big - m - 5, big - m - 0.085 * big), radius=r - 4, fill="#fbf6e6")
-        pen.rounded_rectangle((m + 14, m + 12, big - m - 14, m + 0.1 * big), radius=r - 10, fill="#fffdf4")
+        m, r = 0.045 * wide_px, 0.14 * wide_px
+        pen.rounded_rectangle((m, m, wide_px - m, big - m), radius=r, fill="#3a3226")
+        pen.rounded_rectangle((m + 5, m + 5, wide_px - m - 5, big - m - 5), radius=r - 4, fill="#c9a86a")
+        pen.rounded_rectangle((m + 5, m + 5, wide_px - m - 5, big - m - 0.07 * big), radius=r - 4, fill="#fbf6e6")
+        pen.rounded_rectangle((m + 14, m + 12, wide_px - m - 14, m + 0.08 * big), radius=r - 10, fill="#fffdf4")
         return tile, pen
 
-    # The face is drawn in a square from 0.16 to 0.84 across and 0.13 to 0.81 down.
+    # The face is drawn from 0.15 to 0.85 across and 0.12 to 0.82 down; `face` is its width, which sizes what is drawn in it.
+    face = 0.7 * wide_px
+
     def at(u, v):
-        return (0.16 + 0.68 * u) * big, (0.13 + 0.68 * v) * big
+        return (0.15 + 0.7 * u) * wide_px, (0.12 + 0.7 * v) * big
 
     spots = {
         1: [(0.5, 0.5)],
@@ -331,7 +334,7 @@ def mahjong():
 
     def circles(n):
         tile, pen = blank()
-        radius = {1: 0.3, 2: 0.2, 3: 0.15, 4: 0.17, 5: 0.14, 6: 0.135, 7: 0.115, 8: 0.11, 9: 0.125}[n] * 0.68 * big
+        radius = {1: 0.3, 2: 0.2, 3: 0.15, 4: 0.17, 5: 0.14, 6: 0.135, 7: 0.115, 8: 0.11, 9: 0.125}[n] * face
         for (u, v), colour in zip(spots[n], spot_colours[n]):
             x, y = at(u, v)
             pen.ellipse((x - radius, y - radius, x + radius, y + radius), fill=colour)
@@ -360,8 +363,8 @@ def mahjong():
 
     def bamboo(n):
         tile, pen = blank()
-        tall = {1: 0.74, 2: 0.4, 3: 0.4, 4: 0.4, 5: 0.34, 6: 0.4, 7: 0.27, 8: 0.4, 9: 0.27}[n] * 0.68 * big
-        wide = (0.2 if n == 1 else 0.11) * 0.68 * big
+        tall = {1: 0.74, 2: 0.4, 3: 0.4, 4: 0.4, 5: 0.34, 6: 0.4, 7: 0.27, 8: 0.4, 9: 0.27}[n] * 0.7 * big
+        wide = (0.2 if n == 1 else 0.11) * face
         colours = stick_colours.get(n, [green] * n)
         for (u, v), colour in zip(sticks[n], colours):
             x, y = at(u, v)
@@ -374,28 +377,28 @@ def mahjong():
     def written(top, bottom=None, colour=ink, bottom_colour=red):
         tile, pen = blank()
         if bottom is None:
-            font = ImageFont.truetype(path, round(0.56 * big), index=1)
+            font = ImageFont.truetype(path, round(0.86 * face), index=1)
             pen.text(at(0.5, 0.5), top, font=font, fill=colour, anchor="mm")
         else:
-            pen.text(at(0.5, 0.22), top, font=ImageFont.truetype(path, round(0.3 * big), index=1), fill=colour, anchor="mm")
-            pen.text(at(0.5, 0.72), bottom, font=ImageFont.truetype(path, round(0.34 * big), index=1), fill=bottom_colour, anchor="mm")
+            pen.text(at(0.5, 0.22), top, font=ImageFont.truetype(path, round(0.52 * face), index=1), fill=colour, anchor="mm")
+            pen.text(at(0.5, 0.72), bottom, font=ImageFont.truetype(path, round(0.6 * face), index=1), fill=bottom_colour, anchor="mm")
         return tile
 
     def frame():
         """The white dragon: an empty frame."""
         tile, pen = blank()
         (x0, y0), (x1, y1) = at(0.1, 0.06), at(0.9, 0.94)
-        pen.rounded_rectangle((x0, y0, x1, y1), radius=0.03 * big, outline=blue, width=round(0.035 * big))
-        pen.rounded_rectangle((x0 + 0.06 * big, y0 + 0.06 * big, x1 - 0.06 * big, y1 - 0.06 * big), radius=0.02 * big, outline=blue, width=round(0.012 * big))
+        pen.rounded_rectangle((x0, y0, x1, y1), radius=0.04 * face, outline=blue, width=round(0.05 * face))
+        pen.rounded_rectangle((x0 + 0.09 * face, y0 + 0.09 * face, x1 - 0.09 * face, y1 - 0.09 * face), radius=0.03 * face, outline=blue, width=round(0.018 * face))
         return tile
 
     faces = [circles(n) for n in range(1, 10)] + [bamboo(n) for n in range(1, 10)]
     faces += [written(numeral, "萬") for numeral in "一二三四五六七八九"]
     faces += [written(wind, colour=ink) for wind in "東南西北"] + [written("中", colour=red), written("發", colour=green), frame()]
     columns = 9
-    out = Image.new("RGBA", (columns * cell, -(-len(faces) // columns) * cell), (0, 0, 0, 0))
-    for i, face in enumerate(faces):
-        out.alpha_composite(face.resize((cell, cell), Image.LANCZOS), ((i % columns) * cell, (i // columns) * cell))
+    out = Image.new("RGBA", (columns * cell[0], -(-len(faces) // columns) * cell[1]), (0, 0, 0, 0))
+    for i, drawn in enumerate(faces):
+        out.alpha_composite(drawn.resize(cell, Image.LANCZOS), ((i % columns) * cell[0], (i // columns) * cell[1]))
     out.save(GAMES / "ivory-pairs" / "assets" / "tiles.png")
     print(f"ivory-pairs/tiles.png: {len(faces)} faces")
 

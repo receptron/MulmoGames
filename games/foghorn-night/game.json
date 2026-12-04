@@ -950,6 +950,10 @@
   "theme": {
     "background": "#070d10",
     "board": "#0e1a20",
-    "cell": "#0e1a20"
+    "cell": "#0e1a20",
+    "font": "serif",
+    "text": "#d9e2e8",
+    "accent": "#8fb5c7",
+    "buttonShape": "square"
   }
 }

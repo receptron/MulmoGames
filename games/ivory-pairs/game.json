@@ -2,14 +2,14 @@
   "format": "gamescript/0",
   "id": "ivory-pairs",
   "title": "Ivory Pairs",
-  "description": "Mahjong tiles lie stacked in layers. Take them away two at a time, matching tile to tile, until none are left.",
-  "howToPlay": "Tap two tiles with the same face to take them away. A tile can be taken only when nothing lies on top of it and its left or its right side is open; tiles that cannot be taken yet are drawn darker. Clear every tile. Z takes a move back, R restarts.",
+  "description": "Mahjong tiles lie stacked in layers, each layer laid half a tile across the one below so that a tile rests on four. Take them away two at a time, matching tile to tile, until none are left.",
+  "howToPlay": "Tap two tiles with the same face to take them away. A tile can be taken only when no tile rests on any part of it and its left or its right side is open; tiles that cannot be taken yet are drawn darker. Clear every tile. Z takes a move back, R restarts.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
       "tiles": {
         "src": "assets/tiles.png",
-        "cell": 128
+        "cell": [96, 128]
       }
     }
   },
@@ -18,28 +18,17 @@
       "on": "tile"
     },
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "functions": {
-    "covered": {
-      "args": ["t"],
-      "value": "any(at(t.pos, 'tile'), it.z == t.z + 1)"
-    },
-    "beside": {
-      "args": ["t", "dx"],
-      "value": "any('tile', it.z == t.z && it.pos.y == t.pos.y && it.pos.x == t.pos.x + dx)"
-    },
-    "takeable": {
-      "args": ["t"],
-      "value": "!covered(t) && (!beside(t, -1) || !beside(t, 1))"
-    },
     "matched": {
       "args": ["t"],
-      "value": "count('tile', it.free == true && it.kind == t.kind) >= 2"
+      "value": "count('tile', u => u.free == true && u.kind == t.kind) >= 2"
     },
     "top": {
       "args": ["where"],
-      "value": "most(at(where, 'tile'), it.z)"
+      "value": "most(filter('tile', u => u.pos.x == where.x && u.pos.y == where.y), u => u.z)"
     }
   },
   "procedures": {
@@ -50,14 +39,46 @@
           "update": {
             "entity": "'tile'",
             "set": {
-              "free": "takeable(it)"
+              "free": "it.cover == 0 && (it.l == 0 || it.r == 0)"
             }
           }
         },
         {
           "set": {
-            "open": "any('tile', it.free == true && matched(it)) ? 1 : 0"
+            "open": "any('tile', u => u.free == true && matched(u)) ? 1 : 0"
           }
+        }
+      ]
+    },
+    "take": {
+      "args": ["t"],
+      "do": [
+        {
+          "update": {
+            "entity": "filter('tile', u => u.z == t.z - 1 && abs(u.hx - t.hx) < 2 && abs(u.hy - t.hy) < 2)",
+            "set": {
+              "cover": "it.cover - 1"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('tile', u => u.z == t.z && u.hx == t.hx + 2 && abs(u.hy - t.hy) < 2)",
+            "set": {
+              "l": "it.l - 1"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('tile', u => u.z == t.z && u.hx == t.hx - 2 && abs(u.hy - t.hy) < 2)",
+            "set": {
+              "r": "it.r - 1"
+            }
+          }
+        },
+        {
+          "destroy": "t"
         }
       ]
     }
@@ -70,19 +91,24 @@
     "tile": {
       "components": {
         "z": 0,
+        "hx": 0,
+        "hy": 0,
         "kind": "circle1",
+        "cover": 0,
+        "l": 0,
+        "r": 0,
         "free": false,
         "chosen": false
       },
       "view": {
         "shape": "rounded",
         "color": "#e8e0c8",
-        "size": 0.98,
+        "size": 1,
         "layer": 2,
         "lift": {
           "by": "z",
-          "dx": -0.1,
-          "dy": -0.14
+          "dx": -0.07,
+          "dy": -0.1
         },
         "sprite": {
           "sheet": "tiles",
@@ -170,10 +196,12 @@
           },
           {
             "when": "it.chosen == true",
-            "size": 1.14,
-            "color": "#ffd166"
+            "size": 1.1,
+            "color": "#ffd166",
+            "width": 1.4667
           }
-        ]
+        ],
+        "width": 1.3333
       }
     }
   },
@@ -184,6 +212,16 @@
     {
       "on": "start",
       "do": [
+        {
+          "update": {
+            "entity": "'tile'",
+            "set": {
+              "cover": "count('tile', u => u.z == it.z + 1 && abs(u.hx - it.hx) < 2 && abs(u.hy - it.hy) < 2)",
+              "l": "count('tile', u => u.z == it.z && u.hx == it.hx - 2 && abs(u.hy - it.hy) < 2)",
+              "r": "count('tile', u => u.z == it.z && u.hx == it.hx + 2 && abs(u.hy - it.hy) < 2)"
+            }
+          }
+        },
         {
           "call": "survey"
         }
@@ -211,10 +249,20 @@
                   "when": "held != null && held.id != top.id && held.kind == top.kind",
                   "then": [
                     {
-                      "destroy": "held"
+                      "call": {
+                        "name": "take",
+                        "with": {
+                          "t": "held"
+                        }
+                      }
                     },
                     {
-                      "destroy": "top"
+                      "call": {
+                        "name": "take",
+                        "with": {
+                          "t": "top"
+                        }
+                      }
                     },
                     {
                       "set": {
@@ -295,17 +343,25 @@
   "levelChecks": [
     {
       "check": "count('tile') >= 2 && count('tile') % 2 == 0",
-      "message": "A level needs an even number of tiles, placed with `things` (each with z and kind)."
+      "message": "A level needs an even number of tiles, placed with `things` (each with hx, hy, z and kind)."
+    },
+    {
+      "check": "all('tile', t => abs(t.pos.x - 0.5 - t.hx * 0.5) < 0.01 && abs(t.pos.y - 0.5 - t.hy * 2 / 3) < 0.01)",
+      "message": "A tile's place is 0.5 + hx / 2 across and 0.5 + hy × 2/3 down: hx and hy count half tiles."
     }
   ],
   "hud": [
     {
       "label": "Tiles",
-      "value": "count('tile')"
+      "value": "count('tile')",
+      "place": "top-left",
+      "size": "large"
     },
     {
       "label": "Pairs taken",
-      "value": "pairs"
+      "value": "pairs",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -335,6 +391,11 @@
   "theme": {
     "background": "#0f1a17",
     "board": "#15241f",
-    "cell": "#15241f"
+    "cell": "#15241f",
+    "font": "serif",
+    "accent": "#d9c9a0",
+    "text": "#efe6cf",
+    "buttonShape": "square",
+    "readout": "plate"
   }
 }

@@ -259,6 +259,19 @@
           "type": "boolean",
           "const": true
         },
+        "tools": {
+          "type": "string",
+          "enum": [
+            "top-left",
+            "top",
+            "top-right",
+            "left",
+            "right",
+            "bottom-left",
+            "bottom",
+            "bottom-right"
+          ]
+        },
         "drop": {
           "type": "object",
           "properties": {
@@ -297,6 +310,40 @@
               "release": {
                 "type": "boolean",
                 "const": true
+              },
+              "place": {
+                "type": "string",
+                "enum": [
+                  "top-left",
+                  "top",
+                  "top-right",
+                  "left",
+                  "right",
+                  "bottom-left",
+                  "bottom",
+                  "bottom-right"
+                ]
+              },
+              "size": {
+                "type": "string",
+                "enum": [
+                  "small",
+                  "medium",
+                  "large"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "rounded",
+                  "pill",
+                  "square",
+                  "circle"
+                ]
               }
             },
             "required": [
@@ -1229,7 +1276,8 @@
             "type": "string",
             "enum": [
               "win",
-              "lose"
+              "lose",
+              "end"
             ]
           },
           "when": {
@@ -1251,6 +1299,14 @@
         ],
         "additionalProperties": false
       }
+    },
+    "best": {
+      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
     },
     "levelChecks": {
       "type": "array",
@@ -1320,6 +1376,31 @@
               "number",
               "boolean"
             ]
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "top-left",
+              "top",
+              "top-right",
+              "left",
+              "right",
+              "bottom-left",
+              "bottom",
+              "bottom-right"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
           }
         },
         "required": [
@@ -1347,6 +1428,19 @@
               "string",
               "number",
               "boolean"
+            ]
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "top-left",
+              "top",
+              "top-right",
+              "left",
+              "right",
+              "bottom-left",
+              "bottom",
+              "bottom-right"
             ]
           },
           "items": {
@@ -1561,6 +1655,50 @@
         "sky": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "font": {
+          "type": "string",
+          "enum": [
+            "system",
+            "serif",
+            "mono",
+            "rounded",
+            "slab",
+            "condensed"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "button": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "buttonText": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "buttonShape": {
+          "type": "string",
+          "enum": [
+            "rounded",
+            "pill",
+            "square",
+            "circle"
+          ]
+        },
+        "readout": {
+          "type": "string",
+          "enum": [
+            "pill",
+            "plate",
+            "plain"
+          ]
         }
       },
       "additionalProperties": false
@@ -1973,6 +2111,40 @@
           },
           "required": [
             "toast"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pop": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                }
+              },
+              "required": [
+                "at",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "pop"
           ],
           "additionalProperties": false
         },

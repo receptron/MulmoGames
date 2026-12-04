@@ -22,11 +22,17 @@
     "buttons": {
       "digLeft": {
         "label": "Dig left",
-        "keys": ["q", "z"]
+        "keys": ["q", "z"],
+        "place": "bottom-left",
+        "size": "large",
+        "color": "#5b4632"
       },
       "digRight": {
         "label": "Dig right",
-        "keys": ["e", "x"]
+        "keys": ["e", "x"],
+        "place": "bottom-right",
+        "size": "large",
+        "color": "#5b4632"
       }
     }
   },
@@ -435,11 +441,16 @@
   "hud": [
     {
       "label": "Seeds left",
-      "value": "count('seed')"
+      "value": "count('seed')",
+      "place": "top-left",
+      "size": "large",
+      "color": "#c3e88d"
     },
     {
       "label": "Gathered",
-      "value": "seeds"
+      "value": "seeds",
+      "place": "top-right",
+      "size": "medium"
     }
   ],
   "sounds": {
@@ -471,6 +482,8 @@
   "theme": {
     "background": "#16161e",
     "board": "#1a1b26",
-    "cell": "#1e2030"
+    "cell": "#1e2030",
+    "font": "slab",
+    "accent": "#9ece6a"
   }
 }

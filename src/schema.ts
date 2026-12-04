@@ -131,6 +131,16 @@ const procedure = z.object({ args: z.array(name).max(8).default([]), do: actionL
 
 const rule = z.object({ on: z.string(), let: z.record(z.string(), expr).optional(), when: expr.optional(), do: actionList }).strict();
 
+/**
+ * Where on the picture something of the interface is put, and how large. Without `place` a read-out is in the bar above
+ * the picture and a button in the bar below it; with it, it lies over the picture at that edge or corner — the score where
+ * the eye already is, the button under the thumb that needs it.
+ */
+const place = z.enum(["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]);
+const prominence = z.enum(["small", "medium", "large"]);
+/** The outline of a button: corners a little rounded, a pill, a square, or a circle (a single letter or sign reads best in one). */
+const buttonShape = z.enum(["rounded", "pill", "square", "circle"]);
+
 const controls = z
   .object({
     /** Arrow keys, WASD and swipes send input.move { dir }. */
@@ -161,6 +171,8 @@ const controls = z
     typing: z.enum(["letters", "digits", "both"]).optional(),
     undo: z.literal(true).optional(),
     restart: z.literal(true).optional(),
+    /** Where Undo and Restart are put over the picture, small; left out, they are in the bar below it. */
+    tools: place.optional(),
     /**
      * Dropping: the pointer goes down on an entity (of `on`, when given), is dragged and let go, and that
      * sends input.drop { from, to } — both places in the units of `pos`, not whole cells (3.5 is half way
@@ -177,7 +189,19 @@ const controls = z
     buttons: z
       .record(
         z.string(),
-        z.object({ label: template, keys: z.array(z.string()).min(1).optional(), when: expr.optional(), release: z.literal(true).optional() }).strict(),
+        z
+          .object({
+            label: template,
+            keys: z.array(z.string()).min(1).optional(),
+            when: expr.optional(),
+            release: z.literal(true).optional(),
+            place: place.optional(),
+            size: prominence.optional(),
+            /** Its own colour and outline, where they are not the theme's. */
+            color: hex.optional(),
+            shape: buttonShape.optional(),
+          })
+          .strict(),
       )
       .optional(),
   })
@@ -276,7 +300,16 @@ export const gameSchema = z
     archetypes: z.record(z.string(), archetype),
     legend: z.record(z.string().length(1), z.union([legendEntry, z.array(legendEntry)])),
     rules: z.array(rule),
-    outcomes: z.array(z.object({ result: z.enum(["win", "lose"]), when: expr, message: z.string() }).strict()),
+    /**
+     * How a play ends, checked after every input; the first that holds counts. `win` and `lose` are what they say;
+     * `end` is over without either — a game played again and again for a higher score. `message` may hold {expressions}.
+     */
+    outcomes: z.array(z.object({ result: z.enum(["win", "lose", "end"]), when: expr, message: template }).strict()),
+    /**
+     * The number a play is measured by ("score"). The shell remembers the highest a player ended with on each level
+     * and shows it — nothing of that is in the state.
+     */
+    best: expr.optional(),
     levelChecks: z.array(z.object({ check: expr, message: z.string() }).strict()).optional(),
     /**
      * Read-outs above the board. With `bar`, the value is also drawn as a gauge filled to value / max.
@@ -284,7 +317,18 @@ export const gameSchema = z
      */
     hud: z
       .array(
-        z.object({ label: z.string(), value: expr, bar: z.object({ max: expr, color: hex.optional() }).strict().optional(), when: expr.optional() }).strict(),
+        z
+          .object({
+            label: z.string(),
+            value: expr,
+            bar: z.object({ max: expr, color: hex.optional() }).strict().optional(),
+            when: expr.optional(),
+            place: place.optional(),
+            size: prominence.optional(),
+            /** The colour its value is written in, where it is not the theme's. */
+            color: hex.optional(),
+          })
+          .strict(),
       )
       .optional(),
     /**
@@ -299,6 +343,8 @@ export const gameSchema = z
           .object({
             title: template.optional(),
             when: expr.optional(),
+            /** Over the picture at that edge or corner, instead of in the bar below it. */
+            place: place.optional(),
             items: z.object({ in: expr, as: name.optional(), label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict(),
           })
           .strict(),
@@ -319,7 +365,28 @@ export const gameSchema = z
      * Colours: `background` is the page round the picture, `board` the ground, `cell` an empty cell. `sky` fills the
      * picture itself behind everything drawn — what a camera that looks toward the horizon (`camera.chase`) sees above the ground.
      */
-    theme: z.object({ background: hex.optional(), board: hex.optional(), cell: hex.optional(), sky: hex.optional() }).strict().optional(),
+    theme: z
+      .object({
+        background: hex.optional(),
+        board: hex.optional(),
+        cell: hex.optional(),
+        sky: hex.optional(),
+        /**
+         * How the interface round the picture looks, so that a card table does not read like a racing game:
+         * `font` is the lettering of everything written; `text` its colour; `accent` the colour of labels and of what is
+         * pressed; `button` and `buttonText` the fill and lettering of buttons, `buttonShape` their outline;
+         * `readout` how a read-out is set — in a `pill`, on a `plate` with square corners, or `plain` on the picture.
+         */
+        font: z.enum(["system", "serif", "mono", "rounded", "slab", "condensed"]).optional(),
+        text: hex.optional(),
+        accent: hex.optional(),
+        button: hex.optional(),
+        buttonText: hex.optional(),
+        buttonShape: buttonShape.optional(),
+        readout: z.enum(["pill", "plate", "plain"]).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -329,7 +396,8 @@ export type Tone = z.infer<typeof tone>;
 export type Note = z.infer<typeof note>;
 
 const thing = z
-  .object({ type: z.string(), at: z.tuple([z.number().int().min(0), z.number().int().min(0)]), with: z.record(z.string(), json).optional() })
+  // A place may lie between cells (2.5 is half way from column 2 to 3): a tile laid across the joint of two others.
+  .object({ type: z.string(), at: z.tuple([z.number().min(0), z.number().min(0)]), with: z.record(z.string(), json).optional() })
   .strict();
 
 export const levelSchema = z
@@ -351,9 +419,15 @@ export const levelSchema = z
     /** Several named maps instead of one; play begins on `start`. The `travel` action moves between them. */
     maps: z.record(z.string(), z.object({ map: z.array(z.string()).min(1), things: z.array(thing).optional() }).strict()).optional(),
     start: z.string().optional(),
-    /** A board filled at random (from `seed`) with the given legend characters. */
+    /** A board filled at random (from `seed`, or from the seed of the play) with the given legend characters. */
     generate: z
-      .object({ width: z.number().int().min(1).max(40), height: z.number().int().min(1).max(40), symbols: z.string().min(1), seed: z.number().int() })
+      .object({
+        width: z.number().int().min(1).max(40),
+        height: z.number().int().min(1).max(40),
+        symbols: z.string().min(1),
+        /** Left out, the board comes from the seed of the play: with `random: 'fresh'`, a new board every time. */
+        seed: z.number().int().optional(),
+      })
       .strict()
       .optional(),
     /** Starting values for variables the game declared in `state`. */

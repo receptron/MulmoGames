@@ -463,6 +463,29 @@ defineAction("toast", template, (ctx, params, scope) => {
   if (ctx.toasts.length < 8) ctx.toasts.push(fill(ctx, params, scope).slice(0, 80));
 });
 
+// Words shown for a moment at a place of the map, rising and fading: the points a move made, where it made them.
+// Like a toast it is of one input and is not state.
+defineAction(
+  "pop",
+  z
+    .object({
+      at: expr,
+      text: template,
+      color: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/, "a colour is written #rrggbb")
+        .optional(),
+    })
+    .strict(),
+  (ctx, params, scope) => {
+    const at = evalExpr(ctx, params.at, scope);
+    const cell = isEntity(at) ? at.c.pos : at;
+    if (!isCell(cell)) throw new GameScriptError(`'pop.at' must be a cell or an entity, got ${JSON.stringify(at)}`);
+    const text = fill(ctx, params.text, scope).slice(0, 24);
+    if (text !== "" && ctx.pops.length < 16) ctx.pops.push({ x: cell.x, y: cell.y, text, color: params.color ?? "#ffffff" });
+  },
+);
+
 // Timers, for a game with a clock: `after` raises an event some ticks from now, once or again and
 // again; `cancel` stops those waiting to raise an event. They are part of the state.
 defineAction(

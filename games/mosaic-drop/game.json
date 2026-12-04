@@ -19,7 +19,8 @@
       "dirs": ["left", "right"]
     },
     "undo": true,
-    "restart": true
+    "restart": true,
+    "tools": "bottom-right"
   },
   "state": {
     "moves": 0
@@ -208,11 +209,15 @@
   "hud": [
     {
       "label": "Moves",
-      "value": "moves"
+      "value": "moves",
+      "place": "top-right",
+      "size": "medium"
     },
     {
       "label": "Tiles",
-      "value": "count('tile')"
+      "value": "count('tile')",
+      "place": "top-left",
+      "size": "large"
     }
   ],
   "sounds": {
@@ -235,6 +240,8 @@
   "theme": {
     "background": "#16161e",
     "board": "#1f2335",
-    "cell": "#24283b"
+    "cell": "#24283b",
+    "font": "serif",
+    "accent": "#bb9af7"
   }
 }

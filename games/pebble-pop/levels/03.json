@@ -1,15 +1,11 @@
 {
   "format": "gamescript-level/0",
   "game": "pebble-pop",
-  "title": "Riverbed",
+  "title": "Shoreline",
   "author": "GameScript",
   "generate": {
-    "width": 8,
-    "height": 6,
-    "symbols": "RGB",
-    "seed": 11
-  },
-  "vars": {
-    "goal": 180
+    "width": 12,
+    "height": 9,
+    "symbols": "RGBY"
   }
 }
