@@ -26,6 +26,8 @@ type Visual = {
   /** A free body (it has a `body` component): drawn moving at an even pace from one tick to the next. */
   glides: boolean;
   pace: number;
+  /** What is drawn on top of the shapes — words, a gauge — and how high the shapes reach at their own size. */
+  over?: { group: THREE.Group; top: number };
   /** Standing up under a camera that goes round it: turned to face the camera on every frame. */
   faces: boolean;
 };
@@ -427,14 +429,17 @@ export class GridRenderer {
         visual.opacity = opacity;
         delete visual.sprite;
         delete visual.bar;
+        delete visual.over;
         visual.faces = false;
         // An entity of several cells is drawn over all of them; its place is its top-left cell, and it turns about its middle.
         const wide = view.cells?.w ?? 1;
         const tall = view.cells?.h ?? 1;
         visual.body.position.set((wide - 1) / 2, -(tall - 1) / 2, 0);
         const stretch = (mesh: THREE.Mesh, size: number, width = size, height = 0) => mesh.scale.set(wide - 1 + size, tall - 1 + width, height || 1);
-        // How high the shapes reach: words and a gauge lie on top of them.
-        const top = view.height + (view.inner?.height ?? 0);
+        // How high the shapes reach: words and a gauge lie on top of them, however large the shapes are drawn.
+        const over = new THREE.Group();
+        visual.group.add(over);
+        visual.over = { group: over, top: view.height + (view.inner?.height ?? 0) };
         const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!, opacity);
         if (view.sprite && picture) {
           const mesh = new THREE.Mesh(GEOMETRY.square, picture);
@@ -459,8 +464,8 @@ export class GridRenderer {
           // As tall as asked, and no wider than the entity.
           const height = Math.min(view.text.size, ((wide - 0.1) / words.aspect) * 1);
           mesh.scale.set(height * words.aspect, height, 1);
-          mesh.position.set((wide - 1) / 2, -(tall - 1) / 2, top + 0.2 * this.step);
-          visual.group.add(mesh);
+          mesh.position.set((wide - 1) / 2, -(tall - 1) / 2, 0.2 * this.step);
+          over.add(mesh);
         }
         if (view.bar) {
           // A gauge over its head: a dark strip, and on it a bright one as long as it is full. It does not turn with the entity.
@@ -468,10 +473,10 @@ export class GridRenderer {
           const y = -(tall - 1) / 2 + (tall - 1 + view.size) / 2 + 0.12;
           const back = new THREE.Mesh(GEOMETRY.square, this.material(view.bar.back));
           back.scale.set(width + 0.06, 0.14, 1);
-          back.position.set((wide - 1) / 2, y, top + 0.3 * this.step);
+          back.position.set((wide - 1) / 2, y, 0.3 * this.step);
           const fill = new THREE.Mesh(GEOMETRY.square, this.material(view.bar.color));
-          fill.position.set((wide - 1) / 2, y, top + 0.4 * this.step);
-          visual.group.add(back, fill);
+          fill.position.set((wide - 1) / 2, y, 0.4 * this.step);
+          over.add(back, fill);
           visual.bar = { fill, width };
         }
         if (view.stand && this.chase) {
@@ -488,6 +493,7 @@ export class GridRenderer {
       }
       // Turned clockwise as seen, which is the other way from how the scene counts angles.
       if (!visual.faces) visual.body.rotation.z = -view.angle;
+      if (visual.over) visual.over.group.position.z = visual.over.top * view.scale;
       // A solid shape grows upward as well; a flat one has nothing there to grow.
       visual.body.scale.set(view.flipX ? -view.scale : view.scale, view.flipY ? -view.scale : view.scale, Math.max(view.scale, 0.001));
       if (visual.bar) {
