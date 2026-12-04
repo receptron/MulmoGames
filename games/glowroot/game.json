@@ -5,46 +5,187 @@
   "description": "Gather every glowing seed from the burrow and climb out, digging pits to trap the beetles that hunt you.",
   "howToPlay": "Arrow keys to run, climb vines and cross tendrils. Q and E dig the soil beside your feet, left and right; soil grows back, and anything still in the pit is buried. Beetles fall into pits. Collect every seed, then climb the vine that sprouts to the top. R restarts.",
   "kits": ["grid", "platform"],
-  "clock": { "ticksPerSecond": 7 },
+  "clock": {
+    "ticksPerSecond": 7
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
   "controls": {
     "dpad": true,
     "restart": true,
-    "buttons": { "digLeft": { "label": "Dig left", "keys": ["q", "z"] }, "digRight": { "label": "Dig right", "keys": ["e", "x"] } }
+    "buttons": {
+      "digLeft": {
+        "label": "Dig left",
+        "keys": ["q", "z"]
+      },
+      "digRight": {
+        "label": "Dig right",
+        "keys": ["e", "x"]
+      }
+    }
   },
-  "state": { "seeds": 0, "phase": 0 },
+  "state": {
+    "seeds": 0,
+    "phase": 0
+  },
   "archetypes": {
     "soil": {
-      "components": { "solid": true },
-      "view": { "shape": "rounded", "color": "#6b4f3a", "size": 0.98, "layer": 1, "inner": { "shape": "rounded", "color": "#7d5d45", "size": 0.6 } }
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#6b4f3a",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "rounded",
+          "color": "#7d5d45",
+          "size": 0.6
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 0
+        }
+      }
     },
     "rock": {
-      "components": { "solid": true },
-      "view": { "shape": "square", "color": "#414868", "size": 0.98, "layer": 1 }
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#414868",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 1
+        }
+      }
     },
     "vine": {
-      "components": { "climbable": true },
-      "view": { "shape": "ladder", "color": "#9ece6a", "size": 1, "layer": 1 }
+      "components": {
+        "climbable": true
+      },
+      "view": {
+        "shape": "ladder",
+        "color": "#9ece6a",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 2
+        }
+      }
     },
     "tendril": {
-      "components": { "hangable": true },
-      "view": { "shape": "bar", "color": "#73daca", "size": 1, "layer": 1 }
+      "components": {
+        "hangable": true
+      },
+      "view": {
+        "shape": "bar",
+        "color": "#73daca",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 3
+        }
+      }
     },
     "seed": {
-      "view": { "shape": "circle", "color": "#e0af68", "size": 0.46, "layer": 2, "inner": { "shape": "circle", "color": "#fff3c4", "size": 0.2 } }
+      "view": {
+        "shape": "circle",
+        "color": "#e0af68",
+        "size": 0.62,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#fff3c4",
+          "size": 0.2
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [4, 5],
+          "fps": 2
+        }
+      }
     },
     "sprout": {
-      "view": { "shape": "circle", "color": "#2f3b2f", "size": 0.14, "layer": 0 }
+      "view": {
+        "shape": "circle",
+        "color": "#2f3b2f",
+        "size": 0.45,
+        "layer": 0,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 6
+        }
+      }
     },
     "pit": {
-      "components": { "timer": 40 },
-      "view": { "shape": "rounded", "color": "#16161e", "size": 0.98, "layer": 0, "states": [{ "when": "it.timer <= 8", "color": "#3d2e22" }] }
+      "components": {
+        "timer": 40
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#16161e",
+        "size": 0.98,
+        "layer": 0,
+        "states": [
+          {
+            "when": "it.timer <= 8",
+            "color": "#3d2e22"
+          }
+        ]
+      }
     },
     "sprite": {
-      "view": { "shape": "circle", "color": "#7dcfff", "size": 0.72, "layer": 4, "inner": { "shape": "circle", "color": "#1a1b26", "size": 0.22 } }
+      "view": {
+        "shape": "circle",
+        "color": "#7dcfff",
+        "size": 0.98,
+        "layer": 4,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.22
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [9, 10, 9, 11],
+          "fps": 14,
+          "animate": "moving"
+        }
+      }
     },
     "beetle": {
-      "components": { "standable": true },
-      "view": { "shape": "diamond", "color": "#f7768e", "size": 0.95, "layer": 3, "inner": { "shape": "circle", "color": "#1a1b26", "size": 0.2 } }
+      "components": {
+        "standable": true
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#f7768e",
+        "size": 0.98,
+        "layer": 3,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.2
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [7, 8],
+          "fps": 5
+        }
+      }
     }
   },
   "legend": {
@@ -59,7 +200,19 @@
     "b": "beetle"
   },
   "rules": [
-    { "on": "start", "do": [{ "update": { "entity": "'beetle'", "set": { "home": "it.pos" } } }] },
+    {
+      "on": "start",
+      "do": [
+        {
+          "update": {
+            "entity": "'beetle'",
+            "set": {
+              "home": "it.pos"
+            }
+          }
+        }
+      ]
+    },
     {
       "on": "input.button",
       "let": {
@@ -68,46 +221,147 @@
         "spot": "neighbor(side, 'down')"
       },
       "when": "supported(me) && size(at(spot, 'soil')) > 0 && size(at(side, 'soil')) + size(at(side, 'rock')) + size(at(side, 'vine')) == 0",
-      "do": [{ "destroy": "at(spot, 'soil')" }, { "spawn": { "type": "pit", "at": "spot" } }, { "sound": "dig" }]
+      "do": [
+        {
+          "destroy": "at(spot, 'soil')"
+        },
+        {
+          "spawn": {
+            "type": "pit",
+            "at": "spot"
+          }
+        },
+        {
+          "sound": "dig"
+        }
+      ]
     },
     {
       "on": "tick",
       "do": [
-        { "update": { "entity": "'pit'", "set": { "timer": "it.timer - 1" } } },
+        {
+          "update": {
+            "entity": "'pit'",
+            "set": {
+              "timer": "it.timer - 1"
+            }
+          }
+        },
         {
           "each": {
             "in": "filter('pit', it.timer <= 0)",
             "as": "p",
-            "do": [{ "update": { "entity": "at(p, 'beetle')", "set": { "pos": "it.home" } } }, { "spawn": { "type": "soil", "at": "p" } }, { "destroy": "p" }]
+            "do": [
+              {
+                "update": {
+                  "entity": "at(p, 'beetle')",
+                  "set": {
+                    "pos": "it.home"
+                  }
+                }
+              },
+              {
+                "spawn": {
+                  "type": "soil",
+                  "at": "p"
+                }
+              },
+              {
+                "destroy": "p"
+              }
+            ]
           }
         }
       ]
     },
     {
       "on": "tick",
-      "let": { "me": "first(entities('sprite'))" },
+      "let": {
+        "me": "first(entities('sprite'))"
+      },
       "do": [
         {
           "if": {
             "when": "supported(me)",
-            "then": [{ "platform.move": { "entity": "me", "dir": "event.dir" } }],
-            "else": [{ "platform.fall": { "entity": "me" } }]
+            "then": [
+              {
+                "platform.move": {
+                  "entity": "me",
+                  "dir": "event.dir"
+                }
+              }
+            ],
+            "else": [
+              {
+                "platform.fall": {
+                  "entity": "me"
+                }
+              }
+            ]
           }
         },
-        { "each": { "in": "at(me, 'seed')", "do": [{ "destroy": "it" }, { "set": { "seeds": "seeds + 1" } }, { "sound": "seed" }] } },
+        {
+          "each": {
+            "in": "at(me, 'seed')",
+            "do": [
+              {
+                "destroy": "it"
+              },
+              {
+                "set": {
+                  "seeds": "seeds + 1"
+                }
+              },
+              {
+                "sound": "seed"
+              }
+            ]
+          }
+        },
         {
           "if": {
             "when": "count('seed') == 0 && count('sprout') > 0",
-            "then": [{ "each": { "in": "'sprout'", "do": [{ "spawn": { "type": "vine", "at": "it" } }, { "destroy": "it" }] } }, { "sound": "grow" }]
+            "then": [
+              {
+                "each": {
+                  "in": "'sprout'",
+                  "do": [
+                    {
+                      "spawn": {
+                        "type": "vine",
+                        "at": "it"
+                      }
+                    },
+                    {
+                      "destroy": "it"
+                    }
+                  ]
+                }
+              },
+              {
+                "sound": "grow"
+              }
+            ]
           }
         }
       ]
     },
-    { "on": "tick", "do": [{ "set": { "phase": "1 - phase" } }] },
+    {
+      "on": "tick",
+      "do": [
+        {
+          "set": {
+            "phase": "1 - phase"
+          }
+        }
+      ]
+    },
     {
       "on": "tick",
       "when": "phase == 0",
-      "let": { "me": "first(entities('sprite'))" },
+      "let": {
+        "me": "first(entities('sprite'))"
+      },
       "do": [
         {
           "each": {
@@ -116,8 +370,21 @@
               {
                 "if": {
                   "when": "supported(it)",
-                  "then": [{ "platform.move": { "entity": "it", "dir": "pathDir(it, me, 'pit')" } }],
-                  "else": [{ "platform.fall": { "entity": "it" } }]
+                  "then": [
+                    {
+                      "platform.move": {
+                        "entity": "it",
+                        "dir": "pathDir(it, me, 'pit')"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "platform.fall": {
+                        "entity": "it"
+                      }
+                    }
+                  ]
                 }
               }
             ]
@@ -125,26 +392,85 @@
         }
       ]
     },
-    { "on": "input.restart", "do": [{ "restart": true }] }
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
   ],
   "outcomes": [
-    { "result": "win", "when": "count('seed') == 0 && any('sprite', it.pos.y == 0)", "message": "Every seed gathered, and out of the burrow." },
-    { "result": "lose", "when": "any('beetle', on(it, 'sprite'))", "message": "A beetle caught you." },
-    { "result": "lose", "when": "any('sprite', on(it, 'soil'))", "message": "The soil grew back over you." }
+    {
+      "result": "win",
+      "when": "count('seed') == 0 && any('sprite', it.pos.y == 0)",
+      "message": "Every seed gathered, and out of the burrow."
+    },
+    {
+      "result": "lose",
+      "when": "any('beetle', on(it, 'sprite'))",
+      "message": "A beetle caught you."
+    },
+    {
+      "result": "lose",
+      "when": "any('sprite', on(it, 'soil'))",
+      "message": "The soil grew back over you."
+    }
   ],
   "levelChecks": [
-    { "check": "count('sprite') == 1", "message": "A level needs exactly one sprite (s)." },
-    { "check": "count('seed') >= 1", "message": "A level needs at least one seed (*)." },
-    { "check": "!any('sprite', it.pos.y == 0)", "message": "The sprite must not start on the top row: reaching it is how the level is won." }
+    {
+      "check": "count('sprite') == 1",
+      "message": "A level needs exactly one sprite (s)."
+    },
+    {
+      "check": "count('seed') >= 1",
+      "message": "A level needs at least one seed (*)."
+    },
+    {
+      "check": "!any('sprite', it.pos.y == 0)",
+      "message": "The sprite must not start on the top row: reaching it is how the level is won."
+    }
   ],
   "hud": [
-    { "label": "Seeds left", "value": "count('seed')" },
-    { "label": "Gathered", "value": "seeds" }
+    {
+      "label": "Seeds left",
+      "value": "count('seed')"
+    },
+    {
+      "label": "Gathered",
+      "value": "seeds"
+    }
   ],
   "sounds": {
-    "dig": { "tone": { "freq": 140, "ms": 90, "wave": "sawtooth", "slideTo": 70 } },
-    "seed": { "tone": { "freq": 700, "ms": 90, "wave": "triangle", "slideTo": 1050 } },
-    "grow": { "tone": { "freq": 400, "ms": 400, "wave": "sine", "slideTo": 1200 } }
+    "dig": {
+      "tone": {
+        "freq": 140,
+        "ms": 90,
+        "wave": "sawtooth",
+        "slideTo": 70
+      }
+    },
+    "seed": {
+      "tone": {
+        "freq": 700,
+        "ms": 90,
+        "wave": "triangle",
+        "slideTo": 1050
+      }
+    },
+    "grow": {
+      "tone": {
+        "freq": 400,
+        "ms": 400,
+        "wave": "sine",
+        "slideTo": 1200
+      }
+    }
   },
-  "theme": { "background": "#16161e", "board": "#1a1b26", "cell": "#1e2030" }
+  "theme": {
+    "background": "#16161e",
+    "board": "#1a1b26",
+    "cell": "#1e2030"
+  }
 }

@@ -2,11 +2,34 @@
 // it, easing each entity from where it was to where it is now. 2D is an orthographic camera
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
-import { resolveView, type ResolvedView } from "../engine.ts";
+import { resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
 import type { Game } from "../schema.ts";
 import { posOf, type Cell, type GameState } from "../types.ts";
 
-type Visual = { group: THREE.Group; signature: string; target: THREE.Vector3; scale: number; dying: boolean; dyingFor: number };
+type Visual = {
+  group: THREE.Group;
+  signature: string;
+  target: THREE.Vector3;
+  scale: number;
+  dying: boolean;
+  dyingFor: number;
+  /** Set when the entity is drawn from a sheet: the mesh whose picture changes, and what it plays. */
+  sprite?: { mesh: THREE.Mesh; play: ResolvedSprite };
+  /** For a sprite that walks: when this walk began and when it last moved, in seconds; -1 at rest. */
+  walkFrom: number;
+  walkedAt: number;
+};
+type Sheet = { texture: THREE.Texture; columns: number; rows: number };
+
+/** Where a game's pictures are: turns a sheet's `src` into something an image can load, or nothing. */
+export type AssetUrl = (src: string) => string | undefined;
+/**
+ * How long a walking sprite takes to cross one cell, in seconds. It crosses at an even pace, and
+ * the player repeats a held key at this pace too, so a walk is one unbroken movement.
+ */
+export const STEP_SECONDS = 0.26;
+/** A walk counts as still going for this long after arriving, so a held key does not reset it between cells. */
+const WALK_GRACE = 0.09;
 
 /** How long a vanishing piece takes to pop, in seconds: it flashes and swells, then shrinks away. */
 export const VANISH_SECONDS = 0.32;
@@ -83,12 +106,29 @@ export class GridRenderer {
   private ghosts = 0;
   private last = 0;
 
+  /** Sheets that have loaded. Until one has, its sprites show as their shapes. */
+  private readonly sheets = new Map<string, Sheet>();
+  private readonly pictures = new Map<string, THREE.MeshBasicMaterial>();
+  /** The same pictures as white silhouettes, for the flash of a vanishing piece. */
+  private readonly flashes = new Map<string, THREE.MeshBasicMaterial>();
+  /** Seconds a walking sprite takes to cross a cell: a tick of the game's clock, or the walking pace. */
+  private readonly stepSeconds: number;
+  private shown: GameState | null = null;
+  /** Called each time a sheet has loaded and what is on screen was redrawn with it. */
+  onSheet: (() => void) | undefined;
+  private disposed = false;
+
   private readonly canvas: HTMLCanvasElement;
   private readonly game: Game;
 
-  constructor(canvas: HTMLCanvasElement, game: Game) {
+  constructor(canvas: HTMLCanvasElement, game: Game, assetUrl?: AssetUrl) {
     this.canvas = canvas;
     this.game = game;
+    this.stepSeconds = game.clock ? 1 / game.clock.ticksPerSecond : STEP_SECONDS;
+    for (const [name, sheet] of Object.entries(game.assets?.sheets ?? {})) {
+      const url = assetUrl?.(sheet.src);
+      if (url) this.loadSheet(name, url, typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell);
+    }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.camera.position.z = 50;
@@ -102,6 +142,67 @@ export class GridRenderer {
     let material = this.materials.get(color);
     if (!material) this.materials.set(color, (material = new THREE.MeshBasicMaterial({ color })));
     return material;
+  }
+
+  private loadSheet(name: string, url: string, [cellW, cellH]: [number, number]): void {
+    new THREE.TextureLoader().load(url, (texture) => {
+      if (this.disposed) return texture.dispose();
+      const image = texture.image as { width: number; height: number };
+      // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.LinearFilter;
+      texture.generateMipmaps = false;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      this.sheets.set(name, { texture, columns: Math.max(1, Math.floor(image.width / cellW)), rows: Math.max(1, Math.floor(image.height / cellH)) });
+      // Redraw what is on screen, now with pictures.
+      for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
+      if (this.shown) this.setState(this.shown);
+      this.onSheet?.();
+    });
+  }
+
+  /** The material showing one cell of a sheet, or nothing while the sheet is not there (or has no such cell). */
+  private picture(sheetName: string, frame: number): THREE.MeshBasicMaterial | undefined {
+    const sheet = this.sheets.get(sheetName);
+    if (!sheet || frame >= sheet.columns * sheet.rows) return undefined;
+    const key = `${sheetName}#${frame}`;
+    let material = this.pictures.get(key);
+    if (!material) {
+      const map = sheet.texture.clone();
+      // A hair inside the cell on every side, so a neighbour's edge never shows through.
+      const inset = 0.01;
+      map.repeat.set((1 - 2 * inset) / sheet.columns, (1 - 2 * inset) / sheet.rows);
+      map.offset.set(((frame % sheet.columns) + inset) / sheet.columns, 1 - (Math.floor(frame / sheet.columns) + 1 - inset) / sheet.rows);
+      map.needsUpdate = true;
+      // Pixels are either there or not, so cut out rather than blend: layers then sort by depth alone.
+      this.pictures.set(key, (material = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, name: key })));
+    }
+    return material;
+  }
+
+  /** A picture's outline filled with white: what a sprite flashes as when it vanishes. */
+  private flash(picture: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial {
+    let material = this.flashes.get(picture.name);
+    if (!material) {
+      material = new THREE.MeshBasicMaterial({ map: picture.map, alphaTest: 0.5 });
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n\tdiffuseColor.rgb = vec3( 1.0 );");
+      };
+      material.customProgramCacheKey = () => "gs-flash";
+      this.flashes.set(picture.name, material);
+    }
+    return material;
+  }
+
+  /**
+   * Which frame a sprite shows: its list played at `fps`. One that animates only while moving
+   * rests on its first frame, and each walk opens on the second, so even one step shows a stride.
+   */
+  private frameOf(play: ResolvedSprite, seconds: number, walkFrom: number): number {
+    if (play.frames.length === 1) return play.frames[0]!;
+    if (play.animate === "always") return play.frames[Math.floor(seconds * play.fps) % play.frames.length]!;
+    if (walkFrom < 0) return play.frames[0]!;
+    return play.frames[(Math.floor((seconds - walkFrom) * play.fps) + 1) % play.frames.length]!;
   }
 
   private worldOf(cell: Cell, layer: number): THREE.Vector3 {
@@ -130,6 +231,7 @@ export class GridRenderer {
   /** Shows a state. `instant` skips the easing (a new level, a restart). */
   /** `warped`: ids of entities that jumped rather than moved; each vanishes where it was and appears where it is. */
   setState(state: GameState, instant = false, warped: number[] = []): void {
+    this.shown = state;
     for (const id of warped) {
       const old = this.visuals.get(id);
       if (!old || instant) continue;
@@ -157,7 +259,7 @@ export class GridRenderer {
       const target = this.worldOf(pos, view.layer);
       let visual = this.visuals.get(entity.id);
       if (!visual) {
-        visual = { group: new THREE.Group(), signature: "", target, scale: instant ? 1 : 0, dying: false, dyingFor: 0 };
+        visual = { group: new THREE.Group(), signature: "", target, scale: instant ? 1 : 0, dying: false, dyingFor: 0, walkFrom: -1, walkedAt: -1 };
         visual.group.position.copy(target);
         this.scene.add(visual.group);
         this.visuals.set(entity.id, visual);
@@ -168,6 +270,15 @@ export class GridRenderer {
       if (visual.signature !== signature) {
         visual.signature = signature;
         visual.group.clear();
+        delete visual.sprite;
+        const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!);
+        if (view.sprite && picture) {
+          const mesh = new THREE.Mesh(GEOMETRY.square, picture);
+          mesh.scale.setScalar(view.size);
+          visual.group.add(mesh);
+          visual.sprite = { mesh, play: view.sprite };
+          continue;
+        }
         const body = new THREE.Mesh(GEOMETRY[view.shape], this.material(view.color));
         body.scale.setScalar(view.size);
         visual.group.add(body);
@@ -194,7 +305,9 @@ export class GridRenderer {
     visual.dyingFor = 0;
     visual.group.position.z += 5;
     visual.target = visual.group.position.clone();
-    visual.group.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
+    // It flashes white as it goes: a shape as itself, a picture as its own outline.
+    if (visual.sprite) visual.sprite.mesh.material = this.flash(visual.sprite.mesh.material as THREE.MeshBasicMaterial);
+    else visual.group.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
   }
 
   private readonly tick = (now: number): void => {
@@ -213,7 +326,22 @@ export class GridRenderer {
         visual.group.scale.setScalar(t < 0.3 ? 1 + 0.25 * (t / 0.3) : Math.max(1.25 * (1 - (t - 0.3) / 0.7), 0.001));
         continue;
       }
-      visual.group.position.lerp(visual.target, ease);
+      const seconds = now / 1000;
+      const away = visual.group.position.distanceTo(visual.target);
+      // A walking sprite crosses its cell at an even pace; everything else eases into place.
+      const walks = visual.sprite?.play.animate === "moving" && away < 1.5;
+      if (walks && away > 0) {
+        const stride = dt / this.stepSeconds;
+        if (away <= stride) visual.group.position.copy(visual.target);
+        else visual.group.position.addScaledVector(visual.target.clone().sub(visual.group.position), stride / away);
+        if (visual.walkFrom < 0) visual.walkFrom = seconds;
+        visual.walkedAt = seconds;
+      } else if (!walks) visual.group.position.lerp(visual.target, ease);
+      if (visual.walkFrom >= 0 && seconds - visual.walkedAt > WALK_GRACE) visual.walkFrom = -1;
+      if (visual.sprite) {
+        const picture = this.picture(visual.sprite.play.sheet, this.frameOf(visual.sprite.play, seconds, visual.walkFrom));
+        if (picture) visual.sprite.mesh.material = picture;
+      }
       visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
       visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
     }
@@ -250,6 +378,11 @@ export class GridRenderer {
     this.aim();
   }
 
+  /** The sheets whose pictures are being drawn, by name. */
+  get loadedSheets(): string[] {
+    return [...this.sheets.keys()].sort();
+  }
+
   /** The cell under a pointer position, or null when it is off the board. */
   cellAt(clientX: number, clientY: number): Cell | null {
     const rect = this.canvas.getBoundingClientRect();
@@ -261,7 +394,14 @@ export class GridRenderer {
   dispose(): void {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
+    this.disposed = true;
     this.materials.forEach((m) => m.dispose());
+    this.flashes.forEach((m) => m.dispose());
+    this.pictures.forEach((m) => {
+      m.map?.dispose();
+      m.dispose();
+    });
+    this.sheets.forEach((sheet) => sheet.texture.dispose());
     this.renderer.dispose();
   }
 }

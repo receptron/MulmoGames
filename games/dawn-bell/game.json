@@ -44,6 +44,22 @@
     "foeGold": 0,
     "foeBoss": 0
   },
+  "assets": {
+    "sheets": {
+      "terrain": {
+        "src": "assets/terrain.png",
+        "cell": 48
+      },
+      "hero": {
+        "src": "assets/hero.png",
+        "cell": 48
+      },
+      "things": {
+        "src": "assets/things.png",
+        "cell": 48
+      }
+    }
+  },
   "data": {
     "foes": [
       {
@@ -102,7 +118,11 @@
         "shape": "square",
         "color": "#5a9a4e",
         "size": 1,
-        "layer": 0
+        "layer": 0,
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 0
+        }
       }
     },
     "road": {
@@ -110,7 +130,11 @@
         "shape": "square",
         "color": "#c9b27c",
         "size": 1,
-        "layer": 0
+        "layer": 0,
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 1
+        }
       }
     },
     "forest": {
@@ -127,6 +151,10 @@
           "shape": "circle",
           "color": "#2b5a2e",
           "size": 0.62
+        },
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 2
         }
       }
     },
@@ -143,6 +171,10 @@
           "shape": "diamond",
           "color": "#a39382",
           "size": 0.8
+        },
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 3
         }
       }
     },
@@ -159,6 +191,11 @@
           "shape": "bar",
           "color": "#6fa5dc",
           "size": 0.6
+        },
+        "sprite": {
+          "sheet": "terrain",
+          "frames": [4, 10],
+          "fps": 1.5
         }
       }
     },
@@ -172,6 +209,10 @@
           "shape": "ladder",
           "color": "#7a5a34",
           "size": 1
+        },
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 5
         }
       }
     },
@@ -188,6 +229,10 @@
           "shape": "rounded",
           "color": "#565c7d",
           "size": 0.8
+        },
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 6
         }
       }
     },
@@ -196,7 +241,11 @@
         "shape": "square",
         "color": "#a9b86f",
         "size": 1,
-        "layer": 0
+        "layer": 0,
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 7
+        }
       }
     },
     "cave": {
@@ -208,7 +257,11 @@
         "shape": "square",
         "color": "#6b6258",
         "size": 1,
-        "layer": 0
+        "layer": 0,
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 8
+        }
       }
     },
     "stone": {
@@ -216,7 +269,31 @@
         "shape": "square",
         "color": "#857b6f",
         "size": 1,
-        "layer": 0
+        "layer": 0,
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 9
+        }
+      }
+    },
+    "rock": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#3a3348",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "rounded",
+          "color": "#4a4360",
+          "size": 0.8
+        },
+        "sprite": {
+          "sheet": "terrain",
+          "frames": 11
+        }
       }
     },
     "portal": {
@@ -229,7 +306,7 @@
       "view": {
         "shape": "rounded",
         "layer": 1,
-        "size": 0.9,
+        "size": 1,
         "color": {
           "by": "look",
           "map": {
@@ -249,6 +326,15 @@
               "door": "#8a7748"
             }
           }
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": {
+            "village": 9,
+            "cave": 10,
+            "door": 11
+          },
+          "by": "look"
         }
       }
     },
@@ -256,12 +342,16 @@
       "view": {
         "shape": "ring",
         "color": "#7dcfff",
-        "size": 0.8,
+        "size": 1,
         "layer": 1,
         "inner": {
           "shape": "circle",
           "color": "#b4f9f8",
           "size": 0.3
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": 8
         }
       }
     },
@@ -274,12 +364,16 @@
       "view": {
         "shape": "rounded",
         "color": "#e0af68",
-        "size": 0.7,
+        "size": 1,
         "layer": 2,
         "inner": {
           "shape": "square",
           "color": "#8a6d3b",
           "size": 0.24
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": 6
         }
       }
     },
@@ -290,12 +384,16 @@
       "view": {
         "shape": "rounded",
         "color": "#8a5a34",
-        "size": 0.98,
+        "size": 1,
         "layer": 2,
         "inner": {
           "shape": "circle",
           "color": "#e0af68",
           "size": 0.2
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": 7
         }
       }
     },
@@ -303,17 +401,27 @@
       "components": {
         "solid": true,
         "name": "Villager",
-        "says": "..."
+        "says": "...",
+        "look": "man"
       },
       "view": {
         "shape": "circle",
         "color": "#ff9e64",
-        "size": 0.72,
+        "size": 1,
         "layer": 2,
         "inner": {
           "shape": "circle",
           "color": "#5a3a1a",
           "size": 0.2
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": {
+            "man": 2,
+            "woman": 3,
+            "child": 4
+          },
+          "by": "look"
         }
       }
     },
@@ -324,12 +432,16 @@
       "view": {
         "shape": "circle",
         "color": "#bb9af7",
-        "size": 0.78,
+        "size": 1,
         "layer": 2,
         "inner": {
           "shape": "diamond",
           "color": "#f2e9ff",
           "size": 0.3
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": 0
         }
       }
     },
@@ -340,12 +452,16 @@
       "view": {
         "shape": "circle",
         "color": "#e0af68",
-        "size": 0.78,
+        "size": 1,
         "layer": 2,
         "inner": {
           "shape": "square",
           "color": "#5a3a1a",
           "size": 0.24
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": 1
         }
       }
     },
@@ -362,23 +478,40 @@
           "shape": "circle",
           "color": "#ffd34d",
           "size": 0.22
+        },
+        "sprite": {
+          "sheet": "things",
+          "frames": 5
         }
       }
     },
     "hero": {
       "components": {
         "solid": true,
-        "travels": true
+        "travels": true,
+        "facing": "down"
       },
       "view": {
         "shape": "circle",
         "color": "#f7f7ff",
-        "size": 0.74,
+        "size": 1,
         "layer": 4,
         "inner": {
           "shape": "circle",
           "color": "#2f5fd0",
           "size": 0.4
+        },
+        "sprite": {
+          "sheet": "hero",
+          "frames": {
+            "down": [1, 2, 3, 0],
+            "left": [5, 6, 7, 4],
+            "right": [9, 10, 11, 8],
+            "up": [13, 14, 15, 12]
+          },
+          "by": "facing",
+          "fps": 8,
+          "animate": "moving"
         }
       }
     }
@@ -393,13 +526,22 @@
     "#": "wall",
     "_": "ground",
     ":": "cave",
-    ";": "stone"
+    ";": "stone",
+    "%": "rock"
   },
   "rules": [
     {
       "on": "input.move",
       "when": "fighting == 0",
       "do": [
+        {
+          "update": {
+            "entity": "'hero'",
+            "set": {
+              "facing": "event.dir"
+            }
+          }
+        },
         {
           "grid.step": {
             "entity": "'hero'",

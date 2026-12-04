@@ -5,64 +5,227 @@
   "description": "Clear clusters of matching pebbles. Bigger clusters score far more.",
   "howToPlay": "Click or tap a pebble that touches another of the same colour to remove the whole cluster. Pebbles above fall, and empty columns close up. A cluster of n pebbles scores n × (n − 1); clearing the board adds 100. Reach the goal before you run out of clusters.",
   "kits": ["grid"],
-  "controls": { "pointer": { "on": "pebble" }, "undo": true, "restart": true },
-  "state": { "score": 0, "goal": 0 },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "pointer": {
+      "on": "pebble"
+    },
+    "undo": true,
+    "restart": true
+  },
+  "state": {
+    "score": 0,
+    "goal": 0
+  },
   "archetypes": {
     "pebble": {
-      "components": { "solid": true, "falls": true, "color": "red" },
+      "components": {
+        "solid": true,
+        "falls": true,
+        "color": "red"
+      },
       "view": {
         "shape": "circle",
-        "size": 0.9,
-        "color": { "by": "color", "map": { "red": "#f7768e", "green": "#9ece6a", "blue": "#7aa2f7", "yellow": "#e0af68", "violet": "#bb9af7" } },
+        "size": 1,
+        "color": {
+          "by": "color",
+          "map": {
+            "red": "#f7768e",
+            "green": "#9ece6a",
+            "blue": "#7aa2f7",
+            "yellow": "#e0af68",
+            "violet": "#bb9af7"
+          }
+        },
         "inner": {
           "shape": "circle",
           "size": 0.3,
-          "color": { "by": "color", "map": { "red": "#ffb3c0", "green": "#cdeeb0", "blue": "#b9cffc", "yellow": "#f5d9a8", "violet": "#ddccfb" } }
+          "color": {
+            "by": "color",
+            "map": {
+              "red": "#ffb3c0",
+              "green": "#cdeeb0",
+              "blue": "#b9cffc",
+              "yellow": "#f5d9a8",
+              "violet": "#ddccfb"
+            }
+          }
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "red": 0,
+            "green": 1,
+            "blue": 2,
+            "yellow": 3,
+            "violet": 4
+          },
+          "by": "color"
         }
       }
     }
   },
   "legend": {
     ".": [],
-    "R": { "type": "pebble", "with": { "color": "red" } },
-    "G": { "type": "pebble", "with": { "color": "green" } },
-    "B": { "type": "pebble", "with": { "color": "blue" } },
-    "Y": { "type": "pebble", "with": { "color": "yellow" } },
-    "V": { "type": "pebble", "with": { "color": "violet" } }
+    "R": {
+      "type": "pebble",
+      "with": {
+        "color": "red"
+      }
+    },
+    "G": {
+      "type": "pebble",
+      "with": {
+        "color": "green"
+      }
+    },
+    "B": {
+      "type": "pebble",
+      "with": {
+        "color": "blue"
+      }
+    },
+    "Y": {
+      "type": "pebble",
+      "with": {
+        "color": "yellow"
+      }
+    },
+    "V": {
+      "type": "pebble",
+      "with": {
+        "color": "violet"
+      }
+    }
   },
   "rules": [
     {
       "on": "input.select",
-      "let": { "cluster": "connected(event.cell, 'color')", "n": "size(cluster)" },
+      "let": {
+        "cluster": "connected(event.cell, 'color')",
+        "n": "size(cluster)"
+      },
       "when": "n >= 2",
       "do": [
-        { "destroy": "cluster" },
-        { "sound": "pop" },
-        { "set": { "score": "score + n * (n - 1)" } },
-        { "grid.fall": { "dir": "down" } },
-        { "grid.closeGaps": { "toward": "left" } },
-        { "if": { "when": "count('pebble') == 0", "then": [{ "set": { "score": "score + 100" } }, { "sound": "clear" }] } }
+        {
+          "destroy": "cluster"
+        },
+        {
+          "sound": "pop"
+        },
+        {
+          "set": {
+            "score": "score + n * (n - 1)"
+          }
+        },
+        {
+          "grid.fall": {
+            "dir": "down"
+          }
+        },
+        {
+          "grid.closeGaps": {
+            "toward": "left"
+          }
+        },
+        {
+          "if": {
+            "when": "count('pebble') == 0",
+            "then": [
+              {
+                "set": {
+                  "score": "score + 100"
+                }
+              },
+              {
+                "sound": "clear"
+              }
+            ]
+          }
+        }
       ]
     },
-    { "on": "input.undo", "do": [{ "undo": true }] },
-    { "on": "input.restart", "do": [{ "restart": true }] }
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
   ],
   "outcomes": [
-    { "result": "win", "when": "size(groups('pebble', 'color', 2)) == 0 && score >= goal", "message": "Goal reached!" },
-    { "result": "lose", "when": "size(groups('pebble', 'color', 2)) == 0", "message": "No clusters left, and the goal was not reached." }
+    {
+      "result": "win",
+      "when": "size(groups('pebble', 'color', 2)) == 0 && score >= goal",
+      "message": "Goal reached!"
+    },
+    {
+      "result": "lose",
+      "when": "size(groups('pebble', 'color', 2)) == 0",
+      "message": "No clusters left, and the goal was not reached."
+    }
   ],
   "levelChecks": [
-    { "check": "goal > 0", "message": "A level sets a positive score goal in vars.goal." },
-    { "check": "size(groups('pebble', 'color', 2)) > 0", "message": "A level needs at least one cluster of two or more matching pebbles." }
+    {
+      "check": "goal > 0",
+      "message": "A level sets a positive score goal in vars.goal."
+    },
+    {
+      "check": "size(groups('pebble', 'color', 2)) > 0",
+      "message": "A level needs at least one cluster of two or more matching pebbles."
+    }
   ],
   "hud": [
-    { "label": "Score", "value": "score" },
-    { "label": "Goal", "value": "goal" },
-    { "label": "Pebbles", "value": "count('pebble')" }
+    {
+      "label": "Score",
+      "value": "score"
+    },
+    {
+      "label": "Goal",
+      "value": "goal"
+    },
+    {
+      "label": "Pebbles",
+      "value": "count('pebble')"
+    }
   ],
   "sounds": {
-    "pop": { "tone": { "freq": 520, "ms": 90, "wave": "triangle", "slideTo": 780 } },
-    "clear": { "tone": { "freq": 780, "ms": 300, "wave": "sine", "slideTo": 1170 } }
+    "pop": {
+      "tone": {
+        "freq": 520,
+        "ms": 90,
+        "wave": "triangle",
+        "slideTo": 780
+      }
+    },
+    "clear": {
+      "tone": {
+        "freq": 780,
+        "ms": 300,
+        "wave": "sine",
+        "slideTo": 1170
+      }
+    }
   },
-  "theme": { "background": "#16161e", "board": "#1f2335", "cell": "#24283b" }
+  "theme": {
+    "background": "#16161e",
+    "board": "#1f2335",
+    "cell": "#24283b"
+  }
 }

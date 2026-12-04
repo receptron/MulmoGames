@@ -69,6 +69,11 @@ Consequences that span files:
 - **The renderer is a function of state** (`src/render/three.ts`, three.js with an orthographic
   camera) and holds no game logic. `src/player.ts` is the browser shell: it maps keys, clicks and
   drags to `input.*` events according to the game's `controls`.
+- **Sprites are a view, not state.** `assets.sheets` plus `view.sprite` (frames, or frames chosen
+  `by` a component); the renderer picks the frame from its own clock, so nothing about animation
+  reaches `dispatch`. Every view keeps `shape` and `color` as the fallback, and tests never load
+  an image. Art for a game lives in `games/<id>/assets/`; the sheets are regenerated from the
+  generated pictures in `assets/source/` with `python3 scripts/make-art.py` (Pillow, numpy).
 - **Frames.** Actions that change what is on screen call `beat(ctx)`; with `{ frames: true }`,
   `dispatch` returns each visible step with the sounds belonging to it, and the player shows them
   in order (a vanish finishes before anything falls). Timing lives in the engine; a script only

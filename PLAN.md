@@ -255,3 +255,26 @@ at share time or in the browser — decided per type when each is integrated.
     Not done: tiles are still coloured shapes (sprites are next); one tile is one entity, which is
     simple but heavy for large maps; no saving; no party, magic or equipment beyond one blade;
     touch has no way to walk continuously.
+- 2026-12-03 — **Sprites and sprite animation (the start of M3's assets).** A game may declare
+  `assets.sheets` (an image cut into equal cells) and a view may name a `sprite`: one frame, a
+  list played at `fps`, or — with `by` — frames chosen by a component's value, which is how the
+  hero faces the way it walks. `animate: "moving"` plays only while the entity is between
+  cells. The shape and colour stay in every view: they are what shows before a sheet loads,
+  and all a headless run ever needs.
+  - Animation time belongs to the renderer. The simulation never sees a frame number, so
+    sprites change nothing about determinism; the only state added is what the script itself
+    keeps (`facing`, set by a rule).
+  - `mountGame` takes a function from a sheet's `src` to a URL; the playground builds it from
+    `games/*/assets/`. A hosted service will pass its own.
+  - The Dawn Bell's art was made with an image generator: three pictures, their prompts beside
+    them (`games/dawn-bell/assets/source/`), cut into sheets by
+    `scripts/make-art.py`. Generated sheets are not exact grids — the hero came back
+    as six poses a row, with lines between cells — so the script finds figures by outline.
+    - All five games now draw from sheets, one generated picture each for the four older ones.
+      A vanishing sprite flashes as its own white outline; in a game with a clock a walking
+      sprite crosses a cell in one tick. Lessons for prompts: say what the legs do in each frame;
+      ask for "no soft glow"; and keep the background colour away from the palette — a violet
+      pebble was first eaten as magenta.
+      Not done: no per-frame durations, no one-shot
+      animations (an attack, a chest opening); a sprite fills one cell, so nothing is taller than
+      its tile; the message window has no portraits.
