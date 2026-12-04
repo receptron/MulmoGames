@@ -752,10 +752,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const extend = (path: Cell[], cell: Cell | null): void => {
     let last: Cell | undefined = path.at(-1);
     if (!cell || !last) return;
+    // A place need not be a whole cell (a tile laid between two): a step of less than one lands on the place itself,
+    // so the walk always arrives, whatever the two ends are.
+    const toward = (from: number, to: number): number => (Math.abs(to - from) <= 1 ? to : from + Math.sign(to - from));
     while (last.x !== cell.x || last.y !== cell.y) {
       const dx: number = cell.x - last.x;
       const dy: number = cell.y - last.y;
-      const next: Cell = Math.abs(dx) >= Math.abs(dy) ? { x: last.x + Math.sign(dx), y: last.y } : { x: last.x, y: last.y + Math.sign(dy) };
+      const next: Cell = Math.abs(dx) >= Math.abs(dy) ? { x: toward(last.x, cell.x), y: last.y } : { x: last.x, y: toward(last.y, cell.y) };
       path.push(next);
       last = next;
     }

@@ -385,6 +385,14 @@ test("Ivory Pairs: two open tiles with the same picture are taken away by two cl
   await page.mouse.click(x - cellSize * 0.4, y - cellSize * 0.55);
   await page.mouse.click(...(await cellPoint(page, 4, 3.8333)));
   await expect(page.locator(".gs-player")).toContainText("Tiles36");
+  // A finger that slides from a tile of one layer to a tile of the other goes between places that are not whole
+  // cells apart: the page must stay alive, and the next click still be heard.
+  await page.mouse.move(...(await cellPoint(page, 5.5, 4.5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await cellPoint(page, 5, 2.5)), { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.press("z");
+  await expect(page.locator(".gs-player")).toContainText("Tiles38");
 });
 
 test("Ninefold: a typed number goes into the chosen square, and the arrow keys move the choice", async ({ page }) => {
