@@ -326,3 +326,19 @@ at share time or in the browser — decided per type when each is integrated.
   script's: no empty cell and no `groups('stone', 'value', 2)`. The numbered stones are drawn by
   `scripts/make-art.py` with Pillow rather than generated, because a number must be exact.
   `playBest` on the score wins every level, the last after about 1600 moves.
+- **Three games as a test of how general the engine is**: Harbour Fresco (a picture cut into
+  squares, slid through one gap; 6 levels), Glassworks (ball and paddle; 4 levels) and Ivory Pairs
+  (layered tiles taken away in matching pairs; 4 layouts). The measure was how much of `src/` each
+  one needed:
+  - Harbour Fresco: **nothing**. Rules, `emptyCells()`, `grid.step`, a sprite chosen `by` a
+    component. Its levels are shuffled from the finished picture, so they can always be solved.
+  - Ivory Pairs: no kit code. Layers are a component (`z`); "can this tile be taken" is an
+    expression. The one addition is a view option, `lift { by, dx, dy }`, which draws an entity
+    moved and nearer by a component — several entities in one cell had no way to be seen.
+  - Glassworks: no kit code either — the physics kit already bounces a body (`bounce: 1`,
+    `gravity: 0`). Added `sqrt()`, and `update` now treats a new `pos` nearby as a move rather
+    than a jump (the marble riding the tray flashed every tick).
+    For the tests: `solve` takes `inputs` to search with some of the controls only, and two more
+    bots (`keepUp`, `takePairs`). What the engine still lacks to make this the rule rather than
+    luck is listed in the reply that came with this change: text drawn in the world, arithmetic
+    over lists, functions defined in a script, timers, and checking names inside expressions.

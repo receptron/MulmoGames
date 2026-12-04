@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "harbour-fresco",
+  "title": "First Light",
+  "author": "GameScript",
+  "map": [".bcd", "aigh", "jekl", "fmno"]
+}

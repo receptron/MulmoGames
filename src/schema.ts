@@ -41,6 +41,14 @@ const view = z
     sprite: sprite.optional(),
     /** Fraction of a cell, default 0.9. */
     size: size.optional(),
+    /**
+     * Draws the entity moved by a component: `by` times (dx, dy) cells, and that much nearer the
+     * viewer. A tile lying on another (z: 1) is drawn a little up and to the side, and on top.
+     */
+    lift: z
+      .object({ by: z.string(), dx: z.number().min(-1).max(1), dy: z.number().min(-1).max(1) })
+      .strict()
+      .optional(),
     /** Drawn above lower layers; default 1. */
     layer: z.number().int().min(0).max(9).optional(),
     /** A second, smaller shape drawn on top. */

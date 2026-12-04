@@ -4,6 +4,7 @@ import {
   GameScriptError,
   loadGame,
   playBest,
+  posOf,
   replay,
   resolveView,
   Session,
@@ -13,7 +14,7 @@ import {
   type GameEvent,
   type GameState,
 } from "../src/index.ts";
-import { runAndJump, stackBlocks } from "./bots.ts";
+import { keepUp, runAndJump, stackBlocks, takePairs } from "./bots.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -24,11 +25,14 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("nine games share one engine", () =>
+  test("twelve games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "dawn-bell",
+      "glassworks",
       "glowroot",
       "grove-doubles",
+      "harbour-fresco",
+      "ivory-pairs",
       "juniper-hop",
       "lantern-keeper",
       "mosaic-drop",
@@ -42,6 +46,10 @@ describe("every bundled game", () => {
     stoneloft: (g, start) => stackBlocks(g, start, { settled: "stone", cleared: "courses", turn: "turn", drop: "drop" }),
     "juniper-hop": (g, start) => runAndJump(g, start, { hero: "hare", jump: "jump" }),
     "moth-watch": (g, start) => playBest(g, start, "score", { maxSteps: 1500 }).inputs,
+    glassworks: (g, start) => keepUp(g, start, { ball: "marble", paddle: "tray", serve: "serve", served: "served" }),
+    "ivory-pairs": (g, start) => takePairs(g, start, { tile: "tile", open: "free", kind: "kind" }),
+    // A deep shuffle is far beyond a breadth-first search: follow the count of pieces in place, by the arrow keys alone.
+    "harbour-fresco": (g, start) => solve(g, start, { prefer: "placed", inputs: (input) => input.type === "input.move" }).inputs,
     // A long game of chance: the search follows the score for as many moves as the great stone takes.
     "grove-doubles": (g, start) => playBest(g, start, "score", { maxSteps: 3000 }).inputs,
   };
@@ -400,6 +408,70 @@ describe("grove-doubles", () => {
     const end = dispatch(g, startLevel(g, level(g, ["24.", "422", "288"], { goal: 64 })), move("up")).state;
     expect(end.entities.filter((e) => e.type === "stone")).toHaveLength(9);
     expect(end.outcome).toEqual({ result: "lose", message: "The grove is full, and no two stones match." });
+  });
+});
+
+describe("three games that needed almost nothing new", () => {
+  test("ivory-pairs: a tile under another, or shut in on both sides, cannot be taken", () => {
+    const g = game("ivory-pairs");
+    const start = startLevel(g, levels(g)[0]!);
+    const tile = (x: number, y: number, z: number) => start.entities.find((e) => posOf(e)!.x === x && posOf(e)!.y === y && e.c.z === z)!;
+    expect(tile(2, 2, 0).c.free, "covered").toBe(false);
+    expect(tile(3, 1, 0).c.free, "a neighbour on each side").toBe(false);
+    expect(tile(1, 1, 0).c.free, "open on the left").toBe(true);
+    expect(tile(2, 2, 1).c.free, "on top, open on the left").toBe(true);
+    // Clicking a shut-in tile changes nothing; clicking two open tiles that differ only moves the choice.
+    const shut = dispatch(g, start, { type: "input.select", cell: { x: 3, y: 1 } });
+    expect(shut.state.entities.filter((e) => e.c.chosen === true)).toHaveLength(0);
+    const two = [
+      { x: 1, y: 1 },
+      { x: 1, y: 2 },
+    ].reduce((s, cell) => dispatch(g, s, { type: "input.select", cell }).state, start);
+    expect(two.entities).toHaveLength(32);
+    expect(two.entities.filter((e) => e.c.chosen === true).map((e) => posOf(e))).toEqual([{ x: 1, y: 2 }]);
+  });
+
+  test("ivory-pairs: a tile lying on others is drawn lifted, by its layer", () => {
+    const g = game("ivory-pairs");
+    const start = startLevel(g, levels(g)[0]!);
+    const upper = start.entities.find((e) => e.c.z === 1)!;
+    const lower = start.entities.find((e) => e.c.z === 0)!;
+    expect(resolveView(g, start, upper).lift).toEqual({ x: -0.1, y: -0.14, z: 1 });
+    expect(resolveView(g, start, lower).lift).toEqual({ x: -0, y: -0, z: 0 });
+  });
+
+  test("harbour-fresco: only a piece beside the gap moves, and the count of pieces in place follows", () => {
+    const g = game("harbour-fresco");
+    const start = startLevel(g, levels(g)[2]!);
+    const gap = { x: 0, y: 0 };
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) if (!start.entities.some((e) => posOf(e)!.x === x && posOf(e)!.y === y)) Object.assign(gap, { x, y });
+    const far = start.entities.find((e) => Math.abs(posOf(e)!.x - gap.x) + Math.abs(posOf(e)!.y - gap.y) > 1)!;
+    expect(dispatch(g, start, { type: "input.select", cell: posOf(far)! }).changed).toBe(false);
+    const near = start.entities.find((e) => Math.abs(posOf(e)!.x - gap.x) + Math.abs(posOf(e)!.y - gap.y) === 1)!;
+    const moved = dispatch(g, start, { type: "input.select", cell: posOf(near)! }).state;
+    expect(posOf(moved.entities.find((e) => e.id === near.id)!)).toEqual(gap);
+    expect(moved.vars.moves).toBe(1);
+    const home = moved.entities.filter((e) => posOf(e)!.x + posOf(e)!.y * 4 + 1 === e.c.n).length;
+    expect(moved.vars.placed).toBe(home);
+  });
+
+  test("glassworks: the marble rides the tray until it is served, and a lost marble comes back to it", () => {
+    const g = game("glassworks");
+    let state = startLevel(g, levels(g)[0]!);
+    const marble = () => posOf(state.entities.find((e) => e.type === "marble")!)!;
+    const middle = () => posOf(state.entities.find((e) => e.type === "tray" && e.c.slot === 1)!)!;
+    for (let i = 0; i < 20; i++) state = dispatch(g, state, { type: "tick", dir: "left", buttons: {} }).state;
+    expect(middle().x).toBeLessThan(4);
+    expect(marble()).toEqual({ x: middle().x, y: middle().y - 1 });
+    for (let i = 0; i < 60; i++) state = dispatch(g, state, { type: "tick", dir: "left", buttons: {} }).state;
+    expect(middle().x, "the tray stops at the wall").toBe(1);
+    state = dispatch(g, state, { type: "input.button", name: "serve" }).state;
+    for (let i = 0; i < 400 && state.vars.marbles === 3; i++) state = dispatch(g, state, { type: "tick", dir: "right", buttons: {} }).state;
+    expect(state.vars.marbles, "nobody caught it").toBe(2);
+    expect(state.vars.served).toBe(0);
+    state = dispatch(g, state, { type: "tick", dir: null, buttons: {} }).state;
+    expect(marble()).toEqual({ x: middle().x, y: middle().y - 1 });
   });
 });
 

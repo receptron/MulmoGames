@@ -1,0 +1,313 @@
+{
+  "format": "gamescript/0",
+  "id": "ivory-pairs",
+  "title": "Ivory Pairs",
+  "description": "Ivory tiles lie stacked in layers. Take them away two at a time, matching picture to picture, until none are left.",
+  "howToPlay": "Click two tiles with the same picture to take them away. A tile can be taken only when nothing lies on top of it and its left or its right side is open; tiles that cannot be taken yet are drawn darker. Clear every tile. Z takes a move back, R restarts.",
+  "kits": ["grid"],
+  "assets": {
+    "sheets": {
+      "tiles": {
+        "src": "assets/tiles.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "pointer": {
+      "on": "tile"
+    },
+    "undo": true,
+    "restart": true
+  },
+  "state": {
+    "pairs": 0,
+    "open": 0
+  },
+  "archetypes": {
+    "tile": {
+      "components": {
+        "z": 0,
+        "kind": "leaf",
+        "free": false,
+        "chosen": false
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#e8e0c8",
+        "size": 0.98,
+        "layer": 2,
+        "lift": {
+          "by": "z",
+          "dx": -0.1,
+          "dy": -0.14
+        },
+        "sprite": {
+          "sheet": "tiles",
+          "frames": {
+            "leaf": 18,
+            "bamboo": 19,
+            "fish": 20,
+            "moon": 21,
+            "lotus": 22,
+            "sun": 23,
+            "butterfly": 24,
+            "wave": 25,
+            "cone": 26,
+            "crane": 27,
+            "lantern": 28,
+            "frog": 29,
+            "mountain": 30,
+            "bell": 31,
+            "cat": 32,
+            "cherry": 33,
+            "iris": 34,
+            "shell": 35
+          },
+          "by": "kind"
+        },
+        "states": [
+          {
+            "when": "it.free == true",
+            "sprite": {
+              "sheet": "tiles",
+              "frames": {
+                "leaf": 0,
+                "bamboo": 1,
+                "fish": 2,
+                "moon": 3,
+                "lotus": 4,
+                "sun": 5,
+                "butterfly": 6,
+                "wave": 7,
+                "cone": 8,
+                "crane": 9,
+                "lantern": 10,
+                "frog": 11,
+                "mountain": 12,
+                "bell": 13,
+                "cat": 14,
+                "cherry": 15,
+                "iris": 16,
+                "shell": 17
+              },
+              "by": "kind"
+            }
+          },
+          {
+            "when": "it.chosen == true",
+            "size": 1.14,
+            "color": "#ffd166"
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": []
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "emit": "survey"
+        }
+      ]
+    },
+    {
+      "on": "survey",
+      "do": [
+        {
+          "each": {
+            "in": "'tile'",
+            "as": "t",
+            "do": [
+              {
+                "update": {
+                  "entity": "t",
+                  "set": {
+                    "free": "count('tile', it.pos.x == t.pos.x && it.pos.y == t.pos.y && it.z == t.z + 1) == 0 && (count('tile', it.z == t.z && it.pos.y == t.pos.y && it.pos.x == t.pos.x - 1) == 0 || count('tile', it.z == t.z && it.pos.y == t.pos.y && it.pos.x == t.pos.x + 1) == 0)"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "open": "0"
+          }
+        },
+        {
+          "each": {
+            "in": "filter('tile', it.free == true)",
+            "as": "t",
+            "do": [
+              {
+                "if": {
+                  "when": "count('tile', it.free == true && it.kind == t.kind) >= 2",
+                  "then": [
+                    {
+                      "set": {
+                        "open": "1"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "stack": "at(event.cell, 'tile')",
+        "top": "first(filter(stack, it.z == maxOf(stack, 'z')))",
+        "held": "first(filter('tile', it.chosen == true))"
+      },
+      "when": "top != null",
+      "do": [
+        {
+          "if": {
+            "when": "top.free != true",
+            "then": [
+              {
+                "sound": "no"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "held != null && held.id != top.id && held.kind == top.kind",
+                  "then": [
+                    {
+                      "destroy": "held"
+                    },
+                    {
+                      "destroy": "top"
+                    },
+                    {
+                      "set": {
+                        "pairs": "pairs + 1"
+                      }
+                    },
+                    {
+                      "sound": "pair"
+                    },
+                    {
+                      "emit": "survey"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "update": {
+                        "entity": "'tile'",
+                        "set": {
+                          "chosen": "false"
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "when": "held == null || held.id != top.id",
+                        "then": [
+                          {
+                            "update": {
+                              "entity": "top",
+                              "set": {
+                                "chosen": "true"
+                              }
+                            }
+                          },
+                          {
+                            "sound": "pick"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "count('tile') == 0",
+      "message": "The table is clear."
+    },
+    {
+      "result": "lose",
+      "when": "open == 0",
+      "message": "No two open tiles match. Take a move back, or start again."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('tile') >= 2 && count('tile') % 2 == 0",
+      "message": "A level needs an even number of tiles, placed with `things` (each with z and kind)."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Tiles",
+      "value": "count('tile')"
+    },
+    {
+      "label": "Pairs taken",
+      "value": "pairs"
+    }
+  ],
+  "sounds": {
+    "pick": {
+      "tone": {
+        "freq": 520,
+        "ms": 40,
+        "wave": "triangle"
+      }
+    },
+    "pair": {
+      "tone": {
+        "freq": 660,
+        "ms": 120,
+        "wave": "sine",
+        "slideTo": 990
+      }
+    },
+    "no": {
+      "tone": {
+        "freq": 150,
+        "ms": 70,
+        "wave": "square"
+      }
+    }
+  },
+  "theme": {
+    "background": "#0f1a17",
+    "board": "#15241f",
+    "cell": "#15241f"
+  }
+}

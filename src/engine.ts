@@ -280,6 +280,8 @@ export type ResolvedView = {
   layer: number;
   inner?: { shape: View["shape"]; color: string; size: number };
   sprite?: ResolvedSprite;
+  /** How far from its cell it is drawn, in cells, and how much nearer the viewer. */
+  lift?: { x: number; y: number; z: number };
 };
 
 /** The frames an entity shows now. A value of `by` that the sprite does not list falls back to the first listed. */
@@ -316,6 +318,15 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
     layer: view.layer ?? 1,
     ...(inner ? { inner: { shape: inner.shape, color: resolveColor(inner.color, entity), size: inner.size ?? 0.4 } } : {}),
     ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
+    ...(view.lift && typeof entity.c[view.lift.by] === "number"
+      ? {
+          lift: {
+            x: view.lift.dx * (entity.c[view.lift.by] as number),
+            y: view.lift.dy * (entity.c[view.lift.by] as number),
+            z: entity.c[view.lift.by] as number,
+          },
+        }
+      : {}),
   };
 }
 

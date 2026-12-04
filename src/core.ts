@@ -78,6 +78,7 @@ defineFunction("mapWidth", (ctx) => ctx.state.width);
 defineFunction("mapHeight", (ctx) => ctx.state.height);
 defineFunction("min", (_ctx, args) => Math.min(...(args as number[])));
 defineFunction("max", (_ctx, args) => Math.max(...(args as number[])));
+defineFunction("sqrt", (_ctx, [n]) => (typeof n === "number" && n >= 0 ? Math.sqrt(n) : 0));
 defineFunction("abs", (_ctx, [n]) => Math.abs(n as number));
 defineFunction("floor", (_ctx, [n]) => Math.floor(n as number));
 
@@ -91,8 +92,12 @@ defineAction("set", z.record(z.string(), expr), (ctx, params, scope) => {
 
 defineAction("update", z.object({ entity: expr, set: z.record(z.string(), expr) }).strict(), (ctx, params, scope) => {
   for (const entity of select(ctx, evalExpr(ctx, params.entity, scope))) {
+    const from = entity.c.pos;
     for (const [name, src] of Object.entries(params.set)) entity.c[name] = evalExpr(ctx, src, { ...scope, it: entity });
-    if (Object.hasOwn(params.set, "pos")) ctx.warped.push(entity.id);
+    // A new place far away is a jump, shown as vanishing and appearing; a nearby one is a move (a ball carried on a paddle).
+    const to = entity.c.pos;
+    const near = isCell(from) && isCell(to) && Math.abs(to.x - from.x) <= 1.5 && Math.abs(to.y - from.y) <= 1.5;
+    if (Object.hasOwn(params.set, "pos") && !near) ctx.warped.push(entity.id);
   }
 });
 

@@ -1,0 +1,361 @@
+{
+  "format": "gamescript/0",
+  "id": "harbour-fresco",
+  "title": "Harbour Fresco",
+  "description": "A painting of the harbour, cut into squares and shuffled. Slide the pieces through the one gap until the picture is whole.",
+  "howToPlay": "Click a piece next to the gap to slide it in, or use the arrow keys to push a piece toward the gap. Put every piece back where it belongs; the gap ends in the bottom-right corner. Z takes a move back, R restarts.",
+  "kits": ["grid"],
+  "assets": {
+    "sheets": {
+      "picture": {
+        "src": "assets/picture.png",
+        "cell": 96
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "pointer": {
+      "on": "tile"
+    },
+    "undo": true,
+    "restart": true
+  },
+  "state": {
+    "moves": 0,
+    "placed": 0
+  },
+  "archetypes": {
+    "tile": {
+      "components": {
+        "n": 1,
+        "pic": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#3a6ea5",
+        "size": 0.98,
+        "layer": 1,
+        "inner": {
+          "shape": "circle",
+          "color": "#e0af68",
+          "size": 0.3
+        },
+        "sprite": {
+          "sheet": "picture",
+          "frames": {
+            "0": 0,
+            "1": 1,
+            "2": 2,
+            "3": 3,
+            "4": 4,
+            "5": 5,
+            "6": 6,
+            "7": 7,
+            "8": 8,
+            "9": 9,
+            "10": 10,
+            "11": 11,
+            "12": 12,
+            "13": 13,
+            "14": 14,
+            "15": 15
+          },
+          "by": "pic"
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "a": {
+      "type": "tile",
+      "with": {
+        "n": 1,
+        "pic": 0
+      }
+    },
+    "b": {
+      "type": "tile",
+      "with": {
+        "n": 2,
+        "pic": 1
+      }
+    },
+    "c": {
+      "type": "tile",
+      "with": {
+        "n": 3,
+        "pic": 2
+      }
+    },
+    "d": {
+      "type": "tile",
+      "with": {
+        "n": 4,
+        "pic": 3
+      }
+    },
+    "e": {
+      "type": "tile",
+      "with": {
+        "n": 5,
+        "pic": 4
+      }
+    },
+    "f": {
+      "type": "tile",
+      "with": {
+        "n": 6,
+        "pic": 5
+      }
+    },
+    "g": {
+      "type": "tile",
+      "with": {
+        "n": 7,
+        "pic": 6
+      }
+    },
+    "h": {
+      "type": "tile",
+      "with": {
+        "n": 8,
+        "pic": 7
+      }
+    },
+    "i": {
+      "type": "tile",
+      "with": {
+        "n": 9,
+        "pic": 8
+      }
+    },
+    "j": {
+      "type": "tile",
+      "with": {
+        "n": 10,
+        "pic": 9
+      }
+    },
+    "k": {
+      "type": "tile",
+      "with": {
+        "n": 11,
+        "pic": 10
+      }
+    },
+    "l": {
+      "type": "tile",
+      "with": {
+        "n": 12,
+        "pic": 11
+      }
+    },
+    "m": {
+      "type": "tile",
+      "with": {
+        "n": 13,
+        "pic": 12
+      }
+    },
+    "n": {
+      "type": "tile",
+      "with": {
+        "n": 14,
+        "pic": 13
+      }
+    },
+    "o": {
+      "type": "tile",
+      "with": {
+        "n": 15,
+        "pic": 14
+      }
+    },
+    "1": {
+      "type": "tile",
+      "with": {
+        "n": 1,
+        "pic": 0
+      }
+    },
+    "2": {
+      "type": "tile",
+      "with": {
+        "n": 2,
+        "pic": 1
+      }
+    },
+    "3": {
+      "type": "tile",
+      "with": {
+        "n": 3,
+        "pic": 2
+      }
+    },
+    "4": {
+      "type": "tile",
+      "with": {
+        "n": 4,
+        "pic": 4
+      }
+    },
+    "5": {
+      "type": "tile",
+      "with": {
+        "n": 5,
+        "pic": 5
+      }
+    },
+    "6": {
+      "type": "tile",
+      "with": {
+        "n": 6,
+        "pic": 6
+      }
+    },
+    "7": {
+      "type": "tile",
+      "with": {
+        "n": 7,
+        "pic": 8
+      }
+    },
+    "8": {
+      "type": "tile",
+      "with": {
+        "n": 8,
+        "pic": 9
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "placed": "count('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "t": "first(at(event.cell, 'tile'))",
+        "gap": "first(emptyCells())"
+      },
+      "when": "t != null && gap != null && abs(gap.x - t.pos.x) + abs(gap.y - t.pos.y) == 1",
+      "do": [
+        {
+          "grid.step": {
+            "entity": "t",
+            "dir": "gap.x > t.pos.x ? 'right' : gap.x < t.pos.x ? 'left' : gap.y > t.pos.y ? 'down' : 'up'"
+          }
+        },
+        {
+          "set": {
+            "placed": "count('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)"
+          }
+        },
+        {
+          "set": {
+            "moves": "moves + 1"
+          }
+        },
+        {
+          "sound": "slide"
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "let": {
+        "gap": "first(emptyCells())",
+        "t": "first(at(cell(gap.x - (event.dir == 'right' ? 1 : event.dir == 'left' ? -1 : 0), gap.y - (event.dir == 'down' ? 1 : event.dir == 'up' ? -1 : 0)), 'tile'))"
+      },
+      "when": "t != null",
+      "do": [
+        {
+          "grid.step": {
+            "entity": "t",
+            "dir": "event.dir"
+          }
+        },
+        {
+          "set": {
+            "placed": "count('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)"
+          }
+        },
+        {
+          "set": {
+            "moves": "moves + 1"
+          }
+        },
+        {
+          "sound": "slide"
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "all('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)",
+      "message": "The harbour is whole again."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "size(emptyCells()) == 1",
+      "message": "A level has exactly one gap (.)."
+    },
+    {
+      "check": "count('tile') == mapWidth() * mapHeight() - 1",
+      "message": "Every other cell holds one piece."
+    }
+  ],
+  "hud": [
+    {
+      "label": "In place",
+      "value": "placed"
+    },
+    {
+      "label": "Moves",
+      "value": "moves"
+    }
+  ],
+  "sounds": {
+    "slide": {
+      "tone": {
+        "freq": 300,
+        "ms": 50,
+        "wave": "triangle",
+        "slideTo": 360
+      }
+    }
+  },
+  "theme": {
+    "background": "#10161f",
+    "board": "#172130",
+    "cell": "#1d2a3d"
+  }
+}

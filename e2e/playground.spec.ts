@@ -83,8 +83,11 @@ test("the playground lists every game and draws the first one", async ({ page })
   await page.goto("/");
   await expect(page.locator("#games button strong")).toHaveText([
     "The Dawn Bell",
+    "Glassworks",
     "Glowroot",
     "Grove Doubles",
+    "Harbour Fresco",
+    "Ivory Pairs",
     "Juniper Hop",
     "Lantern Keeper",
     "Mosaic Drop",
@@ -278,8 +281,59 @@ test("Grove Doubles: a key slides every stone, a new one appears, and undo takes
   expect((await summary(page)).entities).toBe(2);
 });
 
+test("Harbour Fresco: a click slides a piece into the gap, and so does an arrow key", async ({ page }) => {
+  await open(page, "harbour-fresco", "Harbour Fresco");
+  await page.locator(".gs-levels").selectOption("2");
+  await expect(page.locator(".gs-hud")).toContainText("Moves0");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  const moved = Number((await summary(page)).vars.moves);
+  expect(moved, "at least one of the four keys has a piece to push").toBeGreaterThanOrEqual(1);
+  await page.keyboard.press("z");
+  await expect(page.locator(".gs-hud")).toContainText(`Moves${moved - 1}`);
+});
+
+test("Glassworks: the marble waits on the tray, is served, and breaks a pane", async ({ page }) => {
+  await open(page, "glassworks", "Glassworks");
+  await expect(page.locator(".gs-hud")).toContainText("Panes27");
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await summary(page)).vars.score, { timeout: 8000 }).toBeGreaterThanOrEqual(10);
+  await expect(page.getByRole("button", { name: "Serve (Space)" })).toBeVisible();
+});
+
+test("Ivory Pairs: two open tiles with the same picture are taken away by two clicks", async ({ page }) => {
+  await open(page, "ivory-pairs", "Ivory Pairs");
+  const before = await summary(page);
+  expect(before.entities).toBe(32);
+  // The first level is dealt with a mountain at each end of the bottom row; both have an open side.
+  await page.mouse.click(...(await cellPoint(page, 1, 4)));
+  await page.mouse.click(...(await cellPoint(page, 6, 4)));
+  await expect(page.locator(".gs-hud")).toContainText("Tiles30");
+  // A tile shut in on both sides stays where it is.
+  await page.mouse.click(...(await cellPoint(page, 3, 1)));
+  await page.mouse.click(...(await cellPoint(page, 2, 1)));
+  await expect(page.locator(".gs-hud")).toContainText("Tiles30");
+  await page.keyboard.press("z");
+  await expect(page.locator(".gs-hud")).toContainText("Tiles32");
+});
+
 test("every level of every game opens from the level picker", async ({ page }) => {
-  for (const id of ["dawn-bell", "glowroot", "grove-doubles", "juniper-hop", "lantern-keeper", "mosaic-drop", "moth-watch", "pebble-pop", "stoneloft"]) {
+  for (const id of [
+    "dawn-bell",
+    "glassworks",
+    "glowroot",
+    "grove-doubles",
+    "harbour-fresco",
+    "ivory-pairs",
+    "juniper-hop",
+    "lantern-keeper",
+    "mosaic-drop",
+    "moth-watch",
+    "pebble-pop",
+    "stoneloft",
+  ]) {
     await page.goto(`/#${id}`);
     await page.reload();
     // Every game draws from sprite sheets, and each of its sheets must load in the built playground.

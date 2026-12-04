@@ -260,6 +260,8 @@ export class GridRenderer {
       const view = resolveView(this.game, state, entity);
       const signature = JSON.stringify(view);
       const target = this.worldOf(pos, view.layer);
+      // y grows downward in a map and upward on screen; a lifted entity is also nearer, within its layer.
+      if (view.lift) target.add(new THREE.Vector3(view.lift.x, -view.lift.y, Math.min(view.lift.z, 9) * 0.09));
       let visual = this.visuals.get(entity.id);
       if (!visual) {
         visual = {

@@ -121,3 +121,66 @@ export function runAndJump(
   // Not won: the furthest it got, so a failing test can say where the level stopped it.
   return furthest.inputs;
 }
+
+/**
+ * Plays a ball-and-paddle game: keeps the paddle under the ball, and lands the ball on a
+ * different part of the paddle from time to time so that it does not settle into a loop.
+ * `ball` and `paddle` name archetypes (the paddle may be several entities side by side);
+ * `serve` is the button that sends the ball off, pressed while the variable `served` is 0.
+ */
+export function keepUp(game: Game, start: GameState, names: { ball: string; paddle: string; serve: string; served: string }, maxTicks = 60000): GameEvent[] {
+  let state = start;
+  const played: GameEvent[] = [];
+  const send = (input: GameEvent) => {
+    played.push(input);
+    state = dispatch(game, state, input).state;
+  };
+  let seed = 7;
+  let lean = 0;
+  for (let i = 0; i < maxTicks && !state.outcome; i++) {
+    if (state.vars[names.served] === 0) send(button(names.serve));
+    // A new place to catch the ball every second or so; a counter, not the engine's generator.
+    if (i % 32 === 0) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      lean = ((seed >>> 8) % 1000) / 1000 - 0.5;
+    }
+    const ball = posOf(state.entities.find((e) => e.type === names.ball)!)!;
+    const parts = state.entities.filter((e) => e.type === names.paddle).map((e) => posOf(e)!.x);
+    const middle = (Math.min(...parts) + Math.max(...parts)) / 2;
+    const aim = ball.x + lean * (Math.max(...parts) - Math.min(...parts));
+    send(tick(aim < middle - 0.2 ? "left" : aim > middle + 0.2 ? "right" : null));
+  }
+  return played;
+}
+
+/**
+ * Plays a take-away-pairs game: clicks two matching open tiles, and when a choice leads to a
+ * table with no pair left, goes back and tries another. `open` and `kind` are the components
+ * that say whether a tile can be taken and what it shows.
+ */
+export function takePairs(game: Game, start: GameState, names: { tile: string; open: string; kind: string }, maxTries = 4000): GameEvent[] {
+  const click = (e: { c: Record<string, unknown> }): GameEvent => ({ type: "input.select", cell: posOf(e as never)! });
+  const dead = new Set<string>();
+  let tries = 0;
+  const from = (state: GameState): GameEvent[] | null => {
+    if (state.outcome?.result === "win") return [];
+    const left = state.entities.filter((e) => e.type === names.tile);
+    const table = left
+      .map((e) => e.id)
+      .sort((a, b) => a - b)
+      .join(",");
+    if (state.outcome || dead.has(table) || tries++ > maxTries) return null;
+    const open = left.filter((e) => e.c[names.open] === true);
+    for (let i = 0; i < open.length; i++) {
+      for (let j = i + 1; j < open.length; j++) {
+        if (open[i]!.c[names.kind] !== open[j]!.c[names.kind]) continue;
+        const inputs = [click(open[i]!), click(open[j]!)];
+        const rest = from(run(game, state, inputs));
+        if (rest) return [...inputs, ...rest];
+      }
+    }
+    dead.add(table);
+    return null;
+  };
+  return from(start) ?? [];
+}
