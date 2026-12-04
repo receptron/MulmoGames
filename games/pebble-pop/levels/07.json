@@ -1,0 +1,15 @@
+{
+  "format": "gamescript-level/0",
+  "game": "pebble-pop",
+  "title": "Cove",
+  "author": "GameScript",
+  "generate": {
+    "width": 9,
+    "height": 7,
+    "symbols": "RGBY",
+    "seed": 31
+  },
+  "vars": {
+    "goal": 180
+  }
+}

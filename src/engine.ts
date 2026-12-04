@@ -4,6 +4,7 @@ import type { z } from "zod";
 import "./core.ts";
 import "./kits/grid.ts";
 import "./kits/platform.ts";
+import "./kits/physics.ts";
 import { createEntity } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, runActions, type Action, type Ctx, type Frame } from "./registry.ts";

@@ -188,7 +188,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     overlay.classList.toggle("gs-show", outcome !== null);
     if (outcome) {
       overlay.append(
-        el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : "Out of moves"),
+        el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : "Try again"),
         el("div", "gs-message", outcome.message),
       );
       const action = el("button", "gs-button gs-primary", outcome.result === "win" && index + 1 < levels.length ? "Next level" : "Play again");
@@ -213,19 +213,30 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Each tick carries the direction being held, so the input log alone replays the play.
   const clock = game.clock;
   const held: string[] = [];
+  let tapped: string | null = null;
+  const holding = new Set<string>();
   let running = false;
   let ticker = 0;
   const stopClock = () => {
     clearInterval(ticker);
     running = false;
     held.length = 0;
+    tapped = null;
+    holding.clear();
   };
   const startClock = () => {
     if (!clock || running || session.state.outcome) return;
     running = true;
     ticker = window.setInterval(() => {
       if (session.state.outcome || document.hidden) return;
-      send({ type: "tick", dir: held.at(-1) ?? null });
+      // A key tapped and let go between two ticks still counts for the next one.
+      // Buttons being held go along too, so a rule can tell a tap from a long press (a higher jump).
+      send({
+        type: "tick",
+        dir: held.at(-1) ?? tapped,
+        ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
+      });
+      tapped = null;
       if (session.state.outcome) stopClock();
     }, 1000 / clock.ticksPerSecond);
   };
@@ -262,8 +273,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     buttons.append(undo);
   }
   for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
-    const node = el("button", "gs-button", `${button.label} (${button.keys[0]!.toUpperCase()})`);
-    node.onclick = () => press(name);
+    const node = el("button", "gs-button", `${button.label} (${button.keys[0] === " " ? "Space" : button.keys[0]!.toUpperCase()})`);
+    // Held on screen as on the keyboard: down presses it, up lets it go.
+    node.onpointerdown = () => {
+      holding.add(name);
+      press(name);
+    };
+    node.onpointerup = node.onpointerleave = () => holding.delete(name);
     buttons.append(node);
   }
   if (game.controls.restart) {
@@ -286,11 +302,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
     const dir = KEYS[event.key];
     const button = Object.entries(game.controls.buttons ?? {}).find(([, b]) => b.keys.includes(event.key))?.[0];
-    if (dir && game.controls.dpad && clock) {
-      if (!held.includes(dir)) held.push(dir);
-      startClock();
-    } else if (button) {
+    // A button may claim an arrow key (Up to jump or to turn a piece); it then no longer steers.
+    if (button) {
+      holding.add(button);
       if (!event.repeat) press(button);
+    } else if (dir && game.controls.dpad && clock) {
+      if (!held.includes(dir)) held.push(dir);
+      tapped = dir;
+      startClock();
     } else if (dir && game.controls.dpad) {
       // Our own repeat while the key is held, so walking has one steady pace on every machine.
       if (!event.repeat) {
@@ -319,6 +338,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const dir = KEYS[event.key];
     if (dir && dir === walking) stopWalking();
     if (dir && held.includes(dir)) held.splice(held.indexOf(dir), 1);
+    for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys.includes(event.key)) holding.delete(name);
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKeyUp);

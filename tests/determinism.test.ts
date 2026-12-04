@@ -36,12 +36,18 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "dawn-bell/4": "650e5fe4e58dee4d",
       "glowroot/1": "e2c14f956a36a350",
       "glowroot/4": "908ced4308679611",
+      "juniper-hop/1": "26826ff1e1317dd6",
+      "juniper-hop/4": "724cda0a6701e5db",
       "lantern-keeper/1": "9b032765b5a399b7",
       "lantern-keeper/4": "8b46e68f1ea80308",
       "mosaic-drop/1": "52c30ea33452ae12",
       "mosaic-drop/4": "37ca175afdef0152",
+      "moth-watch/1": "5be3abdf868b0c9e",
+      "moth-watch/4": "53e1cab59bc0bb19",
       "pebble-pop/1": "ac1411f82378f7e8",
       "pebble-pop/4": "bf4656a3160ccbab",
+      "stoneloft/1": "17f9fd7f4a5df4f2",
+      "stoneloft/4": "c39404a5d6fa25f5",
     }
   `);
 });
@@ -53,7 +59,10 @@ test("a generated board is a fixed board", () => {
     .map((lv) => [lv.title, fingerprint(startLevel(g, lv))]);
   expect(Object.fromEntries(boards)).toMatchInlineSnapshot(`
     {
+      "Breakwater": "064aea398aeee2c5",
+      "Cove": "978bedd96cdbcc73",
       "Handful": "f8e5a73233fc8f8e",
+      "Pebble Path": "4e5204b38b0a7100",
       "Riverbed": "ca9150905172a1d8",
       "Shoreline": "bc8d921cdbfaf78b",
       "Tide Pool": "9fccb1ea8f3ded7d",

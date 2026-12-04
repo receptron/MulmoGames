@@ -1,0 +1,551 @@
+{
+  "format": "gamescript/0",
+  "id": "moth-watch",
+  "title": "Moth Watch",
+  "description": "Moths drift down toward the lamp in ranks. Flick sparks up at them from behind the paper shades before they reach the lamp room.",
+  "howToPlay": "Left and right move the keeper. Space or X flicks a spark upward; two can fly at once. Moths shake down dust: shelter under the paper shades, which wear out. Clear every moth before the ranks reach the lamp room. R restarts.",
+  "kits": ["grid"],
+  "clock": {
+    "ticksPerSecond": 10
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "fire": {
+        "label": "Spark",
+        "keys": [" ", "x", "ArrowUp"]
+      }
+    }
+  },
+  "state": {
+    "score": 0,
+    "lives": 3,
+    "march": "right",
+    "beat": 0,
+    "dustiness": 5
+  },
+  "archetypes": {
+    "moth": {
+      "components": {
+        "solid": true,
+        "flock": true,
+        "points": 10
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#bb9af7",
+        "size": 1,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.2
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [0, 1],
+          "fps": 3
+        }
+      }
+    },
+    "hawk": {
+      "components": {
+        "solid": true,
+        "flock": true,
+        "points": 30
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#ff9e64",
+        "size": 1,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.25
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [2, 3],
+          "fps": 3
+        }
+      }
+    },
+    "shade": {
+      "components": {
+        "solid": true,
+        "hp": 3
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#e0d8c0",
+        "size": 1,
+        "layer": 1,
+        "states": [
+          {
+            "when": "it.hp == 2",
+            "color": "#a9a28e",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 6
+            }
+          },
+          {
+            "when": "it.hp == 1",
+            "color": "#6f6a5d",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": 7
+            }
+          }
+        ],
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 5
+        }
+      }
+    },
+    "keeper": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#7dcfff",
+        "size": 1,
+        "layer": 3,
+        "inner": {
+          "shape": "circle",
+          "color": "#fff3c4",
+          "size": 0.3
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 4
+        }
+      }
+    },
+    "spark": {
+      "view": {
+        "shape": "circle",
+        "color": "#fff3c4",
+        "size": 0.7,
+        "layer": 4,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 8
+        }
+      }
+    },
+    "dust": {
+      "view": {
+        "shape": "circle",
+        "color": "#9aa5ce",
+        "size": 0.6,
+        "layer": 4,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 9
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "m": "moth",
+    "h": "hawk",
+    "=": "shade",
+    "k": "keeper"
+  },
+  "rules": [
+    {
+      "on": "tick",
+      "when": "event.dir == 'left' || event.dir == 'right'",
+      "do": [
+        {
+          "grid.step": {
+            "entity": "'keeper'",
+            "dir": "event.dir"
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "do": [
+        {
+          "grid.step": {
+            "entity": "'spark'",
+            "dir": "'up'"
+          }
+        },
+        {
+          "grid.step": {
+            "entity": "'dust'",
+            "dir": "'down'"
+          }
+        },
+        {
+          "set": {
+            "beat": "beat + 1"
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "when": "beat >= 2 + floor((count('moth') + count('hawk')) / 5)",
+      "let": {
+        "flock": "filter('*', it.flock == true)",
+        "ahead": "march == 'right' ? 'left' : 'right'"
+      },
+      "do": [
+        {
+          "set": {
+            "beat": "0"
+          }
+        },
+        {
+          "destroy": "filter('shade', size(filter(at(neighbor(it, ahead)), it.flock == true)) > 0)"
+        },
+        {
+          "grid.shift": {
+            "entity": "flock",
+            "dir": "march"
+          }
+        },
+        {
+          "sound": "march"
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "when": "count('dust') < 3 && random(100) < dustiness",
+      "let": {
+        "low": "pick(filter('*', it.flock == true && size(at(neighbor(it, 'down'))) == 0 && inBounds(neighbor(it, 'down'))))"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "low != null",
+            "then": [
+              {
+                "spawn": {
+                  "type": "dust",
+                  "at": "neighbor(low, 'down')"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "do": [
+        {
+          "each": {
+            "in": "filter('spark', size(filter(at(it), it.flock == true)) > 0)",
+            "as": "s",
+            "do": [
+              {
+                "emit": {
+                  "event": "struck",
+                  "with": {
+                    "spark": "s",
+                    "target": "first(filter(at(s), it.flock == true))"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "event.entity.flock == true && event.dir != 'down'",
+      "let": {
+        "flock": "filter('*', it.flock == true)"
+      },
+      "do": [
+        {
+          "set": {
+            "march": "march == 'right' ? 'left' : 'right'"
+          }
+        },
+        {
+          "destroy": "filter('shade', size(filter(at(neighbor(it, 'up')), it.flock == true)) > 0)"
+        },
+        {
+          "grid.shift": {
+            "entity": "flock",
+            "dir": "'down'"
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "is(event.entity, 'spark')",
+      "do": [
+        {
+          "if": {
+            "when": "event.blocker != null && event.blocker.flock == true",
+            "then": [
+              {
+                "emit": {
+                  "event": "struck",
+                  "with": {
+                    "spark": "event.entity",
+                    "target": "event.blocker"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "is(event.blocker, 'shade')",
+                  "then": [
+                    {
+                      "emit": {
+                        "event": "worn",
+                        "with": {
+                          "shade": "event.blocker"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "destroy": "event.entity"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "is(event.entity, 'dust')",
+      "do": [
+        {
+          "if": {
+            "when": "is(event.blocker, 'shade')",
+            "then": [
+              {
+                "emit": {
+                  "event": "worn",
+                  "with": {
+                    "shade": "event.blocker"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "is(event.blocker, 'keeper')",
+            "then": [
+              {
+                "set": {
+                  "lives": "lives - 1"
+                }
+              },
+              {
+                "sound": "hurt"
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "event.entity"
+        }
+      ]
+    },
+    {
+      "on": "struck",
+      "do": [
+        {
+          "set": {
+            "score": "score + event.target.points"
+          }
+        },
+        {
+          "destroy": "event.target"
+        },
+        {
+          "destroy": "event.spark"
+        },
+        {
+          "sound": "pop"
+        }
+      ],
+      "when": "alive(event.target) && alive(event.spark)"
+    },
+    {
+      "on": "worn",
+      "do": [
+        {
+          "if": {
+            "when": "event.shade.hp <= 1",
+            "then": [
+              {
+                "destroy": "event.shade"
+              }
+            ],
+            "else": [
+              {
+                "update": {
+                  "entity": "event.shade",
+                  "set": {
+                    "hp": "it.hp - 1"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "when": "alive(event.shade)"
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'fire' && count('spark') < 2",
+      "let": {
+        "up": "neighbor(first(entities('keeper')), 'up')"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "size(filter(at(up), it.flock == true)) > 0",
+            "then": [
+              {
+                "set": {
+                  "score": "score + first(filter(at(up), it.flock == true)).points"
+                }
+              },
+              {
+                "destroy": "filter(at(up), it.flock == true)"
+              },
+              {
+                "sound": "pop"
+              }
+            ],
+            "else": [
+              {
+                "spawn": {
+                  "type": "spark",
+                  "at": "up"
+                }
+              },
+              {
+                "sound": "flick"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "count('moth') + count('hawk') == 0",
+      "message": "The night is quiet. The lamp burns on."
+    },
+    {
+      "result": "lose",
+      "when": "lives <= 0",
+      "message": "Dust has choked the keeper's sparks."
+    },
+    {
+      "result": "lose",
+      "when": "any('*', it.flock == true && it.pos.y >= mapHeight() - 2)",
+      "message": "The moths reached the lamp room."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('keeper') == 1 && any('keeper', it.pos.y == mapHeight() - 1)",
+      "message": "A level needs exactly one keeper (k), on the bottom row."
+    },
+    {
+      "check": "count('moth') + count('hawk') >= 1",
+      "message": "A level needs at least one moth (m) or hawk moth (h)."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Score",
+      "value": "score"
+    },
+    {
+      "label": "Lives",
+      "value": "lives"
+    },
+    {
+      "label": "Moths",
+      "value": "count('moth') + count('hawk')"
+    }
+  ],
+  "sounds": {
+    "flick": {
+      "tone": {
+        "freq": 900,
+        "ms": 50,
+        "wave": "square",
+        "slideTo": 1400
+      }
+    },
+    "pop": {
+      "tone": {
+        "freq": 300,
+        "ms": 90,
+        "wave": "sawtooth",
+        "slideTo": 120
+      }
+    },
+    "hurt": {
+      "tone": {
+        "freq": 180,
+        "ms": 300,
+        "wave": "sawtooth",
+        "slideTo": 60
+      }
+    },
+    "march": {
+      "tone": {
+        "freq": 90,
+        "ms": 40,
+        "wave": "square"
+      }
+    }
+  },
+  "theme": {
+    "background": "#16161e",
+    "board": "#1a1b26",
+    "cell": "#1e2030"
+  }
+}

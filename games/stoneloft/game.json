@@ -1,0 +1,448 @@
+{
+  "format": "gamescript/0",
+  "id": "stoneloft",
+  "title": "Stoneloft",
+  "description": "Carved stones are lowered into the loft. Turn them, slide them, and fill a course from wall to wall to set it.",
+  "howToPlay": "Left and right slide the falling stones, down lowers them faster. Up or X turns them, Space drops them all the way. A course filled from wall to wall is set and cleared. Set the number of courses the level asks for before the loft fills up. R restarts.",
+  "kits": ["grid"],
+  "clock": {
+    "ticksPerSecond": 15
+  },
+  "data": {
+    "shapes": [
+      {
+        "name": "Beam",
+        "rows": ["####"],
+        "w": 4,
+        "hue": "teal"
+      },
+      {
+        "name": "Block",
+        "rows": ["##", "##"],
+        "w": 2,
+        "hue": "sand"
+      },
+      {
+        "name": "Arch",
+        "rows": [".#.", "###"],
+        "w": 3,
+        "hue": "lilac"
+      },
+      {
+        "name": "Step",
+        "rows": [".##", "##."],
+        "w": 3,
+        "hue": "moss"
+      },
+      {
+        "name": "Stair",
+        "rows": ["##.", ".##"],
+        "w": 3,
+        "hue": "clay"
+      },
+      {
+        "name": "Hook",
+        "rows": ["#..", "###"],
+        "w": 3,
+        "hue": "slate"
+      },
+      {
+        "name": "Crook",
+        "rows": ["..#", "###"],
+        "w": 3,
+        "hue": "amber"
+      },
+      {
+        "name": "Lintel",
+        "rows": ["###"],
+        "w": 3,
+        "hue": "teal"
+      },
+      {
+        "name": "Corner",
+        "rows": ["#.", "##"],
+        "w": 2,
+        "hue": "moss"
+      }
+    ]
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "turn": {
+        "label": "Turn",
+        "keys": ["x", "ArrowUp", "w"]
+      },
+      "drop": {
+        "label": "Drop",
+        "keys": [" ", "c"]
+      }
+    }
+  },
+  "state": {
+    "courses": 0,
+    "goal": 5,
+    "pace": 12,
+    "wait": 0,
+    "score": 0,
+    "next": 0,
+    "held": 0,
+    "last": "none",
+    "full": 0
+  },
+  "archetypes": {
+    "stone": {
+      "components": {
+        "solid": true,
+        "hue": "rubble"
+      },
+      "view": {
+        "shape": "rounded",
+        "color": {
+          "by": "hue",
+          "map": {
+            "sand": "#e0af68",
+            "moss": "#9ece6a",
+            "slate": "#7aa2f7",
+            "clay": "#f7768e",
+            "lilac": "#bb9af7",
+            "teal": "#73daca",
+            "amber": "#ff9e64",
+            "rubble": "#565f89"
+          },
+          "default": "#565f89"
+        },
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "rounded",
+          "color": "#1a1b26",
+          "size": 0.18
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "sand": 0,
+            "moss": 1,
+            "slate": 2,
+            "clay": 3,
+            "lilac": 4,
+            "teal": 5,
+            "amber": 6,
+            "rubble": 7
+          },
+          "by": "hue"
+        }
+      }
+    },
+    "piece": {
+      "components": {
+        "hue": "sand"
+      },
+      "view": {
+        "shape": "rounded",
+        "color": {
+          "by": "hue",
+          "map": {
+            "sand": "#e0af68",
+            "moss": "#9ece6a",
+            "slate": "#7aa2f7",
+            "clay": "#f7768e",
+            "lilac": "#bb9af7",
+            "teal": "#73daca",
+            "amber": "#ff9e64",
+            "rubble": "#565f89"
+          },
+          "default": "#565f89"
+        },
+        "size": 1,
+        "layer": 2,
+        "inner": {
+          "shape": "rounded",
+          "color": "#1a1b26",
+          "size": 0.18
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "sand": 0,
+            "moss": 1,
+            "slate": 2,
+            "clay": 3,
+            "lilac": 4,
+            "teal": 5,
+            "amber": 6,
+            "rubble": 7
+          },
+          "by": "hue"
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "x": "stone"
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "next": "random(size(data.shapes))"
+          }
+        },
+        {
+          "emit": "piece.new"
+        }
+      ]
+    },
+    {
+      "on": "piece.new",
+      "let": {
+        "shape": "data.shapes[next]"
+      },
+      "do": [
+        {
+          "grid.stamp": {
+            "type": "piece",
+            "shape": "shape.rows",
+            "at": "cell(floor((mapWidth() - shape.w) / 2), 0)",
+            "with": {
+              "hue": "shape.hue"
+            }
+          }
+        },
+        {
+          "set": {
+            "next": "random(size(data.shapes))",
+            "wait": "0"
+          }
+        },
+        {
+          "if": {
+            "when": "any('piece', on(it, 'stone'))",
+            "then": [
+              {
+                "set": {
+                  "full": "1"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "dir": "event.dir == null ? 'none' : event.dir"
+      },
+      "do": [
+        {
+          "set": {
+            "held": "dir == last ? held + 1 : 1",
+            "last": "dir",
+            "wait": "wait + 1"
+          }
+        },
+        {
+          "if": {
+            "when": "(dir == 'left' || dir == 'right') && (held == 1 || held >= 4)",
+            "then": [
+              {
+                "grid.shift": {
+                  "entity": "'piece'",
+                  "dir": "dir"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "dir == 'down' || wait >= pace",
+            "then": [
+              {
+                "set": {
+                  "wait": "0"
+                }
+              },
+              {
+                "grid.shift": {
+                  "entity": "'piece'",
+                  "dir": "'down'"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'turn'",
+      "do": [
+        {
+          "grid.turn": {
+            "entity": "'piece'",
+            "nudge": true
+          }
+        },
+        {
+          "sound": "turn"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'drop'",
+      "do": [
+        {
+          "grid.shift": {
+            "entity": "'piece'",
+            "dir": "'down'",
+            "far": true
+          }
+        }
+      ]
+    },
+    {
+      "on": "grid.blocked",
+      "when": "event.dir == 'down' && is(event.entity, 'piece')",
+      "do": [
+        {
+          "each": {
+            "in": "'piece'",
+            "do": [
+              {
+                "spawn": {
+                  "type": "stone",
+                  "at": "it",
+                  "with": {
+                    "hue": "it.hue"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "'piece'"
+        },
+        {
+          "sound": "set"
+        },
+        {
+          "grid.clearLines": {
+            "type": "stone"
+          }
+        },
+        {
+          "emit": "piece.new"
+        }
+      ]
+    },
+    {
+      "on": "grid.cleared",
+      "do": [
+        {
+          "set": {
+            "courses": "courses + event.lines",
+            "score": "score + event.lines * event.lines * 100"
+          }
+        },
+        {
+          "sound": "course"
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "courses >= goal",
+      "message": "The courses are set."
+    },
+    {
+      "result": "lose",
+      "when": "full == 1",
+      "message": "The loft is full."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "goal > 0",
+      "message": "A level sets how many courses to complete in vars.goal."
+    },
+    {
+      "check": "pace >= 1",
+      "message": "vars.pace is the number of ticks between drops; at least 1."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Courses",
+      "value": "courses"
+    },
+    {
+      "label": "Goal",
+      "value": "goal"
+    },
+    {
+      "label": "Score",
+      "value": "score"
+    },
+    {
+      "label": "Next",
+      "value": "data.shapes[next].name"
+    }
+  ],
+  "sounds": {
+    "turn": {
+      "tone": {
+        "freq": 520,
+        "ms": 40,
+        "wave": "triangle"
+      }
+    },
+    "set": {
+      "tone": {
+        "freq": 160,
+        "ms": 80,
+        "wave": "square",
+        "slideTo": 110
+      }
+    },
+    "course": {
+      "tone": {
+        "freq": 500,
+        "ms": 260,
+        "wave": "sine",
+        "slideTo": 1000
+      }
+    }
+  },
+  "theme": {
+    "background": "#16161e",
+    "board": "#1a1b26",
+    "cell": "#1e2030"
+  }
+}

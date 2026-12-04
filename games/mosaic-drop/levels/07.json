@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Top Shelf",
+  "author": "GameScript",
+  "map": ["##########", "#.......b#", "#....#####", "#.b......#", "#.a.c..ca#", "##########"]
+}

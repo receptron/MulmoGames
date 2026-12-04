@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "Crossroads",
+  "author": "GameScript",
+  "map": ["#########", "#...#...#", "#.o...o.#", "#.#_k_#.#", "#...o...#", "#..._...#", "#########"]
+}

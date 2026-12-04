@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "Tight Quarters",
+  "author": "GameScript",
+  "map": ["#######", "#k..#_#", "#.oo..#", "#.o.#.#", "#._.._#", "#######"]
+}

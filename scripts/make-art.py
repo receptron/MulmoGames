@@ -165,3 +165,32 @@ cut_out(
     "sprites",
     ["fill", "fill", "tall", "top", "centre:seed", "centre:seed", "centre", "stand:beetle", "stand:beetle", *["stand:spirit"] * 3],
 )
+
+
+def both_ways(rows):
+    """The picture's 16 figures, then the hare and the grubs again looking the other way."""
+    flat = [figure for row in rows for figure in row]
+    return [*flat, *[ImageOps.mirror(f) for f in flat[12:16]], *[ImageOps.mirror(f) for f in flat[10:12]]]
+
+
+def one_of_each(rows):
+    """The generator drew the moths and the keeper twice: the first moths, the second keeper (no glow), the last row."""
+    return [*rows[0][:4], rows[1][4], *rows[2]]
+
+
+cut_out(
+    "juniper-hop",
+    "sprites",
+    [*["fill"] * 6, "centre:acorn", "centre:acorn", "stand", "stand", "stand:grub", "stand:grub", *["stand:hare"] * 8, "stand:grub", "stand:grub"],
+    pick=both_ways,
+)
+cut_out(
+    "moth-watch",
+    "sprites",
+    ["centre:moth", "centre:moth", "centre:hawk", "centre:hawk", "stand", "fill", "fill", "fill", "centre", "centre"],
+    columns=5,
+    pick=one_of_each,
+)
+cut_out("stoneloft", "sprites", ["fill"])
+# The generator drew some of these twice; one of each is taken.
+cut_out("juniper-hop", "parts", ["top", "fill", "fill", "fill"], pick=lambda rows: [rows[0][0], rows[0][1], rows[1][2], rows[0][2]])

@@ -1,7 +1,7 @@
 // The grid kit: entities live on cells (component `pos`), move a cell at a time, block and push
 // each other (`solid`, `pushable`), and fall (`falls`). y grows downward, as in a level map.
 import { z } from "zod";
-import { select } from "../core.ts";
+import { createEntity, select } from "../core.ts";
 import { beat, defineAction, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
 import { GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
 
@@ -180,5 +180,116 @@ defineAction("grid.closeGaps", z.object({ toward: dirName, type: z.string().opti
   }
   if (count === 0) return;
   emit(ctx, { type: "grid.closed", count });
+  beat(ctx);
+});
+
+function onGrid(ctx: Ctx, value: unknown): Entity[] {
+  return select(ctx, value).filter((e) => posOf(e) !== undefined);
+}
+
+/** Whether a group may stand on these cells: all inside the map, none on a solid that is not of the group. */
+function roomFor(state: GameState, group: Entity[], cells: Cell[]): Entity | null | true {
+  const own = new Set(group.map((e) => e.id));
+  const solids = cellIndex(state.entities.filter((e) => e.c.solid === true && !own.has(e.id)));
+  for (const cell of cells) {
+    if (!inBounds(state, cell)) return null;
+    const hit = solids.get(key(cell));
+    if (hit) return hit[0]!;
+  }
+  return true;
+}
+
+// A group moves as one piece or not at all: a falling piece of several cells, a formation marching.
+// With `far` it keeps going until something stops it — a piece dropped all the way.
+defineAction("grid.shift", z.object({ entity: expr, dir: expr, far: z.literal(true).optional() }).strict(), (ctx, params, scope) => {
+  const group = onGrid(ctx, evalExpr(ctx, params.entity, scope));
+  const dir = evalExpr(ctx, params.dir, scope);
+  if (group.length === 0 || dir === null) return;
+  const d = asDir(dir);
+  for (let moved = false; ; moved = true) {
+    const cells = group.map((e) => ({ x: posOf(e)!.x + d.x, y: posOf(e)!.y + d.y }));
+    const room = roomFor(ctx.state, group, cells);
+    if (room !== true) {
+      if (moved) beat(ctx);
+      return emit(ctx, { type: "grid.blocked", entity: group[0]!, entities: group, dir, blocker: room });
+    }
+    group.forEach((e, i) => (e.c.pos = cells[i]!));
+    emit(ctx, { type: "grid.shifted", entities: group, dir });
+    if (!params.far) return beat(ctx);
+  }
+});
+
+// A quarter turn of a group about the middle of the box around it. With `nudge`, a turn that does
+// not fit where it is may land one cell to either side instead.
+defineAction(
+  "grid.turn",
+  z.object({ entity: expr, turn: z.enum(["right", "left"]).optional(), nudge: z.literal(true).optional() }).strict(),
+  (ctx, params, scope) => {
+    const group = onGrid(ctx, evalExpr(ctx, params.entity, scope));
+    if (group.length === 0) return;
+    const xs = group.map((e) => posOf(e)!.x);
+    const ys = group.map((e) => posOf(e)!.y);
+    const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+    const [w, h] = [Math.max(...xs) - x0 + 1, Math.max(...ys) - y0 + 1];
+    // Rounding toward zero both ways keeps a piece from creeping as it is turned round and round.
+    const [nx, ny] = [x0 + Math.trunc((w - h) / 2), y0 + Math.trunc((h - w) / 2)];
+    const turned = group.map((e) => {
+      const [dx, dy] = [posOf(e)!.x - x0, posOf(e)!.y - y0];
+      return params.turn === "left" ? { x: nx + dy, y: ny + (w - 1 - dx) } : { x: nx + (h - 1 - dy), y: ny + dx };
+    });
+    for (const slide of params.nudge ? [0, -1, 1] : [0]) {
+      const cells = turned.map((cell) => ({ x: cell.x + slide, y: cell.y }));
+      if (roomFor(ctx.state, group, cells) !== true) continue;
+      group.forEach((e, i) => (e.c.pos = cells[i]!));
+      emit(ctx, { type: "grid.turned", entities: group });
+      return beat(ctx);
+    }
+    emit(ctx, { type: "grid.blocked", entity: group[0]!, entities: group, dir: null, blocker: null });
+  },
+);
+
+// Draws a shape onto the grid: one entity for every mark in rows of text such as ["##.", ".##"]
+// ('.' and spaces are gaps), its top-left corner at `at`. Shapes usually live in the game's `data`.
+defineAction(
+  "grid.stamp",
+  z.object({ type: z.string(), shape: expr, at: expr, with: z.record(z.string(), expr).optional() }).strict(),
+  (ctx, params, scope) => {
+    const shape = evalExpr(ctx, params.shape, scope);
+    const at = asCell(evalExpr(ctx, params.at, scope));
+    if (!Array.isArray(shape) || shape.some((row) => typeof row !== "string"))
+      throw new GameScriptError(`'grid.stamp.shape' must be rows of text, e.g. ["##.", ".##"]; got ${JSON.stringify(shape)}`);
+    const overrides: Record<string, unknown> = {};
+    for (const [name, src] of Object.entries(params.with ?? {})) overrides[name] = evalExpr(ctx, src, scope);
+    (shape as string[]).forEach((row, dy) =>
+      [...row].forEach((mark, dx) => {
+        if (mark !== "." && mark !== " ") createEntity(ctx.game, ctx.state, params.type, { x: at.x + dx, y: at.y + dy }, { ...overrides });
+      }),
+    );
+    beat(ctx);
+  },
+);
+
+// Removes every row that is full of one archetype from side to side, and lowers what was above it.
+defineAction("grid.clearLines", z.object({ type: z.string() }).strict(), (ctx, params) => {
+  const { width } = ctx.state;
+  const rows = new Map<number, Set<number>>();
+  for (const e of ctx.state.entities) {
+    const pos = posOf(e);
+    if (e.type !== params.type || !pos) continue;
+    const row = rows.get(pos.y);
+    if (row) row.add(pos.x);
+    else rows.set(pos.y, new Set([pos.x]));
+  }
+  const full = [...rows].filter(([, xs]) => xs.size >= width).map(([y]) => y);
+  if (full.length === 0) return;
+  ctx.state.entities = ctx.state.entities.filter((e) => e.type !== params.type || !full.includes(posOf(e)?.y ?? -1));
+  beat(ctx);
+  for (const e of ctx.state.entities) {
+    const pos = posOf(e);
+    if (e.type !== params.type || !pos) continue;
+    const drop = full.filter((y) => y > pos.y).length;
+    if (drop > 0) e.c.pos = { x: pos.x, y: pos.y + drop };
+  }
+  emit(ctx, { type: "grid.cleared", lines: full.length });
   beat(ctx);
 });
