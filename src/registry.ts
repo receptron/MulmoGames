@@ -22,11 +22,18 @@ export type Ctx = {
   framedSounds: number;
   /** Actions left before the dispatch is stopped as runaway. */
   budget: number;
+  /** How deep in the script's own functions and procedures this dispatch is. */
+  depth: number;
   request: "undo" | "restart" | null;
 };
 
+/** How deep a script's functions and procedures may call each other. */
+export const MAX_DEPTH = 40;
+
 type FnDef = { lazy: false; run: (ctx: Ctx, args: unknown[]) => unknown } | { lazy: true; run: (ctx: Ctx, args: Node[], scope: Scope) => unknown };
-type ActionDef = { schema: z.ZodType; run: (ctx: Ctx, params: never, scope: Scope) => void };
+/** `binds`: names the action adds for the expressions and actions inside it (`each` adds its `as`, `update` adds `it`). */
+export type ActionOptions = { binds?: (params: Record<string, unknown>) => string[] };
+type ActionDef = { schema: z.ZodType; run: (ctx: Ctx, params: never, scope: Scope) => void; binds?: ActionOptions["binds"] };
 
 export const functions = new Map<string, FnDef>();
 export const actions = new Map<string, ActionDef>();
@@ -38,16 +45,37 @@ export function defineFunction(name: string, run: (ctx: Ctx, args: unknown[]) =>
 export function defineLazyFunction(name: string, run: (ctx: Ctx, args: Node[], scope: Scope) => unknown): void {
   functions.set(name, { lazy: true, run });
 }
-export function defineAction<S extends z.ZodType>(name: string, schema: S, run: (ctx: Ctx, params: z.infer<S>, scope: Scope) => void): void {
-  actions.set(name, { schema, run: run as ActionDef["run"] });
+export function defineAction<S extends z.ZodType>(
+  name: string,
+  schema: S,
+  run: (ctx: Ctx, params: z.infer<S>, scope: Scope) => void,
+  options: ActionOptions = {},
+): void {
+  actions.set(name, { schema, run: run as ActionDef["run"], ...options });
+}
+
+/**
+ * The functions the document being checked defines itself (`functions` in a game). A schema
+ * cannot see the rest of its document, so `loadGame` names them here while it parses.
+ */
+let scripted: ReadonlySet<string> = new Set();
+export function withScripted<T>(names: Iterable<string>, run: () => T): T {
+  const before = scripted;
+  scripted = new Set(names);
+  try {
+    return run();
+  } finally {
+    scripted = before;
+  }
 }
 
 /** An expression string: must parse, and may only call registered functions. */
 export const expr = z.string().superRefine((src, c) => {
   try {
     walk(parse(src), (n) => {
-      if (n.k === "call" && !functions.has(n.fn)) {
-        c.addIssue({ code: "custom", message: `unknown function '${n.fn}' in "${src}" — known functions: ${[...functions.keys()].sort().join(", ")}` });
+      if (n.k === "call" && !functions.has(n.fn) && !scripted.has(n.fn)) {
+        const own = scripted.size > 0 ? ` — this game's own: ${[...scripted].sort().join(", ")}` : "";
+        c.addIssue({ code: "custom", message: `unknown function '${n.fn}' in "${src}" — known functions: ${[...functions.keys()].sort().join(", ")}${own}` });
       }
     });
   } catch (error) {
@@ -108,6 +136,23 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
     },
     call(fn, args) {
       const def = functions.get(fn);
+      const own = def ? undefined : ctx.game.functions?.[fn];
+      if (own) {
+        // A function of the script sees its arguments, the state and `data` — nothing of its caller.
+        if (args.length !== own.args.length)
+          throw new GameScriptError(`${fn}(${own.args.join(", ")}) takes ${own.args.length} argument${own.args.length === 1 ? "" : "s"}, got ${args.length}`);
+        if (ctx.depth >= MAX_DEPTH) throw new GameScriptError(`'${fn}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
+        // Depth alone does not bound the work (f(n-1) + f(n-1)); every call is paid for from the same budget as actions.
+        if (--ctx.budget < 0)
+          throw new GameScriptError(`this input ran more than the allowed amount of work; '${fn}' is probably calling itself far too often`);
+        const inner = Object.fromEntries(own.args.map((name, i) => [name, evaluate(args[i]!, host)]));
+        ctx.depth++;
+        try {
+          return evalExpr(ctx, own.value, inner);
+        } finally {
+          ctx.depth--;
+        }
+      }
       if (!def) throw new GameScriptError(`unknown function '${fn}'`);
       return def.lazy
         ? def.run(ctx, args, scope)

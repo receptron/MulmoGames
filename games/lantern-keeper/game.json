@@ -3,7 +3,7 @@
   "id": "lantern-keeper",
   "title": "Lantern Keeper",
   "description": "Push every lantern onto a pedestal to light the hall.",
-  "howToPlay": "Arrow keys or swipe to walk. Walk into a lantern to push it; you can push only one at a time and never pull. Z undoes a step, R restarts.",
+  "howToPlay": "Arrow keys or swipe to walk. Walk into a lantern to push it; you can push only one at a time and never pull. Z undoes a step, R restarts. A bench is two squares wide and moves as one piece.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
@@ -108,6 +108,27 @@
           "animate": "moving"
         }
       }
+    },
+    "bench": {
+      "components": {
+        "solid": true,
+        "pushable": true,
+        "cells": {
+          "w": 2,
+          "h": 1
+        }
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#6b4f3a",
+        "size": 0.9,
+        "layer": 2,
+        "inner": {
+          "shape": "bar",
+          "color": "#8a6d4f",
+          "size": 0.5
+        }
+      }
     }
   },
   "legend": {
@@ -117,7 +138,8 @@
     "o": "lantern",
     "_": "pedestal",
     "O": ["pedestal", "lantern"],
-    "K": ["pedestal", "keeper"]
+    "K": ["pedestal", "keeper"],
+    "=": "bench"
   },
   "rules": [
     {

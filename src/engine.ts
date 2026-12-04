@@ -5,11 +5,12 @@ import "./core.ts";
 import "./kits/grid.ts";
 import "./kits/platform.ts";
 import "./kits/physics.ts";
+import { checkNames } from "./check.ts";
 import { createEntity } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
-import { evalExpr, runActions, type Action, type Ctx, type Frame } from "./registry.ts";
+import { evalExpr, runActions, withScripted, type Action, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, type Game, type Level, type View } from "./schema.ts";
-import { cloneState, GameScriptError, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
+import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Problem } from "./types.ts";
 
 /** How many actions one input may run before it is stopped as runaway. */
 const ACTION_BUDGET = 20000;
@@ -33,7 +34,9 @@ function eachAction(list: Action[], path: string, visit: (name: string, params: 
 
 /** Checks a game document and returns it typed. Throws a GameScriptError listing every problem. */
 export function loadGame(doc: unknown): Game {
-  const parsed = gameSchema.safeParse(doc);
+  // The script's own functions are named before parsing, so that calls to them are not taken for mistakes.
+  const declared = typeof doc === "object" && doc !== null ? (doc as { functions?: unknown }).functions : undefined;
+  const parsed = withScripted(typeof declared === "object" && declared !== null ? Object.keys(declared) : [], () => gameSchema.safeParse(doc));
   if (!parsed.success) throw new GameScriptError("The game document is not valid GameScript.", problemsOf(parsed.error));
   const game = parsed.data;
   const problems: Problem[] = [];
@@ -64,7 +67,9 @@ export function loadGame(doc: unknown): Game {
         });
     }
   }
-  if (typeof game.controls.pointer === "object") knownType(game.controls.pointer.on, "controls.pointer.on");
+  if (typeof game.controls.pointer === "object" && game.controls.pointer.on) knownType(game.controls.pointer.on, "controls.pointer.on");
+  if (game.controls.aim && !game.clock)
+    problems.push({ path: "controls.aim", message: '\'aim\' travels in the ticks of a clock: add "clock": { "ticksPerSecond": … }' });
   if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
   game.rules.forEach((rule, r) =>
     eachAction(rule.do, `rules.${r}.do`, (name, params, path) => {
@@ -79,6 +84,8 @@ export function loadGame(doc: unknown): Game {
       if (name === "spawn") knownType((params as { type: string }).type, `${path}.type`);
     }),
   );
+  // The checker reads the actions' schemas again, which must know the script's own functions as the parse did.
+  problems.push(...withScripted(Object.keys(game.functions ?? {}), () => checkNames(game)));
   if (problems.length > 0) throw new GameScriptError("The game document is not valid GameScript.", problems);
   return game;
 }
@@ -126,6 +133,17 @@ export function loadLevel(game: Game, doc: unknown): Level {
   return level;
 }
 
+/**
+ * A copy of what a timer carries, for the state it runs out in: an entity is the one with that id
+ * now, or — when it is gone — a copy that `alive()` says no to. Nothing of an earlier state is shared.
+ */
+function rebind(value: unknown, state: GameState): unknown {
+  if (isEntity(value)) return state.entities.find((e) => e.id === value.id) ?? JSON.parse(JSON.stringify(value));
+  if (Array.isArray(value)) return value.map((item) => rebind(item, state));
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, rebind(inner, state)]));
+  return value;
+}
+
 function hashSeed(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -133,7 +151,7 @@ function hashSeed(text: string): number {
 }
 
 function newCtx(game: Game, state: GameState, frames = false): Ctx {
-  return { game, state, queue: [], sounds: [], warped: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, request: null };
+  return { game, state, queue: [], sounds: [], warped: [], frames: frames ? [] : null, framedSounds: 0, budget: ACTION_BUDGET, depth: 0, request: null };
 }
 
 function drain(ctx: Ctx): void {
@@ -248,7 +266,22 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     if (!(chosen || (input.type === "input.confirm" && !message.choices))) return { state, changed: false, sounds: [], warped: [], frames: [], request: null };
     ctx.state.messages.shift();
     if (chosen) ctx.queue.push({ type: chosen.event });
-  } else ctx.queue.push(input);
+  } else {
+    ctx.queue.push(input);
+    // A tick is when time passes: timers that run out raise their events after the tick's own rules.
+    if (input.type === "tick" && ctx.state.timers) {
+      const waiting: typeof ctx.state.timers = [];
+      for (const timer of ctx.state.timers) {
+        if (timer.left > 1) waiting.push({ ...timer, left: timer.left - 1 });
+        else {
+          ctx.queue.push({ ...(rebind(timer.with ?? {}, ctx.state) as Record<string, unknown>), type: timer.event });
+          if (timer.every) waiting.push({ ...timer, left: timer.every });
+        }
+      }
+      if (waiting.length > 0) ctx.state.timers = waiting;
+      else delete ctx.state.timers;
+    }
+  }
   try {
     drain(ctx);
     if (ctx.request) return { state, changed: false, sounds: ctx.sounds, warped: [], frames: [], request: ctx.request };
@@ -280,6 +313,10 @@ export type ResolvedView = {
   layer: number;
   inner?: { shape: View["shape"]; color: string; size: number };
   sprite?: ResolvedSprite;
+  /** For an entity that covers more than its own cell (component `cells`): how many, across and down. */
+  cells?: { w: number; h: number };
+  /** Words or a number drawn on top; `size` is the height of the letters in cells. */
+  text?: { value: string; color: string; size: number };
   /** How far from its cell it is drawn, in cells, and how much nearer the viewer. */
   lift?: { x: number; y: number; z: number };
 };
@@ -299,9 +336,9 @@ function resolveColor(color: View["color"], entity: Entity): string {
 /** How an entity looks right now: its archetype's view with the `states` that currently hold. */
 export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
   const view = game.archetypes[entity.type]!.view;
-  let { shape, color, size, inner, sprite } = view;
+  let { shape, color, size, inner, sprite, text } = view;
+  const ctx = newCtx(game, state);
   if (view.states) {
-    const ctx = newCtx(game, state);
     for (const variant of view.states) {
       if (!truthy(evalExpr(ctx, variant.when, { it: entity }))) continue;
       shape = variant.shape ?? shape;
@@ -309,8 +346,11 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
       size = variant.size ?? size;
       inner = variant.inner ?? inner;
       sprite = variant.sprite ?? sprite;
+      text = variant.text ?? text;
     }
   }
+  const written = text ? evalExpr(ctx, text.value, { it: entity }) : null;
+  const words = written === null || written === undefined || written === false ? "" : String(written);
   return {
     shape,
     color: resolveColor(color, entity),
@@ -318,6 +358,8 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
     layer: view.layer ?? 1,
     ...(inner ? { inner: { shape: inner.shape, color: resolveColor(inner.color, entity), size: inner.size ?? 0.4 } } : {}),
     ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
+    ...(extent(entity) ? { cells: extent(entity)! } : {}),
+    ...(text && words !== "" ? { text: { value: words.slice(0, 24), color: text.color ?? "#ffffff", size: text.size ?? 0.45 } } : {}),
     ...(view.lift && typeof entity.c[view.lift.by] === "number"
       ? {
           lift: {
@@ -363,6 +405,8 @@ export function countedVars(game: Game): string[] {
     }
   };
   scan(game.rules);
+  scan(Object.values(game.functions ?? {}).map((f) => f.value));
+  scan(Object.values(game.procedures ?? {}).map((p) => p.do));
   scan(game.outcomes.map((o) => o.when));
   return Object.keys(game.state).filter((name) => !read.has(name));
 }

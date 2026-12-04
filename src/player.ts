@@ -5,7 +5,7 @@ import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
-import { posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
+import { covers, posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
 /** The pace of walking while a direction key is held, in milliseconds a step. */
 const WALK_MS = STEP_SECONDS * 1000;
@@ -212,6 +212,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Real-time games: the clock starts with the player's first input and stops with the level.
   // Each tick carries the direction being held, so the input log alone replays the play.
   const clock = game.clock;
+  const aims = game.controls.aim === true;
+  let aim: Cell | null = null;
   const held: string[] = [];
   let tapped: string | null = null;
   const holding = new Set<string>();
@@ -235,6 +237,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         type: "tick",
         dir: held.at(-1) ?? tapped,
         ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
+        // Rounded, so that a recorded play is short and the same on every screen.
+        ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null } : {}),
       });
       tapped = null;
       if (session.state.outcome) stopClock();
@@ -343,20 +347,70 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKeyUp);
 
-  const holds = (cell: Cell, type: string | undefined) =>
-    session.state.entities.some((e) => (!type || e.type === type) && posOf(e)?.x === cell.x && posOf(e)?.y === cell.y);
-  let down: { x: number; y: number; cell: Cell | null } | null = null;
+  const holds = (cell: Cell, type: string | undefined) => session.state.entities.some((e) => (!type || e.type === type) && covers(e, cell));
+  /** How long the pointer stays down on a cell before it is a hold rather than a click. */
+  const HOLD_MS = 450;
+  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean } | null = null;
+  let holdTimer = 0;
   canvas.onpointerdown = (event) => {
-    down = { x: event.clientX, y: event.clientY, cell: renderer.cellAt(event.clientX, event.clientY) };
+    const cell = renderer.cellAt(event.clientX, event.clientY);
+    const press = { x: event.clientX, y: event.clientY, cell, path: cell ? [cell] : [], held: false };
+    down = press;
     canvas.setPointerCapture(event.pointerId);
+    if (aims) {
+      aim = renderer.pointAt(event.clientX, event.clientY);
+      startClock();
+    }
+    const { pointer } = game.controls;
+    clearTimeout(holdTimer);
+    if (typeof pointer === "object" && pointer.hold && cell && holds(cell, pointer.on)) {
+      holdTimer = window.setTimeout(() => {
+        if (down !== press) return;
+        press.held = true;
+        send({ type: "input.hold", cell });
+      }, HOLD_MS);
+    }
+  };
+  canvas.onpointermove = (event) => {
+    if (aims) aim = renderer.pointAt(event.clientX, event.clientY);
+    if (!down) return;
+    // A hold is a pointer that stays where it went down.
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) >= 12) clearTimeout(holdTimer);
+    extend(down.path, renderer.cellAt(event.clientX, event.clientY));
+  };
+  /**
+   * Adds the cells from the end of a path to `cell`, one step at a time: the pointer is only seen
+   * now and then, and a fast drag must not leave cells out.
+   */
+  const extend = (path: Cell[], cell: Cell | null): void => {
+    let last: Cell | undefined = path.at(-1);
+    if (!cell || !last) return;
+    while (last.x !== cell.x || last.y !== cell.y) {
+      const dx: number = cell.x - last.x;
+      const dy: number = cell.y - last.y;
+      const next: Cell = Math.abs(dx) >= Math.abs(dy) ? { x: last.x + Math.sign(dx), y: last.y } : { x: last.x, y: last.y + Math.sign(dy) };
+      path.push(next);
+      last = next;
+    }
+  };
+  canvas.onpointerleave = () => {
+    if (!down) aim = null;
   };
   canvas.onpointerup = (event) => {
+    clearTimeout(holdTimer);
     if (!down) return;
     const dx = event.clientX - down.x;
     const dy = event.clientY - down.y;
-    const { cell } = down;
+    const { cell, path, held: wasHeld } = down;
     down = null;
+    extend(path, renderer.cellAt(event.clientX, event.clientY));
+    // A finger lifted is no longer anywhere; a mouse still is.
+    if (aims && event.pointerType !== "mouse") aim = null;
+    if (wasHeld) return;
     const { pointer, drag, dpad } = game.controls;
+    if (drag?.path) {
+      if (cell && path.length >= 2 && holds(cell, drag.on)) return void send({ type: "input.path", cells: path });
+    }
     if (Math.hypot(dx, dy) < 12) {
       if (pointer && cell && holds(cell, pointer === true ? undefined : pointer.on)) send({ type: "input.select", cell });
       return;

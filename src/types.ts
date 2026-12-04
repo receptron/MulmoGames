@@ -29,7 +29,12 @@ export type GameState = {
   /** Seeded generator state; the only source of randomness. */
   rng: number;
   outcome: Outcome | null;
+  /** Events waiting for their tick (`after`). Absent while there are none. */
+  timers?: Timer[];
 };
+
+/** An event to raise `left` ticks from now; with `every`, again that many ticks later, and so on. */
+export type Timer = { event: string; left: number; every?: number; with?: Record<string, unknown> };
 
 /** An event: an input from the player, or something a rule or a kit raised. */
 export type GameEvent = { type: string; [key: string]: unknown };
@@ -59,6 +64,38 @@ export function posOf(entity: Entity): Cell | undefined {
   return isCell(pos) ? pos : undefined;
 }
 
+/**
+ * An entity may cover more than one cell: the component `cells: { w, h }` makes it that many
+ * cells across and down, with `pos` its top-left one. Undefined for an ordinary entity.
+ */
+export function extent(entity: Entity): { w: number; h: number } | undefined {
+  const cells = entity.c.cells as { w?: unknown; h?: unknown } | undefined;
+  if (typeof cells !== "object" || cells === null) return undefined;
+  const w = typeof cells.w === "number" && cells.w >= 1 ? Math.floor(cells.w) : 1;
+  const h = typeof cells.h === "number" && cells.h >= 1 ? Math.floor(cells.h) : 1;
+  return w === 1 && h === 1 ? undefined : { w: Math.min(w, 16), h: Math.min(h, 16) };
+}
+
+/** Every cell an entity stands on; none for one that is not on the map. */
+export function cellsOf(entity: Entity): Cell[] {
+  const pos = posOf(entity);
+  if (!pos) return [];
+  const size = extent(entity);
+  if (!size) return [pos];
+  const out: Cell[] = [];
+  for (let dy = 0; dy < size.h; dy++) for (let dx = 0; dx < size.w; dx++) out.push({ x: pos.x + dx, y: pos.y + dy });
+  return out;
+}
+
+/** Whether an entity stands on a cell, with all of its extent. */
+export function covers(entity: Entity, cell: Cell): boolean {
+  const pos = posOf(entity);
+  if (!pos) return false;
+  const size = extent(entity);
+  if (!size) return pos.x === cell.x && pos.y === cell.y;
+  return cell.x >= pos.x && cell.y >= pos.y && cell.x < pos.x + size.w && cell.y < pos.y + size.h;
+}
+
 function cloneValue(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (isCell(value) && Object.keys(value).length === 2) return { x: value.x, y: value.y };
@@ -80,6 +117,7 @@ export function cloneState(state: GameState): GameState {
     entities: cloneEntities(state.entities),
     stash: { ...state.stash },
     messages: state.messages.map((m) => ({ ...m })),
+    ...(state.timers ? { timers: state.timers.map((t) => ({ ...t })) } : {}),
     outcome: state.outcome ? { ...state.outcome } : null,
   };
 }

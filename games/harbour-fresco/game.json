@@ -3,7 +3,7 @@
   "id": "harbour-fresco",
   "title": "Harbour Fresco",
   "description": "A painting of the harbour, cut into squares and shuffled. Slide the pieces through the one gap until the picture is whole.",
-  "howToPlay": "Click a piece next to the gap to slide it in, or use the arrow keys to push a piece toward the gap. Put every piece back where it belongs; the gap ends in the bottom-right corner. Z takes a move back, R restarts.",
+  "howToPlay": "Click a piece next to the gap to slide it in, or use the arrow keys to push a piece toward the gap. Put every piece back where it belongs; the gap ends in the bottom-right corner. N shows each piece's number (1 is the top-left corner, counting along the rows). Z takes a move back, R restarts.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
@@ -19,11 +19,24 @@
       "on": "tile"
     },
     "undo": true,
-    "restart": true
+    "restart": true,
+    "buttons": {
+      "numbers": {
+        "label": "Numbers",
+        "keys": ["n"]
+      }
+    }
+  },
+  "functions": {
+    "home": {
+      "args": ["t"],
+      "value": "t.pos.x + t.pos.y * mapWidth() + 1 == t.n"
+    }
   },
   "state": {
     "moves": 0,
-    "placed": 0
+    "placed": 0,
+    "numbers": 0
   },
   "archetypes": {
     "tile": {
@@ -62,6 +75,11 @@
             "15": 15
           },
           "by": "pic"
+        },
+        "text": {
+          "value": "numbers == 1 ? it.n : ''",
+          "color": "#ffffff",
+          "size": 0.4
         }
       }
     }
@@ -236,7 +254,7 @@
       "do": [
         {
           "set": {
-            "placed": "count('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)"
+            "placed": "count('tile', home(it))"
           }
         }
       ]
@@ -257,7 +275,7 @@
         },
         {
           "set": {
-            "placed": "count('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)"
+            "placed": "count('tile', home(it))"
           }
         },
         {
@@ -286,7 +304,7 @@
         },
         {
           "set": {
-            "placed": "count('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)"
+            "placed": "count('tile', home(it))"
           }
         },
         {
@@ -296,6 +314,17 @@
         },
         {
           "sound": "slide"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'numbers'",
+      "do": [
+        {
+          "set": {
+            "numbers": "1 - numbers"
+          }
         }
       ]
     },
@@ -319,7 +348,7 @@
   "outcomes": [
     {
       "result": "win",
-      "when": "all('tile', it.pos.x + it.pos.y * mapWidth() + 1 == it.n)",
+      "when": "all('tile', home(it))",
       "message": "The harbour is whole again."
     }
   ],

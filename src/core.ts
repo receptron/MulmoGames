@@ -12,6 +12,7 @@ import {
   evalNode,
   expr,
   fill,
+  MAX_DEPTH,
   runActions,
   template,
   type Ctx,
@@ -43,11 +44,44 @@ export function select(ctx: Ctx, value: unknown): Entity[] {
   throw new GameScriptError(`expected an archetype name in quotes, an entity or a list of entities, got ${JSON.stringify(value)}`);
 }
 
-function matching(ctx: Ctx, args: Node[], scope: Scope, name: string): Entity[] {
+/** The longest list an expression may build: a script cannot ask for more work than this at once. */
+const MAX_LIST = 10000;
+
+/**
+ * Anything that can be gone through one by one: an archetype's entities ('lantern'), every
+ * entity ('*'), or a list of anything — entities, cells, numbers, text.
+ */
+export function items(ctx: Ctx, value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string" || isEntity(value)) return select(ctx, value);
+  if (value === null || value === undefined) return [];
+  throw new GameScriptError(`expected an archetype name in quotes or a list, got ${JSON.stringify(value)}`);
+}
+
+function matching(ctx: Ctx, args: Node[], scope: Scope, name: string): unknown[] {
   if (args.length < 1 || args.length > 2) throw new GameScriptError(`${name}(what, condition?) takes one or two arguments`);
-  const list = select(ctx, evalNode(ctx, args[0]!, scope));
+  const list = items(ctx, evalNode(ctx, args[0]!, scope));
   const pred = args[1];
   return pred ? list.filter((it) => truthy(evalNode(ctx, pred, { ...scope, it }))) : list;
+}
+
+/** The value of `it`-expression `args[1]` for every item of `args[0]`. */
+function valuesOf(ctx: Ctx, args: Node[], scope: Scope, name: string): { item: unknown; value: unknown }[] {
+  if (args.length !== 2) throw new GameScriptError(`${name}(what, value) takes two arguments; the second is worked out for each item, as 'it'`);
+  return items(ctx, evalNode(ctx, args[0]!, scope)).map((it) => ({ item: it, value: evalNode(ctx, args[1]!, { ...scope, it }) }));
+}
+
+function numberOf(value: unknown, name: string): number {
+  if (typeof value !== "number") throw new GameScriptError(`${name} needs a number for every item, got ${JSON.stringify(value)}`);
+  return value;
+}
+
+/** Numbers before text, each in its own order: the order `sortBy`, `most` and `least` go by. */
+function order(a: unknown, b: unknown): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "number") return -1;
+  if (typeof b === "number") return 1;
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 
 defineLazyFunction("count", (ctx, args, scope) => matching(ctx, args, scope, "count").length);
@@ -55,7 +89,60 @@ defineLazyFunction("any", (ctx, args, scope) => matching(ctx, args, scope, "any"
 defineLazyFunction("filter", (ctx, args, scope) => matching(ctx, args, scope, "filter"));
 defineLazyFunction("all", (ctx, args, scope) => {
   if (args.length !== 2) throw new GameScriptError("all(what, condition) takes two arguments");
-  return matching(ctx, args, scope, "all").length === select(ctx, evalNode(ctx, args[0]!, scope)).length;
+  return matching(ctx, args, scope, "all").length === items(ctx, evalNode(ctx, args[0]!, scope)).length;
+});
+
+// Lists and numbers. `it` is each item in turn: map('stone', it.value), sum(range(4), it * it).
+defineLazyFunction("map", (ctx, args, scope) => valuesOf(ctx, args, scope, "map").map((v) => v.value));
+defineLazyFunction("sum", (ctx, args, scope) => {
+  if (args.length === 1) return items(ctx, evalNode(ctx, args[0]!, scope)).reduce<number>((total, v) => total + numberOf(v, "sum"), 0);
+  return valuesOf(ctx, args, scope, "sum").reduce((total, v) => total + numberOf(v.value, "sum"), 0);
+});
+// Stable: items that sort alike keep the order they had.
+defineLazyFunction("sortBy", (ctx, args, scope) =>
+  valuesOf(ctx, args, scope, "sortBy")
+    .map((v, i) => ({ ...v, i }))
+    .sort((a, b) => order(a.value, b.value) || a.i - b.i)
+    .map((v) => v.item),
+);
+/** most(what, value) and least(what, value): the item for which the value is largest or smallest; the first of equals; null for none. */
+defineLazyFunction(
+  "most",
+  (ctx, args, scope) =>
+    valuesOf(ctx, args, scope, "most").reduce<{ item: unknown; value: unknown } | null>((top, v) => (top && order(top.value, v.value) >= 0 ? top : v), null)
+      ?.item ?? null,
+);
+defineLazyFunction(
+  "least",
+  (ctx, args, scope) =>
+    valuesOf(ctx, args, scope, "least").reduce<{ item: unknown; value: unknown } | null>((low, v) => (low && order(low.value, v.value) <= 0 ? low : v), null)
+      ?.item ?? null,
+);
+/** range(n) is 0 … n-1; range(a, b) is a … b-1. */
+defineFunction("range", (_ctx, [a, b]) => {
+  const [from, to] = b === undefined ? [0, a] : [a, b];
+  if (typeof from !== "number" || typeof to !== "number") throw new GameScriptError(`range(n) or range(from, to) needs numbers, got ${JSON.stringify([a, b])}`);
+  const length = Math.max(0, Math.ceil(to - from));
+  if (length > MAX_LIST) throw new GameScriptError(`range would make ${length} numbers; the most is ${MAX_LIST}`);
+  return Array.from({ length }, (_unused, i) => from + i);
+});
+defineFunction("reverse", (ctx, [list]) => [...items(ctx, list)].reverse());
+defineFunction("last", (ctx, [list]) => items(ctx, list).at(-1) ?? null);
+defineFunction("concat", (ctx, lists) => {
+  const out = lists.flatMap((list) => items(ctx, list));
+  if (out.length > MAX_LIST) throw new GameScriptError(`concat would make a list of ${out.length}; the most is ${MAX_LIST}`);
+  return out;
+});
+defineFunction("contains", (ctx, [list, value]) =>
+  items(ctx, list).some((v) => (isEntity(v) && isEntity(value) ? v.id === value.id : JSON.stringify(v) === JSON.stringify(value))),
+);
+/** unique(list): the list without repeats, in the order first met. */
+defineFunction("unique", (ctx, [list]) => {
+  const seen = new Set<string>();
+  return items(ctx, list).filter((v) => {
+    const key = isEntity(v) ? `#${v.id}` : JSON.stringify(v);
+    return seen.has(key) ? false : (seen.add(key), true);
+  });
 });
 
 defineFunction("entities", (ctx, [what]) => select(ctx, what));
@@ -81,6 +168,10 @@ defineFunction("max", (_ctx, args) => Math.max(...(args as number[])));
 defineFunction("sqrt", (_ctx, [n]) => (typeof n === "number" && n >= 0 ? Math.sqrt(n) : 0));
 defineFunction("abs", (_ctx, [n]) => Math.abs(n as number));
 defineFunction("floor", (_ctx, [n]) => Math.floor(n as number));
+defineFunction("ceil", (_ctx, [n]) => Math.ceil(n as number));
+defineFunction("round", (_ctx, [n]) => Math.round(n as number));
+defineFunction("sign", (_ctx, [n]) => Math.sign(n as number));
+defineFunction("clamp", (_ctx, [n, low, high]) => Math.max(low as number, Math.min(high as number, n as number)));
 
 defineAction("set", z.record(z.string(), expr), (ctx, params, scope) => {
   for (const [name, src] of Object.entries(params)) {
@@ -90,16 +181,21 @@ defineAction("set", z.record(z.string(), expr), (ctx, params, scope) => {
   }
 });
 
-defineAction("update", z.object({ entity: expr, set: z.record(z.string(), expr) }).strict(), (ctx, params, scope) => {
-  for (const entity of select(ctx, evalExpr(ctx, params.entity, scope))) {
-    const from = entity.c.pos;
-    for (const [name, src] of Object.entries(params.set)) entity.c[name] = evalExpr(ctx, src, { ...scope, it: entity });
-    // A new place far away is a jump, shown as vanishing and appearing; a nearby one is a move (a ball carried on a paddle).
-    const to = entity.c.pos;
-    const near = isCell(from) && isCell(to) && Math.abs(to.x - from.x) <= 1.5 && Math.abs(to.y - from.y) <= 1.5;
-    if (Object.hasOwn(params.set, "pos") && !near) ctx.warped.push(entity.id);
-  }
-});
+defineAction(
+  "update",
+  z.object({ entity: expr, set: z.record(z.string(), expr) }).strict(),
+  (ctx, params, scope) => {
+    for (const entity of select(ctx, evalExpr(ctx, params.entity, scope))) {
+      const from = entity.c.pos;
+      for (const [name, src] of Object.entries(params.set)) entity.c[name] = evalExpr(ctx, src, { ...scope, it: entity });
+      // A new place far away is a jump, shown as vanishing and appearing; a nearby one is a move (a ball carried on a paddle).
+      const to = entity.c.pos;
+      const near = isCell(from) && isCell(to) && Math.abs(to.x - from.x) <= 1.5 && Math.abs(to.y - from.y) <= 1.5;
+      if (Object.hasOwn(params.set, "pos") && !near) ctx.warped.push(entity.id);
+    }
+  },
+  { binds: () => ["it"] },
+);
 
 defineAction("destroy", expr, (ctx, params, scope) => {
   const gone = new Set(select(ctx, evalExpr(ctx, params, scope)).map((e) => e.id));
@@ -130,9 +226,72 @@ defineAction("if", z.object({ when: expr, then: actionList, else: actionList.opt
   else if (params.else) runActions(ctx, params.else, scope);
 });
 
-defineAction("each", z.object({ in: expr, as: z.string().optional(), do: actionList }).strict(), (ctx, params, scope) => {
-  const name = params.as ?? "it";
-  for (const entity of [...select(ctx, evalExpr(ctx, params.in, scope))]) runActions(ctx, params.do, { ...scope, [name]: entity });
+// Goes through entities, or any list: `"in": "range(4)"` runs its actions with 0, 1, 2, 3.
+defineAction(
+  "each",
+  z.object({ in: expr, as: z.string().optional(), do: actionList }).strict(),
+  (ctx, params, scope) => {
+    const name = params.as ?? "it";
+    for (const item of [...items(ctx, evalExpr(ctx, params.in, scope))]) runActions(ctx, params.do, { ...scope, [name]: item });
+  },
+  { binds: (params) => [typeof params.as === "string" ? params.as : "it"] },
+);
+
+// Runs a procedure of the script here and now (an `emit` waits its turn in the queue). The
+// procedure sees its arguments, the state and `data`.
+defineAction("call", z.union([z.string(), z.object({ name: z.string(), with: z.record(z.string(), expr).optional() }).strict()]), (ctx, params, scope) => {
+  const name = typeof params === "string" ? params : params.name;
+  const procedure = ctx.game.procedures?.[name];
+  if (!procedure)
+    throw new GameScriptError(`unknown procedure '${name}' — procedures: ${Object.keys(ctx.game.procedures ?? {}).join(", ") || "none declared"}`);
+  const given = typeof params === "string" ? {} : (params.with ?? {});
+  const inner: Scope = {};
+  for (const arg of procedure.args) {
+    if (!Object.hasOwn(given, arg)) throw new GameScriptError(`'call' of '${name}' leaves out '${arg}' — it takes: ${procedure.args.join(", ")}`);
+    inner[arg] = evalExpr(ctx, given[arg]!, scope);
+  }
+  if (ctx.depth >= MAX_DEPTH) throw new GameScriptError(`'${name}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
+  ctx.depth++;
+  try {
+    runActions(ctx, procedure.do, inner);
+  } finally {
+    ctx.depth--;
+  }
+});
+
+// Timers, for a game with a clock: `after` raises an event some ticks from now, once or again and
+// again; `cancel` stops those waiting to raise an event. They are part of the state.
+defineAction(
+  "after",
+  z
+    .object({
+      ticks: expr.optional(),
+      seconds: expr.optional(),
+      emit: z.string(),
+      with: z.record(z.string(), expr).optional(),
+      repeat: z.literal(true).optional(),
+    })
+    .strict()
+    .refine((p) => (p.ticks === undefined) !== (p.seconds === undefined), { message: "'after' takes exactly one of 'ticks' and 'seconds'" }),
+  (ctx, params, scope) => {
+    if (!ctx.game.clock) throw new GameScriptError("'after' needs a game with a clock: time passes in ticks");
+    const amount = evalExpr(ctx, (params.ticks ?? params.seconds)!, scope);
+    if (typeof amount !== "number" || !Number.isFinite(amount))
+      throw new GameScriptError(`'after' needs a number of ticks or seconds, got ${JSON.stringify(amount)}`);
+    const ticks = Math.max(1, Math.round(params.seconds === undefined ? amount : amount * ctx.game.clock.ticksPerSecond));
+    const event: Record<string, unknown> = {};
+    for (const [name, src] of Object.entries(params.with ?? {})) event[name] = evalExpr(ctx, src, scope);
+    const timers = (ctx.state.timers ??= []);
+    if (timers.length >= 256) throw new GameScriptError("more than 256 timers are waiting; a rule is probably starting one every tick");
+    // What the event carries is copied as it is now; an entity in it is found again by its id when the timer runs out.
+    const carried = params.with ? { with: JSON.parse(JSON.stringify(event)) as Record<string, unknown> } : {};
+    timers.push({ event: params.emit, left: ticks, ...(params.repeat ? { every: ticks } : {}), ...carried });
+  },
+);
+defineAction("cancel", z.string(), (ctx, params) => {
+  if (!ctx.state.timers) return;
+  ctx.state.timers = ctx.state.timers.filter((timer) => timer.event !== params);
+  if (ctx.state.timers.length === 0) delete ctx.state.timers;
 });
 
 defineAction("sound", z.string(), (ctx, params) => {

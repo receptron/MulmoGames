@@ -295,6 +295,27 @@ test("Harbour Fresco: a click slides a piece into the gap, and so does an arrow 
   await expect(page.locator(".gs-hud")).toContainText(`Moves${moved - 1}`);
 });
 
+test("Harbour Fresco: the Numbers button writes each piece's number on it", async ({ page }) => {
+  await open(page, "harbour-fresco", "Harbour Fresco");
+  await page.getByRole("button", { name: "Numbers (N)" }).click();
+  await expect.poll(async () => (await summary(page)).vars.numbers).toBe(1);
+  await page.keyboard.press("n");
+  await expect.poll(async () => (await summary(page)).vars.numbers).toBe(0);
+});
+
+test("Lantern Keeper: a bench two cells wide is pushed as one piece on the way to winning", async ({ page }) => {
+  await open(page, "lantern-keeper", "Lantern Keeper");
+  await page.locator(".gs-levels").selectOption("8");
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":8,/);
+  const keys = { u: "ArrowUp", d: "ArrowDown", l: "ArrowLeft", r: "ArrowRight" } as const;
+  for (const step of "urdrrdrullllddrulurrrrrdru") {
+    const before = (await summary(page)).vars.moves;
+    await page.keyboard.press(keys[step as keyof typeof keys]);
+    await expect.poll(async () => (await summary(page)).vars.moves, `step ${step}`).not.toBe(before);
+  }
+  await expect(page.locator(".gs-overlay")).toContainText("Level complete");
+});
+
 test("Glassworks: the marble waits on the tray, is served, and breaks a pane", async ({ page }) => {
   await open(page, "glassworks", "Glassworks");
   await expect(page.locator(".gs-hud")).toContainText("Panes27");

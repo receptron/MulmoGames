@@ -1,0 +1,428 @@
+// The general building blocks of the script language: lists, functions and procedures a script
+// defines, timers, text in a view, entities of several cells, and names checked before play.
+import { describe, expect, test } from "vitest";
+import { dispatch, GameScriptError, inputsFor, loadGame, loadLevel, posOf, resolveView, solve, startLevel, type Game, type GameState } from "../src/index.ts";
+
+const base = {
+  format: "gamescript/0",
+  id: "probe",
+  title: "Probe",
+  kits: ["grid"],
+  controls: { dpad: true },
+  state: { out: 0, text: "" },
+  archetypes: {
+    dot: { components: { n: 0 }, view: { shape: "circle", color: "#ffffff" } },
+    wall: { components: { solid: true }, view: { shape: "square", color: "#444444" } },
+  },
+  legend: { ".": [], d: "dot", "#": "wall" },
+  rules: [],
+  outcomes: [],
+};
+const make = (extra: Record<string, unknown>): Game => loadGame({ ...base, ...extra });
+const begin = (game: Game, map: string[] = ["d.d", "..."]): GameState =>
+  startLevel(game, loadLevel(game, { format: "gamescript-level/0", game: "probe", title: "t", map }));
+/** The value of an expression, worked out by a rule on `start`. */
+const value = (src: string, extra: Record<string, unknown> = {}): unknown => {
+  const game = make({ ...extra, rules: [{ on: "start", do: [{ set: { out: src } }] }] });
+  return begin(game).vars.out;
+};
+const problems = (extra: Record<string, unknown>): string[] => {
+  try {
+    make(extra);
+    return [];
+  } catch (error) {
+    return (error as GameScriptError).problems.map((p) => `${p.path}: ${p.message}`);
+  }
+};
+
+describe("lists and numbers", () => {
+  test("a list is written in brackets and indexed from 0", () => {
+    expect(value("[3, 1 + 1, 'a'][1]")).toBe(2);
+    expect(value("size([])")).toBe(0);
+    expect(value("[[1, 2], [3]][0][1]")).toBe(2);
+  });
+
+  test("range, map and sum work on numbers as on entities", () => {
+    expect(value("sum(range(5))")).toBe(10);
+    expect(value("sum(range(2, 5), it * it)")).toBe(4 + 9 + 16);
+    expect(value("sum(map('dot', it.pos.x))")).toBe(2);
+    expect(value("size(range(0))")).toBe(0);
+    expect(value("size(filter(range(10), it % 3 == 0))")).toBe(4);
+    expect(value("count([1, 5, 9], it > 4)")).toBe(2);
+    expect(value("all(range(3), it < 3) && any(range(3), it == 2)")).toBe(true);
+  });
+
+  test("sortBy, most, least, reverse, last, concat, contains, unique", () => {
+    expect(value("first(sortBy([3, 1, 2], it))")).toBe(1);
+    expect(value("last(sortBy([3, 1, 2], 0 - it))")).toBe(1);
+    expect(value("most('dot', it.pos.x).pos.x")).toBe(2);
+    expect(value("least('dot', it.pos.x).pos.x")).toBe(0);
+    expect(value("most([], it)")).toBe(null);
+    expect(value("first(reverse(range(4)))")).toBe(3);
+    expect(value("size(concat([1], [2, 3], range(2)))")).toBe(5);
+    expect(value("contains([1, 2], 2) && !contains([1, 2], 3) && contains(map('dot', it.pos), cell(2, 0))")).toBe(true);
+    expect(value("size(unique([1, 1, 2, 'a', 'a']))")).toBe(3);
+    expect(value("clamp(7, 0, 5) + round(1.6) + ceil(0.2) + sign(0 - 3)")).toBe(5 + 2 + 1 - 1);
+  });
+
+  test("each goes through any list, in order", () => {
+    const game = make({ rules: [{ on: "start", do: [{ each: { in: "range(1, 4)", as: "i", do: [{ set: { text: "text + i", out: "out + i" } }] } }] }] });
+    expect(begin(game).vars).toEqual({ out: 6, text: "123" });
+  });
+
+  test("a range too long is refused, not built", () => {
+    const game = make({ rules: [{ on: "input.move", do: [{ set: { out: "size(range(1000000))" } }] }] });
+    expect(dispatch(game, begin(game), { type: "input.move", dir: "up" }).error).toMatch(/the most is 10000/);
+  });
+});
+
+describe("functions and procedures of the script", () => {
+  const functions = {
+    double: { args: ["n"], value: "n * 2" },
+    leftmost: { args: [], value: "least('dot', it.pos.x)" },
+    fact: { args: ["n"], value: "n <= 1 ? 1 : n * fact(n - 1)" },
+    forever: { args: ["n"], value: "forever(n + 1)" },
+  };
+
+  test("a function is called like any other, sees its arguments and the state, and may call itself", () => {
+    expect(value("double(4) + double(out + 1)", { functions })).toBe(10);
+    expect(value("leftmost().pos.x", { functions })).toBe(0);
+    expect(value("fact(5)", { functions })).toBe(120);
+  });
+
+  test("it does not see the names of the rule that calls it", () => {
+    expect(problems({ functions: { peek: { args: [], value: "event.dir" } } })).toEqual([
+      expect.stringMatching(/^functions\.peek\.value: unknown name 'event' .* names available here: out, text, data/),
+    ]);
+  });
+
+  test("a function that never ends is stopped", () => {
+    const game = make({ functions, rules: [{ on: "input.move", do: [{ set: { out: "forever(0)" } }] }] });
+    expect(dispatch(game, begin(game), { type: "input.move", dir: "up" }).error).toMatch(/more than 40 deep/);
+  });
+
+  test("a function that branches into far too much work is stopped by the budget, not left to run", () => {
+    const twice = { many: { args: ["n"], value: "n <= 0 ? 1 : many(n - 1) + many(n - 1)" } };
+    const game = make({ functions: twice, rules: [{ on: "input.move", do: [{ set: { out: "many(35)" } }] }] });
+    expect(dispatch(game, begin(game), { type: "input.move", dir: "up" }).error).toMatch(/more than the allowed amount of work/);
+    expect(value("many(8)", { functions: twice })).toBe(256);
+  });
+
+  test("a procedure runs in place, with its arguments", () => {
+    const game = make({
+      procedures: {
+        add: { args: ["n"], do: [{ set: { out: "out + n" } }] },
+        twice: { args: [], do: [{ call: { name: "add", with: { n: "10" } } }, { call: { name: "add", with: { n: "out" } } }] },
+      },
+      rules: [{ on: "start", do: [{ call: "twice" }, { set: { text: "'after ' + out" } }] }],
+    });
+    expect(begin(game).vars).toEqual({ out: 20, text: "after 20" });
+  });
+
+  test("mistakes in calling them are found when the game is loaded", () => {
+    const procedures = { add: { args: ["n"], do: [{ set: { out: "out + n" } }] } };
+    expect(problems({ functions, rules: [{ on: "start", do: [{ set: { out: "double(1, 2)" } }] }] })).toEqual([
+      expect.stringMatching(/double\(n\) takes 1 argument, got 2/),
+    ]);
+    expect(problems({ functions, rules: [{ on: "start", do: [{ set: { out: "tripple(1)" } }] }] })).toEqual([
+      expect.stringMatching(/unknown function 'tripple' .* this game's own: double, fact, forever, leftmost/),
+    ]);
+    expect(problems({ procedures, rules: [{ on: "start", do: [{ call: "ad" }] }] })).toEqual([
+      expect.stringMatching(/rules\.0\.do\.0\.call: unknown procedure 'ad' — procedures: add/),
+    ]);
+    expect(problems({ procedures, rules: [{ on: "start", do: [{ call: { name: "add", with: { m: "1" } } }] }] })).toEqual([
+      expect.stringMatching(/'add' takes n — missing: n — not an argument: m/),
+    ]);
+    // An argument that calls one of the script's own functions is still checked for its names.
+    expect(problems({ functions, procedures, rules: [{ on: "start", do: [{ call: { name: "add", with: { n: "double(typo)" } } }] }] })).toEqual([
+      expect.stringMatching(/^rules\.0\.do\.0\.call\.with\.n: unknown name 'typo'/),
+    ]);
+    expect(problems({ functions: { count: { args: [], value: "1" } } })).toEqual([
+      expect.stringMatching(/functions\.count: 'count' is already a function of the engine/),
+    ]);
+  });
+});
+
+describe("names are checked before play", () => {
+  test("an unknown name is reported with its place and what is allowed there", () => {
+    expect(problems({ rules: [{ on: "input.move", let: { d: "event.dir" }, when: "d == up", do: [] }] })).toEqual([
+      "rules.0.when: unknown name 'up' in \"d == up\" — names available here: event, d, out, text, data. Text needs quotes ('up'); a function needs brackets.",
+    ]);
+  });
+
+  test("a name defined later, or in another rule, is not available", () => {
+    expect(problems({ rules: [{ on: "start", let: { a: "b", b: "1" }, do: [] }] })).toEqual([expect.stringMatching(/^rules\.0\.let\.a: unknown name 'b'/)]);
+  });
+
+  test("`it` exists inside the functions that go through a list, in an update and in a view — not elsewhere", () => {
+    expect(
+      problems({
+        rules: [
+          {
+            on: "start",
+            do: [{ set: { out: "count('dot', it.n > 0) + size(filter('dot', it.n == out))" } }, { update: { entity: "'dot'", set: { n: "it.n + 1" } } }],
+          },
+        ],
+      }),
+    ).toEqual([]);
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "it.n" } }] }] })).toEqual([
+      expect.stringMatching(/^rules\.0\.do\.0\.set\.out: unknown name 'it'/),
+    ]);
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "count(it, true)" } }] }] })).toEqual([expect.stringMatching(/unknown name 'it'/)]);
+  });
+
+  test("each names its item for the actions inside it, however deep", () => {
+    const inside = [{ if: { when: "d.n == 0", then: [{ "grid.step": { entity: "d", dir: "'left'" } }] } }];
+    expect(problems({ rules: [{ on: "start", do: [{ each: { in: "'dot'", as: "d", do: inside } }] }] })).toEqual([]);
+    expect(problems({ rules: [{ on: "start", do: [{ each: { in: "'dot'", do: inside } }] }] })).toEqual([
+      expect.stringMatching(/^rules\.0\.do\.0\.each\.do\.0\.if\.when: unknown name 'd'/),
+      expect.stringMatching(/^rules\.0\.do\.0\.each\.do\.0\.if\.then\.0\.grid\.step\.entity: unknown name 'd'/),
+    ]);
+  });
+
+  test("text in a message, outcomes, the hud and views are checked too", () => {
+    expect(problems({ rules: [{ on: "start", do: [{ say: "You have {gold} gold." }] }] })).toEqual([
+      expect.stringMatching(/^rules\.0\.do\.0\.say: unknown name 'gold'/),
+    ]);
+    expect(problems({ outcomes: [{ result: "win", when: "done", message: "." }] })).toEqual([expect.stringMatching(/^outcomes\.0\.when: unknown name 'done'/)]);
+    expect(problems({ hud: [{ label: "x", value: "score" }] })).toEqual([expect.stringMatching(/^hud\.0\.value: unknown name 'score'/)]);
+    const dot = { components: {}, view: { shape: "circle", color: "#ffffff", text: { value: "n" }, states: [{ when: "lit", color: "#000000" }] } };
+    expect(problems({ archetypes: { ...base.archetypes, dot } })).toEqual([
+      expect.stringMatching(/^archetypes\.dot\.view\.text\.value: unknown name 'n'/),
+      expect.stringMatching(/^archetypes\.dot\.view\.states\.0\.when: unknown name 'lit'/),
+    ]);
+  });
+});
+
+describe("timers", () => {
+  const clock = { ticksPerSecond: 10 };
+  const tick = (game: Game, state: GameState, n = 1): GameState => {
+    for (let i = 0; i < n; i++) state = dispatch(game, state, { type: "tick", dir: null }).state;
+    return state;
+  };
+
+  test("after raises its event that many ticks later, once", () => {
+    const game = make({
+      clock,
+      rules: [
+        { on: "start", do: [{ after: { ticks: "3", emit: "ring", with: { by: "5" } } }] },
+        { on: "ring", do: [{ set: { out: "out + event.by" } }] },
+      ],
+    });
+    let state = begin(game);
+    expect(state.timers).toEqual([{ event: "ring", left: 3, with: { by: 5 } }]);
+    state = tick(game, state, 2);
+    expect(state.vars.out).toBe(0);
+    state = tick(game, state);
+    expect(state.vars.out).toBe(5);
+    expect(state.timers, "no list is kept when nothing waits").toBeUndefined();
+    expect(tick(game, state, 5).vars.out).toBe(5);
+  });
+
+  test("seconds are turned into ticks; repeat keeps it going until it is cancelled", () => {
+    const game = make({
+      clock,
+      rules: [
+        { on: "start", do: [{ after: { seconds: "0.2", emit: "beat", repeat: true } }] },
+        { on: "beat", do: [{ set: { out: "out + 1" } }] },
+        { on: "beat", when: "out == 3", do: [{ cancel: "beat" }] },
+      ],
+    });
+    let state = tick(game, begin(game), 5);
+    expect(state.vars.out).toBe(2);
+    state = tick(game, state, 20);
+    expect(state.vars.out).toBe(3);
+    expect(state.timers).toBeUndefined();
+  });
+
+  test("the tick's own rules run before the timers that ran out with it", () => {
+    const game = make({
+      clock,
+      rules: [
+        { on: "start", do: [{ after: { ticks: "1", emit: "late" } }] },
+        { on: "tick", do: [{ set: { text: "text + 't'" } }] },
+        { on: "late", do: [{ set: { text: "text + 'L'" } }] },
+      ],
+    });
+    expect(tick(game, begin(game), 2).vars.text).toBe("tLt");
+  });
+
+  test("a timer is part of the state: the same inputs give the same play, and a search tells waiting states apart", () => {
+    const game = make({ clock, rules: [{ on: "input.move", do: [{ after: { ticks: "2", emit: "x" } }] }] });
+    const start = begin(game);
+    const armed = dispatch(game, start, { type: "input.move", dir: "up" });
+    expect(armed.changed).toBe(true);
+    expect(start.timers, "the state passed in is left alone").toBeUndefined();
+    expect(JSON.stringify(tick(game, armed.state, 1))).toBe(JSON.stringify(tick(game, armed.state, 1)));
+  });
+
+  test("an entity a timer carries is the one in the state it runs out in; earlier states are left alone", () => {
+    const game = make({
+      clock,
+      rules: [
+        {
+          on: "start",
+          do: [
+            { after: { ticks: "2", emit: "grow", with: { target: "first(entities('dot'))", gone: "last(entities('dot'))" } } },
+            { destroy: "last(entities('dot'))" },
+          ],
+        },
+        { on: "grow", do: [{ update: { entity: "event.target", set: { n: "it.n + 1" } } }, { set: { text: "alive(event.gone) ? 'alive' : 'gone'" } }] },
+      ],
+    });
+    const before = tick(game, begin(game), 1);
+    const kept = JSON.stringify(before);
+    const after = tick(game, before, 1);
+    expect(after.entities[0]!.c.n).toBe(1);
+    expect(after.vars.text).toBe("gone");
+    expect(JSON.stringify(before), "the earlier state is untouched").toBe(kept);
+  });
+
+  test("after needs a clock, and says so when the game is loaded", () => {
+    expect(problems({ rules: [{ on: "start", do: [{ after: { ticks: "3", emit: "ring" } }] }] })).toEqual([
+      expect.stringMatching(/rules\.0\.do\.0\.after: 'after' needs a game with a clock/),
+    ]);
+    expect(problems({ clock, rules: [{ on: "start", do: [{ after: { ticks: "3", seconds: "1", emit: "ring" } }] }] })).toEqual([
+      expect.stringMatching(/exactly one of 'ticks' and 'seconds'/),
+    ]);
+  });
+});
+
+describe("text in a view", () => {
+  const dot = (text: unknown, states?: unknown) => ({ components: { n: 7 }, view: { shape: "circle", color: "#ffffff", text, ...(states ? { states } : {}) } });
+  const viewOf = (archetype: unknown) => {
+    const game = make({ archetypes: { ...base.archetypes, dot: archetype } });
+    const state = begin(game);
+    return resolveView(game, state, state.entities[0]!);
+  };
+
+  test("the value is worked out for the entity and drawn as text", () => {
+    expect(viewOf(dot({ value: "it.n * 2" })).text).toEqual({ value: "14", color: "#ffffff", size: 0.45 });
+    expect(viewOf(dot({ value: "'x' + it.n", color: "#ff0000", size: 0.3 })).text).toEqual({ value: "x7", color: "#ff0000", size: 0.3 });
+  });
+
+  test("nothing is drawn for an empty value, and a state may change the text", () => {
+    expect(viewOf(dot({ value: "it.n > 9 ? it.n : ''" })).text).toBeUndefined();
+    expect(viewOf(dot({ value: "null" })).text).toBeUndefined();
+    expect(viewOf(dot({ value: "it.n" }, [{ when: "it.n == 7", text: { value: "'seven'" } }])).text?.value).toBe("seven");
+  });
+});
+
+describe("entities of several cells", () => {
+  const archetypes = {
+    ...base.archetypes,
+    hero: { components: { solid: true }, view: { shape: "circle", color: "#ffffff" } },
+    crate: { components: { solid: true, pushable: true, cells: { w: 2, h: 2 } }, view: { shape: "square", color: "#886644" } },
+    box: { components: { solid: true, pushable: true }, view: { shape: "square", color: "#886644" } },
+    drop: { components: { solid: true, falls: true, cells: { w: 2, h: 1 } }, view: { shape: "square", color: "#886644" } },
+  };
+  const game = make({
+    archetypes,
+    legend: { ...base.legend, h: "hero", C: "crate", b: "box", D: "drop" },
+    rules: [
+      { on: "input.move", do: [{ "grid.step": { entity: "'hero'", dir: "event.dir", push: 2 } }] },
+      { on: "grid.blocked", do: [{ set: { text: "event.blocker == null ? 'edge' : event.blocker.type" } }] },
+      { on: "input.button", do: [{ "grid.fall": {} }] },
+    ],
+  });
+  const at = (state: GameState, type: string) => posOf(state.entities.find((e) => e.type === type)!);
+  const move = (state: GameState, ...dirs: string[]) => dirs.reduce((s, dir) => dispatch(game, s, { type: "input.move", dir }).state, state);
+
+  test("it stands on all of its cells: at(), emptyCells() and the view know", () => {
+    const state = begin(game, ["C...", "....", "...."]);
+    const probe = make({
+      archetypes,
+      legend: { ...base.legend, C: "crate" },
+      rules: [{ on: "start", do: [{ set: { out: "size(at(cell(1, 1), 'crate')) * 100 + size(at(cell(2, 1))) * 10 + size(emptyCells())" } }] }],
+    });
+    expect(begin(probe, ["C...", "....", "...."]).vars.out).toBe(100 + 0 + 8);
+    expect(resolveView(game, state, state.entities[0]!).cells).toEqual({ w: 2, h: 2 });
+  });
+
+  test("it is pushed as one piece from any of its cells", () => {
+    expect(at(move(begin(game, ["....", "hC..", "....", "...."]), "right"), "crate")).toEqual({ x: 2, y: 1 });
+    expect(at(move(begin(game, ["....", ".C..", "h...", "...."]), "right"), "crate")).toEqual({ x: 2, y: 1 });
+    expect(at(move(begin(game, ["..h.", ".C..", "....", "...."]), "down"), "crate")).toEqual({ x: 1, y: 2 });
+  });
+
+  test("it is stopped by a wall in front of any of its cells, and by the edge of the map", () => {
+    const stuck = move(begin(game, ["....", "hC..", "...#", "...."]), "right");
+    expect(at(stuck, "crate")).toEqual({ x: 1, y: 1 });
+    expect(stuck.vars.text).toBe("crate");
+    const edge = move(begin(game, ["hC", ".."]), "right");
+    expect(at(edge, "hero")).toEqual({ x: 0, y: 0 });
+  });
+
+  test("it pushes what is in front of every one of its cells, within the limit", () => {
+    const one = move(begin(game, [".....", "hC.b.", ".....", "....."]), "right");
+    expect([at(one, "crate"), at(one, "box")]).toEqual([
+      { x: 2, y: 1 },
+      { x: 4, y: 1 },
+    ]);
+    // Two boxes and the crate are three pieces: more than this hero may push.
+    const three = move(begin(game, [".....", "hC.b.", "...b.", "....."]), "right");
+    expect(at(three, "crate")).toEqual({ x: 1, y: 1 });
+  });
+
+  test("it falls only while every cell under it is free", () => {
+    const state = dispatch(game, begin(game, ["D...", "....", ".#..", "...."]), { type: "input.button", name: "x" }).state;
+    expect(at(state, "drop")).toEqual({ x: 0, y: 1 });
+    const free = dispatch(game, begin(game, ["D...", "....", "..#.", "...."]), { type: "input.button", name: "x" }).state;
+    expect(at(free, "drop")).toEqual({ x: 0, y: 3 });
+  });
+});
+
+describe("more kinds of input", () => {
+  test("a long press is an input the solver can try; a path and the pointer's place are not listed", () => {
+    const game = make({
+      controls: { pointer: { on: "dot", hold: true }, drag: { on: "dot", path: true } },
+      rules: [{ on: "input.hold", do: [{ destroy: "at(event.cell, 'dot')" }] }],
+      outcomes: [{ result: "win", when: "count('dot') == 0", message: "." }],
+    });
+    const start = begin(game);
+    expect(inputsFor(game, start).map((i) => i.type)).toEqual([
+      "input.select",
+      "input.select",
+      "input.hold",
+      "input.hold",
+      "input.drag",
+      "input.drag",
+      "input.drag",
+      "input.drag",
+      "input.drag",
+      "input.drag",
+      "input.drag",
+      "input.drag",
+    ]);
+    expect(solve(game, start).inputs).toEqual([
+      { type: "input.hold", cell: { x: 0, y: 0 } },
+      { type: "input.hold", cell: { x: 2, y: 0 } },
+    ]);
+  });
+
+  test("a rule reads a dragged path as a list of cells", () => {
+    const game = make({
+      controls: { drag: { path: true } },
+      rules: [{ on: "input.path", do: [{ set: { out: "size(event.cells)", text: "sum(event.cells, it.x) + '/' + last(event.cells).y" } }] }],
+    });
+    const cells = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+    ];
+    expect(dispatch(game, begin(game), { type: "input.path", cells }).state.vars).toEqual({ out: 3, text: "2/1" });
+  });
+
+  test("the pointer's place travels in a tick; aiming needs a clock", () => {
+    const game = make({
+      clock: { ticksPerSecond: 10 },
+      controls: { aim: true },
+      rules: [{ on: "tick", when: "event.pointer != null", do: [{ set: { out: "event.pointer.x" } }] }],
+    });
+    let state = dispatch(game, begin(game), { type: "tick", dir: null, pointer: { x: 1.5, y: 0 } }).state;
+    expect(state.vars.out).toBe(1.5);
+    state = dispatch(game, state, { type: "tick", dir: null, pointer: null }).state;
+    expect(state.vars.out).toBe(1.5);
+    expect(problems({ controls: { aim: true } })).toEqual([expect.stringMatching(/^controls\.aim: 'aim' travels in the ticks of a clock/)]);
+  });
+});

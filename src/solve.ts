@@ -15,7 +15,11 @@ function cellsOf(state: GameState, type?: string): Cell[] {
   return [...seen.values()];
 }
 
-/** Every input the game's controls let a player make in this state. */
+/**
+ * Every input the game's controls let a player make in this state — of the kinds that can be
+ * listed. A path dragged over cells and the place of the pointer (`drag.path`, `aim`) have
+ * too many values to try; a game played by those needs a bot of its own.
+ */
 export function inputsFor(game: Game, state: GameState): GameEvent[] {
   const message = state.messages[0];
   if (message) return message.choices ? message.choices.map((_choice, index) => ({ type: "input.choose", index })) : [{ type: "input.confirm" }];
@@ -25,6 +29,7 @@ export function inputsFor(game: Game, state: GameState): GameEvent[] {
   else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
   for (const name of Object.keys(buttons ?? {})) out.push({ type: "input.button", name });
   if (pointer) for (const cell of cellsOf(state, pointer === true ? undefined : pointer.on)) out.push({ type: "input.select", cell });
+  if (typeof pointer === "object" && pointer.hold) for (const cell of cellsOf(state, pointer.on)) out.push({ type: "input.hold", cell });
   if (drag) for (const cell of cellsOf(state, drag.on)) for (const dir of drag.dirs ?? DIRECTIONS) out.push({ type: "input.drag", cell, dir });
   return out;
 }
@@ -47,7 +52,7 @@ export function stateKey(game: Game, state: GameState, blur: Blur = {}): string 
   const comps = (c: Record<string, unknown>) => (drop ? Object.fromEntries(Object.entries(c).filter(([name]) => !drop.includes(name))) : c);
   const entities = state.entities.map((e) => `${e.type}${JSON.stringify(comps(e.c))}`).sort();
   const elsewhere = Object.keys(state.stash).length > 0 ? [state.map, state.stash] : [];
-  return JSON.stringify([vars, state.rng, entities, state.messages, ...elsewhere]);
+  return JSON.stringify([vars, state.rng, entities, state.messages, ...elsewhere, ...(state.timers ? [state.timers] : [])]);
 }
 
 /** `exhausted`: every reachable state was tried, so (without `blur`) an unsolved level has no solution. */

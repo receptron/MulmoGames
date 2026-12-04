@@ -1,5 +1,5 @@
 // The expression language of GameScript: literals, names, member access, arithmetic, comparison,
-// logic, ?: and calls. No assignment, no loops, no access to the host. Parsed once, then cached.
+// logic, ?:, lists ([1, 2, 3]) and calls. No assignment, no loops, no access to the host. Parsed once, then cached.
 import { isEntity } from "./types.ts";
 
 export type Node =
@@ -10,6 +10,7 @@ export type Node =
   | { k: "un"; op: string; arg: Node }
   | { k: "bin"; op: string; l: Node; r: Node }
   | { k: "cond"; c: Node; a: Node; b: Node }
+  | { k: "list"; items: Node[] }
   | { k: "call"; fn: string; args: Node[] };
 
 export class ExprError extends Error {}
@@ -127,6 +128,15 @@ function parseTokens(tokens: Token[]): Node {
       }
       return { k: "id", name: tok.v };
     }
+    if (tok.t === "op" && tok.v === "[") {
+      const items: Node[] = [];
+      if (!isOp("]")) {
+        do items.push(ternary());
+        while (isOp(",") && ++p);
+      }
+      expect("]");
+      return { k: "list", items };
+    }
     if (tok.t === "op" && tok.v === "(") {
       const inner = ternary();
       expect(")");
@@ -167,7 +177,9 @@ export function walk(node: Node, visit: (n: Node) => void): void {
               ? [node.c, node.a, node.b]
               : node.k === "call"
                 ? node.args
-                : [];
+                : node.k === "list"
+                  ? node.items
+                  : [];
   for (const child of children) walk(child, visit);
 }
 
@@ -223,6 +235,8 @@ export function evaluate(node: Node, host: Host): unknown {
       return truthy(evaluate(node.c, host)) ? evaluate(node.a, host) : evaluate(node.b, host);
     case "call":
       return host.call(node.fn, node.args);
+    case "list":
+      return node.items.map((item) => evaluate(item, host));
     case "bin": {
       if (node.op === "&&") {
         const l = evaluate(node.l, host);

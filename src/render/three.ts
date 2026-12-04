@@ -112,6 +112,7 @@ export class GridRenderer {
   /** Sheets that have loaded. Until one has, its sprites show as their shapes. */
   private readonly sheets = new Map<string, Sheet>();
   private readonly pictures = new Map<string, THREE.MeshBasicMaterial>();
+  private readonly written = new Map<string, { material: THREE.MeshBasicMaterial; aspect: number }>();
   /** Where each entity with a `lift` is drawn, for finding what a pointer is over. */
   private lifted: { cell: Cell; x: number; y: number; z: number; half: number }[] = [];
   /** The same pictures as white silhouettes, for the flash of a vanishing piece. */
@@ -183,6 +184,37 @@ export class GridRenderer {
       this.pictures.set(key, (material = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, name: key })));
     }
     return material;
+  }
+
+  /** Text as a picture: drawn once on a canvas for each different wording and colour, then kept. */
+  private words(value: string, color: string): { material: THREE.MeshBasicMaterial; aspect: number } {
+    const key = `${color} ${value}`;
+    let made = this.written.get(key);
+    if (!made) {
+      const HEIGHT = 64;
+      const font = `700 ${HEIGHT * 0.82}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const canvas = document.createElement("canvas");
+      const measure = canvas.getContext("2d")!;
+      measure.font = font;
+      canvas.width = Math.max(HEIGHT / 2, Math.ceil(measure.measureText(value).width) + 8);
+      canvas.height = HEIGHT;
+      const pen = canvas.getContext("2d")!;
+      pen.font = font;
+      pen.textAlign = "center";
+      pen.textBaseline = "middle";
+      pen.lineJoin = "round";
+      // A dark edge keeps light letters readable on a light picture.
+      pen.lineWidth = 6;
+      pen.strokeStyle = "rgba(0, 0, 0, 0.55)";
+      pen.strokeText(value, canvas.width / 2, HEIGHT / 2 + 2);
+      pen.fillStyle = color;
+      pen.fillText(value, canvas.width / 2, HEIGHT / 2 + 2);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      made = { material: new THREE.MeshBasicMaterial({ map: texture, transparent: true }), aspect: canvas.width / canvas.height };
+      this.written.set(key, made);
+    }
+    return made;
   }
 
   /** A picture's outline filled with white: what a sprite flashes as when it vanishes. */
@@ -295,22 +327,38 @@ export class GridRenderer {
         visual.signature = signature;
         visual.group.clear();
         delete visual.sprite;
+        // An entity of several cells is drawn over all of them; its place is its top-left cell.
+        const wide = view.cells?.w ?? 1;
+        const tall = view.cells?.h ?? 1;
+        const middle = new THREE.Vector3((wide - 1) / 2, -(tall - 1) / 2, 0);
+        const stretch = (mesh: THREE.Mesh, size: number) => mesh.scale.set(wide - 1 + size, tall - 1 + size, 1);
         const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!);
         if (view.sprite && picture) {
           const mesh = new THREE.Mesh(GEOMETRY.square, picture);
-          mesh.scale.setScalar(view.size);
+          stretch(mesh, view.size);
+          mesh.position.copy(middle);
           visual.group.add(mesh);
           visual.sprite = { mesh, play: view.sprite };
-          continue;
+        } else {
+          const body = new THREE.Mesh(GEOMETRY[view.shape], this.material(view.color));
+          stretch(body, view.size);
+          body.position.copy(middle);
+          visual.group.add(body);
+          if (view.inner) {
+            const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.material(view.inner.color));
+            inner.scale.setScalar(view.inner.size);
+            inner.position.copy(middle).setZ(0.1);
+            visual.group.add(inner);
+          }
         }
-        const body = new THREE.Mesh(GEOMETRY[view.shape], this.material(view.color));
-        body.scale.setScalar(view.size);
-        visual.group.add(body);
-        if (view.inner) {
-          const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.material(view.inner.color));
-          inner.scale.setScalar(view.inner.size);
-          inner.position.z = 0.1;
-          visual.group.add(inner);
+        if (view.text) {
+          const words = this.words(view.text.value, view.text.color);
+          const mesh = new THREE.Mesh(GEOMETRY.square, words.material);
+          // As tall as asked, and no wider than the entity.
+          const height = Math.min(view.text.size, ((wide - 0.1) / words.aspect) * 1);
+          mesh.scale.set(height * words.aspect, height, 1);
+          mesh.position.copy(middle).setZ(0.2);
+          visual.group.add(mesh);
         }
       }
     }
@@ -421,12 +469,27 @@ export class GridRenderer {
     return cell.x >= 0 && cell.y >= 0 && cell.x < this.width && cell.y < this.height ? cell : null;
   }
 
+  /**
+   * Where a pointer is, in the units of `pos` (3 is the middle of column 3). A pointer beside the
+   * board counts as at its nearest edge: a paddle follows a mouse that overshoots the wall.
+   */
+  pointAt(clientX: number, clientY: number): Cell {
+    const rect = this.canvas.getBoundingClientRect();
+    const point = new THREE.Vector3(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1, 0).unproject(this.camera);
+    const within = (value: number, size: number) => Math.max(-0.5, Math.min(size - 0.5, value));
+    return { x: within(point.x - 0.5, this.width), y: within(this.height - point.y - 0.5, this.height) };
+  }
+
   dispose(): void {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.disposed = true;
     this.materials.forEach((m) => m.dispose());
     this.flashes.forEach((m) => m.dispose());
+    this.written.forEach((w) => {
+      w.material.map?.dispose();
+      w.material.dispose();
+    });
     this.pictures.forEach((m) => {
       m.map?.dispose();
       m.dispose();
