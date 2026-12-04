@@ -1,0 +1,942 @@
+{
+  "format": "gamescript/0",
+  "id": "foghorn-night",
+  "title": "霧笛の夜",
+  "description": "A sound novel: pictures, a story read line by line, choices that are remembered, and four endings. The story is a table of data; a dozen actions walk through it.",
+  "howToPlay": "画面をタップ（または Enter）で読み進め、選択肢を選びます。選んだことは覚えられていて、あとの場面と結末を変えます。結末は四つ。音を出すと、波と霧笛が聞こえます。",
+  "kits": [],
+  "assets": {
+    "sheets": {
+      "scenes": {
+        "src": "assets/scenes.jpg",
+        "cell": [960, 540]
+      }
+    }
+  },
+  "data": {
+    "story": {
+      "arrive": {
+        "bg": "cape",
+        "music": "sea",
+        "lines": [
+          {
+            "who": null,
+            "text": "灯ヶ崎の灯台に着いたとき、霧はもう岬をすっかり呑みこんでいた。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "見習いになって三月。夜の当番を一人で任されたことは、まだ一度もない。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "見上げた灯は、ひどく弱い。消えかけた蝋燭のように、霧の向こうで揺れている。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "戸を叩いても、源さんの返事はなかった。",
+            "sound": null
+          }
+        ],
+        "choices": [
+          {
+            "label": "まっすぐ灯室へ上がる",
+            "to": "stairs"
+          },
+          {
+            "label": "先に当直室をのぞく",
+            "to": "desk"
+          }
+        ]
+      },
+      "desk": {
+        "bg": "desk",
+        "music": "drone",
+        "lines": [
+          {
+            "who": null,
+            "text": "当直室のストーブには火が入り、やかんが鳴っている。出ていってから、そう経っていない。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "日誌は開いたまま。今日の頁だけが白い。",
+            "sound": null
+          },
+          {
+            "who": "無線",
+            "text": "……ザ……こちら……白鷺丸……",
+            "sound": "static"
+          },
+          {
+            "who": "無線",
+            "text": "灯が……見えない……灯ヶ崎、応答を……",
+            "sound": "static"
+          }
+        ],
+        "choices": [
+          {
+            "label": "無線に応える",
+            "to": "answer",
+            "flag": "answered"
+          },
+          {
+            "label": "それどころではない。灯室へ急ぐ",
+            "to": "stairs"
+          }
+        ]
+      },
+      "answer": {
+        "bg": "desk",
+        "lines": [
+          {
+            "who": null,
+            "text": "電鍵に手を置く。習ったばかりの符号を、ひとつずつ打った。",
+            "sound": null
+          },
+          {
+            "who": "船長",
+            "text": "灯ヶ崎か。助かった。こちらは岬の東、暗礁の手前で霧に巻かれている。",
+            "sound": "static"
+          },
+          {
+            "who": "船長",
+            "text": "灯がともるまで、機関を止めて待つ。だが潮に流される。長くはもたんぞ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "待つ、と船長は言った。それだけで、少し息がつけた。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "日誌の頁のあいだから、紙切れが落ちた。源さんの字だ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "「油が切れた。桟橋の小屋へ取りに行く」",
+            "sound": null
+          }
+        ],
+        "next": [
+          {
+            "to": "stairs"
+          }
+        ]
+      },
+      "stairs": {
+        "bg": "stairs",
+        "music": "drone",
+        "lines": [
+          {
+            "who": null,
+            "text": "螺旋階段は、塔の闇へ巻き上がっている。カンテラの火が壁に揺れる。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "十段ほど上がったところで、足が止まった。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "下で、戸を叩く音がする。",
+            "sound": "knock"
+          }
+        ],
+        "choices": [
+          {
+            "label": "かまわず上へ",
+            "to": "lamp"
+          },
+          {
+            "label": "降りて戸を開ける",
+            "to": "door"
+          }
+        ]
+      },
+      "door": {
+        "bg": "cape",
+        "music": "sea",
+        "lines": [
+          {
+            "who": null,
+            "text": "戸を開けた。誰もいない。霧と、波の音だけ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "風で戸が鳴ったのだろうか。いや――",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "石段に、濡れた足跡がある。岬の下、桟橋のほうへ続いている。",
+            "sound": null
+          }
+        ],
+        "choices": [
+          {
+            "label": "足跡をたどって桟橋へ",
+            "to": "pier"
+          },
+          {
+            "label": "灯が先だ。灯室へ戻る",
+            "to": "lamp"
+          }
+        ]
+      },
+      "lamp": {
+        "bg": "lamp",
+        "music": "drone",
+        "lines": [
+          {
+            "who": null,
+            "text": "灯室。大きなレンズの奥で、炎は豆粒ほどになっていた。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "油壺を振る。からん、と乾いた音がした。空だ。",
+            "sound": null
+          }
+        ],
+        "choices": [
+          {
+            "label": "芯を切り詰めて、少しでも保たせる",
+            "to": "trim",
+            "flag": "trimmed",
+            "lacks": "trimmed"
+          },
+          {
+            "label": "桟橋の小屋へ油を取りに行く",
+            "to": "pier",
+            "lacks": "oil"
+          },
+          {
+            "label": "運んできた油を注ぐ",
+            "to": "fill",
+            "needs": "oil"
+          }
+        ]
+      },
+      "trim": {
+        "bg": "lamp",
+        "lines": [
+          {
+            "who": null,
+            "text": "鋏で芯の焦げを落とし、短く切り詰める。源さんが毎晩やっていた手つきを、思い出しながら。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "炎がわずかに背を伸ばした。これで四半刻は保つ。保たせてみせる。",
+            "sound": null
+          }
+        ],
+        "next": [
+          {
+            "to": "lamp"
+          }
+        ]
+      },
+      "pier": {
+        "bg": "pier",
+        "music": "sea",
+        "lines": [
+          {
+            "who": null,
+            "text": "桟橋では小舟が一艘、霧の中で揺れていた。板の上に、カンテラがひとつ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "その灯りの端に、人が倒れている。",
+            "sound": null
+          },
+          {
+            "who": "源さん",
+            "text": "……遅いぞ、見習い。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "油の缶を抱えたまま、濡れた板で足を滑らせたらしい。右の足首がひどく腫れている。",
+            "sound": null
+          },
+          {
+            "who": "源さん",
+            "text": "わしはいい。缶を持って上がれ。船が来とる。霧笛が聞こえたろう。",
+            "sound": "horn"
+          }
+        ],
+        "choices": [
+          {
+            "label": "油を持って灯室へ走る",
+            "to": "run",
+            "flag": "oil"
+          },
+          {
+            "label": "源さんを先に運ぶ",
+            "to": "carry",
+            "flag": "oil"
+          },
+          {
+            "label": "小舟を出して、船に直接知らせる",
+            "to": "boat"
+          }
+        ]
+      },
+      "run": {
+        "bg": "stairs",
+        "music": "drone",
+        "lines": [
+          {
+            "who": null,
+            "text": "缶を抱えて石段を駆け上がる。背中で源さんが何か怒鳴ったが、聞き取れなかった。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "螺旋階段。息が切れる。油が跳ねて、手が滑る。",
+            "sound": null
+          }
+        ],
+        "next": [
+          {
+            "to": "lamp"
+          }
+        ]
+      },
+      "carry": {
+        "bg": "cape",
+        "music": "drone",
+        "lines": [
+          {
+            "who": null,
+            "text": "馬鹿者、と源さんは言った。それでも肩を貸すと、黙って体を預けてきた。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "石段は長い。一段ごとに、二人ぶんの重さが膝に来る。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "沖で霧笛が鳴った。さっきより、近い。",
+            "sound": "horn"
+          }
+        ],
+        "next": [
+          {
+            "needs": "answered",
+            "to": "carried"
+          },
+          {
+            "needs": "trimmed",
+            "to": "carried"
+          },
+          {
+            "to": "late"
+          }
+        ]
+      },
+      "carried": {
+        "bg": "desk",
+        "lines": [
+          {
+            "who": null,
+            "text": "当直室の寝台に源さんを下ろす。間に合う。まだ、間に合う。",
+            "sound": null
+          },
+          {
+            "who": "源さん",
+            "text": "行け。芯は切りすぎるなよ。",
+            "sound": null
+          }
+        ],
+        "next": [
+          {
+            "to": "fill2"
+          }
+        ]
+      },
+      "fill": {
+        "bg": "lamp",
+        "music": "calm",
+        "lines": [
+          {
+            "who": null,
+            "text": "震える手で、油を注ぐ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "炎が息を吹き返し、レンズいっぱいに広がった。光の束が、霧を横ざまに薙いでいく。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "沖から、長い霧笛がひとつ。礼を言うように。",
+            "sound": "horn"
+          },
+          {
+            "who": null,
+            "text": "夜が明けるまで、灯のそばを離れなかった。",
+            "sound": null
+          }
+        ],
+        "next": [
+          {
+            "to": "dawn"
+          }
+        ]
+      },
+      "fill2": {
+        "bg": "lamp",
+        "music": "calm",
+        "lines": [
+          {
+            "who": null,
+            "text": "灯室へ駆け上がり、油を注ぐ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "炎が息を吹き返し、レンズいっぱいに広がった。光の束が、霧を横ざまに薙いでいく。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "沖から、長い霧笛がひとつ。礼を言うように。",
+            "sound": "horn"
+          }
+        ],
+        "next": [
+          {
+            "to": "dawn2"
+          }
+        ]
+      },
+      "dawn": {
+        "bg": "dawn",
+        "music": "calm",
+        "lines": [
+          {
+            "who": null,
+            "text": "霧が晴れた。白鷺丸は、岬の沖をゆっくりと回っていく。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "桟橋へ降りると、源さんは缶の代わりにカンテラを抱いて、板の上に座っていた。",
+            "sound": null
+          },
+          {
+            "who": "源さん",
+            "text": "遅いぞ、見習い。……いや。",
+            "sound": null
+          },
+          {
+            "who": "源さん",
+            "text": "よう、ともした。",
+            "sound": null
+          }
+        ],
+        "end": "dawn"
+      },
+      "dawn2": {
+        "bg": "dawn",
+        "music": "calm",
+        "lines": [
+          {
+            "who": null,
+            "text": "霧が晴れた。白鷺丸は、岬の沖をゆっくりと回っていく。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "当直室の窓から、源さんがそれを見ていた。足には添え木。手には、白かった今日の頁。",
+            "sound": null
+          },
+          {
+            "who": "源さん",
+            "text": "日誌はお前が書け。今夜の灯は、お前の灯だ。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "隣に座って、ペンを取った。",
+            "sound": null
+          }
+        ],
+        "end": "together"
+      },
+      "late": {
+        "bg": "cape",
+        "music": "sea",
+        "lines": [
+          {
+            "who": null,
+            "text": "当直室の戸に手をかけたとき、塔の上の灯が、ふっと消えた。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "沖で、鉄の裂ける音がした。長く、低く、霧の底を這うような音だった。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "源さんは何も言わなかった。それがいちばん、こたえた。",
+            "sound": null
+          }
+        ],
+        "end": "late"
+      },
+      "boat": {
+        "bg": "pier",
+        "music": "sea",
+        "lines": [
+          {
+            "who": null,
+            "text": "待て、と源さんが叫んだ。聞かずに綱を解いた。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "十も漕がないうちに、桟橋のカンテラが見えなくなった。岬も、塔も。",
+            "sound": null
+          },
+          {
+            "who": null,
+            "text": "霧笛が鳴る。右からか、左からか、もうわからない。",
+            "sound": "horn"
+          },
+          {
+            "who": null,
+            "text": "櫂を止めた。白い闇の中で、小舟だけが揺れていた。",
+            "sound": null
+          }
+        ],
+        "end": "adrift"
+      }
+    }
+  },
+  "controls": {
+    "restart": true
+  },
+  "procedures": {
+    "show": {
+      "args": [],
+      "do": [
+        {
+          "let": {
+            "s": "data.story[scene]"
+          }
+        },
+        {
+          "update": {
+            "entity": "'backdrop'",
+            "set": {
+              "picture": "s.bg"
+            }
+          }
+        },
+        {
+          "set": {
+            "line": "0",
+            "mood": "s.music == null ? mood : s.music"
+          }
+        },
+        {
+          "call": "tell"
+        }
+      ]
+    },
+    "tell": {
+      "args": [],
+      "do": [
+        {
+          "let": {
+            "s": "data.story[scene]"
+          }
+        },
+        {
+          "if": {
+            "when": "line < length(s.lines)",
+            "then": [
+              {
+                "let": {
+                  "l": "s.lines[line]"
+                }
+              },
+              {
+                "if": {
+                  "when": "l.sound == 'horn'",
+                  "then": [
+                    {
+                      "sound": "horn"
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "when": "l.sound == 'knock'",
+                  "then": [
+                    {
+                      "sound": "knock"
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "when": "l.sound == 'static'",
+                  "then": [
+                    {
+                      "sound": "static"
+                    }
+                  ]
+                }
+              },
+              {
+                "say": {
+                  "who": "{l.who}",
+                  "text": "{l.text}",
+                  "then": "read"
+                }
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "s.choices != null",
+                  "then": [
+                    {
+                      "ask": {
+                        "text": "どうする？",
+                        "choices": {
+                          "in": "filter(s.choices, c => (c.needs == null || contains(flags, c.needs)) && (c.lacks == null || !contains(flags, c.lacks)))",
+                          "as": "c",
+                          "label": "{c.label}",
+                          "emit": "chosen",
+                          "with": {
+                            "to": "c.to",
+                            "flag": "c.flag"
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "when": "s.end != null",
+                        "then": [
+                          {
+                            "set": {
+                              "ending": "s.end"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "set": {
+                              "scene": "first(filter(s.next, n => n.needs == null || contains(flags, n.needs))).to"
+                            }
+                          },
+                          {
+                            "call": "show"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "scene": "arrive",
+    "line": 0,
+    "mood": "sea",
+    "flags": [],
+    "ending": ""
+  },
+  "archetypes": {
+    "backdrop": {
+      "components": {
+        "picture": "cape",
+        "cells": {
+          "w": 16,
+          "h": 9
+        }
+      },
+      "view": {
+        "shape": "square",
+        "color": "#0e1a20",
+        "size": 1,
+        "layer": 0,
+        "sprite": {
+          "sheet": "scenes",
+          "by": "picture",
+          "frames": {
+            "cape": 0,
+            "stairs": 1,
+            "lamp": 2,
+            "desk": 3,
+            "pier": 4,
+            "dawn": 5
+          }
+        }
+      }
+    }
+  },
+  "legend": {},
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "call": "show"
+        }
+      ]
+    },
+    {
+      "on": "read",
+      "do": [
+        {
+          "set": {
+            "line": "line + 1"
+          }
+        },
+        {
+          "call": "tell"
+        }
+      ]
+    },
+    {
+      "on": "chosen",
+      "do": [
+        {
+          "if": {
+            "when": "event.flag != null && !contains(flags, event.flag)",
+            "then": [
+              {
+                "set": {
+                  "flags": "concat(flags, [event.flag])"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "scene": "event.to"
+          }
+        },
+        {
+          "call": "show"
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "ending == 'together'",
+      "message": "結末 一 「二人の灯」 — 船も、源さんも、今日の頁も。"
+    },
+    {
+      "result": "win",
+      "when": "ending == 'dawn'",
+      "message": "結末 二 「夜明けの霧笛」 — 灯はともった。源さんを運ぶ道も、どこかにあったはずだ。"
+    },
+    {
+      "result": "lose",
+      "when": "ending == 'late'",
+      "message": "結末 三 「遅すぎた灯」 — 船に待ってもらうか、灯を保たせる手があれば。"
+    },
+    {
+      "result": "lose",
+      "when": "ending == 'adrift'",
+      "message": "結末 四 「霧の中へ」 — 灯台守の仕事は、灯のそばにある。"
+    }
+  ],
+  "music": "mood",
+  "sounds": {
+    "sea": {
+      "notes": [
+        {
+          "freq": 420,
+          "ms": 1900,
+          "wave": "noise",
+          "slideTo": 1100,
+          "gain": 0.5
+        },
+        {
+          "freq": 1100,
+          "ms": 2000,
+          "wave": "noise",
+          "slideTo": 380,
+          "gain": 0.5
+        },
+        {
+          "rest": 300
+        }
+      ]
+    },
+    "drone": {
+      "notes": [
+        {
+          "freq": 65,
+          "ms": 1900,
+          "wave": "sine",
+          "gain": 0.9
+        },
+        {
+          "freq": 62,
+          "ms": 1900,
+          "wave": "sine",
+          "gain": 0.9
+        },
+        {
+          "freq": 65,
+          "ms": 1900,
+          "wave": "sine",
+          "gain": 0.9
+        },
+        {
+          "freq": 73,
+          "ms": 1900,
+          "wave": "sine",
+          "gain": 0.9
+        }
+      ]
+    },
+    "calm": {
+      "notes": [
+        {
+          "freq": 294,
+          "ms": 700,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "freq": 370,
+          "ms": 700,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "freq": 440,
+          "ms": 700,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "freq": 587,
+          "ms": 1400,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "rest": 500
+        },
+        {
+          "freq": 494,
+          "ms": 700,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "freq": 440,
+          "ms": 700,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "freq": 370,
+          "ms": 1600,
+          "wave": "triangle",
+          "gain": 0.5
+        },
+        {
+          "rest": 900
+        }
+      ]
+    },
+    "horn": {
+      "notes": [
+        {
+          "freq": 110,
+          "ms": 900,
+          "wave": "sawtooth",
+          "slideTo": 104
+        },
+        {
+          "rest": 150
+        },
+        {
+          "freq": 110,
+          "ms": 1300,
+          "wave": "sawtooth",
+          "slideTo": 98
+        }
+      ]
+    },
+    "knock": {
+      "notes": [
+        {
+          "freq": 170,
+          "ms": 70,
+          "wave": "square",
+          "slideTo": 90
+        },
+        {
+          "rest": 130
+        },
+        {
+          "freq": 170,
+          "ms": 70,
+          "wave": "square",
+          "slideTo": 90
+        },
+        {
+          "rest": 130
+        },
+        {
+          "freq": 170,
+          "ms": 70,
+          "wave": "square",
+          "slideTo": 90
+        }
+      ]
+    },
+    "static": {
+      "tone": {
+        "freq": 3200,
+        "ms": 600,
+        "wave": "noise",
+        "slideTo": 1500,
+        "gain": 0.5
+      }
+    }
+  },
+  "theme": {
+    "background": "#070d10",
+    "board": "#0e1a20",
+    "cell": "#0e1a20"
+  }
+}

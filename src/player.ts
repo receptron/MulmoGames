@@ -1,9 +1,9 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { hudValues } from "./engine.ts";
+import { hudValues, musicOf } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
-import type { Game, Level } from "./schema.ts";
+import type { Game, Level, Note, Tone } from "./schema.ts";
 import { Session } from "./session.ts";
 import { typedKeys } from "./solve.ts";
 import { covers, posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
@@ -17,22 +17,69 @@ const MOVE_MS = 150;
 const KEYS: Record<string, string> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
 
 let audio: AudioContext | undefined;
+let hiss: AudioBuffer | undefined;
 
-function playTone(tone: NonNullable<Game["sounds"]>[string]["tone"], delay: number): void {
+/** Two seconds of noise, made once: what 'noise' tones are cut from. */
+function noiseBuffer(context: AudioContext): AudioBuffer {
+  if (hiss) return hiss;
+  hiss = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+  const data = hiss.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return hiss;
+}
+
+/** Plays one tone `delay` seconds from now; returns what makes the sound, so that music can be cut short. */
+function playTone(tone: Tone, delay: number): AudioScheduledSourceNode {
   audio ??= new AudioContext();
   const start = audio.currentTime + delay;
   const end = start + tone.ms / 1000;
-  const osc = audio.createOscillator();
   const gain = audio.createGain();
-  osc.type = tone.wave ?? "sine";
-  osc.frequency.setValueAtTime(tone.freq, start);
-  if (tone.slideTo) osc.frequency.exponentialRampToValueAtTime(tone.slideTo, end);
+  const loud = 0.12 * (tone.gain ?? 1);
+  let source: AudioScheduledSourceNode;
+  if (tone.wave === "noise") {
+    const noise = audio.createBufferSource();
+    noise.buffer = noiseBuffer(audio);
+    noise.loop = true;
+    const filter = audio.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(tone.freq, start);
+    if (tone.slideTo) filter.frequency.exponentialRampToValueAtTime(tone.slideTo, end);
+    noise.connect(filter).connect(gain);
+    source = noise;
+  } else {
+    const osc = audio.createOscillator();
+    osc.type = tone.wave ?? "sine";
+    osc.frequency.setValueAtTime(tone.freq, start);
+    if (tone.slideTo) osc.frequency.exponentialRampToValueAtTime(tone.slideTo, end);
+    osc.connect(gain);
+    source = osc;
+  }
+  // A long tone swells and fades; a short one starts at once.
+  const swell = Math.min(0.25, tone.ms / 4000);
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(0.12, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(loud, start + Math.max(0.01, swell));
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
-  osc.connect(gain).connect(audio.destination);
-  osc.start(start);
-  osc.stop(end + 0.02);
+  gain.connect(audio.destination);
+  source.start(start);
+  source.stop(end + 0.02);
+  return source;
+}
+
+type Sound = NonNullable<Game["sounds"]>[string];
+
+/** Plays a sound — one tone, or its notes one after another — and returns its length in seconds and what is sounding. */
+function playSound(sound: Sound, delay: number): { seconds: number; sources: AudioScheduledSourceNode[] } {
+  const notes: Note[] = "tone" in sound ? [sound.tone] : sound.notes;
+  const sources: AudioScheduledSourceNode[] = [];
+  let at = 0;
+  for (const note of notes) {
+    if ("rest" in note) at += note.rest / 1000;
+    else {
+      sources.push(playTone(note, delay + at));
+      at += note.ms / 1000;
+    }
+  }
+  return { seconds: at, sources };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
@@ -96,7 +143,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (pending.length === 0) refresh();
   };
   let index = startAt;
-  let session = new Session(game, levels[index]!);
+  // A game with `random: 'fresh'` is dealt anew on every play; the seed stays with the session for a replay.
+  const begin = (level: Level) =>
+    game.random === "fresh" && level.seed === undefined ? new Session(game, level, Math.floor(Math.random() * 0x100000000) | 0) : new Session(game, level);
+  let session = begin(levels[index]!);
 
   // Entities that jumped during the input being shown; told to the renderer once.
   let warped: number[] = [];
@@ -115,8 +165,40 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const sound = (names: string[]) =>
     names.forEach((name, i) => {
       const found = game.sounds?.[name];
-      if (found) playTone(found.tone, i * 0.06);
+      if (found) playSound(found, i * 0.06);
     });
+
+  // Music is the sound the state names, played again as it ends. It starts with the player's
+  // first input (a browser allows no sound before one) and changes when the state names another.
+  let playing: string | null = null;
+  let voices: AudioScheduledSourceNode[] = [];
+  let again: ReturnType<typeof setTimeout> | undefined;
+  let touched = false;
+  const stopMusic = () => {
+    clearTimeout(again);
+    for (const voice of voices) {
+      try {
+        voice.stop();
+      } catch {
+        // already over
+      }
+    }
+    voices = [];
+    playing = null;
+  };
+  const music = () => {
+    const name = touched ? musicOf(game, session.state) : null;
+    if (name === playing) return;
+    stopMusic();
+    if (!name) return;
+    playing = name;
+    const loop = () => {
+      const { seconds, sources } = playSound(game.sounds![name]!, 0);
+      voices = sources;
+      again = setTimeout(loop, Math.max(50, seconds * 1000));
+    };
+    loop();
+  };
 
   // Steps of the last input still waiting to be shown. The session is already at the final state;
   // only the picture lags behind, so a new input may cut the rest short.
@@ -205,6 +287,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
     });
     showMessage();
+    music();
     const outcome = session.state.outcome;
     overlay.replaceChildren();
     overlay.classList.toggle("gs-show", outcome !== null);
@@ -226,7 +309,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     pending = [];
     index = next;
     picker.value = String(index);
-    session = new Session(game, levels[index]!);
+    session = begin(levels[index]!);
     refresh(true);
     canvas.focus();
   };
@@ -274,6 +357,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const send = (input: GameEvent) => {
     flush();
+    touched = true;
+    // Starting over a game that is dealt anew is a new deal, not the same cards again.
+    if (input.type === "input.restart" && game.random === "fresh") return load(index);
     const before = session.state;
     const result = session.send(input);
     if (result.error) console.error(`GameScript: ${result.error}`);
@@ -291,6 +377,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
     sound(result.sounds);
     if (result.changed) refresh(input.type === "input.restart");
+    else music();
   };
 
   if (game.controls.undo) {
@@ -503,6 +590,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       stopWalking();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
+      stopMusic();
       renderer.dispose();
       container.replaceChildren();
     },

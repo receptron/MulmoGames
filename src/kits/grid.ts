@@ -7,8 +7,22 @@
 // `grid.closeGaps`, `grid.clearLines`) go by `pos` alone.
 import { z } from "zod";
 import { createEntity, select } from "../core.ts";
-import { beat, defineAction, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
+import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
 import { cellsOf, covers, GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
+
+beginKit("grid");
+defineEvents(
+  "grid.blocked",
+  "grid.pushed",
+  "grid.moved",
+  "grid.fell",
+  "grid.closed",
+  "grid.shifted",
+  "grid.turned",
+  "grid.cleared",
+  "grid.merged",
+  "grid.slid",
+);
 
 export const DIRS: Record<string, Cell> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 const dirName = z.enum(["up", "down", "left", "right"]);

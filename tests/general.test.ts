@@ -1,7 +1,21 @@
 // The general building blocks of the script language: lists, functions and procedures a script
 // defines, timers, text in a view, entities of several cells, and names checked before play.
 import { describe, expect, test } from "vitest";
-import { dispatch, GameScriptError, inputsFor, loadGame, loadLevel, posOf, resolveView, solve, startLevel, type Game, type GameState } from "../src/index.ts";
+import {
+  dispatch,
+  GameScriptError,
+  hudValues,
+  inputsFor,
+  loadGame,
+  loadLevel,
+  musicOf,
+  posOf,
+  resolveView,
+  solve,
+  startLevel,
+  type Game,
+  type GameState,
+} from "../src/index.ts";
 
 const base = {
   format: "gamescript/0",
@@ -248,7 +262,13 @@ describe("timers", () => {
   });
 
   test("a timer is part of the state: the same inputs give the same play, and a search tells waiting states apart", () => {
-    const game = make({ clock, rules: [{ on: "input.move", do: [{ after: { ticks: "2", emit: "x" } }] }] });
+    const game = make({
+      clock,
+      rules: [
+        { on: "input.move", do: [{ after: { ticks: "2", emit: "x" } }] },
+        { on: "x", do: [] },
+      ],
+    });
     const start = begin(game);
     const armed = dispatch(game, start, { type: "input.move", dir: "up" });
     expect(armed.changed).toBe(true);
@@ -279,12 +299,23 @@ describe("timers", () => {
   });
 
   test("after needs a clock, and says so when the game is loaded", () => {
-    expect(problems({ rules: [{ on: "start", do: [{ after: { ticks: "3", emit: "ring" } }] }] })).toEqual([
-      expect.stringMatching(/rules\.0\.do\.0\.after: 'after' needs a game with a clock/),
-    ]);
-    expect(problems({ clock, rules: [{ on: "start", do: [{ after: { ticks: "3", seconds: "1", emit: "ring" } }] }] })).toEqual([
-      expect.stringMatching(/exactly one of 'ticks' and 'seconds'/),
-    ]);
+    expect(
+      problems({
+        rules: [
+          { on: "start", do: [{ after: { ticks: "3", emit: "ring" } }] },
+          { on: "ring", do: [] },
+        ],
+      }),
+    ).toEqual([expect.stringMatching(/rules\.0\.do\.0\.after: 'after' needs a game with a clock/)]);
+    expect(
+      problems({
+        clock,
+        rules: [
+          { on: "start", do: [{ after: { ticks: "3", seconds: "1", emit: "ring" } }] },
+          { on: "ring", do: [] },
+        ],
+      }),
+    ).toEqual([expect.stringMatching(/exactly one of 'ticks' and 'seconds'/)]);
   });
 });
 
@@ -424,5 +455,228 @@ describe("more kinds of input", () => {
     state = dispatch(game, state, { type: "tick", dir: null, pointer: null }).state;
     expect(state.vars.out).toBe(1.5);
     expect(problems({ controls: { aim: true } })).toEqual([expect.stringMatching(/^controls\.aim: 'aim' travels in the ticks of a clock/)]);
+  });
+});
+
+describe("records, functions of each item, and lists kept in the state", () => {
+  test("a record is written in braces, read with a dot, and compared by what it holds", () => {
+    expect(value("{ x: 1, y: 2 + 1 }.y")).toBe(3);
+    expect(value("{ x: 1 } == { x: 1 }")).toBe(true);
+    expect(value("keys(merge({ a: 1 }, { b: 2, a: 3 }))")).toEqual(["a", "b"]);
+    expect(value("values(merge({ a: 1 }, { b: 2, a: 3 }))")).toEqual([3, 2]);
+  });
+
+  test("a text can hold a quote and a new line", () => {
+    expect(value("'it\\'s' + \"\\n\" + 'a\\\\b'")).toBe("it's\na\\b");
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "'a\\qb'" } }] }] })).toEqual([expect.stringMatching(/unknown escape/)]);
+  });
+
+  test("an item can be given a name, so that one list can be gone through inside another", () => {
+    expect(value("filter([1, 2, 2, 3, 3, 3], n => count([1, 2, 2, 3, 3, 3], m => m == n) == 2)")).toEqual([2, 2]);
+    expect(value("map([1, 2], n => sum([10, 20], m => m * n))")).toEqual([30, 60]);
+    expect(value("sortBy([3, 1, 2], n => 0 - n)")).toEqual([3, 2, 1]);
+    expect(value("most(['a', 'ccc', 'bb'], w => length(w))")).toBe("ccc");
+  });
+
+  test("fold carries a value through a list", () => {
+    expect(value("fold([1, 2, 3], 10, (total, n) => total + n)")).toBe(16);
+    expect(value("fold([4, 5], [], (seen, n) => concat([n], seen))")).toEqual([5, 4]);
+  });
+
+  test("a function of each item stands only where a list is gone through, and its names are checked", () => {
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "n => n" } }] }] })).toEqual([expect.stringMatching(/written as an argument/)]);
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "length(n => n)" } }] }] })).toEqual([expect.stringMatching(/'length' takes no function/)]);
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "map([1], n => m)" } }] }] })).toEqual([expect.stringMatching(/unknown name 'm'/)]);
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "map([1], out => out)" } }] }] })).toEqual([expect.stringMatching(/give it another name/)]);
+  });
+
+  test("the state can hold a list; put, indexOf and shuffle make new lists and leave the old one alone", () => {
+    const game = make({
+      state: { out: 0, text: "", deck: [1, 2, 3, 4, 5, 6, 7, 8] },
+      rules: [
+        { on: "start", do: [{ set: { deck: "shuffle(deck)" } }] },
+        { on: "input.move", do: [{ set: { out: "first(deck)", deck: "slice(deck, 1)" } }] },
+      ],
+    });
+    const start = begin(game);
+    const deck = start.vars.deck as number[];
+    expect([...deck].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(deck, "shuffled from the level's seed").not.toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(begin(game).vars.deck, "and the same every time").toEqual(deck);
+    const next = dispatch(game, start, { type: "input.move", dir: "up" }).state;
+    expect(next.vars.out).toBe(deck[0]);
+    expect(next.vars.deck).toEqual(deck.slice(1));
+    expect(start.vars.deck, "the state before is untouched").toEqual(deck);
+    expect(value("put([1, 2, 3], 1, 'x')")).toEqual([1, "x", 3]);
+    expect(value("indexOf(['a', 'b'], 'b') + indexOf(['a'], 'z')")).toBe(0);
+  });
+
+  test("a level can give a list to start from, and a seed from the shell deals differently", () => {
+    const game = make({ state: { out: 0, text: "", deck: [] }, rules: [{ on: "start", do: [{ set: { deck: "shuffle(deck)" } }] }] });
+    const level = loadLevel(game, {
+      format: "gamescript-level/0",
+      game: "probe",
+      title: "t",
+      board: { width: 3, height: 2 },
+      vars: { deck: [1, 2, 3, 4, 5, 6] },
+    });
+    const a = startLevel(game, level, { seed: 1 }).vars.deck;
+    expect(startLevel(game, level, { seed: 1 }).vars.deck).toEqual(a);
+    expect([2, 3, 4, 5].map((seed) => JSON.stringify(startLevel(game, level, { seed }).vars.deck)).some((deck) => deck !== JSON.stringify(a))).toBe(true);
+  });
+
+  test("let names a value for the actions after it, and is not state", () => {
+    const game = make({
+      rules: [{ on: "start", do: [{ let: { twice: "2 * 21" } }, { if: { when: "twice > 40", then: [{ set: { out: "twice" } }] } }] }],
+    });
+    const state = begin(game);
+    expect(state.vars).toEqual({ out: 42, text: "" });
+    expect(problems({ rules: [{ on: "start", do: [{ set: { out: "twice" } }, { let: { twice: "1" } }] }] })).toEqual([
+      expect.stringMatching(/unknown name 'twice'/),
+    ]);
+    expect(problems({ rules: [{ on: "start", do: [{ let: { out: "1" } }] }] })).toEqual([expect.stringMatching(/the state already has/)]);
+    // A name given inside an `if` ends with it: the one outside is as it was.
+    const nested = make({
+      rules: [
+        { on: "start", do: [{ let: { n: "1" } }, { if: { when: "true", then: [{ let: { n: "2" } }, { set: { text: "'' + n" } }] } }, { set: { out: "n" } }] },
+      ],
+    });
+    expect(begin(nested).vars).toEqual({ out: 1, text: "2" });
+  });
+});
+
+describe("a level without a map", () => {
+  test("a board is empty cells of the size given, and things stand on it", () => {
+    const game = make({});
+    const state = startLevel(
+      game,
+      loadLevel(game, { format: "gamescript-level/0", game: "probe", title: "t", board: { width: 5, height: 3 }, things: [{ type: "dot", at: [4, 2] }] }),
+    );
+    expect([state.width, state.height, state.entities.length]).toEqual([5, 3, 1]);
+    expect(() =>
+      loadLevel(game, { format: "gamescript-level/0", game: "probe", title: "t", board: { width: 2, height: 2 }, things: [{ type: "dot", at: [4, 2] }] }),
+    ).toThrow(/outside the map/);
+  });
+
+  test("a game may list no kits, and then uses only the core", () => {
+    expect(problems({ kits: [] })).toEqual([]);
+    expect(problems({ kits: [], rules: [{ on: "start", do: [{ set: { out: "count(at(cell(0, 0), 'dot'))" } }] }] })).toEqual([
+      expect.stringMatching(/the function 'at' belongs to the kit 'grid'.*"kits": \["grid"\]/),
+      expect.stringMatching(/the function 'cell' belongs to the kit 'grid'/),
+    ]);
+    expect(problems({ rules: [{ on: "start", do: [{ "physics.step": {} }] }] })).toEqual([
+      expect.stringMatching(/the action 'physics.step' belongs to the kit 'physics'/),
+    ]);
+    expect(problems({ rules: [{ on: "physics.hit", do: [] }] })).toEqual([expect.stringMatching(/the event 'physics.hit' belongs to the kit 'physics'/)]);
+  });
+});
+
+describe("events are checked both ways", () => {
+  test("a rule that waits for what nobody raises is a mistake, and so is an event nobody waits for", () => {
+    expect(problems({ rules: [{ on: "input.mvoe", do: [] }] })).toEqual([
+      expect.stringMatching(/rules\.0\.on: nothing raises 'input.mvoe' — events a rule can wait for here: .*input\.move/),
+    ]);
+    expect(
+      problems({
+        rules: [
+          { on: "start", do: [{ emit: "scored" }] },
+          { on: "score", do: [] },
+        ],
+      }),
+    ).toEqual([expect.stringMatching(/rules\.1\.on: nothing raises 'score'/), expect.stringMatching(/rules\.0\.do\.0\.emit: no rule waits for 'scored'/)]);
+    expect(problems({ rules: [{ on: "tick", do: [] }] })).toEqual([expect.stringMatching(/only in a game with a clock/)]);
+    expect(problems({ rules: [{ on: "start", do: [{ ask: { text: "?", choices: [{ label: "a", emit: "yes" }] } }] }] })).toEqual([
+      expect.stringMatching(/ask\.choices\.0\.emit: no rule waits for 'yes'/),
+    ]);
+  });
+
+  test("what a procedure sets, sounds and spawns is checked like a rule's", () => {
+    expect(
+      problems({
+        procedures: { p: { do: [{ set: { nope: "1" } }, { sound: "ding" }, { spawn: { type: "ghost", at: "{ x: 0, y: 0 }" } }] } },
+        rules: [{ on: "start", do: [{ call: "p" }] }],
+      }),
+    ).toEqual([
+      expect.stringMatching(/procedures\.p\.do\.0\.set\.nope: 'nope' is not declared in state/),
+      expect.stringMatching(/procedures\.p\.do\.1\.sound: unknown sound 'ding'/),
+      expect.stringMatching(/procedures\.p\.do\.2\.spawn\.type: unknown archetype 'ghost'/),
+    ]);
+  });
+});
+
+describe("messages that go on", () => {
+  test("a message can raise an event once it is read, and a choice can carry values", () => {
+    const game = make({
+      data: {
+        ways: [
+          { label: "North", to: 7 },
+          { label: "South", to: 9 },
+        ],
+      },
+      rules: [
+        { on: "start", do: [{ say: { text: "One.", then: "more" } }] },
+        { on: "more", do: [{ ask: { text: "Where?", choices: { in: "data.ways", as: "w", label: "{w.label}", emit: "go", with: { to: "w.to" } } } }] },
+        { on: "go", do: [{ set: { out: "event.to" } }] },
+      ],
+    });
+    let state = begin(game);
+    expect(state.messages.map((m) => m.text)).toEqual(["One."]);
+    state = dispatch(game, state, { type: "input.confirm" }).state;
+    expect(state.messages[0]?.choices?.map((c) => c.label)).toEqual(["North", "South"]);
+    state = dispatch(game, state, { type: "input.choose", index: 1 }).state;
+    expect(state.vars.out).toBe(9);
+    expect(state.messages).toEqual([]);
+  });
+});
+
+describe("a script cannot take all the memory", () => {
+  const run = (rules: unknown[], extra: Record<string, unknown> = {}) => {
+    const game = make({ ...extra, rules });
+    const start = begin(game);
+    return dispatch(game, start, { type: "input.move", dir: "up" });
+  };
+
+  test("a text that doubles is stopped", () => {
+    const result = run([{ on: "input.move", do: [{ set: { text: "'ab'" } }, { each: { in: "range(30)", do: [{ set: { text: "text + text" } }] } }] }]);
+    expect(result.changed).toBe(false);
+    expect(result.error).toMatch(/text of \d+ characters; the most is 16384/);
+  });
+
+  test("spawning without end is stopped", () => {
+    const result = run([{ on: "input.move", do: [{ each: { in: "range(5000)", do: [{ spawn: { type: "dot", at: "{ x: 0, y: 0 }" } }] } }] }]);
+    expect(result.error).toMatch(/more than 4096 entities/);
+  });
+
+  test("a list of lists that keeps growing is stopped by the size of the state", () => {
+    const result = run(
+      [
+        {
+          on: "input.move",
+          do: [
+            { set: { big: "map(range(9000), n => 'a long piece of text to fill the state with, again and again')" } },
+            { set: { big: "map(range(8), n => big)" } },
+          ],
+        },
+      ],
+      { state: { out: 0, text: "", big: [] } },
+    );
+    expect(result.error).toMatch(/the state grew past/);
+  });
+});
+
+describe("looking at a state does not change it", () => {
+  test("music, the HUD and a view that draw a random number leave the state's randomness alone", () => {
+    const game = make({
+      music: "pick(['a', 'b'])",
+      sounds: { a: { tone: { freq: 440, ms: 100 } }, b: { notes: [{ freq: 220, ms: 100 }, { rest: 50 }] } },
+      hud: [{ label: "Dice", value: "random(6)" }],
+      archetypes: { ...base.archetypes, dot: { components: { n: 0 }, view: { shape: "circle", color: "#ffffff", text: { value: "random(9)" } } } },
+    });
+    const state = begin(game);
+    const before = JSON.stringify(state);
+    expect(["a", "b"]).toContain(musicOf(game, state));
+    hudValues(game, state);
+    resolveView(game, state, state.entities[0]!);
+    expect(JSON.stringify(state)).toBe(before);
   });
 });

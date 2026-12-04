@@ -1,24 +1,26 @@
 // Checks done before a game runs, beyond the shape of the document: every name an expression
-// uses must exist where it is used, and every call must fit what it calls. A script is written by
-// a model that then has to fix it, so a wrong name is reported with its place and what is allowed
-// there — not found by a player an hour in.
+// uses must exist where it is used, every call must fit what it calls, what is used must belong to
+// a kit the game lists, and every event must have someone who raises it and someone who waits for
+// it. A script is written by a model that then has to fix it, so a mistake is reported with its
+// place and what is allowed there — not found by a player an hour in.
 import type { z } from "zod";
-import { parse, type Node } from "./expr.ts";
-import { actionList, actions, actionSchema, expr, functions, template, type Action } from "./registry.ts";
+import { childrenOf, parse, type Node } from "./expr.ts";
+import { actionList, actions, actionSchema, eventName, expr, functions, kitEvents, template, type Action } from "./registry.ts";
 import type { Game } from "./schema.ts";
 import type { Problem } from "./types.ts";
 
-type Visit = (kind: "expr" | "template" | "actions", value: unknown, path: string) => void;
+type Visit = (kind: "expr" | "template" | "actions" | "event", value: unknown, path: string) => void;
 
 /**
  * Walks a value beside the schema that accepted it, and reports each expression, each text with
- * `{…}` parts and each list of actions in it. Kits declare their parameters as zod schemas, so
- * this finds the expressions of an action nobody told it about.
+ * `{…}` parts, each event name and each list of actions in it. Kits declare their parameters as
+ * zod schemas, so this finds the expressions of an action nobody told it about.
  */
 function fields(schema: z.ZodType, value: unknown, path: string, visit: Visit): void {
   if (value === undefined || value === null) return;
   if (schema === expr) return visit("expr", value, path);
   if (schema === template) return visit("template", value, path);
+  if (schema === eventName) return visit("event", value, path);
   if (schema === actionList) return visit("actions", value, path);
   if (schema === actionSchema) return visit("actions", [value], path);
   const def = (schema as unknown as { def: Record<string, unknown> & { type: string } }).def;
@@ -55,10 +57,18 @@ function fields(schema: z.ZodType, value: unknown, path: string, visit: Visit): 
 
 const SLOT = /\{([^{}]*)\}/g;
 
+/** What the player's shell can send, whatever the controls: a rule may wait for any of them. */
+const INPUTS = ["move", "select", "hold", "drag", "path", "key", "button", "confirm", "choose", "undo", "restart"].map((name) => `input.${name}`);
+
 export function checkNames(game: Game): Problem[] {
   const problems: Problem[] = [];
   const always = [...Object.keys(game.state), "data"];
   const own = game.functions ?? {};
+  const kits = ["core", ...game.kits];
+  const outside = (kit: string, what: string) =>
+    `${what} belongs to the kit '${kit}', which this game does not list — add it: "kits": ${JSON.stringify([...game.kits, kit])}`;
+  /** Events the script raises, and where. */
+  const raised: { name: string; path: string }[] = [];
 
   const checkExpr = (src: string, path: string, names: string[]): void => {
     let root: Node;
@@ -68,48 +78,52 @@ export function checkNames(game: Game): Problem[] {
       return; // the schema has already said so
     }
     // `it` exists inside the functions that go through a list: count('lamp', it.lit).
-    const inside = (node: Node, bound: boolean): void => {
-      if (node.k === "id" && !names.includes(node.name) && !always.includes(node.name) && !(bound && node.name === "it")) {
-        const known = [...new Set([...names, ...(bound ? ["it"] : []), ...always])];
+    const inside = (node: Node, bound: string[]): void => {
+      if (node.k === "id" && !bound.includes(node.name) && !always.includes(node.name)) {
+        const known = [...new Set([...bound, ...always])];
         problems.push({
           path,
           message: `unknown name '${node.name}' in "${src}" — names available here: ${known.join(", ")}. Text needs quotes ('${node.name}'); a function needs brackets.`,
         });
       }
+      if (node.k === "fn") {
+        problems.push({
+          path,
+          message: `'${node.params.join(", ")} => …' in "${src}" stands alone; a function of each item is an argument of filter, map, count, any, all, sum, sortBy, most, least or fold`,
+        });
+        return;
+      }
       if (node.k === "call") {
         const def = functions.get(node.fn);
         const mine = own[node.fn];
+        if (def && !kits.includes(def.kit)) problems.push({ path, message: `${outside(def.kit, `the function '${node.fn}'`)} (in "${src}")` });
         if (mine && node.args.length !== mine.args.length)
           problems.push({
             path,
             message: `${node.fn}(${mine.args.join(", ")}) takes ${mine.args.length} argument${mine.args.length === 1 ? "" : "s"}, got ${node.args.length} in "${src}"`,
           });
-        node.args.forEach((arg, i) => inside(arg, bound || (def?.lazy === true && i > 0)));
+        node.args.forEach((arg, i) => {
+          const each = def?.lazy === true && i > 0;
+          if (arg.k !== "fn") return inside(arg, each && !bound.includes("it") ? [...bound, "it"] : bound);
+          if (!each)
+            problems.push({ path, message: `'${node.fn}' takes no function of each item ('${arg.params.join(", ")} => …') as argument ${i + 1}, in "${src}"` });
+          const taken = arg.params.find((param) => always.includes(param));
+          if (taken) problems.push({ path, message: `'${taken} => …' in "${src}" names its item like '${taken}' of the state; give it another name` });
+          inside(arg.body, [...bound, ...arg.params]);
+        });
         return;
       }
-      const children: Node[] =
-        node.k === "mem"
-          ? [node.obj]
-          : node.k === "idx"
-            ? [node.obj, node.index]
-            : node.k === "un"
-              ? [node.arg]
-              : node.k === "bin"
-                ? [node.l, node.r]
-                : node.k === "cond"
-                  ? [node.c, node.a, node.b]
-                  : node.k === "list"
-                    ? node.items
-                    : [];
-      children.forEach((child) => inside(child, bound));
+      childrenOf(node).forEach((child) => inside(child, bound));
     };
-    inside(root, false);
+    inside(root, names);
   };
   const checkTemplate = (text: string, path: string, names: string[]) => {
     for (const [, src] of text.matchAll(SLOT)) checkExpr(src!, path, names);
   };
 
-  const checkActions = (list: Action[], path: string, names: string[]): void => {
+  const checkActions = (list: Action[], path: string, given: string[]): void => {
+    // `let` adds names for the actions after it in the same list.
+    let names = given;
     list.forEach((action, i) => {
       const name = Object.keys(action)[0]!;
       const def = actions.get(name);
@@ -117,6 +131,7 @@ export function checkNames(game: Game): Problem[] {
       const params = action[name];
       const inner = def.binds && typeof params === "object" && params !== null ? [...names, ...def.binds(params as Record<string, unknown>)] : names;
       const here = `${path}.${i}.${name}`;
+      if (!kits.includes(def.kit)) problems.push({ path: here, message: outside(def.kit, `the action '${name}'`) });
       if (name === "call") {
         const target = typeof params === "string" ? params : (params as { name: string }).name;
         const procedure = game.procedures?.[target];
@@ -126,9 +141,9 @@ export function checkNames(game: Game): Problem[] {
             message: `unknown procedure '${target}' — procedures: ${Object.keys(game.procedures ?? {}).join(", ") || "none declared"}`,
           });
         else {
-          const given = typeof params === "string" ? [] : Object.keys((params as { with?: object }).with ?? {});
-          const missing = procedure.args.filter((arg) => !given.includes(arg));
-          const extra = given.filter((arg) => !procedure.args.includes(arg));
+          const passed = typeof params === "string" ? [] : Object.keys((params as { with?: object }).with ?? {});
+          const missing = procedure.args.filter((arg) => !passed.includes(arg));
+          const extra = passed.filter((arg) => !procedure.args.includes(arg));
           if (missing.length > 0 || extra.length > 0)
             problems.push({
               path: here,
@@ -136,12 +151,33 @@ export function checkNames(game: Game): Problem[] {
             });
         }
       }
+      if (name === "set") {
+        for (const key of Object.keys(params as object)) {
+          if (!Object.hasOwn(game.state, key))
+            problems.push({ path: `${here}.${key}`, message: `'${key}' is not declared in state — declared: ${Object.keys(game.state).join(", ") || "none"}` });
+        }
+      }
+      if (name === "sound" && !game.sounds?.[params as string])
+        problems.push({ path: here, message: `unknown sound '${params as string}' — sounds: ${Object.keys(game.sounds ?? {}).join(", ") || "none declared"}` });
+      if (name === "spawn" && !game.archetypes[(params as { type: string }).type])
+        problems.push({
+          path: `${here}.type`,
+          message: `unknown archetype '${(params as { type: string }).type}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`,
+        });
       if (name === "after" && !game.clock) problems.push({ path: here, message: '\'after\' needs a game with a clock: add "clock": { "ticksPerSecond": … }' });
       fields(def.schema, params, here, (kind, value, at) => {
         if (kind === "expr") checkExpr(value as string, at, inner);
         else if (kind === "template") checkTemplate(value as string, at, inner);
+        else if (kind === "event") raised.push({ name: value as string, path: at });
         else checkActions(value as Action[], at, inner);
       });
+      if (name === "let") {
+        for (const key of Object.keys(params as object)) {
+          if (always.includes(key))
+            problems.push({ path: `${here}.${key}`, message: `'let' names '${key}', which the state already has; give it another name` });
+        }
+        names = [...names, ...Object.keys(params as object)];
+      }
     });
   };
 
@@ -162,6 +198,7 @@ export function checkNames(game: Game): Problem[] {
   game.outcomes.forEach((outcome, i) => checkExpr(outcome.when, `outcomes.${i}.when`, []));
   game.levelChecks?.forEach((check, i) => checkExpr(check.check, `levelChecks.${i}.check`, []));
   game.hud?.forEach((item, i) => checkExpr(item.value, `hud.${i}.value`, []));
+  if (game.music !== undefined) checkExpr(game.music, "music", []);
   for (const [name, archetype] of Object.entries(game.archetypes)) {
     const view = archetype.view;
     if (view.text) checkExpr(view.text.value, `archetypes.${name}.view.text.value`, ["it"]);
@@ -169,6 +206,29 @@ export function checkNames(game: Game): Problem[] {
       checkExpr(variant.when, `archetypes.${name}.view.states.${i}.when`, ["it"]);
       if (variant.text) checkExpr(variant.text.value, `archetypes.${name}.view.states.${i}.text.value`, ["it"]);
     });
+  }
+
+  // Events. A rule that waits for something nobody raises never runs, and an event nobody waits
+  // for does nothing: both are a misspelt name far more often than they are meant.
+  const given = ["start", ...(game.clock ? ["tick"] : []), ...INPUTS, ...[...kitEvents].filter(([, kit]) => kits.includes(kit)).map(([name]) => name)];
+  const sources = new Set([...given, ...raised.map((event) => event.name)]);
+  const waited = new Set(game.rules.map((rule) => rule.on));
+  game.rules.forEach((rule, r) => {
+    if (sources.has(rule.on)) return;
+    const kit = kitEvents.get(rule.on);
+    const why = kit
+      ? outside(kit, `the event '${rule.on}'`)
+      : rule.on === "tick"
+        ? 'a \'tick\' comes only in a game with a clock: add "clock": { "ticksPerSecond": … }'
+        : `nothing raises '${rule.on}' — events a rule can wait for here: ${[...sources].sort().join(", ")}`;
+    problems.push({ path: `rules.${r}.on`, message: why });
+  });
+  for (const event of raised) {
+    if (!waited.has(event.name))
+      problems.push({
+        path: event.path,
+        message: `no rule waits for '${event.name}' — add a rule with "on": "${event.name}", or raise one of: ${[...waited].sort().join(", ") || "none"}`,
+      });
   }
   return problems;
 }

@@ -1,0 +1,16 @@
+{
+  "format": "gamescript-level/0",
+  "game": "foghorn-night",
+  "title": "霧笛の夜",
+  "author": "GameScript",
+  "board": {
+    "width": 16,
+    "height": 9
+  },
+  "things": [
+    {
+      "type": "backdrop",
+      "at": [0, 0]
+    }
+  ]
+}

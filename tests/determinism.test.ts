@@ -32,10 +32,16 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
   );
   expect(reached).toMatchInlineSnapshot(`
     {
+      "backroom-blackjack/1": "f00ad915401baa13",
+      "backroom-blackjack/4": "47b4ad76323f4ac1",
+      "backroom-poker/1": "254dec07f893eeee",
+      "backroom-poker/4": "050d10c4a6ec75ee",
       "bramble-patch/1": "8f11ef35f661020f",
       "bramble-patch/4": "409a878f82ac91a2",
       "dawn-bell/1": "650e5fe4e58dee4d",
       "dawn-bell/4": "650e5fe4e58dee4d",
+      "foghorn-night/1": "552fe94487419838",
+      "foghorn-night/4": "552fe94487419838",
       "glassworks/1": "cdb494434668dce3",
       "glassworks/4": "fc6d10136f77cfde",
       "glowroot/1": "e2c14f956a36a350",

@@ -49,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The nineteen games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The twenty-two games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -65,6 +65,25 @@ Consequences that span files:
   `src/registry.ts`), then `loadGame` adds reference checks. Problems carry a path and list what
   is allowed, because the reader is an LLM that must fix its own script. Names _inside_
   expressions are still only caught at run time (planned for M1).
+- **Loading a game checks more than its shape** (`src/check.ts`): a function, action or event of a kit the game
+  does not list in `kits` is refused (a kit's file starts with `beginKit` and names its events with
+  `defineEvents`; `kits: []` is the core alone); a rule waiting for an event nothing raises, and an event no
+  rule waits for, are both errors. An action that raises an event types that field `eventName`, which is how the
+  checker finds it. Test fixtures need a listener for what they emit.
+- **A script is bounded in memory too**: texts (16384 characters), entities on a map (4096), the state as JSON
+  (4 MB), on top of the action budget, call depth and list length.
+- **State is plain JSON, lists and records included** (`deck: []`). Lists are never changed in place — `put`,
+  `concat`, `slice`, `shuffle` make new ones — because states share them. No trigonometry in the core: its
+  results differ between JavaScript engines in the last bits, and determinism comes first.
+- **An item can be named**: `filter(hand, c => count(hand, d => rank(d) == rank(c)) == 2)`; plain `it` still
+  works and nests badly. `fold(list, start, (total, item) => …)`. `{ "let": { … } }` names a value for the
+  actions after it in the same list.
+- **A level without a map** is `board: { width, height }` (a card table, a story's page). A game with
+  `random: "fresh"` gets its seed from the shell on every play (`Session.seed`, `replay(…, seed)`); tests and
+  the solver use the level's fixed default.
+- **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
+  (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
+  a sound is a `tone` or `notes`.
 - **A script names its own pieces.** `functions` (`{ args, value }`, called like any function)
   and `procedures` (`{ args, do }`, run in place by `call`) see only their arguments, the state
   and `data`. Lists are first-class: `[1, 2]`, `range`, `map`, `sum`, `sortBy`, `most`, `least`,
@@ -112,7 +131,7 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
-  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted), which
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump, keep a ball up, take pairs, fill numbers, guess words, sweep a field, chase food, turn pipes, drop pairs for chains, gather in a maze while hunted, play every line of a hand of cards), which
   learn everything through `dispatch`; a new level for them must still be won by its bot.
 - **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
   functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`

@@ -8,7 +8,14 @@ export type Entity = { id: number; type: string; c: Record<string, unknown> };
 export type Outcome = { result: "win" | "lose"; message: string };
 
 /** Something the game says to the player. With `choices`, the player answers; each choice raises an event. */
-export type Message = { who?: string; text: string; choices?: { label: string; event: string }[] };
+export type Message = {
+  who?: string;
+  text: string;
+  /** Raised when a message without choices has been read. */
+  event?: string;
+  /** `with`: plain values the choice's event carries. */
+  choices?: { label: string; event: string; with?: Record<string, unknown> }[];
+};
 
 /** A map the player is not on: its entities and size, kept until someone travels there. */
 export type StashedMap = { entities: Entity[]; width: number; height: number };
@@ -116,7 +123,8 @@ export function cloneState(state: GameState): GameState {
     vars: { ...state.vars },
     entities: cloneEntities(state.entities),
     stash: { ...state.stash },
-    messages: state.messages.map((m) => ({ ...m })),
+    // Messages are never changed once queued, so states share them.
+    messages: [...state.messages],
     ...(state.timers ? { timers: state.timers.map((t) => ({ ...t })) } : {}),
     outcome: state.outcome ? { ...state.outcome } : null,
   };

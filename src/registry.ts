@@ -1,7 +1,7 @@
 // What kits register, and what rules may therefore use: actions and functions. This is the trust
 // boundary — a GameScript document can only call what is registered here.
 import { z } from "zod";
-import { evaluate, ExprError, parse, walk, type Host, type Node } from "./expr.ts";
+import { evaluate, ExprError, MAX_TEXT, parse, walk, type Host, type Node } from "./expr.ts";
 import type { Game } from "./schema.ts";
 import { cloneState, GameScriptError, type GameEvent, type GameState } from "./types.ts";
 
@@ -30,20 +30,37 @@ export type Ctx = {
 /** How deep a script's functions and procedures may call each other. */
 export const MAX_DEPTH = 40;
 
-type FnDef = { lazy: false; run: (ctx: Ctx, args: unknown[]) => unknown } | { lazy: true; run: (ctx: Ctx, args: Node[], scope: Scope) => unknown };
+type FnDef = ({ lazy: false; run: (ctx: Ctx, args: unknown[]) => unknown } | { lazy: true; run: (ctx: Ctx, args: Node[], scope: Scope) => unknown }) & {
+  kit: string;
+};
 /** `binds`: names the action adds for the expressions and actions inside it (`each` adds its `as`, `update` adds `it`). */
 export type ActionOptions = { binds?: (params: Record<string, unknown>) => string[] };
-type ActionDef = { schema: z.ZodType; run: (ctx: Ctx, params: never, scope: Scope) => void; binds?: ActionOptions["binds"] };
+type ActionDef = { schema: z.ZodType; run: (ctx: Ctx, params: never, scope: Scope) => void; binds?: ActionOptions["binds"]; kit: string };
 
 export const functions = new Map<string, FnDef>();
 export const actions = new Map<string, ActionDef>();
+/** Events a kit raises itself (grid.moved), by the kit that raises them. */
+export const kitEvents = new Map<string, string>();
+
+/**
+ * The kit whose file is registering now. A kit's file calls `beginKit` first; what it defines
+ * then belongs to that kit, and a game may use it only if it lists the kit ('core' is every game's).
+ */
+let registering = "core";
+export function beginKit(name: string): void {
+  registering = name;
+}
+/** Says that the kit raises these events, so that a rule may wait for them. */
+export function defineEvents(...names: string[]): void {
+  for (const name of names) kitEvents.set(name, registering);
+}
 
 export function defineFunction(name: string, run: (ctx: Ctx, args: unknown[]) => unknown): void {
-  functions.set(name, { lazy: false, run });
+  functions.set(name, { lazy: false, run, kit: registering });
 }
 /** A function whose arguments are not evaluated up front (predicates that see `it`). */
 export function defineLazyFunction(name: string, run: (ctx: Ctx, args: Node[], scope: Scope) => unknown): void {
-  functions.set(name, { lazy: true, run });
+  functions.set(name, { lazy: true, run, kit: registering });
 }
 export function defineAction<S extends z.ZodType>(
   name: string,
@@ -51,7 +68,7 @@ export function defineAction<S extends z.ZodType>(
   run: (ctx: Ctx, params: z.infer<S>, scope: Scope) => void,
   options: ActionOptions = {},
 ): void {
-  actions.set(name, { schema, run: run as ActionDef["run"], ...options });
+  actions.set(name, { schema, run: run as ActionDef["run"], kit: registering, ...options });
 }
 
 /**
@@ -83,6 +100,12 @@ export const expr = z.string().superRefine((src, c) => {
   }
 });
 
+/**
+ * The name of an event, where an action raises one (`emit`, `after`, a choice of `ask`). Its own
+ * schema, so that the checker finds every place a script raises an event without a list of them.
+ */
+export const eventName = z.string().min(1);
+
 const SLOT = /\{([^{}]*)\}/g;
 
 /** Text shown to the player; `{expression}` parts are filled in when it is said: "You found {gold} gold." */
@@ -94,10 +117,12 @@ export const template = z.string().superRefine((text, c) => {
 });
 
 export function fill(ctx: Ctx, text: string, scope: Scope): string {
-  return text.replace(SLOT, (_all, src: string) => {
+  const filled = text.replace(SLOT, (_all, src: string) => {
     const value = evalExpr(ctx, src, scope);
     return value === null || value === undefined ? "" : String(value);
   });
+  if (filled.length > MAX_TEXT) throw new GameScriptError(`a text of ${filled.length} characters; the most is ${MAX_TEXT}`);
+  return filled;
 }
 
 /** An action: an object with exactly one key, the action's name; the value is its parameters. */
@@ -179,7 +204,9 @@ export function evalExpr(ctx: Ctx, src: string, scope: Scope): unknown {
   }
 }
 
-export function runActions(ctx: Ctx, list: Action[], scope: Scope): void {
+export function runActions(ctx: Ctx, list: Action[], given: Scope): void {
+  // Each list has names of its own: a `let` inside an `if` is gone when the `if` ends.
+  const scope = { ...given };
   for (const action of list) {
     if (ctx.request) return;
     if (--ctx.budget < 0)
