@@ -60,6 +60,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "juniper-hop/4": "724cda0a6701e5db",
       "lantern-keeper/1": "9b032765b5a399b7",
       "lantern-keeper/4": "8b46e68f1ea80308",
+      "larkspur-rally/1": "5cedef38f6d4fb93",
+      "larkspur-rally/4": "e83cd80e8ea351c3",
       "letter-loom/1": "684d3c91cc52da4c",
       "letter-loom/4": "8b2fd2c1e979e571",
       "millrace/1": "df30f218ff33d26d",

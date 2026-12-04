@@ -450,3 +450,17 @@ at share time or in the browser — decided per type when each is integrated.
     API and costs money.
   - Not done from that plan: state that is copied only where it changed (the clone is still whole), 3D models
     and lights (M8), and a first measured one-shot rate.
+- **M8 begun — a first game in three dimensions** (Larkspur Rally, the twenty-fifth game, 3 circuits):
+  - _Solid shapes_: `box`, `sphere`, `cylinder`, `cone` stand on the ground under a fixed light, with `height` and
+    `width` beside `size`; an `inner` shape sits on top (a cabin, a crown of leaves). Seen from straight above
+    they are their footprints, so they work under every camera.
+  - _A camera that chases_: `camera.chase { angle, distance, height }` stands behind the followed entity and
+    looks the way an expression of it points; the ground then reaches to the horizon and `theme.sky` fills the
+    rest. `stand` pictures turn to face it. All of this is the renderer: `dispatch` and the state are untouched,
+    and no fingerprint changed.
+  - _The game_: three laps against two rivals round lanes laid as rectangles of road. No kit: a heading, a speed,
+    `cos` and `sin`, grass that slows, trees and bales that stop, cars that push each other apart — all in the
+    script. The rivals drive by the same marks the laps are counted by. Won by a bot that steers at the next
+    mark, goes round whoever is in its way and brakes for sharp turns.
+  - Not done: a third axis in the grid and physics kits (layers, `above`/`below`), models (ShapeScript, M5),
+    shadows, a camera that hides what stands between it and the player, a look control for a first-person view.

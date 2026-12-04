@@ -1,0 +1,635 @@
+{
+  "format": "gamescript/0",
+  "id": "larkspur-rally",
+  "title": "Larkspur Rally",
+  "description": "Three laps round farm lanes in a small buggy, seen from behind the wheel. The first game in three dimensions: cars, trees and bales are solid shapes under a light, and the camera chases the car and turns with it. The driving itself is the script's own arithmetic \u2014 a heading, a speed, and rectangles of road.",
+  "howToPlay": "The buggy drives by itself: Left and Right steer, Brake (or Down) slows it for a corner. Grass is slow, trees and bales stop you. Pass the yellow rings in order and finish three laps before either rival.",
+  "kits": [],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "camera": {
+    "follow": "car",
+    "chase": {
+      "angle": "it.a",
+      "distance": 2.7,
+      "height": 1.25
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "brake": {
+        "label": "Brake",
+        "keys": [" ", "z"]
+      }
+    }
+  },
+  "data": {
+    "top": 0.2,
+    "rough": 0.07,
+    "push": 0.004,
+    "brake": 0.012,
+    "scrub": 0.01,
+    "turn": 0.055,
+    "grip": 0.06,
+    "reach": 2.2,
+    "wait": 45
+  },
+  "functions": {
+    "me": {
+      "args": [],
+      "value": "first(entities('car'))"
+    },
+    "paved": {
+      "args": ["x", "y"],
+      "value": "any('road', r => x >= r.pos.x - 0.5 && x <= r.pos.x + r.cells.w - 0.5 && y >= r.pos.y - 0.5 && y <= r.pos.y + r.cells.h - 0.5)"
+    },
+    "gate": {
+      "args": ["c"],
+      "value": "first(filter('mark', m => m.n == c.next))"
+    },
+    "turnTo": {
+      "args": ["c", "x", "y"],
+      "value": "atan2(sin(atan2(y - c.pos.y, x - c.pos.x) - c.a), cos(atan2(y - c.pos.y, x - c.pos.x) - c.a))"
+    },
+    "progress": {
+      "args": ["c"],
+      "value": "c.lap * count('mark') + (c.next + count('mark') - 1) % count('mark')"
+    }
+  },
+  "procedures": {
+    "drive": {
+      "args": ["c", "steer", "brake"],
+      "do": [
+        {
+          "let": {
+            "top": "(paved(c.pos.x, c.pos.y) ? data.top : data.rough) * c.pace"
+          }
+        },
+        {
+          "let": {
+            "v": "brake ? max(0.03, c.v - data.brake) : c.v > top ? max(top, c.v - data.scrub) : min(top, c.v + data.push)"
+          }
+        },
+        {
+          "let": {
+            "a": "c.a + steer * data.turn * min(1, v / data.grip)"
+          }
+        },
+        {
+          "let": {
+            "x": "clamp(c.pos.x + cos(a) * v, 0, mapWidth() - 1)",
+            "y": "clamp(c.pos.y + sin(a) * v, 0, mapHeight() - 1)"
+          }
+        },
+        {
+          "let": {
+            "hit": "first(filter(concat(entities('tree'), entities('bale')), o => hypot(o.pos.x - x, o.pos.y - y) < o.girth + 0.3))"
+          }
+        },
+        {
+          "if": {
+            "when": "hit == null",
+            "then": [
+              {
+                "update": {
+                  "entity": "c",
+                  "set": {
+                    "a": "a",
+                    "v": "v",
+                    "pos": "{ x: x, y: y }"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "let": {
+                  "gap": "max(hypot(x - hit.pos.x, y - hit.pos.y), 0.001)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "c",
+                  "set": {
+                    "a": "a",
+                    "v": "v * 0.4",
+                    "pos": "{ x: hit.pos.x + (x - hit.pos.x) / gap * (hit.girth + 0.3), y: hit.pos.y + (y - hit.pos.y) / gap * (hit.girth + 0.3) }"
+                  }
+                }
+              },
+              {
+                "if": {
+                  "when": "is(c, 'car') && v > 0.06",
+                  "then": [
+                    {
+                      "shake": 0.6
+                    },
+                    {
+                      "sound": "bump"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pass": {
+      "args": ["c"],
+      "do": [
+        {
+          "let": {
+            "m": "gate(c)"
+          }
+        },
+        {
+          "if": {
+            "when": "m == null || hypot(m.pos.x - c.pos.x, m.pos.y - c.pos.y) > data.reach",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "home": "c.next == 0",
+            "lap": "c.next == 0 ? c.lap + 1 : c.lap"
+          }
+        },
+        {
+          "update": {
+            "entity": "c",
+            "set": {
+              "lap": "lap",
+              "next": "(it.next + 1) % count('mark')"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "home && done == 0",
+            "then": [
+              {
+                "if": {
+                  "when": "lap >= laps",
+                  "then": [
+                    {
+                      "set": {
+                        "done": "is(c, 'car') ? 1 : 2"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "when": "is(c, 'car')",
+                        "then": [
+                          {
+                            "sound": "lap"
+                          },
+                          {
+                            "toast": "{lap + 1 == laps ? 'Last lap' : 'Lap ' + (lap + 1)}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "rival": {
+      "args": ["c"],
+      "do": [
+        {
+          "let": {
+            "m": "gate(c)"
+          }
+        },
+        {
+          "let": {
+            "bend": "turnTo(c, m.pos.x + c.lane, m.pos.y + c.lane)"
+          }
+        },
+        {
+          "call": {
+            "name": "drive",
+            "with": {
+              "c": "c",
+              "steer": "bend > 0.05 ? 1 : bend < -0.05 ? -1 : 0",
+              "brake": "abs(bend) > 0.6 && c.v > 0.1"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "jostle",
+            "with": {
+              "c": "c"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "pass",
+            "with": {
+              "c": "c"
+            }
+          }
+        }
+      ]
+    },
+    "jostle": {
+      "args": ["c"],
+      "do": [
+        {
+          "let": {
+            "r": "first(filter(concat(entities('car'), entities('rival')), r => r.id != c.id && hypot(r.pos.x - c.pos.x, r.pos.y - c.pos.y) < 0.7))"
+          }
+        },
+        {
+          "if": {
+            "when": "r != null",
+            "then": [
+              {
+                "let": {
+                  "gap": "max(hypot(c.pos.x - r.pos.x, c.pos.y - r.pos.y), 0.001)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "c",
+                  "set": {
+                    "v": "it.v * 0.97",
+                    "pos": "{ x: r.pos.x + (c.pos.x - r.pos.x) / gap * 0.7, y: r.pos.y + (c.pos.y - r.pos.y) / gap * 0.7 }"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "step": 0,
+    "laps": 3,
+    "done": 0
+  },
+  "archetypes": {
+    "road": {
+      "components": {
+        "cells": {
+          "w": 1,
+          "h": 1
+        }
+      },
+      "view": {
+        "shape": "square",
+        "color": "#565b66",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "line": {
+      "components": {
+        "cells": {
+          "w": 1,
+          "h": 3
+        }
+      },
+      "view": {
+        "shape": "square",
+        "color": "#f2f2ee",
+        "size": 0.5,
+        "width": 1,
+        "layer": 1
+      }
+    },
+    "mark": {
+      "components": {
+        "n": 0
+      },
+      "view": {
+        "shape": "ring",
+        "color": "#ffd166",
+        "size": 1.4,
+        "layer": 1,
+        "opacity": "me() != null && it.n == me().next ? 0.7 : 0"
+      }
+    },
+    "car": {
+      "components": {
+        "a": 0,
+        "v": 0,
+        "lap": 0,
+        "next": 1,
+        "pace": 1
+      },
+      "view": {
+        "shape": "box",
+        "color": "#e5484d",
+        "size": 0.8,
+        "width": 0.44,
+        "height": 0.2,
+        "layer": 3,
+        "inner": {
+          "shape": "box",
+          "color": "#1f2733",
+          "size": 0.36,
+          "width": 0.36,
+          "height": 0.15
+        },
+        "angle": "it.a"
+      }
+    },
+    "rival": {
+      "components": {
+        "a": 0,
+        "v": 0,
+        "lap": 0,
+        "next": 1,
+        "pace": 0.9,
+        "lane": 0,
+        "paint": "blue"
+      },
+      "view": {
+        "shape": "box",
+        "color": {
+          "by": "paint",
+          "map": {
+            "blue": "#3b82f6",
+            "gold": "#e0af68",
+            "plum": "#9d6bd6"
+          }
+        },
+        "size": 0.8,
+        "width": 0.44,
+        "height": 0.2,
+        "layer": 3,
+        "inner": {
+          "shape": "box",
+          "color": "#1f2733",
+          "size": 0.36,
+          "width": 0.36,
+          "height": 0.15
+        },
+        "angle": "it.a"
+      }
+    },
+    "tree": {
+      "components": {
+        "girth": 0.25
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#7a5230",
+        "size": 0.24,
+        "height": 0.55,
+        "layer": 2,
+        "inner": {
+          "shape": "cone",
+          "color": "#2f7d3b",
+          "size": 1.0,
+          "width": 1.0,
+          "height": 1.5
+        }
+      }
+    },
+    "bale": {
+      "components": {
+        "girth": 0.35
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#e3c567",
+        "size": 0.75,
+        "height": 0.5,
+        "layer": 2
+      }
+    },
+    "post": {
+      "view": {
+        "shape": "cylinder",
+        "color": "#f2f2ee",
+        "size": 0.16,
+        "height": 1.5,
+        "layer": 2,
+        "inner": {
+          "shape": "sphere",
+          "color": "#e5484d",
+          "size": 0.32,
+          "width": 0.32,
+          "height": 0.32
+        }
+      }
+    }
+  },
+  "legend": {},
+  "rules": [
+    {
+      "on": "tick",
+      "let": {
+        "c": "me()"
+      },
+      "do": [
+        {
+          "set": {
+            "step": "step + 1"
+          }
+        },
+        {
+          "if": {
+            "when": "step == 1",
+            "then": [
+              {
+                "toast": "Ready"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "step == 23",
+            "then": [
+              {
+                "toast": "Set"
+              },
+              {
+                "sound": "set"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "step == data.wait",
+            "then": [
+              {
+                "toast": "Go!"
+              },
+              {
+                "sound": "go"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "step < data.wait",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "call": {
+            "name": "drive",
+            "with": {
+              "c": "c",
+              "steer": "event.dir == 'left' ? -1 : event.dir == 'right' ? 1 : 0",
+              "brake": "event.dir == 'down' || (event.buttons != null && event.buttons.brake == true)"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "jostle",
+            "with": {
+              "c": "me()"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "pass",
+            "with": {
+              "c": "me()"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "entities('rival')",
+            "as": "r",
+            "do": [
+              {
+                "call": {
+                  "name": "rival",
+                  "with": {
+                    "c": "r"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "done == 1",
+      "message": "First past the post."
+    },
+    {
+      "result": "lose",
+      "when": "done == 2",
+      "message": "A rival took the flag."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('car') == 1",
+      "message": "a circuit has exactly one car to drive"
+    },
+    {
+      "check": "count('mark') >= 3 && all(range(count('mark')), n => count('mark', m => m.n == n) == 1)",
+      "message": "the marks of a circuit are numbered 0, 1, 2 \u2026 with no gap"
+    },
+    {
+      "check": "count('rival') >= 1",
+      "message": "a race needs a rival"
+    },
+    {
+      "check": "all('road', r => r.cells.w <= 16 && r.cells.h <= 16)",
+      "message": "a piece of road is at most 16 cells long: lay a longer stretch in pieces"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Lap",
+      "value": "min(me().lap + 1, laps) + '/' + laps"
+    },
+    {
+      "label": "Place",
+      "value": "1 + count('rival', r => progress(r) > progress(me()))"
+    },
+    {
+      "label": "Speed",
+      "value": "round(me().v * 500)",
+      "bar": {
+        "max": "100",
+        "color": "#e5484d"
+      }
+    }
+  ],
+  "sounds": {
+    "set": {
+      "tone": {
+        "freq": 440,
+        "ms": 120,
+        "wave": "square",
+        "gain": 0.4
+      }
+    },
+    "go": {
+      "tone": {
+        "freq": 880,
+        "ms": 300,
+        "wave": "square",
+        "gain": 0.5
+      }
+    },
+    "lap": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 90,
+          "wave": "triangle"
+        },
+        {
+          "freq": 990,
+          "ms": 160,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "bump": {
+      "tone": {
+        "freq": 140,
+        "ms": 160,
+        "wave": "noise",
+        "gain": 0.7
+      }
+    }
+  },
+  "theme": {
+    "background": "#16202c",
+    "sky": "#a9d6ee",
+    "board": "#5f9e4d",
+    "cell": "#5f9e4d"
+  }
+}

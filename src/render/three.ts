@@ -3,7 +3,7 @@
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
-import type { Game } from "../schema.ts";
+import { SOLIDS, type Game } from "../schema.ts";
 import { posOf, type Cell, type GameState } from "../types.ts";
 
 type Visual = {
@@ -26,6 +26,10 @@ type Visual = {
   /** A free body (it has a `body` component): drawn moving at an even pace from one tick to the next. */
   glides: boolean;
   pace: number;
+  /** What is drawn on top of the shapes — words, a gauge — and how high the shapes reach at their own size. */
+  over?: { group: THREE.Group; top: number };
+  /** Standing up under a camera that goes round it: turned to face the camera on every frame. */
+  faces: boolean;
 };
 type Sheet = { texture: THREE.Texture; columns: number; rows: number };
 
@@ -92,10 +96,19 @@ const GEOMETRY: Record<ResolvedView["shape"], THREE.BufferGeometry> = {
   ring: new THREE.RingGeometry(0.34, 0.5, 48),
   ladder,
   bar,
+  // The solid shapes stand on the ground: a unit across, a unit high, their foot at height 0.
+  box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5),
+  sphere: new THREE.SphereGeometry(0.5, 32, 20).translate(0, 0, 0.5),
+  cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 32).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+  cone: new THREE.ConeGeometry(0.5, 1, 32).rotateX(Math.PI / 2).translate(0, 0, 0.5),
 };
 
 /** How wide a tilted camera sees, top to bottom, in degrees. */
 const FOV = 35;
+/** And a camera that chases, which stands close and has to see the road to both sides. */
+const CHASE_FOV = 62;
+/** How far past its edges the ground of a chased map reaches, so that the horizon is ground and not the map's rim. */
+const BEYOND = 300;
 /** How long a shake lasts, in seconds, and how far the hardest one throws the picture, in cells. */
 const SHAKE_SECONDS = 0.35;
 const SHAKE_CELLS = 0.3;
@@ -109,6 +122,11 @@ export class GridRenderer {
   private readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
   /** The lean of the camera from straight down, in radians. */
   private readonly tilt: number;
+  /** Set for a camera that stays behind what it follows: how far back and how high, in cells. */
+  private readonly chase: { distance: number; height: number } | null;
+  /** The way a chasing camera looks, and the way it is turning to look: radians, clockwise as a map is seen. */
+  private heading = 0;
+  private headingTo = 0;
   /**
    * How far apart things drawn over each other are. Looking straight down any distance will do, and they
    * are a whole unit apart; seen from the side that would lift them off the ground, so they lie close.
@@ -120,6 +138,8 @@ export class GridRenderer {
   private zoomTo = 1;
   private shaking = { strength: 0, left: 0 };
   private readonly materials = new Map<string, THREE.MeshBasicMaterial>();
+  /** The same colours for solid shapes, which the lights fall on. */
+  private readonly lit = new Map<string, THREE.MeshLambertMaterial>();
   private readonly visuals = new Map<number, Visual>();
   private readonly board = new THREE.Group();
   private readonly observer: ResizeObserver;
@@ -164,10 +184,20 @@ export class GridRenderer {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.tilt = ((game.camera?.tilt ?? 0) * Math.PI) / 180;
-    this.step = this.tilt > 0 ? 0.02 : 1;
-    this.camera = this.tilt > 0 ? new THREE.PerspectiveCamera(FOV, 1, 1, 400) : new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    const chase = game.camera?.follow ? game.camera.chase : undefined;
+    this.chase = chase ? { distance: chase.distance ?? 3, height: chase.height ?? 1.4 } : null;
+    this.step = this.tilt > 0 || this.chase ? 0.02 : 1;
+    this.camera = this.chase
+      ? new THREE.PerspectiveCamera(CHASE_FOV, 1, 0.2, 600)
+      : this.tilt > 0
+        ? new THREE.PerspectiveCamera(FOV, 1, 1, 400)
+        : new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     this.camera.position.z = 50;
-    this.scene.add(this.board);
+    if (game.theme?.sky) this.scene.background = new THREE.Color(game.theme.sky);
+    // Light for the solid shapes: most of it from everywhere, the rest from high on one side, so that faces differ.
+    const sun = new THREE.DirectionalLight("#ffffff", 1.9);
+    sun.position.set(-0.5, -0.8, 1.6);
+    this.scene.add(this.board, new THREE.AmbientLight("#ffffff", 1.5), sun);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     this.frame = requestAnimationFrame(this.tick);
@@ -178,6 +208,16 @@ export class GridRenderer {
     let material = this.materials.get(key);
     if (!material)
       this.materials.set(key, (material = new THREE.MeshBasicMaterial(opacity === 1 ? { color } : { color, opacity, transparent: true, depthWrite: false })));
+    return material;
+  }
+
+  /** The material of a shape: a flat one shows its colour as it is, a solid one as the light falls on it. */
+  private paint(shape: string, color: string, opacity: number): THREE.Material {
+    if (!SOLIDS.includes(shape)) return this.material(color, opacity);
+    const key = `${color}@${opacity}`;
+    let material = this.lit.get(key);
+    if (!material)
+      this.lit.set(key, (material = new THREE.MeshLambertMaterial(opacity === 1 ? { color } : { color, opacity, transparent: true, depthWrite: false })));
     return material;
   }
 
@@ -286,18 +326,19 @@ export class GridRenderer {
   /** Where a place of the map is drawn. A `z` in it is height: nearer the viewer, and with a tilted camera raised off the ground. */
   private worldOf(cell: Cell & { z?: unknown }, layer: number): THREE.Vector3 {
     const height = typeof cell.z === "number" && Number.isFinite(cell.z) ? Math.max(0, Math.min(cell.z, 64)) : 0;
-    return new THREE.Vector3(cell.x + 0.5, this.height - cell.y - 0.5, layer * this.step + (this.tilt > 0 ? height : Math.min(height, 9) * 0.09));
+    return new THREE.Vector3(cell.x + 0.5, this.height - cell.y - 0.5, layer * this.step + (this.tilt > 0 || this.chase ? height : Math.min(height, 9) * 0.09));
   }
 
   private buildBoard(): void {
     this.board.clear();
     const theme = this.game.theme ?? {};
     const back = new THREE.Mesh(BOARD, this.material(theme.board ?? "#1f2335"));
-    back.scale.set(this.width + 0.5, this.height + 0.5, 1);
+    const beyond = this.chase ? BEYOND : 0.5;
+    back.scale.set(this.width + beyond, this.height + beyond, 1);
     back.position.set(this.width / 2, this.height / 2, -2 * this.step);
     this.board.add(back);
-    // A scrolling map is covered by its own tiles; cell backgrounds would only double the meshes.
-    if (this.game.camera?.view) return;
+    // A scrolling map is covered by its own tiles; cell backgrounds would only double the meshes. Chased, the ground is one field.
+    if (this.game.camera?.view || this.chase) return;
     for (let x = 0; x < this.width; x++) {
       for (let y = 0; y < this.height; y++) {
         const cell = new THREE.Mesh(GEOMETRY.rounded, this.material(theme.cell ?? "#24283b"));
@@ -327,7 +368,10 @@ export class GridRenderer {
       this.resize();
       instant = true;
     }
-    this.zoomTo = cameraOf(this.game, state).zoom;
+    const looks = cameraOf(this.game, state);
+    this.zoomTo = looks.zoom;
+    this.headingTo = looks.heading ?? this.headingTo;
+    if (instant) this.heading = this.headingTo;
     if (instant && this.zoom !== this.zoomTo) {
       // Snapped, not eased: the camera must show it now, since nothing else will ask it to.
       this.zoom = this.zoomTo;
@@ -366,6 +410,7 @@ export class GridRenderer {
           walkedAt: -1,
           glides: false,
           pace: 0,
+          faces: false,
         };
         visual.group.position.copy(target);
         this.scene.add(visual.group);
@@ -384,11 +429,17 @@ export class GridRenderer {
         visual.opacity = opacity;
         delete visual.sprite;
         delete visual.bar;
+        delete visual.over;
+        visual.faces = false;
         // An entity of several cells is drawn over all of them; its place is its top-left cell, and it turns about its middle.
         const wide = view.cells?.w ?? 1;
         const tall = view.cells?.h ?? 1;
         visual.body.position.set((wide - 1) / 2, -(tall - 1) / 2, 0);
-        const stretch = (mesh: THREE.Mesh, size: number) => mesh.scale.set(wide - 1 + size, tall - 1 + size, 1);
+        const stretch = (mesh: THREE.Mesh, size: number, width = size, height = 0) => mesh.scale.set(wide - 1 + size, tall - 1 + width, height || 1);
+        // How high the shapes reach: words and a gauge lie on top of them, however large the shapes are drawn.
+        const over = new THREE.Group();
+        visual.group.add(over);
+        visual.over = { group: over, top: view.height + (view.inner?.height ?? 0) };
         const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!, opacity);
         if (view.sprite && picture) {
           const mesh = new THREE.Mesh(GEOMETRY.square, picture);
@@ -396,13 +447,14 @@ export class GridRenderer {
           visual.body.add(mesh);
           visual.sprite = { mesh, play: view.sprite };
         } else {
-          const body = new THREE.Mesh(GEOMETRY[view.shape], this.material(view.color, opacity));
-          stretch(body, view.size);
+          const body = new THREE.Mesh(GEOMETRY[view.shape], this.paint(view.shape, view.color, opacity));
+          stretch(body, view.size, view.width, view.height);
           visual.body.add(body);
           if (view.inner) {
-            const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.material(view.inner.color, opacity));
-            inner.scale.setScalar(view.inner.size);
-            inner.position.setZ(0.1 * this.step);
+            // On top of what it belongs to: a cabin on a car, a crown on a trunk.
+            const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.paint(view.inner.shape, view.inner.color, opacity));
+            inner.scale.set(view.inner.size, view.inner.width, view.inner.height || 1);
+            inner.position.setZ(view.height + 0.1 * this.step);
             visual.body.add(inner);
           }
         }
@@ -413,7 +465,7 @@ export class GridRenderer {
           const height = Math.min(view.text.size, ((wide - 0.1) / words.aspect) * 1);
           mesh.scale.set(height * words.aspect, height, 1);
           mesh.position.set((wide - 1) / 2, -(tall - 1) / 2, 0.2 * this.step);
-          visual.group.add(mesh);
+          over.add(mesh);
         }
         if (view.bar) {
           // A gauge over its head: a dark strip, and on it a bright one as long as it is full. It does not turn with the entity.
@@ -424,18 +476,26 @@ export class GridRenderer {
           back.position.set((wide - 1) / 2, y, 0.3 * this.step);
           const fill = new THREE.Mesh(GEOMETRY.square, this.material(view.bar.color));
           fill.position.set((wide - 1) / 2, y, 0.4 * this.step);
-          visual.group.add(back, fill);
+          over.add(back, fill);
           visual.bar = { fill, width };
         }
-        if (view.stand && this.tilt > 0) {
+        if (view.stand && this.chase) {
+          // Upright, with its foot where it lay; `tick` keeps it facing the camera as that goes round.
+          visual.body.rotation.order = "ZXY";
+          visual.body.rotation.x = Math.PI / 2;
+          visual.body.position.z += (tall - 1 + view.size) / 2;
+          visual.faces = true;
+        } else if (view.stand && this.tilt > 0) {
           // Standing up to face a camera that looks from the side, with its foot where it lay.
           visual.body.rotation.x = this.tilt;
           visual.body.position.z += (Math.sin(this.tilt) * (tall - 1 + view.size)) / 2;
         }
       }
       // Turned clockwise as seen, which is the other way from how the scene counts angles.
-      visual.body.rotation.z = -view.angle;
-      visual.body.scale.set(view.flipX ? -view.scale : view.scale, view.flipY ? -view.scale : view.scale, 1);
+      if (!visual.faces) visual.body.rotation.z = -view.angle;
+      if (visual.over) visual.over.group.position.z = visual.over.top * view.scale;
+      // A solid shape grows upward as well; a flat one has nothing there to grow.
+      visual.body.scale.set(view.flipX ? -view.scale : view.scale, view.flipY ? -view.scale : view.scale, Math.max(view.scale, 0.001));
       if (visual.bar) {
         const length = Math.max(visual.bar.width * view.bar!.fraction, 0.0001);
         visual.bar.fill.scale.set(length, 0.08, 1);
@@ -525,6 +585,8 @@ export class GridRenderer {
         const picture = this.picture(visual.sprite.play.sheet, this.frameOf(visual.sprite.play, seconds, visual.walkFrom), visual.opacity);
         if (picture) visual.sprite.mesh.material = picture;
       }
+      // The camera looks along the heading, so what faces it looks back along it.
+      if (visual.faces) visual.body.rotation.z = -this.heading - Math.PI / 2;
       visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
       visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
     }
@@ -532,6 +594,11 @@ export class GridRenderer {
       this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-dt * 8));
       if (Math.abs(this.zoom - this.zoomTo) < 0.001) this.zoom = this.zoomTo;
       this.project();
+    }
+    if (this.heading !== this.headingTo) {
+      // Round the short way, and a little behind the turn, so that a corner is seen being taken.
+      const turn = Math.atan2(Math.sin(this.headingTo - this.heading), Math.cos(this.headingTo - this.heading));
+      this.heading = Math.abs(turn) < 0.0005 ? this.headingTo : this.heading + turn * (1 - Math.exp(-dt * 7));
     }
     if (this.shaking.left > 0) this.shaking.left = Math.max(0, this.shaking.left - dt);
     this.aim();
@@ -544,15 +611,25 @@ export class GridRenderer {
     const followed = this.followId === null ? undefined : this.visuals.get(this.followId);
     const along = (centre: number, half: number, size: number) => (size <= half * 2 ? size / 2 : Math.min(Math.max(centre, half), size - half));
     const at = followed?.group.position;
-    let x = along(at?.x ?? this.width / 2, this.half.x / this.zoom, this.width);
-    let y = along(at?.y ?? this.height / 2, this.half.y / this.zoom, this.height);
+    // A chasing camera goes wherever what it follows goes; the others stop at the map's edges.
+    let x = this.chase && at ? at.x : along(at?.x ?? this.width / 2, this.half.x / this.zoom, this.width);
+    let y = this.chase && at ? at.y : along(at?.y ?? this.height / 2, this.half.y / this.zoom, this.height);
     if (this.shaking.left > 0) {
       // Thrown about less and less until it is still. Only the picture: nothing here reaches the state.
       const reach = SHAKE_CELLS * this.shaking.strength * (this.shaking.left / SHAKE_SECONDS);
       x += (Math.random() * 2 - 1) * reach;
       y += (Math.random() * 2 - 1) * reach;
     }
-    if (this.camera instanceof THREE.PerspectiveCamera) {
+    if (this.chase) {
+      // Behind what it follows and above the ground, looking past it the way it is heading.
+      const [fx, fy] = [Math.cos(this.heading), -Math.sin(this.heading)];
+      const back = this.chase.distance / this.zoom;
+      this.camera.up.set(0, 0, 1);
+      // As high above what it follows as above the ground: a car that jumps, or a craft that flies, is kept in the picture.
+      const up = at?.z ?? 0;
+      this.camera.position.set(x - fx * back, y - fy * back, up + this.chase.height / this.zoom);
+      this.camera.lookAt(x + fx * back * 1.5, y + fy * back * 1.5, up + 0.2);
+    } else if (this.camera instanceof THREE.PerspectiveCamera) {
       // It stands back from what it looks at, towards the bottom of the map, and looks up the board.
       const away = this.distance / this.zoom;
       this.camera.position.set(x, y - Math.sin(this.tilt) * away, Math.cos(this.tilt) * away);
@@ -566,7 +643,9 @@ export class GridRenderer {
 
   /** Sets what the camera takes in, from the size of the canvas, what is to be shown and the zoom. */
   private project(): void {
-    if (this.camera instanceof THREE.PerspectiveCamera) {
+    if (this.chase) {
+      // What it takes in is set by where it stands, not by the size of the map.
+    } else if (this.camera instanceof THREE.PerspectiveCamera) {
       const reach = Math.tan((FOV * Math.PI) / 360);
       const [w, h] = [this.shows.x, this.shows.y];
       // Far enough to take in the height as it is foreshortened and the width at the near edge, which is the widest on screen.
@@ -609,6 +688,9 @@ export class GridRenderer {
     const to = new THREE.Vector3(nx, ny, 1).unproject(this.camera);
     // Looking straight down the line is upright and its x and y are the answer; leaning, it meets the ground further off.
     const t = to.z === from.z ? 0 : -from.z / (to.z - from.z);
+    // A camera that looks toward the horizon can be pointed at the sky: that line never comes down, and the
+    // place it would give lies behind the camera. It counts as far away the way it points, off any map.
+    if (t < 0) return { x: from.x + (to.x - from.x) * 1e6, y: from.y + (to.y - from.y) * 1e6 };
     return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
   }
 
@@ -651,6 +733,7 @@ export class GridRenderer {
     this.observer.disconnect();
     this.disposed = true;
     this.materials.forEach((m) => m.dispose());
+    this.lit.forEach((m) => m.dispose());
     this.flashes.forEach((m) => m.dispose());
     this.written.forEach((w) => {
       w.material.map?.dispose();

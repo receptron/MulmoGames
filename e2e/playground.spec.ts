@@ -96,6 +96,7 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Ivy Trail",
     "Juniper Hop",
     "Lantern Keeper",
+    "Larkspur Rally",
     "Letter Loom",
     "Millrace",
     "Mosaic Drop",
@@ -529,7 +530,7 @@ test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counte
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(24);
+  await expect(page.locator("#games button")).toHaveCount(25);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -559,6 +560,7 @@ for (const id of [
   "ivy-trail",
   "juniper-hop",
   "lantern-keeper",
+  "larkspur-rally",
   "letter-loom",
   "millrace",
   "mosaic-drop",
@@ -573,8 +575,8 @@ for (const id of [
   test(`${id}: every level opens from the level picker`, async ({ page }) => {
     await page.goto(`/#${id}`);
     await page.reload();
-    // A game with pictures must load each of its sheets in the built playground; two games draw shapes and text only.
-    if (!["ninefold", "letter-loom"].includes(id))
+    // A game with pictures must load each of its sheets in the built playground; three games draw shapes and text only.
+    if (!["ninefold", "letter-loom", "larkspur-rally"].includes(id))
       await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
     else await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);
     const count = await page.locator(".gs-levels option").count();
@@ -588,6 +590,20 @@ for (const id of [
     }
   });
 }
+
+test("Larkspur Rally: solid shapes under a light, seen from behind a car that drives and turns", async ({ page }) => {
+  await open(page, "larkspur-rally", "Larkspur Rally");
+  const before = await summary(page);
+  await page.keyboard.down("ArrowRight");
+  // Nothing moves until the count is over; then the car drives by itself and turns while the key is held.
+  await expect.poll(async () => Number((await summary(page)).vars.step), { timeout: 15000 }).toBeGreaterThan(70);
+  await page.keyboard.up("ArrowRight");
+  const after = await summary(page);
+  expect(after.follow!.x).toBeGreaterThan(before.follow!.x);
+  expect(after.follow!.y, "steered right, which on the map is down").toBeGreaterThan(before.follow!.y);
+  // Sky, grass, road and the lit faces of cars and trees: far more colours than flat shapes give.
+  expect(await coloursDrawn(page)).toBeGreaterThan(12);
+});
 
 test("Thistle Drift: the glider turns by an angle, its sparks fly that way, and gloom fades in", async ({ page }) => {
   await open(page, "thistle-drift", "Thistle Drift");

@@ -1,6 +1,6 @@
 // Scripted players for games that cannot be searched move by move. They know how a genre is
 // played, not how the engine works: everything they learn comes from `dispatch`.
-import { dispatch, inputsFor, posOf, stateKey, type Entity, type Game, type GameEvent, type GameState } from "../src/index.ts";
+import { dispatch, inputsFor, posOf, stateKey, type Cell, type Entity, type Game, type GameEvent, type GameState } from "../src/index.ts";
 
 /** A tick of the clock, with the direction and the buttons being held, as the browser shell sends it. */
 const tick = (dir: string | null, held: string[] = []): GameEvent => ({ type: "tick", dir, buttons: Object.fromEntries(held.map((name) => [name, true])) });
@@ -648,6 +648,46 @@ export function turnAndShoot(
     }
     const dir = !nearest || Math.abs(nearest.turn) < 0.06 ? null : nearest.turn > 0 ? "right" : "left";
     const input = tick(dir, nearest && Math.abs(nearest.turn) < 0.2 ? [names.fire] : []);
+    out.push(input);
+    state = dispatch(game, state, input).state;
+  }
+  return out;
+}
+
+/**
+ * A car that drives round marks in their order: it steers at the mark it is to pass next, round a
+ * `rival` that is in its way, and brakes while the turn still to make is a sharp one. `angle` is its heading in radians, clockwise from pointing
+ * right; `next` is the number (`order`) of the mark it is to pass; `reach` is how near a mark counts as passed.
+ */
+export function driveLaps(
+  game: Game,
+  start: GameState,
+  names: { car: string; angle: string; speed: string; next: string; mark: string; order: string; rival: string; brake: string },
+  maxTicks = 9000,
+): GameEvent[] {
+  const out: GameEvent[] = [];
+  let state = start;
+  for (let n = 0; n < maxTicks && !state.outcome; n++) {
+    const car = state.entities.find((e) => e.type === names.car);
+    const at = car && posOf(car);
+    if (!car || !at) break;
+    const marks = state.entities.filter((e) => e.type === names.mark);
+    const mark = (order: number) => posOf(marks.find((m) => Number(m.c[names.order]) === order % marks.length)!)!;
+    const next = Number(car.c[names.next]);
+    const heading = Number(car.c[names.angle]);
+    const bend = (to: Cell) => Math.atan2(Math.sin(Math.atan2(to.y - at.y, to.x - at.x) - heading), Math.cos(Math.atan2(to.y - at.y, to.x - at.x) - heading));
+    let turn = bend(mark(next));
+    // A slower car in the way is gone round, on the side this one is already on.
+    for (const other of state.entities) {
+      const pos = other.type === names.rival ? posOf(other) : undefined;
+      if (!pos) continue;
+      const ahead = (pos.x - at.x) * Math.cos(heading) + (pos.y - at.y) * Math.sin(heading);
+      const beside = (pos.y - at.y) * Math.cos(heading) - (pos.x - at.x) * Math.sin(heading);
+      if (ahead > 0 && ahead < 1.8 && Math.abs(beside) < 0.75) turn += beside > 0 ? -0.3 : 0.3;
+    }
+    const dir = Math.abs(turn) < 0.04 ? null : turn > 0 ? "right" : "left";
+    const fast = Number(car.c[names.speed]);
+    const input = tick(dir, Math.abs(turn) > 0.6 && fast > 0.1 ? [names.brake] : []);
     out.push(input);
     state = dispatch(game, state, input).state;
   }

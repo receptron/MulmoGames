@@ -238,6 +238,11 @@ export function checkNames(game: Game): Problem[] {
     raised.push({ name: panel.items.emit, path: `${at}.items.emit` });
   }
   if (game.camera?.zoom !== undefined) checkExpr(game.camera.zoom, "camera.zoom", []);
+  if (game.camera?.chase) {
+    checkExpr(game.camera.chase.angle, "camera.chase.angle", ["it"]);
+    if (game.camera.follow === undefined)
+      problems.push({ path: "camera.chase", message: "a camera that chases needs `follow`: the archetype of the entity it stays behind" });
+  }
   if (game.camera?.follow !== undefined && !game.archetypes[game.camera.follow])
     problems.push({ path: "camera.follow", message: `unknown archetype '${game.camera.follow}' — archetypes: ${Object.keys(game.archetypes).join(", ")}` });
   if (game.controls.drop?.on && !game.archetypes[game.controls.drop.on])
