@@ -1,0 +1,7 @@
+{
+  "format": "gamescript-level/0",
+  "game": "glowroot",
+  "title": "Tendril Drop",
+  "author": "GameScript",
+  "map": ["....^......", "....^......", "*...^...*.b", "###H####-##", "..*H.......", "#H###--####", "sH....*....", "==========="]
+}

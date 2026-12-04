@@ -1,0 +1,823 @@
+{
+  "format": "gamescript/0",
+  "id": "juniper-hop",
+  "title": "Juniper Hop",
+  "description": "Juniper the hare runs home across the meadow: over pits and thorns, onto ledges, and on top of the grubs in her way.",
+  "howToPlay": "Left and right run. Space, X or Up jumps: hold it to jump higher, tap for a short hop. Land on a grub to squash it; touching one from the side sends you back. Bump a crate from below for an acorn. Puffballs bounce you high, branches can be jumped through from below, rafts carry you over wide pits, and logs can be pushed. Thorns and pits end the run. Reach the burrow door. R restarts.",
+  "kits": ["grid", "physics"],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "camera": {
+    "follow": "hare",
+    "view": {
+      "width": 17,
+      "height": 12
+    }
+  },
+  "assets": {
+    "sheets": {
+      "sprites": {
+        "src": "assets/sprites.png",
+        "cell": 48
+      },
+      "parts": {
+        "src": "assets/parts.png",
+        "cell": 48
+      }
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "buttons": {
+      "jump": {
+        "label": "Jump",
+        "keys": [" ", "x", "ArrowUp", "w"]
+      }
+    }
+  },
+  "state": {
+    "acorns": 0,
+    "squashed": 0,
+    "hurt": 0,
+    "home": 0,
+    "far": 0,
+    "wanted": 0
+  },
+  "archetypes": {
+    "ground": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#6b4f3a",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "rounded",
+          "color": "#7d5d45",
+          "size": 0.6
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 1
+        }
+      }
+    },
+    "turf": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#5d8a3c",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "rounded",
+          "color": "#73a84a",
+          "size": 0.6
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 0
+        }
+      }
+    },
+    "ledge": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#8a8f9e",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 2
+        }
+      }
+    },
+    "brick": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "square",
+        "color": "#b5653a",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "bar",
+          "color": "#8c4a28",
+          "size": 0.9
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 3
+        }
+      }
+    },
+    "crate": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#e0af68",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "circle",
+          "color": "#fff3c4",
+          "size": 0.3
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 4
+        }
+      }
+    },
+    "spent": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#6f6a5d",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 5
+        }
+      }
+    },
+    "acorn": {
+      "view": {
+        "shape": "circle",
+        "color": "#e0af68",
+        "size": 0.6,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#8c4a28",
+          "size": 0.2
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": [6, 7],
+          "fps": 2
+        }
+      }
+    },
+    "thorn": {
+      "view": {
+        "shape": "diamond",
+        "color": "#f7768e",
+        "size": 1,
+        "layer": 2,
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 8
+        }
+      }
+    },
+    "burrow": {
+      "view": {
+        "shape": "rounded",
+        "color": "#2f3b2f",
+        "size": 1,
+        "layer": 0,
+        "inner": {
+          "shape": "circle",
+          "color": "#16161e",
+          "size": 0.6
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": 9
+        }
+      }
+    },
+    "branch": {
+      "components": {
+        "oneWay": true
+      },
+      "view": {
+        "shape": "bar",
+        "color": "#8c6a3c",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "parts",
+          "frames": 0
+        }
+      }
+    },
+    "puff": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#f7768e",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "circle",
+          "color": "#fff3c4",
+          "size": 0.3
+        },
+        "sprite": {
+          "sheet": "parts",
+          "frames": 1
+        }
+      }
+    },
+    "raft": {
+      "components": {
+        "body": {
+          "kinematic": true
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        },
+        "span": 4,
+        "home": 0
+      },
+      "view": {
+        "shape": "bar",
+        "color": "#73daca",
+        "size": 1,
+        "layer": 1,
+        "sprite": {
+          "sheet": "parts",
+          "frames": 2
+        }
+      }
+    },
+    "log": {
+      "components": {
+        "body": {
+          "w": 0.96,
+          "h": 0.96,
+          "mass": 2,
+          "friction": 8
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#8c6a3c",
+        "size": 1,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#6b4f3a",
+          "size": 0.5
+        },
+        "sprite": {
+          "sheet": "parts",
+          "frames": 3
+        }
+      }
+    },
+    "grub": {
+      "components": {
+        "facing": "left",
+        "body": {
+          "w": 0.8,
+          "h": 0.55,
+          "accel": 20,
+          "mass": 1
+        },
+        "drive": -1.4,
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#9ece6a",
+        "size": 1,
+        "layer": 3,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.2
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "left": [10, 11],
+            "right": [20, 21]
+          },
+          "by": "facing",
+          "fps": 4
+        }
+      }
+    },
+    "hare": {
+      "components": {
+        "facing": "right",
+        "grounded": false,
+        "air": 0,
+        "jumped": false,
+        "body": {
+          "w": 0.62,
+          "h": 0.9,
+          "mass": 1,
+          "accel": 45,
+          "airAccel": 26,
+          "maxFall": 24
+        },
+        "drive": 0,
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#c0caf5",
+        "size": 1.1,
+        "layer": 4,
+        "inner": {
+          "shape": "circle",
+          "color": "#1a1b26",
+          "size": 0.22
+        },
+        "sprite": {
+          "sheet": "sprites",
+          "frames": {
+            "right": [12, 13, 14],
+            "left": [16, 17, 18]
+          },
+          "by": "facing",
+          "fps": 10,
+          "animate": "moving"
+        },
+        "states": [
+          {
+            "when": "it.grounded != true",
+            "sprite": {
+              "sheet": "sprites",
+              "frames": {
+                "right": 15,
+                "left": 19
+              },
+              "by": "facing"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "#": "ground",
+    "T": "turf",
+    "=": "ledge",
+    "B": "brick",
+    "?": "crate",
+    "o": "acorn",
+    "^": "thorn",
+    "D": "burrow",
+    "g": "grub",
+    "h": "hare",
+    "-": "branch",
+    "P": "puff",
+    "~": "raft",
+    "w": {
+      "type": "raft",
+      "with": {
+        "span": 9
+      }
+    },
+    "L": "log"
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "update": {
+            "entity": "'raft'",
+            "set": {
+              "home": "it.pos.x",
+              "vel": "vec(2.2, 0)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'jump'",
+      "do": [
+        {
+          "set": {
+            "wanted": "5"
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "dir": "event.dir",
+        "me": "first(entities('hare'))"
+      },
+      "do": [
+        {
+          "update": {
+            "entity": "me",
+            "set": {
+              "drive": "dir == 'right' ? 5.6 : dir == 'left' ? -5.6 : 0",
+              "facing": "dir == 'left' || dir == 'right' ? dir : it.facing",
+              "jumped": "it.grounded == true ? false : it.jumped"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "wanted > 0 && me.air <= 3 && me.jumped != true",
+            "then": [
+              {
+                "update": {
+                  "entity": "me",
+                  "set": {
+                    "vel": "vec(it.vel.x, -15.5)",
+                    "jumped": "true"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "wanted": "0"
+                }
+              },
+              {
+                "sound": "jump"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "me.jumped == true && event.buttons.jump != true && me.vel.y < -8",
+            "then": [
+              {
+                "update": {
+                  "entity": "me",
+                  "set": {
+                    "vel": "vec(it.vel.x, -8)"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "wanted": "max(0, wanted - 1)"
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('raft', it.pos.x >= it.home + it.span)",
+            "set": {
+              "vel": "vec(-2.2, 0)"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('raft', it.pos.x <= it.home)",
+            "set": {
+              "vel": "vec(2.2, 0)"
+            }
+          }
+        },
+        {
+          "physics.step": {
+            "gravity": "36"
+          }
+        },
+        {
+          "destroy": "filter('grub', it.pos.y > mapHeight())"
+        },
+        {
+          "destroy": "filter('log', it.pos.y > mapHeight())"
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "me": "first(entities('hare'))"
+      },
+      "do": [
+        {
+          "each": {
+            "in": "touching(me, 'acorn')",
+            "do": [
+              {
+                "destroy": "it"
+              },
+              {
+                "set": {
+                  "acorns": "acorns + 1"
+                }
+              },
+              {
+                "sound": "acorn"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "size(touching(me, 'thorn', 0.25)) > 0",
+            "then": [
+              {
+                "set": {
+                  "hurt": "2"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "me.pos.y > mapHeight()",
+            "then": [
+              {
+                "set": {
+                  "hurt": "3"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "size(touching(me, 'burrow', 0.3)) > 0",
+            "then": [
+              {
+                "set": {
+                  "home": "1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "far": "max(far, floor(me.pos.x))"
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.contact",
+      "when": "is(event.entity, 'hare') && is(event.other, 'grub') && alive(event.other) && hurt == 0",
+      "do": [
+        {
+          "if": {
+            "when": "event.side == 'down'",
+            "then": [
+              {
+                "destroy": "event.other"
+              },
+              {
+                "update": {
+                  "entity": "event.entity",
+                  "set": {
+                    "vel": "vec(it.vel.x, -10)",
+                    "jumped": "false"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "squashed": "squashed + 1"
+                }
+              },
+              {
+                "sound": "squash"
+              }
+            ],
+            "else": [
+              {
+                "set": {
+                  "hurt": "1"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.contact",
+      "when": "is(event.entity, 'grub') && is(event.other, 'log') && (event.side == 'left' || event.side == 'right')",
+      "do": [
+        {
+          "update": {
+            "entity": "event.entity",
+            "set": {
+              "drive": "event.side == 'left' ? 1.4 : -1.4",
+              "facing": "event.side == 'left' ? 'right' : 'left'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'grub') && (event.side == 'left' || event.side == 'right')",
+      "do": [
+        {
+          "update": {
+            "entity": "event.entity",
+            "set": {
+              "drive": "event.side == 'left' ? 1.4 : -1.4",
+              "facing": "event.side == 'left' ? 'right' : 'left'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'hare') && event.side == 'up'",
+      "let": {
+        "hit": "first(event.into)"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "is(hit, 'crate')",
+            "then": [
+              {
+                "spawn": {
+                  "type": "spent",
+                  "at": "hit"
+                }
+              },
+              {
+                "destroy": "hit"
+              },
+              {
+                "set": {
+                  "acorns": "acorns + 1"
+                }
+              },
+              {
+                "sound": "acorn"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "is(hit, 'brick')",
+            "then": [
+              {
+                "destroy": "hit"
+              },
+              {
+                "sound": "crack"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'hare') && event.side == 'down' && is(first(event.into), 'puff')",
+      "do": [
+        {
+          "update": {
+            "entity": "event.entity",
+            "set": {
+              "vel": "vec(it.vel.x, -21)",
+              "jumped": "false"
+            }
+          }
+        },
+        {
+          "sound": "spring"
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "home == 1",
+      "message": "Home before dusk."
+    },
+    {
+      "result": "lose",
+      "when": "hurt == 1",
+      "message": "A grub bumped you off your feet."
+    },
+    {
+      "result": "lose",
+      "when": "hurt == 2",
+      "message": "Ouch \u2014 thorns."
+    },
+    {
+      "result": "lose",
+      "when": "hurt == 3",
+      "message": "Down the pit."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('hare') == 1",
+      "message": "A level needs exactly one hare (h)."
+    },
+    {
+      "check": "count('burrow') >= 1",
+      "message": "A level needs a burrow door (D) to reach."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Acorns",
+      "value": "acorns"
+    },
+    {
+      "label": "Squashed",
+      "value": "squashed"
+    }
+  ],
+  "sounds": {
+    "jump": {
+      "tone": {
+        "freq": 380,
+        "ms": 110,
+        "wave": "square",
+        "slideTo": 760
+      }
+    },
+    "acorn": {
+      "tone": {
+        "freq": 900,
+        "ms": 70,
+        "wave": "triangle",
+        "slideTo": 1300
+      }
+    },
+    "squash": {
+      "tone": {
+        "freq": 260,
+        "ms": 90,
+        "wave": "sawtooth",
+        "slideTo": 90
+      }
+    },
+    "crack": {
+      "tone": {
+        "freq": 150,
+        "ms": 70,
+        "wave": "square",
+        "slideTo": 80
+      }
+    },
+    "spring": {
+      "tone": {
+        "freq": 300,
+        "ms": 180,
+        "wave": "sine",
+        "slideTo": 1200
+      }
+    }
+  },
+  "theme": {
+    "background": "#1b2a3a",
+    "board": "#22364a",
+    "cell": "#22364a"
+  }
+}

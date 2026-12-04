@@ -1,0 +1,25 @@
+{
+  "format": "gamescript-level/0",
+  "game": "moth-watch",
+  "title": "Thick Night",
+  "author": "GameScript",
+  "map": [
+    ".............",
+    ".hhhhhhhhh...",
+    ".mmmmmmmmm...",
+    ".mmmmmmmmm...",
+    ".mmmmmmmmm...",
+    ".............",
+    ".............",
+    ".............",
+    ".............",
+    ".............",
+    ".............",
+    ".==.==.==.==.",
+    ".............",
+    "......k......"
+  ],
+  "vars": {
+    "dustiness": 9
+  }
+}

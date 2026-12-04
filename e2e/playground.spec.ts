@@ -12,6 +12,7 @@ type Summary = {
   width: number;
   height: number;
   entities: number;
+  follow?: { x: number; y: number };
 };
 
 const summary = async (page: Page): Promise<Summary> => JSON.parse((await page.locator(".gs-player").getAttribute("data-state")) ?? "null");
@@ -80,7 +81,16 @@ async function open(page: Page, id: string, title: string): Promise<void> {
 
 test("the playground lists every game and draws the first one", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#games button strong")).toHaveText(["The Dawn Bell", "Glowroot", "Lantern Keeper", "Mosaic Drop", "Pebble Pop"]);
+  await expect(page.locator("#games button strong")).toHaveText([
+    "The Dawn Bell",
+    "Glowroot",
+    "Juniper Hop",
+    "Lantern Keeper",
+    "Mosaic Drop",
+    "Moth Watch",
+    "Pebble Pop",
+    "Stoneloft",
+  ]);
   await expect(page.locator("#games button.active strong")).toHaveText("The Dawn Bell");
   expect(await coloursDrawn(page), "the canvas should show ground, walls, villagers and the hero").toBeGreaterThanOrEqual(5);
   await page.locator("#games button", { hasText: "Pebble Pop" }).click();
@@ -219,8 +229,45 @@ test("Mosaic Drop: dragging slides a tile; the last pair vanishes and the level 
   expect(await summary(page)).toMatchObject({ entities: 18, vars: { moves: 3 }, outcome: { result: "win" } });
 });
 
+test("Juniper Hop: a held key runs, a held jump goes high, and the view scrolls along", async ({ page }) => {
+  await open(page, "juniper-hop", "Juniper Hop");
+  expect((await summary(page)).follow).toEqual({ x: 2, y: 9 });
+  await page.keyboard.down("ArrowRight");
+  await expect.poll(async () => (await summary(page)).vars.far, { timeout: 5000 }).toBeGreaterThanOrEqual(4);
+  // Held, the jump goes to its full height: well over two cells.
+  await page.keyboard.down("Space");
+  await expect.poll(async () => (await summary(page)).follow!.y, { timeout: 3000, intervals: [30] }).toBeLessThan(7);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("ArrowRight");
+  const at = (await summary(page)).follow!;
+  expect(at.x % 1, "a body moves freely, not a cell at a time").not.toBe(0);
+  await expect(page.getByRole("button", { name: "Jump (Space)" })).toBeVisible();
+});
+
+test("Moth Watch: a spark flies up from the keeper and takes a moth out of the rank", async ({ page }) => {
+  await open(page, "moth-watch", "Moth Watch");
+  await expect(page.locator(".gs-hud")).toContainText("Moths14");
+  // One step left, out from under the paper shade, then fire.
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await summary(page)).vars.beat, { timeout: 3000 }).toBeGreaterThan(0);
+  await page.keyboard.press("Space");
+  await expect(page.locator(".gs-hud")).toContainText("Moths13", { timeout: 5000 });
+  await expect(page.locator(".gs-hud")).toContainText("Score10");
+});
+
+test("Stoneloft: a piece turns, slides and drops, and the next one arrives", async ({ page }) => {
+  await open(page, "stoneloft", "Stoneloft");
+  const before = (await summary(page)).entities;
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await summary(page)).entities, { timeout: 3000 }).toBeGreaterThan(before);
+  await expect(page.getByRole("button", { name: "Turn (X)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Drop (Space)" })).toBeVisible();
+});
+
 test("every level of every game opens from the level picker", async ({ page }) => {
-  for (const id of ["dawn-bell", "glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]) {
+  for (const id of ["dawn-bell", "glowroot", "juniper-hop", "lantern-keeper", "mosaic-drop", "moth-watch", "pebble-pop", "stoneloft"]) {
     await page.goto(`/#${id}`);
     await page.reload();
     // Every game draws from sprite sheets, and each of its sheets must load in the built playground.

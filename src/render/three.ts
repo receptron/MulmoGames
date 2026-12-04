@@ -18,6 +18,9 @@ type Visual = {
   /** For a sprite that walks: when this walk began and when it last moved, in seconds; -1 at rest. */
   walkFrom: number;
   walkedAt: number;
+  /** A free body (it has a `body` component): drawn moving at an even pace from one tick to the next. */
+  glides: boolean;
+  pace: number;
 };
 type Sheet = { texture: THREE.Texture; columns: number; rows: number };
 
@@ -259,12 +262,25 @@ export class GridRenderer {
       const target = this.worldOf(pos, view.layer);
       let visual = this.visuals.get(entity.id);
       if (!visual) {
-        visual = { group: new THREE.Group(), signature: "", target, scale: instant ? 1 : 0, dying: false, dyingFor: 0, walkFrom: -1, walkedAt: -1 };
+        visual = {
+          group: new THREE.Group(),
+          signature: "",
+          target,
+          scale: instant ? 1 : 0,
+          dying: false,
+          dyingFor: 0,
+          walkFrom: -1,
+          walkedAt: -1,
+          glides: false,
+          pace: 0,
+        };
         visual.group.position.copy(target);
         this.scene.add(visual.group);
         this.visuals.set(entity.id, visual);
       }
       visual.dying = false;
+      visual.glides = entity.c.body !== undefined;
+      if (visual.glides && !visual.target.equals(target)) visual.pace = visual.group.position.distanceTo(target) / this.stepSeconds;
       visual.target = target;
       if (instant) visual.group.position.copy(target);
       if (visual.signature !== signature) {
@@ -329,9 +345,10 @@ export class GridRenderer {
       const seconds = now / 1000;
       const away = visual.group.position.distanceTo(visual.target);
       // A walking sprite crosses its cell at an even pace; everything else eases into place.
-      const walks = visual.sprite?.play.animate === "moving" && away < 1.5;
+      const walks = (visual.glides || visual.sprite?.play.animate === "moving") && away < 1.5;
       if (walks && away > 0) {
-        const stride = dt / this.stepSeconds;
+        // A free body covers whatever it moved this tick in exactly one tick, so it is drawn between ticks too.
+        const stride = visual.glides ? visual.pace * dt : dt / this.stepSeconds;
         if (away <= stride) visual.group.position.copy(visual.target);
         else visual.group.position.addScaledVector(visual.target.clone().sub(visual.group.position), stride / away);
         if (visual.walkFrom < 0) visual.walkFrom = seconds;

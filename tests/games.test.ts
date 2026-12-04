@@ -1,5 +1,19 @@
 import { describe, expect, test } from "vitest";
-import { dispatch, GameScriptError, loadGame, playBest, replay, resolveView, Session, solve, startLevel, type GameState } from "../src/index.ts";
+import {
+  dispatch,
+  GameScriptError,
+  loadGame,
+  playBest,
+  replay,
+  resolveView,
+  Session,
+  solve,
+  startLevel,
+  type Game,
+  type GameEvent,
+  type GameState,
+} from "../src/index.ts";
+import { runAndJump, stackBlocks } from "./bots.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -10,7 +24,15 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("five games share one engine", () => expect(gameIds.sort()).toEqual(["dawn-bell", "glowroot", "lantern-keeper", "mosaic-drop", "pebble-pop"]));
+  test("eight games share one engine", () =>
+    expect(gameIds.sort()).toEqual(["dawn-bell", "glowroot", "juniper-hop", "lantern-keeper", "mosaic-drop", "moth-watch", "pebble-pop", "stoneloft"]));
+
+  // Games no search can play are played by a bot that knows the genre (tests/bots.ts).
+  const bots: Record<string, (g: Game, start: GameState) => GameEvent[]> = {
+    stoneloft: (g, start) => stackBlocks(g, start, { settled: "stone", cleared: "courses", turn: "turn", drop: "drop" }),
+    "juniper-hop": (g, start) => runAndJump(g, start, { hero: "hare", jump: "jump" }),
+    "moth-watch": (g, start) => playBest(g, start, "score", { maxSteps: 1500 }).inputs,
+  };
 
   for (const id of gameIds) {
     const g = game(id);
@@ -21,11 +43,14 @@ describe("every bundled game", () => {
         expect(start.outcome).toBeNull();
         // Turn-based puzzles are searched exhaustively; a score game by beam search; a real-time game
         // progress-first with its countdowns blurred, since its states are far too many to list.
-        const inputs = g.clock
-          ? solve(g, start, { prefer: "seeds", blur: { components: ["timer", "home"] } }).inputs
-          : g.state.score !== undefined
-            ? playBest(g, start, "score").inputs
-            : solve(g, start).inputs;
+        const bot = bots[id];
+        const inputs = bot
+          ? bot(g, start)
+          : g.clock
+            ? solve(g, start, { prefer: "seeds", blur: { components: ["timer", "home"] } }).inputs
+            : g.state.score !== undefined
+              ? playBest(g, start, "score").inputs
+              : solve(g, start).inputs;
         const end = replay(g, lv, inputs);
         expect(end.outcome?.result).toBe("win");
         expect(replay(g, lv, inputs)).toEqual(end);

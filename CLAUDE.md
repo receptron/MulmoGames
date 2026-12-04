@@ -15,7 +15,7 @@ repo (`../jinglescript`, `../avatarscript`); look there when unsure about setup.
 Package manager is **yarn 1** (add dependencies with `yarn add`, not by editing package.json).
 TypeScript runs directly — there is no build step for the library.
 
-- `yarn test` — all tests (about 12 s; the level-solving tests dominate)
+- `yarn test` — all tests (about 50 s; the level-solving tests dominate)
 - `yarn vitest run tests/expr.test.ts` — one file
 - `yarn vitest run -t "pushes one lantern"` — tests whose name matches
 - `yarn typecheck` — `tsc --noEmit`; covers `src`, `tests`, `playground`, `e2e` only (add a new top-level
@@ -39,7 +39,8 @@ Three layers, with the **trust boundary between the second and third**:
 1. **Components** — plain data on entities (`pos`, `solid`, `pushable`, `falls`, anything a game
    invents).
 2. **Kits** — trusted engine code that registers actions and functions (`src/core.ts` for every
-   game, `src/kits/grid.ts` for grid worlds, `src/kits/platform.ts` for a grid seen from the side). A new genre is a new kit, registered through
+   game, `src/kits/grid.ts` for grid worlds, `src/kits/platform.ts` for a grid seen from the side,
+   `src/kits/physics.ts` for bodies that move freely: boxes, mass, gravity, platforms). A new genre is a new kit, registered through
    `defineAction` / `defineFunction` / `defineLazyFunction` in `src/registry.ts` and imported for
    its side effect in `src/engine.ts`.
 3. **Rules** — GameScript JSON (`games/<id>/game.json`), untrusted: `{ on, let?, when?, do }`.
@@ -48,7 +49,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The three games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The eight games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -88,6 +89,12 @@ Consequences that span files:
   rest wait in `state.stash` and are never modified in place (states share them). `travel` swaps.
 - **Not every game can be searched.** `tests/dawn-bell.test.ts` plays the RPG with a scripted hero
   instead; `tests/games.test.ts` skips levels that have `maps`.
+  The action games are won by genre bots in `tests/bots.ts` (stack blocks, run and jump), which
+  learn everything through `dispatch`; a new level for them must still be won by its bot.
+- **Positions are not always whole cells.** With the `physics` kit `pos` is fractional; the grid
+  functions (`at`, `on`, `neighbor`) match exact cells, so use `touching` and `physics.contact`
+  for bodies. Its units are cells and seconds; the header of `src/kits/physics.ts` lists the
+  components. Game feel (jump height, buffering) belongs in the script, not the kit.
 - **The solver is generic** (`src/solve.ts`): it derives the possible inputs from `controls` and
   searches with `dispatch`. `countedVars` finds variables that are only counted (moves) and
   leaves them out of the state key so searches converge.

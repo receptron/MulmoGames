@@ -278,3 +278,43 @@ at share time or in the browser — decided per type when each is integrated.
       Not done: no per-frame durations, no one-shot
       animations (an attack, a chest opening); a sprite fills one cell, so nothing is taller than
       its tile; the message window has no portraits.
+- **Three action genres, and what the engine needed for them.** Each is an original game in its
+  genre — its own name, art and levels — not a copy of the game that made the genre famous.
+  - **Stoneloft** (falling blocks). New in the grid kit: `grid.shift` moves a group as one piece
+    or not at all (`far` drops it all the way), `grid.turn` gives it a quarter turn with an
+    optional nudge sideways, `grid.stamp` draws a shape from rows of text in `data`, and
+    `grid.clearLines` removes full rows and lowers the rest. The piece set is the game's data.
+  - **Moth Watch** (fixed shooter). No new kit: the formation is one `grid.shift`, shots are
+    `grid.step` that report what blocked them. New in core: `pick(list)`, `alive(entity)`,
+    `mapWidth()`, `mapHeight()`. Two rules can catch the same collision in one tick; `alive`
+    is how a rule declines the second report.
+  - **Juniper Hop** (run and jump). A third kit, `physics`, in cells and seconds. A body has a
+    box (`w`, `h`), and optionally a `mass`, `bounce`, `friction`, its own share of gravity, and a
+    motor: `drive` is the sideways speed it wants, `accel` / `airAccel` how fast it gets there.
+    `physics.step` moves every body for one tick, in sub-steps short enough that nothing passes
+    through anything. Bodies stop against `solid` cells, the top of `oneWay` cells, and
+    `kinematic` bodies (moving platforms, which carry whoever stands on them). Bodies that both
+    have a mass push each other apart by mass and share their speed — a log can be pushed and
+    stood on. It reports `physics.hit { side, into, speed }` and `physics.contact { other, side }`,
+    and writes back `grounded`, `air` (ticks since leaving the ground) and `standing`.
+    The jump is the script's: the press is remembered for a few ticks, it still counts just after
+    running off an edge, and letting go early cuts it short. Numbers are checked against the
+    formulas of motion in `tests/physics.test.ts`. Positions are rounded to 1/4096 of a cell so
+    states stay equal on every machine. The renderer draws a body between ticks at an even pace.
+    (The first version was a per-tick move with a fixed jump; the user asked for real physics.)
+  - Shell: a button may claim an arrow key (Up to jump or turn); a direction tapped and released
+    between two ticks still reaches the next tick; each tick carries the buttons being held
+    (`event.buttons.jump`), from the keyboard or the on-screen button.
+  - None of the three can be searched move by move. `tests/bots.ts` holds players that know a
+    genre — one stacks blocks by trying every placement, one runs and jumps by keeping the lines
+    of play that got furthest — and the shooter is played by `playBest`. Every level is still
+    won headlessly before it ships. The bots found two bad levels: a pit one cell too wide, and
+    a ledge that a jump bumped into.
+  - Not done: no slopes, no rotation, boxes only; bodies without a mass pass through each
+    other (they are only reported); the hare has no second life or checkpoint;
+    Moth Watch has no bonus flyer; Stoneloft shows the next piece by name only. The whole test
+    suite now takes about 50 s, mostly the bots.
+- **More levels for sharing.** Lantern Keeper 4 → 8, Mosaic Drop 5 → 8, Pebble Pop 5 → 8,
+  Glowroot 4 → 7. Candidates came from random generation filtered by the solver (Mosaic Drop,
+  Pebble Pop) or were drawn by hand and solved (Lantern Keeper, Glowroot); four-lantern rooms
+  were dropped because the search did not finish in test time.
