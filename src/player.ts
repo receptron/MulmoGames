@@ -436,7 +436,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
     const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
     if (drag && cell && holds(cell, drag.on) && (drag.dirs ?? ["up", "down", "left", "right"]).includes(dir as "up")) send({ type: "input.drag", cell, dir });
-    else if (dpad) send({ type: "input.move", dir });
+    else if (dpad && clock) {
+      // A swipe in a game with a clock is a key tapped: it starts the clock and travels in the next tick.
+      tapped = dir;
+      startClock();
+    } else if (dpad) send({ type: "input.move", dir });
   };
 
   load(index);

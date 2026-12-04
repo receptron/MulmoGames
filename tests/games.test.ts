@@ -539,7 +539,9 @@ describe("six games written as scripts alone", () => {
     // Too short a word is not judged; DEL takes a letter back.
     const short = play(g, state, [key("m"), key("o"), key("enter"), key("backspace")]);
     expect(short.vars).toMatchObject({ typed: "m", row: 2 });
-    expect(guess(state, "moon").outcome?.result).toBe("win");
+    const won = guess(state, "moon");
+    expect(won.outcome?.result).toBe("win");
+    expect(row(won, 2), "the winning word stays on the board").toEqual(["m:exact", "o:exact", "o:exact", "n:exact"]);
     const lost = ["barn", "bell", "bird", "boat"].reduce(guess, state);
     expect(lost.messages[0]?.text).toBe("The word was MOON.");
     expect(dispatch(g, lost, { type: "input.confirm" }).state.outcome?.result).toBe("lose");

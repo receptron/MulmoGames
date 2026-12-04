@@ -396,6 +396,16 @@ test("Ivy Trail: the vine starts with the first key and turns with the next", as
   await expect.poll(async () => (await summary(page)).entities, "the vine leaves a trail behind it").toBeGreaterThan(42);
 });
 
+test("Ivy Trail: a swipe starts the vine and steers it, as a key does", async ({ page }) => {
+  await open(page, "ivy-trail", "Ivy Trail");
+  const [x, y] = await cellPoint(page, 6, 6);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 80, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await summary(page)).vars.dir, { timeout: 5000 }).toBe("down");
+});
+
 test("Millrace: a click turns a pipe one way, a right click the other", async ({ page }) => {
   await open(page, "millrace", "Millrace");
   await page.mouse.click(...(await cellPoint(page, 1, 1)));
