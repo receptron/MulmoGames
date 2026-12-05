@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4179;
+const PORT = Number(process.env.E2E_PORT ?? 4179);
 
 // The browser tests play the built playground — the same bundle a player would get — not the dev server.
 export default defineConfig({

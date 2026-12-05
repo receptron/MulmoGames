@@ -301,6 +301,22 @@ the room that is left; under a camera that follows or chases, they lie over the 
 "theme": { "font": "rounded", "accent": "#7dcfff", "readout": "plain" }
 ```
 
+## Dragging things to places
+
+`controls.drop` is `{ on?, when?, with? }`. The pointer goes down on an entity (of the archetype `on`, when given), is
+dragged and let go; the script then gets `input.drop` with `event.from` and `event.to` and decides what that means. The
+shell only draws the entity following the pointer: nothing in the state moves until a rule moves it, so a drop the rules
+refuse (they change nothing) lets it glide back by itself. `when` is an expression of the entity under the pointer (`it`):
+whether it may be picked up at all. `with` is an expression of it too, giving the entities that travel along — the cards
+lying on the one taken from a column — so a whole run is carried as one:
+
+```json
+"controls": { "drop": { "on": "card", "when": "free(it)", "with": "filter('card', c => c.pile == it.pile && c.n > it.n)" } }
+```
+
+Entities drawn over one another with `lift` are picked up as they are seen: the one on top where the pointer is. The rule
+finds the entity from `event.from` and the place from `event.to` by its own arithmetic; both are in the units of `pos`.
+
 ## Points where they are won, and a play that just ends
 
 `{ "pop": { "at": "event.cell", "text": "+{n * 10}", "color": "#fff1b8" } }` shows words at a cell or an entity for a

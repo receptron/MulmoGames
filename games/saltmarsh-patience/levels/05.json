@@ -1,0 +1,15 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "saltmarsh-patience",
+  "author": "MulmoGameScript",
+  "title": "Samphire Bank",
+  "board": {
+    "width": 7,
+    "height": 8
+  },
+  "vars": {
+    "cols": 7,
+    "berths": 2,
+    "suits": [0, 1, 2, 3]
+  }
+}

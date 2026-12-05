@@ -5,6 +5,7 @@ import {
   bestOf,
   buttonsOf,
   cameraOf,
+  carriedOf,
   dispatch,
   MulmoGameScriptError,
   hudValues,
@@ -976,10 +977,40 @@ describe("the interface a script declares", () => {
     expect(state.vars.text).toBe("0.25>2.5");
   });
 
+  test("a drop says what may be picked up, and what travels with it; the state is not touched until the script answers", () => {
+    const rules = [{ on: "input.drop", do: [{ set: { out: "out + 1" } }] }];
+    // Without `when` or `with`, the entity under the pointer is carried, alone; a game without drops carries nothing.
+    const plain = make({ controls: { drop: { on: "dot" } }, rules });
+    const first = begin(plain, ["d#d", "..d"]);
+    const [left, wall, right, low] = first.entities.map((e) => e.id);
+    expect(carriedOf(plain, first, left!)).toEqual([left]);
+    expect(carriedOf(plain, first, wall!), "not of the archetype that is dropped").toEqual([]);
+    expect(carriedOf(plain, first, 999), "no such entity").toEqual([]);
+    expect(carriedOf(make({}), first, left!)).toEqual([]);
+    // `when` refuses an entity; `with` names the others that go along: here every dot further right in the same row.
+    const runs = make({
+      controls: { drop: { on: "dot", when: "it.pos.y == 0", with: "filter('dot', d => d.pos.y == it.pos.y && d.pos.x > it.pos.x)" } },
+      rules,
+    });
+    const state = begin(runs, ["d#d", "..d"]);
+    expect(carriedOf(runs, state, left!)).toEqual([left, right]);
+    expect(carriedOf(runs, state, right!)).toEqual([right]);
+    expect(carriedOf(runs, state, low!), "`when` says no").toEqual([]);
+    // One entity is as good as a list of one, the carried one is not named twice, and what is not an entity is left out.
+    const one = (along: string) => carriedOf(make({ controls: { drop: { on: "dot", with: along } }, rules }), state, left!);
+    expect(one("most('dot', d => d.pos.x + d.pos.y)")).toEqual([left, low]);
+    expect(one("entities('*')"), "any archetype may travel along").toEqual([left, wall, right, low]);
+    expect(one("[it, 3, null, 'dot']")).toEqual([left]);
+    expect(JSON.stringify(state), "asking changes nothing").toBe(JSON.stringify(begin(runs, ["d#d", "..d"])));
+  });
+
   test("what the interface names is checked when the game is loaded", () => {
     expect(problems({ ...shown, controls: { ...shown.controls, drop: { on: "ghost" } } })).toEqual([
       expect.stringMatching(/controls\.drop\.on: unknown archetype 'ghost'/),
     ]);
+    expect(
+      problems({ ...shown, controls: { ...shown.controls, drop: { on: "dot", when: "it.n > nope", with: "filter('dot', d => d.n > other.n)" } } }),
+    ).toEqual([expect.stringMatching(/controls\.drop\.when.*unknown name 'nope'/), expect.stringMatching(/controls\.drop\.with.*unknown name 'other'/)]);
     expect(
       problems({ controls: { dpad: true, buttons: { go: { label: "{nope}", keys: ["g"], when: "missing > 1" } } }, rules: [{ on: "input.button", do: [] }] }),
     ).toEqual([

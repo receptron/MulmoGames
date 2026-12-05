@@ -162,7 +162,7 @@ export class GridRenderer {
   private readonly pictures = new Map<string, THREE.MeshBasicMaterial>();
   private readonly written = new Map<string, { material: THREE.MeshBasicMaterial; aspect: number }>();
   /** Where each entity with a `lift` is drawn, for finding what a pointer is over. */
-  private lifted: { cell: Cell; x: number; y: number; z: number; half: number; tall: number }[] = [];
+  private lifted: { id: number; type: string; cell: Cell; x: number; y: number; z: number; half: number; tall: number }[] = [];
   /** The same pictures as white silhouettes, for the flash of a vanishing piece. */
   private readonly flashes = new Map<string, THREE.MeshBasicMaterial>();
   /** Seconds a walking sprite takes to cross a cell: a tick of the game's clock, or the walking pace. */
@@ -395,7 +395,16 @@ export class GridRenderer {
       // y grows downward in a map and upward on screen; a lifted entity is also nearer, within its layer.
       if (view.lift) {
         target.add(new THREE.Vector3(view.lift.x, -view.lift.y, Math.min(view.lift.z, 9) * 0.09 * this.step));
-        this.lifted.push({ cell: { x: pos.x, y: pos.y }, x: target.x, y: target.y, z: target.z, half: view.size / 2, tall: view.width / 2 });
+        this.lifted.push({
+          id: entity.id,
+          type: entity.type,
+          cell: { x: pos.x, y: pos.y },
+          x: target.x,
+          y: target.y,
+          z: target.z,
+          half: view.size / 2,
+          tall: view.width / 2,
+        });
       }
       let visual = this.visuals.get(entity.id);
       if (!visual) {
@@ -525,16 +534,25 @@ export class GridRenderer {
     else visual.body.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
   }
 
-  /** The entity being dragged, and how far from its place it is drawn, in cells (y down). */
-  private carried: { id: number; dx: number; dy: number } | null = null;
+  /** The entities being dragged, and how far from their places they are drawn, in cells (y down). */
+  private carried: { ids: number[]; dx: number; dy: number } | null = null;
 
-  /** Draws an entity away from its place while the pointer carries it; null puts it back. The state is not touched. */
-  carry(carried: { id: number; dx: number; dy: number } | null): void {
+  /** Draws entities away from their places while the pointer carries them; null puts them back. The state is not touched. */
+  carry(carried: { ids: number[]; dx: number; dy: number } | null): void {
     this.carried = carried;
   }
 
-  /** The entity of an archetype (any, when none is named) whose middle is nearest a point, within most of a cell; in the units of `pos`. */
+  /**
+   * The entity of an archetype (any, when none is named) a pointer at a point would pick up; in the units of `pos`.
+   * Among entities drawn over one another (`lift`), the one seen there: the nearest the viewer whose picture holds
+   * the point. Otherwise the one whose middle is nearest the point, within most of a cell.
+   */
   entityNear(point: Cell, type: string | undefined): number | null {
+    const [sx, sy] = [point.x + 0.5, this.height - point.y - 0.5];
+    const seen = this.lifted
+      .filter((v) => (!type || v.type === type) && Math.abs(sx - v.x) <= v.half && Math.abs(sy - v.y) <= v.tall)
+      .reduce<{ id: number; z: number } | null>((top, v) => (top && top.z >= v.z ? top : v), null);
+    if (seen) return seen.id;
     let best: { id: number; away: number } | null = null;
     for (const entity of this.shown?.entities ?? []) {
       const pos = entity.c.pos as Cell | undefined;
@@ -604,7 +622,8 @@ export class GridRenderer {
         visual.walkedAt = seconds;
       } else if (!walks) visual.group.position.lerp(visual.target, ease);
       if (visual.walkFrom >= 0 && seconds - visual.walkedAt > WALK_GRACE) visual.walkFrom = -1;
-      if (this.carried?.id === id) visual.group.position.set(visual.target.x + this.carried.dx, visual.target.y - this.carried.dy, visual.target.z + this.step);
+      if (this.carried?.ids.includes(id))
+        visual.group.position.set(visual.target.x + this.carried.dx, visual.target.y - this.carried.dy, visual.target.z + this.step);
       if (visual.sprite) {
         const picture = this.picture(visual.sprite.play.sheet, this.frameOf(visual.sprite.play, seconds, visual.walkFrom), visual.opacity);
         if (picture) visual.sprite.mesh.material = picture;

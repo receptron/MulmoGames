@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { bestOf, buttonsOf, hudValues, musicOf, panelsOf, type HudItem, type Place } from "./engine.ts";
+import { bestOf, buttonsOf, carriedOf, hudValues, musicOf, panelsOf, type HudItem, type Place } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level, Note, Tone } from "./schema.ts";
@@ -713,7 +713,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const holds = (cell: Cell, type: string | undefined) => session.state.entities.some((e) => (!type || e.type === type) && covers(e, cell));
   /** How long the pointer stays down on a cell before it is a hold rather than a click. */
   const HOLD_MS = 450;
-  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean; from: Cell; carried: number | null } | null = null;
+  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean; from: Cell; carried: number[] | null } | null = null;
   /** A place in the units of `pos`, rounded so that a recorded play is short and the same on every screen. */
   const fine = (point: Cell): Cell => ({ x: Math.round(point.x * 64) / 64, y: Math.round(point.y * 64) / 64 });
   let holdTimer = 0;
@@ -722,8 +722,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (event.button !== 0) return;
     const cell = renderer.cellAt(event.clientX, event.clientY);
     const from = renderer.pointAt(event.clientX, event.clientY);
-    // What a drop would carry: the entity under the pointer, if the game takes drops.
-    const carried = game.controls.drop && session.state.messages.length === 0 ? renderer.entityNear(from, game.controls.drop.on) : null;
+    // What a drop would carry: the entity under the pointer, if the game takes drops and lets that one be picked up,
+    // and whatever the game says travels with it.
+    const under = game.controls.drop && session.state.messages.length === 0 ? renderer.entityNear(from, game.controls.drop.on) : null;
+    const taken = under === null ? [] : carriedOf(game, session.state, under);
+    const carried = taken.length > 0 ? taken : null;
     const press = { x: event.clientX, y: event.clientY, cell, path: cell ? [cell] : [], held: false, from, carried };
     down = press;
     canvas.setPointerCapture(event.pointerId);
@@ -748,7 +751,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) >= 12) clearTimeout(holdTimer);
     if (down.carried !== null) {
       const at = renderer.pointAt(event.clientX, event.clientY);
-      renderer.carry({ id: down.carried, dx: at.x - down.from.x, dy: at.y - down.from.y });
+      renderer.carry({ ids: down.carried, dx: at.x - down.from.x, dy: at.y - down.from.y });
     }
     extend(down.path, renderer.cellAt(event.clientX, event.clientY));
   };

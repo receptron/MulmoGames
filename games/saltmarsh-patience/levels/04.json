@@ -1,0 +1,15 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "saltmarsh-patience",
+  "author": "MulmoGameScript",
+  "title": "Narrow Water",
+  "board": {
+    "width": 8,
+    "height": 8
+  },
+  "vars": {
+    "cols": 8,
+    "berths": 2,
+    "suits": [0, 1, 2, 3]
+  }
+}

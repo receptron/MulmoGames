@@ -5,6 +5,7 @@ export {
   loadGame,
   buttonsOf,
   cameraOf,
+  carriedOf,
   loadLevel,
   musicOf,
   panelsOf,

@@ -38,6 +38,7 @@ import {
   turnAndShoot,
   turnPipes,
 } from "./bots.ts";
+import { playPatience } from "./bots-saltmarsh-patience.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -73,6 +74,7 @@ describe("every bundled game", () => {
       "orchard-tumble",
       "pantry-run",
       "pebble-pop",
+      "saltmarsh-patience",
       "stoneloft",
       "thistle-drift",
     ]));
@@ -118,6 +120,9 @@ describe("every bundled game", () => {
         pull: 5,
         worth: (state) => parseInt(hudValues(g, state).find((item) => item.label === "Score")!.value, 10),
       }),
+    // What may land on what is learnt by dropping cards; the deals bundled are ones this search wins quickly.
+    "saltmarsh-patience": (g, start) =>
+      playPatience(g, start, { card: "card", pile: "pile", order: "n", face: "value", slot: "slot", alike: "kind", home: "home", grip: 0.6 }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

@@ -178,8 +178,12 @@ const controls = z
      * sends input.drop { from, to } — both places in the units of `pos`, not whole cells (3.5 is half way
      * between columns 3 and 4). The shell draws the entity under the pointer on the way. A card carried to
      * the table; a stone pulled back and let fly.
+     * `when` (an expression of the entity under the pointer, `it`) says whether it may be picked up at all.
+     * `with` (an expression of it too) gives the entities that travel with it: the cards lying on the one
+     * taken from a column. The shell draws them all following the pointer; the state is not touched until
+     * the script answers input.drop, so a drop the script refuses puts them back where they were.
      */
-    drop: z.object({ on: z.string().optional() }).strict().optional(),
+    drop: z.object({ on: z.string().optional(), when: expr.optional(), with: expr.optional() }).strict().optional(),
     /**
      * Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values and may be left out: the shell always draws
      * a button to press.

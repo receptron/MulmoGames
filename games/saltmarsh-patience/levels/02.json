@@ -1,0 +1,15 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "saltmarsh-patience",
+  "author": "MulmoGameScript",
+  "title": "Low Ebb",
+  "board": {
+    "width": 6,
+    "height": 8
+  },
+  "vars": {
+    "cols": 6,
+    "berths": 3,
+    "suits": [0, 1, 2]
+  }
+}

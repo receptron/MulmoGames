@@ -254,6 +254,8 @@ export function checkNames(game: Game): Problem[] {
       path: "controls.drop.on",
       message: `unknown archetype '${game.controls.drop.on}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`,
     });
+  if (game.controls.drop?.when !== undefined) checkExpr(game.controls.drop.when, "controls.drop.when", ["it"]);
+  if (game.controls.drop?.with !== undefined) checkExpr(game.controls.drop.with, "controls.drop.with", ["it"]);
   if (game.music !== undefined) checkExpr(game.music, "music", []);
   for (const [name, archetype] of Object.entries(game.archetypes)) {
     const view = archetype.view;
