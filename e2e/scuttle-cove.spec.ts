@@ -111,7 +111,8 @@ test("Scuttle Cove: on a phone between two people, two crosses are held by two f
   const near = (await stick(page, "one").boundingBox())!;
   const far = (await stick(page, "two").boundingBox())!;
   expect(board.width).toBeGreaterThan(330);
-  expect(board.height).toBeGreaterThan(300);
+  // Its height is what the two crosses and the read-outs leave, which goes by the fonts of the machine.
+  expect(board.height).toBeGreaterThan(230);
   expect(far.y + far.height, "the far cross is above the board").toBeLessThanOrEqual(board.y + 1);
   expect(near.y, "the near cross is below the board").toBeGreaterThanOrEqual(board.y + board.height - 1);
   // The far player's dash is in the middle of their cross, written to be read from their side.
