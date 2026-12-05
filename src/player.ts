@@ -466,6 +466,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       height,
       entities: entities.length,
       ...(followed ? { follow: posOf(followed) } : {}),
+      // The seed a play dealt anew began from: with it and the inputs, a check can run the same play without the page.
+      ...(session.seed !== undefined ? { seed: session.seed } : {}),
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
       // Where what can be picked up is on the page, so that a script driving the page can drag it whatever the camera.
       ...(game.controls.drop

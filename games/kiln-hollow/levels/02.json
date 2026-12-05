@@ -1,0 +1,19 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "kiln-hollow",
+  "title": "The Drying Lofts",
+  "board": {
+    "width": 25,
+    "height": 19
+  },
+  "vars": {
+    "depth": 2,
+    "cols": 3,
+    "rows": 2,
+    "wisps": 3,
+    "shardlings": 1,
+    "crawlers": 0,
+    "tonics": 1,
+    "charms": 0
+  }
+}

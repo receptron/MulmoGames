@@ -38,6 +38,7 @@ import {
   turnAndShoot,
   turnPipes,
 } from "./bots.ts";
+import { delve, kilnHollow } from "./bots-kiln-hollow.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -63,6 +64,7 @@ describe("every bundled game", () => {
       "ivory-pairs",
       "ivy-trail",
       "juniper-hop",
+      "kiln-hollow",
       "lantern-keeper",
       "larkspur-rally",
       "letter-loom",
@@ -118,6 +120,8 @@ describe("every bundled game", () => {
         pull: 5,
         worth: (state) => parseInt(hudValues(g, state).find((item) => item.label === "Score")!.value, 10),
       }),
+    // The floor is dug from the seed and lies under fog: the bot explores it, and reads only what the lamp has shown.
+    "kiln-hollow": (g, start) => delve(g, start, kilnHollow),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

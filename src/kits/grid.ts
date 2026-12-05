@@ -366,6 +366,45 @@ defineFunction("emptyCells", (ctx) => {
   return out;
 });
 
+/**
+ * wayTo(from, to, reach?): the first step ('up', 'left', 'right' or 'down') of the shortest way from one cell or
+ * entity to another, a cell at a time and never across a cell that holds something `solid`. The two ends do not count
+ * as in the way: the walker and what it walks to are usually solid themselves. null when there is no way of at most
+ * `reach` steps (as far as the map goes when left out), or when it is there already. Of equally short ways, the one
+ * found first going up, left, right, down — the same every time. The search is bounded by the map: each cell once.
+ */
+defineFunction("wayTo", (ctx, [from, to, reach]) => {
+  const start = asCell(from);
+  const goal = asCell(to);
+  const whole = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && inBounds(ctx.state, cell);
+  if (!whole(start) || !whole(goal) || (start.x === goal.x && start.y === goal.y)) return null;
+  const most = typeof reach === "number" ? reach : ctx.state.width * ctx.state.height;
+  const blocked = new Set(ctx.state.entities.filter((e) => e.c.solid === true && posOf(e)).flatMap((e) => cellsOf(e).map(key)));
+  blocked.delete(key(goal));
+  // Searched from the far end, so that every cell knows how far it is from there; the first step is then read off beside the start.
+  const far = new Map<number, number>([[key(goal), 0]]);
+  const queue: Cell[] = [goal];
+  for (let head = 0; head < queue.length; head++) {
+    const cell = queue[head]!;
+    const steps = far.get(key(cell))! + 1;
+    if (steps > most) break;
+    for (const d of Object.values(DIRS)) {
+      const next = { x: cell.x + d.x, y: cell.y + d.y };
+      if (next.x === start.x && next.y === start.y) {
+        // `cell` is one step from the start on a shortest way; any other such neighbour is as good, so take the first in the fixed order.
+        for (const dir of ["up", "left", "right", "down"]) {
+          const beside = { x: start.x + DIRS[dir]!.x, y: start.y + DIRS[dir]!.y };
+          if (far.get(key(beside)) === steps - 1) return dir;
+        }
+      }
+      if (!inBounds(ctx.state, next) || blocked.has(key(next)) || far.has(key(next))) continue;
+      far.set(key(next), steps);
+      queue.push(next);
+    }
+  }
+  return null;
+});
+
 // Everything named slides as far as it can go, the ones nearest the far side first. With `merge`
 // (a component name), a sliding entity that runs into another of the same archetype with the same
 // value of that component joins it: it is removed, and `grid.merged { entity, value }` names the
