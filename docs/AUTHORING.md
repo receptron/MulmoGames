@@ -509,6 +509,8 @@ Only what is synthesized is taken — nothing is fetched to play a game:
 | `thunder` | effect | — | rumble, crack | Thunder |
 
 At most 32 sounds of these two kinds in a game, each at most 32 seconds and 8 tracks, 60 seconds in all.
+Within a score: at most 1024 notes (repeats counted), a note repeated at most 256 times and held no longer than a sound may be,
+at most 12 pitches in a chord, and JingleScript's own instruments only (no `instruments` of the score's).
 
 ## Limits
 

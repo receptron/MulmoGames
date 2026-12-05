@@ -85,7 +85,8 @@ const made = new WeakMap<Sound, Made>();
 /** Told whenever a sound has been made (or could not be): a shell that shows how far the making is. */
 export const watchers = new Set<() => void>();
 let queue: Sound[] = [];
-let busy = false;
+/** The one being made now: it is in no queue, and must not be put in one again. */
+let making: Sound | null = null;
 
 let worker: Worker | null | undefined;
 let asked = 0;
@@ -127,11 +128,13 @@ async function channelsOf(score: unknown): Promise<[Float32Array, Float32Array]>
 }
 
 function makeNext(): void {
-  if (busy) return;
-  const sound = queue.shift();
+  if (making) return;
+  // One asked for twice over is still made once.
+  let sound = queue.shift();
+  while (sound && (made.get(sound)!.channels || made.get(sound)!.failed)) sound = queue.shift();
   if (!sound) return;
   const entry = made.get(sound)!;
-  busy = true;
+  making = sound;
   channelsOf(scoreOf(sound))
     .then((channels) => (entry.channels = channels))
     .catch((error: unknown) => {
@@ -139,7 +142,7 @@ function makeNext(): void {
       console.warn(`MulmoGameScript: a sound could not be made — ${error instanceof Error ? error.message : String(error)}`);
     })
     .finally(() => {
-      busy = false;
+      making = null;
       for (const told of entry.waiting.splice(0)) told();
       for (const told of [...watchers]) told();
       // A breath between two: where the page makes them itself, pictures are drawn in between.
@@ -221,7 +224,7 @@ export function play(sound: Sound, delay = 0, how: How = {}): Playing {
   let stopped = false;
   if (!source && !entry.failed) {
     // Not made yet: it goes to the head of those waiting to be made, and sounds when it is.
-    queue = [sound, ...queue.filter((other) => other !== sound)];
+    if (making !== sound) queue = [sound, ...queue.filter((other) => other !== sound)];
     const since = performance.now();
     entry.waiting.push(() => {
       const late = (performance.now() - since) / 1000;

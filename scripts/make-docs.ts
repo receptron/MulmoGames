@@ -12,7 +12,7 @@ import { loadGame, loadLevel, solve, startLevel } from "../src/index.ts";
 import { actions, actionSchema, expr, functions, kitEvents } from "../src/registry.ts";
 import { listInstruments } from "jinglescript/browser";
 import { gameSchema, levelSchema, viewText } from "../src/schema.ts";
-import { MOST_MADE, MOST_SECONDS, MOST_SECONDS_IN_ALL, MOST_TRACKS } from "../src/sound.ts";
+import { MOST_MADE, MOST_NOTES, MOST_REPEATS, MOST_SECONDS, MOST_SECONDS_IN_ALL, MOST_TOGETHER, MOST_TRACKS } from "../src/sound.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -642,6 +642,8 @@ function guide(): string {
       ),
     "",
     `At most ${MOST_MADE} sounds of these two kinds in a game, each at most ${MOST_SECONDS} seconds and ${MOST_TRACKS} tracks, ${MOST_SECONDS_IN_ALL} seconds in all.`,
+    `Within a score: at most ${MOST_NOTES} notes (repeats counted), a note repeated at most ${MOST_REPEATS} times and held no longer than a sound may be,`,
+    `at most ${MOST_TOGETHER} pitches in a chord, and JingleScript's own instruments only (no \`instruments\` of the score's).`,
     "",
     "## Limits",
     "",

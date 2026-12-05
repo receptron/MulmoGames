@@ -98,6 +98,32 @@ describe("the sounds JingleScript makes", () => {
   });
 });
 
+describe("a score that would cost more than its length lets on", () => {
+  const second = (notes: unknown[], more: Record<string, unknown> = {}) => ({
+    tune: { jingle: { format: "jinglescript/1", tempo: 60, length: { seconds: 1 }, tracks: [{ instrument: "organ", notes }], ...more } },
+  });
+  const told = (sounds: Record<string, unknown>) => problemsOf(doc(sounds)).join("\n");
+
+  test("a note held far past the end is refused: the whole of it would be made before it is cut", () => {
+    expect(told(second([{ at: 0, pitch: "C3", len: 1000000 }]))).toContain("sounds.tune.jingle.tracks.0.notes.0.len: a note lasts at most");
+    expect(told(second([{ at: 0, pitch: "C3", len: 30 }]))).toBe("");
+    expect(told({ rain: { sfx: "rain", len: 30 } })).toBe("");
+  });
+
+  test("a note repeated without end is refused before anything tries to count it", () => {
+    expect(told(second([{ at: 0, pitch: "C3", repeat: { every: 0.001, count: 1000000 } }]))).toContain("repeated at most 256 times");
+    expect(told(second([{ at: 0, pitch: "C3", repeat: { every: 0.00001, until: { seconds: 1 } } }]))).toContain("too often");
+    expect(told(second([{ at: 0, pitch: "C3", repeat: { every: 0.25, count: 4 } }]))).toBe("");
+  });
+
+  test("so are a chord of hundreds, instruments of the score's own, and a score too long to read", () => {
+    expect(told(second([{ at: 0, pitch: Array.from({ length: 500 }, () => "C4") }]))).toContain("at most 12 pitches");
+    expect(told(second([{ at: 0, pitch: "C3" }], { instruments: { mine: { base: "organ" } } }))).toContain("sounds.tune.jingle.instruments");
+    const endless = Array.from({ length: 4000 }, (_, i) => ({ at: i / 4000, pitch: "C3" }));
+    expect(told(second(endless))).toMatch(/at most (65536 characters|1024 notes)/);
+  });
+});
+
 describe("a sound played higher or louder than written", () => {
   const sounds = { pop: { tone: { freq: 440, ms: 60 } }, boom: { sfx: "explosion" } };
   const played = (play: unknown[], vars: Record<string, unknown> = {}) => {

@@ -11,6 +11,11 @@ export const MOST_SECONDS = 32;
 export const MOST_SECONDS_IN_ALL = 60;
 export const MOST_TRACKS = 8;
 export const MOST_MADE = 32;
+/** And within one score: how many notes it comes to, how many times one is repeated, how many sound together, how long it is written. */
+export const MOST_NOTES = 1024;
+export const MOST_REPEATS = 256;
+export const MOST_TOGETHER = 12;
+export const MOST_WRITTEN = 65536;
 
 /** The JingleScript score of a sound, or undefined for a `tone` or `notes`, which the shell plays itself. */
 export function scoreOf(sound: Sound): Record<string, unknown> | undefined {
@@ -39,6 +44,47 @@ export const synthesized = (): string[] =>
 
 export type SoundProblem = { path: string; message: string };
 
+/**
+ * What in a score would cost far more than its length lets on: a note held past the end of everything (an instrument
+ * makes the whole of a note before it is cut to the score), one repeated without end, a chord of hundreds, instruments
+ * of the score's own making. Paths are JingleScript's (`tracks[0].notes[2].len`).
+ */
+function costOf(score: Record<string, unknown>): SoundProblem[] {
+  const costs: SoundProblem[] = [];
+  if (JSON.stringify(score).length > MOST_WRITTEN) return [{ path: "", message: `a score is at most ${MOST_WRITTEN} characters when written down` }];
+  if (score.instruments !== undefined)
+    costs.push({ path: "instruments", message: "a game's sounds use JingleScript's own instruments: instruments defined in the score are not taken" });
+  const tempo = typeof score.tempo === "number" && score.tempo >= 20 ? score.tempo : 60;
+  const tracks = Array.isArray(score.tracks) ? score.tracks : [];
+  tracks.forEach((track: unknown, t) => {
+    const notes =
+      typeof track === "object" && track !== null && Array.isArray((track as { notes?: unknown }).notes) ? (track as { notes: unknown[] }).notes : [];
+    notes.forEach((note, n) => {
+      if (typeof note !== "object" || note === null) return;
+      const { len, repeat, pitch } = note as { len?: unknown; repeat?: { count?: unknown; every?: unknown }; pitch?: unknown };
+      const at = `tracks[${t}].notes[${n}]`;
+      // `len` is in beats.
+      if (typeof len === "number" && (len * 60) / tempo > MOST_SECONDS)
+        costs.push({
+          path: `${at}.len`,
+          message: `a note lasts at most ${MOST_SECONDS} seconds (${Math.floor((MOST_SECONDS * tempo) / 60)} beats at this tempo); this one is written ${len} beats long`,
+        });
+      if (typeof repeat === "object" && repeat !== null) {
+        if (typeof repeat.count === "number" && repeat.count > MOST_REPEATS)
+          costs.push({ path: `${at}.repeat`, message: `a note is repeated at most ${MOST_REPEATS} times; this one ${repeat.count}` });
+        if (typeof repeat.every === "number" && (repeat.every * 60) / tempo < MOST_SECONDS / MOST_REPEATS / 8)
+          costs.push({
+            path: `${at}.repeat`,
+            message: `a note is repeated at most ${MOST_REPEATS} times in a sound; 'every' ${repeat.every} is too often for that`,
+          });
+      }
+      if (Array.isArray(pitch) && pitch.length > MOST_TOGETHER)
+        costs.push({ path: `${at}.pitch`, message: `at most ${MOST_TOGETHER} pitches sound together; this chord has ${pitch.length}` });
+    });
+  });
+  return costs;
+}
+
 /** `tracks[0].notes[3].at` as this project writes a path: `tracks.0.notes.3.at`. */
 const dotted = (path: string): string => path.replace(/\[(\d+)\]/g, ".$1").replace(/^\./, "");
 
@@ -66,7 +112,23 @@ export function soundProblems(sounds: Game["sounds"]): SoundProblem[] {
           ?.replace(/\[\d+\]$/, "") ?? "";
       return `${at}.${{ instrument: "sfx", pitch: "pitch", variant: "variant", len: "len" }[part] ?? "sfx"}`;
     };
-    const checked = checkScore(score);
+    // Before JingleScript looks at it: what would make even looking costly, or making it costlier than its length says.
+    const costly = costOf(score);
+    if (costly.length > 0) {
+      for (const cost of costly) problems.push({ path: field(cost.path), message: cost.message });
+      continue;
+    }
+    let checked: ReturnType<typeof checkScore>;
+    try {
+      checked = checkScore(score);
+    } catch (error) {
+      problems.push({ path: field(""), message: `this score cannot be checked — ${error instanceof Error ? error.message : String(error)}` });
+      continue;
+    }
+    if ((checked.notes ?? 0) > MOST_NOTES) {
+      problems.push({ path: field("tracks"), message: `a sound is at most ${MOST_NOTES} notes, repeats counted; this one comes to ${checked.notes}` });
+      continue;
+    }
     if (!checked.ok) {
       for (const error of checked.errors) problems.push({ path: field(error.path), message: `${error.message}${error.hint ? ` ${error.hint}` : ""}` });
       continue;
