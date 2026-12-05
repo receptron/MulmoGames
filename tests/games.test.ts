@@ -46,6 +46,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
 import { outplay } from "./bots-hearthfrost.ts";
+import { walkMaze } from "./bots-yewgate.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -85,6 +86,7 @@ describe("every bundled game", () => {
       "saltmarsh-patience",
       "stoneloft",
       "thistle-drift",
+      "yewgate",
     ]));
 
   // Games no search can play are played by a bot that knows the genre (tests/bots.ts).
@@ -150,6 +152,8 @@ describe("every bundled game", () => {
         raises: 2,
         call: "send",
       }),
+    // Where the walker has been is state (the map is drawn from it): the search leaves that memory out of what it compares.
+    yewgate: (g, start) => walkMaze(g, start, { components: ["seen", "trod"], vars: ["mapOpen"], toward: "flowers" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

@@ -244,6 +244,7 @@ export function checkNames(game: Game): Problem[] {
   if (game.camera?.zoom !== undefined) checkExpr(game.camera.zoom, "camera.zoom", []);
   if (game.camera?.chase) {
     checkExpr(game.camera.chase.angle, "camera.chase.angle", ["it"]);
+    if (game.camera.chase.when !== undefined) checkExpr(game.camera.chase.when, "camera.chase.when", []);
     if (game.camera.follow === undefined)
       problems.push({ path: "camera.chase", message: "a camera that chases needs `follow`: the archetype of the entity it stays behind" });
   }

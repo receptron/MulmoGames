@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { bestOf, buttonsOf, carriedOf, hudValues, musicOf, panelsOf, type HudItem, type Place } from "./engine.ts";
+import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, musicOf, panelsOf, type HudItem, type Place } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level, Note, Tone } from "./schema.ts";
@@ -473,6 +473,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       height,
       entities: entities.length,
       ...(followed ? { follow: posOf(followed) } : {}),
+      // The way a chasing camera looks, and whether it has been put aside for the view from above.
+      ...(game.camera?.chase ? { camera: cameraOf(game, session.state) } : {}),
       // The seed a play dealt anew began from: with it and the inputs, a check can run the same play without the page.
       ...(session.seed !== undefined ? { seed: session.seed } : {}),
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),

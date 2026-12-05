@@ -1,0 +1,9 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "yewgate",
+  "title": "The Side Walk",
+  "map": ["#######", "#.....#", "#.###.#", "#.#E#.#", "#.#.#.#", "#@#...#", "#######"],
+  "vars": {
+    "face": 3
+  }
+}

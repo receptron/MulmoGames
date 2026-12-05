@@ -272,6 +272,13 @@ flying, running into the picture — `camera: { follow: "car", chase: { angle: "
 behind the followed entity, looking the way `angle` points (radians, an expression for that entity; the same angle its view is
 turned by). The simulation stays what it was: `pos` on the map, a heading the script keeps, `cos` and `sin` to move along it.
 `theme.sky` is the colour above the horizon; `theme.board` is the ground, which then reaches as far as can be seen.
+With `level: true` the camera looks level along `angle` instead of down at what it follows; with `distance: 0` — or about 0.35,
+standing at the back of its cell, so that a wall straight ahead is seen with the floor before it — that is the followed entity's
+own eyes: a maze or a dungeon walked from inside, `height` above the ground (0.5 is the middle of a wall one cell high). Turns and
+steps are shown smoothly. Walls are `box`es of `size: 1` with a `height`; what is to be found stands on the ground as solid shapes.
+Draw the followed entity itself flat (it lies under the eyes, unseen). `chase.when` (an expression of the state) chases only while
+it holds; otherwise the map is seen from above, as without `chase`: `"when": "!mapOpen"` and a button that sets `mapOpen` is a map
+of the same world, on which views may show less (`opacity`) of what has not been seen yet.
 `text` draws words or a number on the entity: `"text": "it.value"`, or `{ value, color?, size? }`.
 
 ## Buttons

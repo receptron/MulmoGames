@@ -263,6 +263,10 @@ export const gameSchema = z
      * and a `pos` with a `z` raised above the ground. `chase` (with `follow`) is the view of a driving game:
      * the camera stands `distance` cells behind the followed entity and `height` above the ground, and looks
      * the way `angle` points — an expression for that entity (`it`), in radians like a view's `angle`.
+     * With `level: true` the camera looks level along `angle` instead of down at what it follows, which with a
+     * `distance` of 0 — or a little, standing at the back of its cell — makes it the entity's own eyes: a maze
+     * walked from inside. `when` (an expression of the state) chases only while it holds; otherwise the map is
+     * seen from above as without `chase` — a map to look at.
      */
     camera: z
       .object({
@@ -274,7 +278,13 @@ export const gameSchema = z
         zoom: expr.optional(),
         tilt: z.number().min(0).max(75).optional(),
         chase: z
-          .object({ angle: expr, distance: z.number().min(0.5).max(20).optional(), height: z.number().min(0.2).max(20).optional() })
+          .object({
+            angle: expr,
+            distance: z.number().min(0).max(20).optional(),
+            height: z.number().min(0.2).max(20).optional(),
+            level: z.literal(true).optional(),
+            when: expr.optional(),
+          })
           .strict()
           .optional(),
       })

@@ -100,13 +100,25 @@
             },
             "distance": {
               "type": "number",
-              "minimum": 0.5,
+              "minimum": 0,
               "maximum": 20
             },
             "height": {
               "type": "number",
               "minimum": 0.2,
               "maximum": 20
+            },
+            "level": {
+              "type": "boolean",
+              "const": true
+            },
+            "when": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             }
           },
           "required": [
