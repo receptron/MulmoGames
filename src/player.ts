@@ -14,6 +14,12 @@ const WALK_MS = STEP_SECONDS * 1000;
 /** How long a step that only moves pieces stays on screen before the next one, in milliseconds. */
 const MOVE_MS = 150;
 
+/** How long after a tick was due its sounds are heard: longer than a timer is usually late, shorter than an ear notices. */
+const TICK_SOUND_MS = 30;
+
+/** How many ticks a late clock makes up for at once; further behind than this, the time is dropped. */
+const MAX_LATE_TICKS = 4;
+
 const KEYS: Record<string, string> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
 
 let audio: AudioContext | undefined;
@@ -338,10 +344,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     return node;
   };
 
-  const sound = (names: string[]) =>
+  /** Plays the sounds of an input one after another, the first `delay` seconds from now. */
+  const sound = (names: string[], delay = 0) =>
     names.forEach((name, i) => {
       const found = game.sounds?.[name];
-      if (found) playSound(found, i * 0.06);
+      if (found) playSound(found, delay + i * 0.06);
     });
 
   // Music is the sound the state names, played again as it ends. It starts with the player's
@@ -525,8 +532,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const holding = new Set<string>();
   let running = false;
   let ticker = 0;
+  /** When the next tick is due, and when the one being sent was, by the page's clock (performance.now), in milliseconds. */
+  let due = 0;
+  let tickDue: number | null = null;
   const stopClock = () => {
-    clearInterval(ticker);
+    clearTimeout(ticker);
     running = false;
     held.length = 0;
     tapped = null;
@@ -535,20 +545,35 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const startClock = () => {
     if (!clock || running || session.state.outcome) return;
     running = true;
-    ticker = window.setInterval(() => {
-      if (session.state.outcome || document.hidden) return;
-      // A key tapped and let go between two ticks still counts for the next one.
-      // Buttons being held go along too, so a rule can tell a tap from a long press (a higher jump).
-      send({
-        type: "tick",
-        dir: held.at(-1) ?? tapped,
-        ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
-        // Rounded, so that a recorded play is short and the same on every screen.
-        ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null, pointerDown: down !== null } : {}),
-      });
-      tapped = null;
+    // Ticks are due at even steps of the page's clock, and each timer is set for the next one due: a timer that fires
+    // late, or a rate that no whole number of milliseconds fits, makes one tick late and not every tick after it. What
+    // is played in time with the ticks (a tune) then keeps the tempo it was written in.
+    const period = 1000 / clock.ticksPerSecond;
+    due = performance.now() + period;
+    const wait = () => (ticker = window.setTimeout(beat, Math.max(0, due - performance.now())));
+    const beat = () => {
+      const now = performance.now();
+      // A page that was away or busy for long does not rush through what it missed: that time is let go.
+      if (session.state.outcome || document.hidden || now - due > MAX_LATE_TICKS * period) due = now + period;
+      while (running && !session.state.outcome && due <= now) {
+        tickDue = due;
+        due += period;
+        // A key tapped and let go between two ticks still counts for the next one.
+        // Buttons being held go along too, so a rule can tell a tap from a long press (a higher jump).
+        send({
+          type: "tick",
+          dir: held.at(-1) ?? tapped,
+          ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
+          // Rounded, so that a recorded play is short and the same on every screen.
+          ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null, pointerDown: down !== null } : {}),
+        });
+        tickDue = null;
+        tapped = null;
+      }
       if (session.state.outcome) stopClock();
-    }, 1000 / clock.ticksPerSecond);
+      else if (running) wait();
+    };
+    wait();
   };
   const press = (name: string) => {
     startClock();
@@ -570,7 +595,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     warped = result.warped;
     if (clock) {
       // No step-by-step playback in real time: the next tick is already on its way.
-      sound(result.sounds);
+      // What a tick sounds is set on the sound card's own clock, a moment after the tick was due — not "now", which is
+      // whenever the timer got round to it. Notes played tick by tick are then evenly spaced, however unevenly the ticks ran.
+      sound(result.sounds, tickDue === null ? 0 : Math.max(0, tickDue + TICK_SOUND_MS - performance.now()) / 1000);
       if (result.changed || input.type === "input.restart") refresh(input.type === "input.restart");
       return;
     }
@@ -636,8 +663,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     // Typing comes first: in a word game 'w' is a letter, not a step up.
     const typed = event.key === "Enter" ? "enter" : event.key === "Backspace" ? "backspace" : event.key.toLowerCase();
     if (typable.includes(typed)) {
-      startClock();
-      send({ type: "input.key", key: typed });
+      // Against a clock a key is a press, made once: held down, it does not go on typing.
+      if (!(clock && event.repeat)) {
+        startClock();
+        send({ type: "input.key", key: typed });
+      }
       event.preventDefault();
       return;
     }
@@ -733,6 +763,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
     const { pointer } = game.controls;
     clearTimeout(holdTimer);
+    // With `press` the cell is chosen as the pointer goes down, not when it is let go: it is judged by its moment.
+    if (typeof pointer === "object" && pointer.press) {
+      down = null;
+      if (cell && holds(cell, pointer.on) && session.state.messages.length === 0) {
+        startClock();
+        send({ type: "input.select", cell });
+      }
+      return;
+    }
     if (typeof pointer === "object" && pointer.hold && cell && holds(cell, pointer.on)) {
       holdTimer = window.setTimeout(() => {
         if (down !== press) return;

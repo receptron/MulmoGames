@@ -238,7 +238,7 @@ Fields marked `expr` below are **expression strings**. Inside one:
 | `start` | — | Once, when a level begins. |
 | `tick` | clock | `event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
 | `input.move` | controls.dpad (no clock) | `event.dir`: 'up', 'down', 'left', 'right'. |
-| `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. |
+| `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. With `pointer.press` it is sent as the pointer goes down, not when it is let go. |
 | `input.hold` | controls.pointer.hold | `event.cell`: the cell pressed and held (or right-clicked). |
 | `input.drag` | controls.drag | `event.cell` and `event.dir`: a swipe that began on a cell. |
 | `input.path` | controls.drag.path | `event.cells`: the cells crossed, in order. |
@@ -422,7 +422,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `pop` | `{ at: expr, text: text with {expr}, color?: expr }` | Shows words for a moment at a place of the map, rising and fading: the points a move made, where it made them. |
 | `after` | `{ ticks?: expr, seconds?: expr, emit: string, with?: { name: expr }, repeat?: true }` | Raises an event some ticks or seconds from now, once or again and again (a game with a clock). |
 | `cancel` | `string` | Stops the timers waiting to raise that event. |
-| `sound` | `string` | Plays a sound declared in `sounds`. |
+| `sound` | `string \| { name: expr }` | Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). |
 | `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
 | `ask` | `{ who?: text with {expr}, text: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
 | `travel` | `{ to: expr, at: expr }` | Moves every entity with `travels: true` to another map of the level. |

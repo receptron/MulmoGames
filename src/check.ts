@@ -171,7 +171,7 @@ export function checkNames(game: Game): Problem[] {
           path: `${here}.portrait.sheet`,
           message: `unknown sheet '${face.sheet}' — sheets in assets: ${Object.keys(game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
         });
-      if (name === "sound" && !game.sounds?.[params as string])
+      if (name === "sound" && typeof params === "string" && !game.sounds?.[params])
         problems.push({ path: here, message: `unknown sound '${params as string}' — sounds: ${Object.keys(game.sounds ?? {}).join(", ") || "none declared"}` });
       if (name === "spawn" && !game.archetypes[(params as { type: string }).type])
         problems.push({

@@ -1238,4 +1238,47 @@ describe("what JSON invites is accepted", () => {
     expect(make(withText({ value: "it.n", size: 0.3 })).archetypes.dot!.view.text).toEqual({ value: "it.n", size: 0.3 });
     expect(problems(withText("nope + 1"))).toEqual([expect.stringMatching(/^archetypes\.dot\.view\.text\.value: unknown name 'nope'/)]);
   });
+
+  test("`sound` takes a name, or { name } with an expression: a tune kept as data is played note by note", () => {
+    const sounds = { lo: { tone: { freq: 220, ms: 100 } }, hi: { tone: { freq: 880, ms: 100 } } };
+    const game = make({
+      sounds,
+      data: { tune: ["lo", "hi", "hi"] },
+      rules: [{ on: "input.move", do: [{ sound: { name: "data.tune[out]" } }, { sound: "lo" }, { set: { out: "out + 1" } }] }],
+    });
+    let state = begin(game);
+    const heard: string[][] = [];
+    for (let i = 0; i < 3; i++) {
+      const result = dispatch(game, state, { type: "input.move", dir: "up" });
+      heard.push(result.sounds);
+      state = result.state;
+    }
+    expect(heard).toEqual([
+      ["lo", "lo"],
+      ["hi", "lo"],
+      ["hi", "lo"],
+    ]);
+    // Past the end of the tune the expression names nothing: the rule fails with what is allowed, and changes nothing.
+    const past = dispatch(game, state, { type: "input.move", dir: "up" });
+    expect(past.error).toMatch(/unknown sound null — sounds: lo, hi/);
+    expect(past.state).toBe(state);
+    // A name written out is still checked when the game is loaded; so are the names inside the expression.
+    expect(problems({ sounds, rules: [{ on: "input.move", do: [{ sound: "ding" }] }] })).toEqual([expect.stringMatching(/sound: unknown sound 'ding'/)]);
+    expect(problems({ sounds, rules: [{ on: "input.move", do: [{ sound: { name: "nope" } }] }] })).toEqual([
+      expect.stringMatching(/sound\.name: unknown name 'nope'/),
+    ]);
+  });
+
+  test("a pointer may send its select as it goes down (`press`), but not together with `hold`", () => {
+    const game = make({ controls: { pointer: { on: "dot", press: true } }, rules: [{ on: "input.select", do: [{ set: { out: "out + 1" } }] }] });
+    const state = begin(game);
+    expect(inputsFor(game, state)).toEqual([
+      { type: "input.select", cell: { x: 0, y: 0 } },
+      { type: "input.select", cell: { x: 2, y: 0 } },
+    ]);
+    expect(dispatch(game, state, { type: "input.select", cell: { x: 0, y: 0 } }).state.vars.out).toBe(1);
+    expect(problems({ controls: { pointer: { press: true, hold: true } } })).toEqual([
+      expect.stringMatching(/controls\.pointer: a pointer takes 'hold' or 'press', not both/),
+    ]);
+  });
 });

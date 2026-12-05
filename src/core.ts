@@ -524,10 +524,12 @@ defineAction("cancel", z.string(), (ctx, params) => {
   if (ctx.state.timers.length === 0) delete ctx.state.timers;
 });
 
-defineAction("sound", z.string(), (ctx, params) => {
-  if (!ctx.game.sounds?.[params])
-    throw new MulmoGameScriptError(`unknown sound '${params}' — sounds: ${Object.keys(ctx.game.sounds ?? {}).join(", ") || "none declared"}`);
-  ctx.sounds.push(params);
+// A sound by its name, or — { name: expr } — the one an expression names: a tune kept as data, played note by note.
+defineAction("sound", z.union([z.string(), z.object({ name: expr }).strict()]), (ctx, params, scope) => {
+  const name = typeof params === "string" ? params : evalExpr(ctx, params.name, scope);
+  if (typeof name !== "string" || !ctx.game.sounds?.[name])
+    throw new MulmoGameScriptError(`unknown sound ${JSON.stringify(name)} — sounds: ${Object.keys(ctx.game.sounds ?? {}).join(", ") || "none declared"}`);
+  ctx.sounds.push(name);
 });
 
 // Messages: the one piece of interface a game can raise from its rules. Talk, shops and
