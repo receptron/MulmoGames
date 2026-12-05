@@ -398,6 +398,11 @@ export const gameSchema = z
         buttonText: hex.optional(),
         buttonShape: buttonShape.optional(),
         readout: z.enum(["pill", "plate", "plain"]).optional(),
+        /**
+         * How the end of a play is announced: `cover` (the default) lays it over the whole picture; `strip` puts it in a
+         * strip along the bottom and leaves the picture in view — for a game whose finished board is the reward.
+         */
+        result: z.enum(["cover", "strip"]).optional(),
       })
       .strict()
       .optional(),

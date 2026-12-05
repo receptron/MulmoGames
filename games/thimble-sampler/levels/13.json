@@ -1,0 +1,9 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Cat",
+  "map": ["k........k", "kk......kk", "kkk....kkk", "kkkkkkkkkk", "k.kk..kk.k", "kkkkkkkkkk", "kkkk..kkkk", "kkkkkkkkkk", ".kkkkkkkk.", "..kkkkkk.."],
+  "vars": {
+    "paper": "y"
+  }
+}

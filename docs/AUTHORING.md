@@ -293,7 +293,8 @@ the room that is left; under a camera that follows or chases, they lie over the 
   `large` `circle` at `bottom-right` or `bottom-left`.
 - `theme` sets the look of the whole game: `font` (`system`, `serif`, `mono`, `rounded`, `slab`, `condensed`), `text`,
   `accent` (labels), `button` and `buttonText` (colours), `buttonShape`, and `readout` (`pill`, `plate`, `plain` — plain is
-  bare text with a shadow, for over a world).
+  bare text with a shadow, for over a world). `result: "strip"` announces the end of a play in a strip along the bottom and
+  leaves the picture in view, where the finished board is the reward; otherwise it is laid over the whole picture.
 
 ```json
 "hud": [{ "label": "Score", "value": "score", "place": "top", "size": "large", "color": "#fff1b8" }],
@@ -456,6 +457,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `grid.shift` | `{ entity: expr, dir: expr, far?: true }` | Moves a group as one piece, or not at all; with `far`, as far as it goes. |
 | `grid.turn` | `{ entity: expr, turn?: "right" \| "left", nudge?: true }` | Turns a group a quarter about its middle. |
 | `grid.stamp` | `{ type: string, shape: expr, at: expr, with?: { name: expr } }` | Makes one entity for every mark in rows of text such as ["##.", ".##"]. |
+| `grid.grow` | `{ left?: expr, right?: expr, top?: expr, bottom?: expr }` | Adds empty columns and rows at the sides of the map (`left`, `right`, `top`, `bottom`: whole numbers; 40 × 40 at most): a margin for what the script draws beside the board. Everything on the map moves along. |
 | `grid.clearLines` | `{ type: string }` | Removes every full row of an archetype and lowers what was above. |
 | `grid.slide` | `{ entity: expr, dir: expr, merge?: string }` | Slides everything named as far as it goes; with `merge`, equal ones that meet join. |
 

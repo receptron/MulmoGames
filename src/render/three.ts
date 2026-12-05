@@ -542,6 +542,24 @@ export class GridRenderer {
     this.carried = carried;
   }
 
+  /** The marks laid over the cells a drag has crossed so far. */
+  private traced: THREE.Mesh[] = [];
+
+  /**
+   * Marks the cells a path being dragged has crossed (`controls.drag.path`), so that a finger sees where it has been
+   * before it lets go; null takes the marks away. The state is not touched: what the path does is the script's to say.
+   */
+  trace(cells: Cell[] | null): void {
+    for (const mesh of this.traced) this.scene.remove(mesh);
+    this.traced = (cells ?? []).map((cell) => {
+      const mesh = new THREE.Mesh(GEOMETRY.rounded, this.material(this.game.theme?.accent ?? "#ffffff", 0.6));
+      mesh.scale.set(0.7, 0.7, 1);
+      mesh.position.copy(this.worldOf(cell, 9.5));
+      this.scene.add(mesh);
+      return mesh;
+    });
+  }
+
   /**
    * The entity of an archetype (any, when none is named) a pointer at a point would pick up; in the units of `pos`.
    * Among entities drawn over one another (`lift`), the one seen there: the nearest the viewer whose picture holds

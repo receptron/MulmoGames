@@ -42,6 +42,7 @@ import { playMarks } from "./bots-dripstone-chimes.ts";
 import { playPatience } from "./bots-saltmarsh-patience.ts";
 import { delve, kilnHollow } from "./bots-kiln-hollow.ts";
 import { holdThePath } from "./bots-rime-road.ts";
+import { stitchByNumbers, thimbleSampler } from "./bots-thimble-sampler.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -84,6 +85,7 @@ describe("every bundled game", () => {
       "rime-road",
       "saltmarsh-patience",
       "stoneloft",
+      "thimble-sampler",
       "thistle-drift",
     ]));
 
@@ -150,6 +152,8 @@ describe("every bundled game", () => {
         raises: 2,
         call: "send",
       }),
+    // The picture is hidden: the bot reads the numbers drawn beside the grid, solves them, and fills the answer in.
+    "thimble-sampler": (g, start) => stitchByNumbers(g, start, thimbleSampler),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

@@ -1,0 +1,19 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Sailboat",
+  "map": [
+    ".....k......",
+    ".....kw.....",
+    "....wkww....",
+    "....wkwww...",
+    "...wwkwwww..",
+    "...wwkwwwww.",
+    "..wwwkwwwwww",
+    ".....k......",
+    "rrrrrrrrrrrr",
+    ".rrrrrrrrrr.",
+    "..rrrrrrrr..",
+    "bbbbbbbbbbbb"
+  ]
+}
