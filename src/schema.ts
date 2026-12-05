@@ -249,7 +249,8 @@ export const gameSchema = z
     kits: z.array(z.enum(["grid", "platform", "physics"])),
     /**
      * Makes the game real-time: the event `tick` arrives this many times a second. With `dpad`,
-     * the direction being held travels in it as `event.dir` (null when none) instead of input.move.
+     * the direction being held travels in it as `event.dir` (null when none) instead of input.move, and
+     * every direction held as `event.dirs` (a list: two at once is a diagonal).
      */
     clock: z
       .object({ ticksPerSecond: z.number().min(1).max(60) })

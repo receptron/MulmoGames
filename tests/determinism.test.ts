@@ -90,6 +90,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "saltmarsh-patience/4": "35959278f56da03c",
       "stoneloft/1": "17f9fd7f4a5df4f2",
       "stoneloft/4": "c39404a5d6fa25f5",
+      "stormglass-run/1": "f6fbc831ef03ad7a",
+      "stormglass-run/4": "d8d52bb8be266535",
       "thistle-drift/1": "12141b7498533c2d",
       "thistle-drift/4": "b8ced297d35e9767",
     }

@@ -46,6 +46,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
 import { outplay } from "./bots-hearthfrost.ts";
+import { flyAndShoot } from "./bots-stormglass-run.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -84,6 +85,7 @@ describe("every bundled game", () => {
       "rime-road",
       "saltmarsh-patience",
       "stoneloft",
+      "stormglass-run",
       "thistle-drift",
     ]));
 
@@ -150,6 +152,8 @@ describe("every bundled game", () => {
         raises: 2,
         call: "send",
       }),
+    // The hail's paths can be known ahead: before it flies into anything the bot plays each way to go a third of a second on.
+    "stormglass-run": (g, start) => flyAndShoot(g, start, { craft: "skiff", foe: "foe", shot: "hail", gift: "gift", lives: "lives", fire: "fire" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

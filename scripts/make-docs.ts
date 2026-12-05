@@ -138,7 +138,7 @@ const INPUTS: [string, string, string][] = [
   [
     "tick",
     "clock",
-    "`event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`.",
+    "`event.dir` (the direction held, or null), `event.dirs` (every direction held, as a list: two at once is a diagonal), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`.",
   ],
   ["input.move", "controls.dpad (no clock)", "`event.dir`: 'up', 'down', 'left', 'right'."],
   [

@@ -236,7 +236,7 @@ Fields marked `expr` below are **expression strings**. Inside one:
 | Event | Needs | Carries |
 | --- | --- | --- |
 | `start` | — | Once, when a level begins. |
-| `tick` | clock | `event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
+| `tick` | clock | `event.dir` (the direction held, or null), `event.dirs` (every direction held, as a list: two at once is a diagonal), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
 | `input.move` | controls.dpad (no clock) | `event.dir`: 'up', 'down', 'left', 'right'. |
 | `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. With `pointer.press` it is sent as the pointer goes down, not when it is let go. |
 | `input.hold` | controls.pointer.hold | `event.cell`: the cell pressed and held (or right-clicked). |
