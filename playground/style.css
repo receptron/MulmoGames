@@ -39,6 +39,11 @@ h1 {
   color: #7982a9;
   font-size: 13px;
 }
+.tag a {
+  display: inline-block;
+  color: #7aa2f7;
+  white-space: nowrap;
+}
 nav {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

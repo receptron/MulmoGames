@@ -3,6 +3,8 @@
 Browser games that an AI writes — in **MulmoGameScript**, a JSON language made for that purpose — and
 the engine that checks, play-tests and plays them.
 
+**Play them in your browser: [mulmogames.pages.dev](https://mulmogames.pages.dev/)** — nothing to install.
+
 ```
 request ─► LLM ─► game (MulmoGameScript JSON) ─► check + headless playtest ─► play in the browser
                                                                         └─► share ─► URL
@@ -13,8 +15,9 @@ This repository holds the language, the engine (TypeScript, three.js), a playgro
 original games with 195 levels that exist to prove one engine plays them all — with no line of
 game-specific code in it.
 
-**Status: an early prototype.** The format is `mulmogamescript/0` and will change. Nothing is
-published to npm, and the sharing service described below is not built yet.
+**Status: an early prototype.** The format is `mulmogamescript/0` and will change. The sample games are
+playable at the link above; nothing is published to npm, and the service for sharing your own games,
+described below, is not built yet.
 
 ## Why this exists
 
