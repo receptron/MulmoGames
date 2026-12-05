@@ -84,6 +84,8 @@ export const FUNCTIONS: Record<string, string> = {
   connected: "connected(start, 'component') — the entities joined to the one at `start` through neighbours with the same value of the component",
   groups: "groups(what, 'component', minSize) — every such joined group of at least minSize, as a list of lists",
   emptyCells: "emptyCells() — the cells with nothing on them",
+  wayTo:
+    "wayTo(from, to, reach?) — the first step ('up', 'left', 'right', 'down') of the shortest way between two cells or entities round everything solid; null when there is none within `reach` steps",
   // platform
   supported: "supported(entity) — whether it stands on something (ground, a ladder, a bar)",
   canMove: "canMove(entity, dir) — whether a step that way is possible",

@@ -404,6 +404,7 @@ of actions, and functions and procedures may call each other 40 deep.
 - `connected(start, 'component')` — the entities joined to the one at `start` through neighbours with the same value of the component
 - `groups(what, 'component', minSize)` — every such joined group of at least minSize, as a list of lists
 - `emptyCells()` — the cells with nothing on them
+- `wayTo(from, to, reach?)` — the first step ('up', 'left', 'right', 'down') of the shortest way between two cells or entities round everything solid; null when there is none within `reach` steps
 
 ### Kit `platform` — list it in `kits`
 

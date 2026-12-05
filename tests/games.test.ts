@@ -40,6 +40,7 @@ import {
 } from "./bots.ts";
 import { playMarks } from "./bots-dripstone-chimes.ts";
 import { playPatience } from "./bots-saltmarsh-patience.ts";
+import { delve, kilnHollow } from "./bots-kiln-hollow.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -68,6 +69,7 @@ describe("every bundled game", () => {
       "ivory-pairs",
       "ivy-trail",
       "juniper-hop",
+      "kiln-hollow",
       "lantern-keeper",
       "larkspur-rally",
       "letter-loom",
@@ -131,6 +133,8 @@ describe("every bundled game", () => {
     // What may land on what is learnt by dropping cards; the deals bundled are ones this search wins quickly.
     "saltmarsh-patience": (g, start) =>
       playPatience(g, start, { card: "card", pile: "pile", order: "n", face: "value", slot: "slot", alike: "kind", home: "home", grip: 0.6 }),
+    // The floor is dug from the seed and lies under fog: the bot explores it, and reads only what the lamp has shown.
+    "kiln-hollow": (g, start) => delve(g, start, kilnHollow),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

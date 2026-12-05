@@ -1313,3 +1313,30 @@ describe("what JSON invites is accepted", () => {
     ]);
   });
 });
+
+describe("finding a way on the grid", () => {
+  const way = (map: string[], src = "wayTo(first(entities('dot')), last(entities('dot')))") => {
+    const game = make({ rules: [{ on: "start", do: [{ set: { text: `${src} || 'none'` } }] }] });
+    return begin(game, map).vars.text;
+  };
+
+  test("wayTo is the first step of the shortest way round what is solid, not the step straight at the target", () => {
+    expect(way(["d.d"])).toBe("right");
+    // Straight at it is a wall: the way is down and round.
+    expect(way(["d#d", "..."])).toBe("down");
+    expect(way(["d#..d", ".#...", "....."])).toBe("down");
+    // Of two ways as short, the same one every time: up before left before right before down.
+    expect(way(["...", "d#d", "..."])).toBe("up");
+  });
+
+  test("the ends are not in the way though they may be solid; with no way, or none within reach, it is null", () => {
+    expect(way(["d#.", "##.", "..d"])).toBe("none");
+    expect(way(["d.#", "#.#", "..d"], "wayTo(cell(0, 0), cell(2, 2), 4)")).toBe("right");
+    expect(way(["d.#", "#.#", "..d"], "wayTo(cell(0, 0), cell(2, 2), 3)")).toBe("none");
+    // Walking to a wall, or away from one, is a way like any other; from where it stands already there is no step to take.
+    expect(way(["d.#"], "wayTo(cell(0, 0), cell(2, 0))")).toBe("right");
+    expect(way(["d.#"], "wayTo(cell(2, 0), cell(0, 0))")).toBe("left");
+    expect(way(["d.#"], "wayTo(cell(0, 0), cell(0, 0))")).toBe("none");
+    expect(way(["d.#"], "wayTo(cell(0, 0), cell(9, 0))")).toBe("none");
+  });
+});
