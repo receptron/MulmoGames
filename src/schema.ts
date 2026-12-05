@@ -33,45 +33,81 @@ const triple = z.tuple([z.number().min(-16).max(16), z.number().min(-16).max(16)
 const axis = z.enum(["x", "y", "z"]);
 /** Whether a part moves all the time, or only while its entity is going somewhere (legs, wheels). */
 const moves = z.enum(["always", "moving"]);
+const turn = z.tuple([z.number().min(-360).max(360), z.number().min(-360).max(360), z.number().min(-360).max(360)]);
+const swing = z
+  .object({
+    axis,
+    degrees: z.number().min(-180).max(180),
+    seconds: z.number().min(0.05).max(60),
+    phase: z.number().min(0).max(1).optional(),
+    when: moves.optional(),
+  })
+  .strict();
+const spin = z
+  .object({ axis, seconds: z.number().min(-60).max(60), when: moves.optional() })
+  .strict()
+  .refine((turning) => Math.abs(turning.seconds) >= 0.05, { message: "'spin.seconds' is at least 0.05 either way" });
+const oneMotion = { message: "a part takes 'swing' or 'spin', not both" };
 /**
- * One part of a model: a solid shape, placed and sized in the model's own space — x is forward (the way the entity's
- * `angle` points), y is to its left, z is up, all in cells, and `at` is the middle of the part. A cylinder and a cone
- * stand along z until `turn` (degrees about x, then y, then z) lays them down: a wheel is a cylinder turned 90 about x.
- * `color` is a colour, or 'tint' for the colour of the view that shows the model — one model, cars of several paints.
- * `swing` rocks the part to and fro about `pivot` (a place in the model; left out, the part's middle): `degrees` each
- * way, once every `seconds`, `phase` (0 to 1) setting it against the others — the two legs of a walker half a swing
- * apart. `spin` turns it round and round, once every `seconds`. Both are the renderer's own clock, like the frames of
- * a sprite: nothing of them is in the state.
+ * One solid part of a model: a shape, placed and sized in the space it is in — the model's own, or its group's. There
+ * x is forward (the way the entity's `angle` points), y is to its left, z is up, all in cells, and `at` is the middle
+ * of the part. A cylinder and a cone stand along z until `turn` (degrees about x, then y, then z) lays them down: a
+ * wheel is a cylinder turned 90 about x. `color` is a colour, or 'tint' for the colour of the view that shows the
+ * model — one model, cars of several paints. `glow: true` shows the colour (or the picture) as it is, whatever light
+ * falls on it and however dark the place: an eye, a lamp, the flash of a shot.
+ * `swing` rocks the part to and fro about `pivot` (a place in the same space; left out, the part's middle): `degrees`
+ * each way, once every `seconds`, `phase` (0 to 1) setting it against the others — the two legs of a walker half a
+ * swing apart. `spin` turns it round and round, once every `seconds`. Both are the renderer's own clock, like the
+ * frames of a sprite: nothing of them is in the state.
  */
-const modelPart = z
+const solidPart = z
   .object({
     shape: z.enum(["box", "sphere", "cylinder", "cone"]),
     at: triple,
     size: z.tuple([z.number().min(0.002).max(16), z.number().min(0.002).max(16), z.number().min(0.002).max(16)]),
     color: z.union([hex, z.literal("tint")]),
     texture: texture.optional(),
-    turn: z.tuple([z.number().min(-360).max(360), z.number().min(-360).max(360), z.number().min(-360).max(360)]).optional(),
+    glow: z.literal(true).optional(),
+    turn: turn.optional(),
     pivot: triple.optional(),
-    swing: z
-      .object({
-        axis,
-        degrees: z.number().min(-180).max(180),
-        seconds: z.number().min(0.05).max(60),
-        phase: z.number().min(0).max(1).optional(),
-        when: moves.optional(),
-      })
-      .strict()
-      .optional(),
-    spin: z
-      .object({ axis, seconds: z.number().min(-60).max(60), when: moves.optional() })
-      .strict()
-      .optional(),
+    swing: swing.optional(),
+    spin: spin.optional(),
   })
   .strict()
-  .refine((part) => !(part.swing && part.spin), { message: "a part takes 'swing' or 'spin', not both" })
-  .refine((part) => part.spin === undefined || Math.abs(part.spin.seconds) >= 0.05, { message: "'spin.seconds' is at least 0.05 either way" });
+  .refine((part) => !(part.swing && part.spin), oneMotion);
+export type SolidPart = z.infer<typeof solidPart>;
+/**
+ * Several parts that belong together and move as one: `{ parts: [...] }` in place of a part. The parts inside are
+ * placed in the group's own space, which sits at `at` in the space around it (left out, where that space is) and is
+ * turned by `turn`. `swing` and `spin` move the whole group about `pivot` (in the space around it; left out, the
+ * group's `at`), and each part inside may still move by itself: an arm that swings from the shoulder, and on it a hand
+ * that turns. Groups may lie in groups, four deep.
+ */
+export type PartGroup = {
+  parts: ModelPart[];
+  at?: [number, number, number] | undefined;
+  turn?: [number, number, number] | undefined;
+  pivot?: [number, number, number] | undefined;
+  swing?: z.infer<typeof swing> | undefined;
+  spin?: z.infer<typeof spin> | undefined;
+};
+export type ModelPart = SolidPart | PartGroup;
+const partGroup: z.ZodType<PartGroup> = z.lazy(() =>
+  z
+    .object({
+      parts: z.array(modelPart).min(1).max(64),
+      at: triple.optional(),
+      turn: turn.optional(),
+      pivot: triple.optional(),
+      swing: swing.optional(),
+      spin: spin.optional(),
+    })
+    .strict()
+    .refine((group) => !(group.swing && group.spin), oneMotion),
+);
+const modelPart: z.ZodType<ModelPart> = z.union([solidPart, partGroup]);
 /** A thing built of solid parts, drawn in place of an entity's shape under a camera that sees depth (`camera.tilt`, `camera.chase`). */
-const model = z.object({ parts: z.array(modelPart).min(1).max(48) }).strict();
+const model = z.object({ parts: z.array(modelPart).min(1).max(64) }).strict();
 /**
  * Words or a number drawn on the entity: `value` is worked out for it (`it`) every time the state
  * changes — "it.value", "it.hp + '/' + it.max". Nothing is drawn for null or ''. `size` is the
@@ -557,7 +593,6 @@ export const gameSchema = z
 export type Game = z.infer<typeof gameSchema>;
 export type View = z.infer<typeof view>;
 export type Texture = z.infer<typeof texture>;
-export type ModelPart = z.infer<typeof modelPart>;
 export type Tone = z.infer<typeof tone>;
 export type Note = z.infer<typeof note>;
 

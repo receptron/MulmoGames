@@ -607,7 +607,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const beat = () => {
       const now = performance.now();
       // A page that was away or busy for long does not rush through what it missed: that time is let go.
-      if (session.state.outcome || document.hidden || now - due > MAX_LATE_TICKS * period) due = now + period;
+      if (session.state.outcome || document.hidden) due = now + period;
+      // The one tick due now is still played: a machine that takes longer over every picture than that much time
+      // would otherwise never play a tick at all, and the game would stand still.
+      else if (now - due > MAX_LATE_TICKS * period) due = now;
       while (running && !session.state.outcome && due <= now) {
         tickDue = due;
         due += period;
@@ -871,6 +874,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (game.controls.buttons?.[trigger]?.release) send({ type: "input.release", name: trigger });
     }
   };
+  // The mouse taken back (Escape, another window) lets go of the trigger too: the button may be let go where the
+  // picture no longer hears of it, and a gun must not go on firing by itself.
+  const lockLost = (): void => {
+    if (document.pointerLockElement === canvas || trigger === undefined || !holding.delete(trigger)) return;
+    if (game.controls.buttons?.[trigger]?.release) send({ type: "input.release", name: trigger });
+  };
+  if (looks) document.addEventListener("pointerlockchange", lockLost);
   const lookMove = (event: PointerEvent): void => {
     if (document.pointerLockElement === canvas) turned += event.movementX * LOOK_MOUSE;
     else if (lookFrom?.id === event.pointerId) {
@@ -1002,6 +1012,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       clearTimeout(timer);
       stopClock();
       stopWalking();
+      document.removeEventListener("pointerlockchange", lockLost);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
       stopMusic();

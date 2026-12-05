@@ -324,3 +324,70 @@ describe("rustvault: what is drawn is data", () => {
     expect(broken((doc) => (doc.assets.models.ticker.parts[7].swing = { axis: "z", degrees: 10, seconds: 1 }))).toMatch(/'swing' or 'spin', not both/);
   });
 });
+
+describe("what the reviews of the first version found", () => {
+  const doc = (change: (document: Record<string, any>) => void): Record<string, any> => {
+    const document = structuredClone(gameDoc("rustvault")) as Record<string, any>;
+    change(document);
+    return document;
+  };
+  const problemsOf = (document: unknown): string[] => {
+    try {
+      loadGame(document);
+      return [];
+    } catch (error) {
+      return ((error as { problems?: { path: string; message: string }[] }).problems ?? []).map((p) => `${p.path}: ${p.message}`);
+    }
+  };
+
+  test("a game with pads and a look gets both set right in a tick", () => {
+    const padded = loadGame(
+      doc((d) => {
+        delete d.controls.dpad;
+        d.controls.pads = { walk: { keys: "wasd", place: "bottom-left" } };
+      }),
+    );
+    const start = startLevel(
+      padded,
+      loadLevel(padded, { format: "mulmogamescript-level/0", game: padded.id, title: "test", map: ["#####", "#P X#", "#####"] }),
+    );
+    const turned = (input: GameEvent): unknown => {
+      const result = dispatch(padded, start, input);
+      expect(result.error).toBeUndefined();
+      return result.state.entities.find((e) => e.type === "hero")!.c.a;
+    };
+    expect(turned({ type: "tick" }), "no look sent: none, not a rule that fails").toBe(0);
+    expect(turned({ type: "tick", look: 99 }), "still never more than half a turn").toBeCloseTo(3.2);
+    expect(turned({ type: "tick", look: 0.5, dirs: { walk: "sideways" } }), "and the pad's nonsense is still put right").toBeCloseTo(0.5);
+  });
+
+  test("parts may lie in groups that move as one, and a part may glow", () => {
+    const arm = {
+      at: [0, 0.2, 0.9],
+      swing: { axis: "y", degrees: 20, seconds: 1 },
+      parts: [
+        { shape: "box", at: [0, 0, -0.2], size: [0.1, 0.1, 0.4], color: "tint" },
+        { at: [0, 0, -0.4], spin: { axis: "z", seconds: 2 }, parts: [{ shape: "sphere", at: [0, 0, 0], size: [0.1, 0.1, 0.1], color: "#ff5a4a", glow: true }] },
+      ],
+    };
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = { parts: [arm] })))).toEqual([]);
+    // The game's own models use both: what is held sways as one group, and eyes and fire glow.
+    const models = JSON.stringify(gameDoc("rustvault").assets);
+    expect(models).toContain('"glow":true');
+    expect((gameDoc("rustvault") as any).assets.models.rivet.parts[0].parts.length).toBeGreaterThan(3);
+  });
+
+  test("a group is checked like the rest: its pictures, its depth, how many solids in all, one way of moving", () => {
+    const solid = { shape: "box", at: [0, 0, 0], size: [0.1, 0.1, 0.1], color: "#ffffff" };
+    const nested = (deep: number): unknown => (deep === 0 ? solid : { parts: [nested(deep - 1)] });
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = { parts: [nested(4)] })))).toEqual([]);
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = { parts: [nested(5)] }))).join("\n")).toContain("groups lie at most 4 deep");
+    const many = { parts: Array.from({ length: 5 }, () => ({ parts: Array.from({ length: 13 }, () => solid) })) };
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = many))).join("\n")).toContain("at most 64 solid parts");
+    const pictured = { parts: [{ parts: [{ ...solid, texture: { sheet: "nowhere", frame: 0 } }] }] };
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = pictured))).join("\n")).toContain("assets.models.ticker.parts.0.parts.0.texture");
+    const both = { parts: [{ parts: [solid], swing: { axis: "x", degrees: 5, seconds: 1 }, spin: { axis: "z", seconds: 1 } }] };
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = both))).length).toBeGreaterThan(0);
+    expect(problemsOf(doc((d) => (d.assets.models.ticker = { parts: [{ ...solid, glow: false }] }))).length).toBeGreaterThan(0);
+  });
+});

@@ -9,7 +9,7 @@ import { checkNames } from "./check.ts";
 import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
-import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type Texture, type View } from "./schema.ts";
+import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type ModelPart, type Texture, type View } from "./schema.ts";
 import {
   cloneState,
   extent,
@@ -93,8 +93,28 @@ export function loadGame(doc: unknown): Game {
       knownModel(variant.model, `${at}.states.${i}.model`);
     });
   }
-  for (const [name, model] of Object.entries(game.assets?.models ?? {}))
-    model.parts.forEach((part, i) => knownTexture(part.texture, `assets.models.${name}.parts.${i}.texture`));
+  // A model's parts may be groups of parts: every picture in it is looked up, and the whole of it is counted.
+  const MOST_PARTS = 64;
+  const MOST_DEEP = 4;
+  for (const [name, model] of Object.entries(game.assets?.models ?? {})) {
+    let solids = 0;
+    const walk = (parts: ModelPart[], path: string, deep: number): void =>
+      parts.forEach((part, i) => {
+        if (!("parts" in part)) {
+          solids++;
+          return knownTexture(part.texture, `${path}.${i}.texture`);
+        }
+        if (deep >= MOST_DEEP)
+          problems.push({ path: `${path}.${i}.parts`, message: `groups lie at most ${MOST_DEEP} deep: put these parts in the group above` });
+        else walk(part.parts, `${path}.${i}.parts`, deep + 1);
+      });
+    walk(model.parts, `assets.models.${name}.parts`, 0);
+    if (solids > MOST_PARTS)
+      problems.push({
+        path: `assets.models.${name}.parts`,
+        message: `a model is at most ${MOST_PARTS} solid parts, groups counted through; this one has ${solids}`,
+      });
+  }
   knownTexture(game.theme?.ground, "theme.ground");
   knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
   if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)
@@ -399,16 +419,18 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
   } else {
     // Every pad has its direction in a tick, null for none: a rule reads event.dirs.<name> whatever was sent,
     // and a pad that is not there now steers nothing.
+    // Each is set right by itself, whatever else the tick carries: a game may have pads and a look at once.
     const pads = input.type === "tick" ? game.controls.pads : undefined;
+    let sound = input;
     if (pads) {
       const sent = typeof input.dirs === "object" && input.dirs !== null ? (input.dirs as Record<string, unknown>) : {};
       const there = padsOf(game, state);
       const dirs = Object.keys(pads).map((pad) => [pad, there.includes(pad) && DIRECTIONS.includes(String(sent[pad])) ? sent[pad] : null]);
-      ctx.queue.push({ ...input, dirs: Object.fromEntries(dirs) });
-    } else if (input.type === "tick" && game.controls.look) {
-      // How far the player turned is always a number in a tick, and never more than half a turn: a rule adds it as it is.
-      ctx.queue.push({ ...input, look: numberOr(input.look, 0, -3.2, 3.2) });
-    } else ctx.queue.push(input);
+      sound = { ...sound, dirs: Object.fromEntries(dirs) };
+    }
+    // How far the player turned is always a number in a tick, and never more than half a turn: a rule adds it as it is.
+    if (input.type === "tick" && game.controls.look) sound = { ...sound, look: numberOr(input.look, 0, -3.2, 3.2) };
+    ctx.queue.push(sound);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
     if (input.type === "tick" && ctx.state.timers) {
       const waiting: typeof ctx.state.timers = [];

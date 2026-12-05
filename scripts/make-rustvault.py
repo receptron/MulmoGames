@@ -15,8 +15,18 @@ OUT = Path(__file__).resolve().parent.parent / "games" / "rustvault" / "game.jso
 # ---------------------------------------------------------------- models
 
 
+# Colours of things that give light — eyes, fire, lamps, the flash of a shot: shown as they are, however dark the place.
+BRIGHT = {"#ffe08a", "#ffb347", "#ff9a3c", "#7df3ff", "#b8fbff", "#ff5a4a", "#ff8a2a", "#ffd76a", "#ff3b30", "#ffe9b0", "#ff5a2a", "#7dff9a", "#f4f1e8"}
+
+
 def part(shape, at, size, color, **more):
-    return {"shape": shape, "at": [round(v, 4) for v in at], "size": [round(v, 4) for v in size], "color": color, **more}
+    glow = {"glow": True} if color in BRIGHT else {}
+    return {"shape": shape, "at": [round(v, 4) for v in at], "size": [round(v, 4) for v in size], "color": color, **glow, **more}
+
+
+def group(parts, **more):
+    """Parts that move as one."""
+    return {"parts": parts, **more}
 
 
 def tex(frame, repeat=None):
@@ -40,10 +50,10 @@ def held(parts):
 
     def bring(p):
         at = [(p["at"][0] + reach) * near, p["at"][1] * near, EYE + (p["at"][2] - EYE) * near]
-        return {**p, "at": [round(v, 4) for v in at], "size": [round(v * near, 4) for v in p["size"]], **SWAY}
+        return {**p, "at": [round(v, 4) for v in at], "size": [round(v * near, 4) for v in p["size"]]}
 
     dot = part("sphere", [0.6, 0, EYE], [0.006, 0.006, 0.006], "#f4f1e8")
-    return {"parts": [bring(p) for p in parts] + [dot]}
+    return {"parts": [group([bring(p) for p in parts], **SWAY), dot]}
 
 
 def rivet(fire):
@@ -154,10 +164,15 @@ def stoker():
             part("box", [0.29, 0, 0.5], [0.012, 0.24, 0.02], DARK),
             part("sphere", [0.2, 0.1, 0.8], [0.07, 0.07, 0.07], "#ffd76a"),
             part("sphere", [0.2, -0.1, 0.8], [0.07, 0.07, 0.07], "#ffd76a"),
-            part("box", [0.14, 0.31, 0.5], [0.34, 0.07, 0.07], STEEL, pivot=[0, 0.31, 0.5], swing={"axis": "y", "degrees": 14, "seconds": 1.3}),
-            part("box", [0.14, -0.31, 0.5], [0.34, 0.07, 0.07], STEEL, pivot=[0, -0.31, 0.5], swing={"axis": "y", "degrees": 14, "seconds": 1.3, "phase": 0.5}),
-            part("box", [0.33, 0.31, 0.5], [0.1, 0.12, 0.12], DARK, pivot=[0, 0.31, 0.5], swing={"axis": "y", "degrees": 14, "seconds": 1.3}),
-            part("box", [0.33, -0.31, 0.5], [0.1, 0.12, 0.12], DARK, pivot=[0, -0.31, 0.5], swing={"axis": "y", "degrees": 14, "seconds": 1.3, "phase": 0.5}),
+            # An arm each side, hung from the shoulder: the rod and the claw on it rock as one.
+            *[
+                group(
+                    [part("box", [0.14, 0, 0], [0.34, 0.07, 0.07], STEEL), part("box", [0.33, 0, 0], [0.1, 0.12, 0.12], DARK)],
+                    at=[0, y, 0.5],
+                    swing={"axis": "y", "degrees": 14, "seconds": 1.3, "phase": phase},
+                )
+                for y, phase in ((0.31, 0), (-0.31, 0.5))
+            ],
             *wheel(0.08, 0.2, 0.13),
             *wheel(0.08, -0.2, 0.13),
             part("sphere", [-0.2, 0, 0.07], [0.14, 0.14, 0.14], "#23262b"),
@@ -171,12 +186,10 @@ def anvil():
 
     def arm(y, phase):
         swing = {"axis": "y", "degrees": 24, "seconds": 0.9, "phase": phase, "when": "moving"}
-        pivot = [0.02, y, 0.95]
         return [
             part("sphere", [0.02, y, 0.97], [0.24, 0.24, 0.24], BRASS),
-            part("box", [0.02, y, 0.7], [0.14, 0.14, 0.46], "tint", pivot=pivot, swing=swing),
-            # A hammer for a hand.
-            part("box", [0.06, y, 0.42], [0.3, 0.2, 0.2], "#4a4f57", pivot=pivot, swing=swing),
+            # The arm hangs from the shoulder, a hammer for a hand: both swing as one.
+            group([part("box", [0, 0, -0.25], [0.14, 0.14, 0.46], "tint"), part("box", [0.04, 0, -0.53], [0.3, 0.2, 0.2], "#4a4f57")], at=[0.02, y, 0.95], swing=swing),
         ]
 
     return {
@@ -212,7 +225,7 @@ def wreck():
 
 def turning(parts, z=0.34, seconds=3.2):
     """A thing to pick up: it hangs in the air and turns."""
-    return {"parts": [{**p, "pivot": [0, 0, z], "spin": {"axis": "z", "seconds": seconds}} for p in parts]}
+    return {"parts": [group(parts, spin={"axis": "z", "seconds": seconds})]}
 
 
 PICKUPS = {

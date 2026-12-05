@@ -284,7 +284,7 @@ its `states`: another model while it attacks) in place of the shape, wherever th
 ] } } }
 ```
 
-A part is `{ shape, at, size, color, texture?, turn?, pivot?, swing?, spin? }`. Its measures are the model's own, in cells: **x is
+A part is `{ shape, at, size, color, texture?, glow?, turn?, pivot?, swing?, spin? }`. Its measures are the model's own, in cells: **x is
 forward** (the way the entity's `angle` points), **y is to its left, z is up**, and the ground is z = 0. `at` is the middle of
 the part and `size` its reach along x, y and z. `shape` is `box`, `sphere`, `cylinder` or `cone`; a cylinder and a cone stand
 along z until `turn: [x, y, z]` (degrees) lays them down — a wheel is a cylinder with `turn: [90, 0, 0]`. `color` is a colour or
@@ -292,7 +292,22 @@ along z until `turn: [x, y, z]` (degrees) lays them down — a wheel is a cylind
 part to and fro about `pivot` (a place in the model; the part's middle when left out) — legs half a `phase` apart walk; `spin:
 { axis, seconds, when? }` turns it round and round. With `when: "moving"` either happens only while the entity is going somewhere.
 Both run on the renderer's clock, like a sprite's frames: nothing of them is in the state, so a rule cannot ask about them.
-A model is turned by the view's `angle` and sized by its `scale`; `size`, `width` and `height` are the shape's alone. 48 parts at most.
+`glow: true` shows a part's colour or picture as it is, whatever light falls on it and however dark the place: an eye, a lamp, fire.
+
+Parts that belong together go in a **group**, written in place of a part: `{ parts: [...], at?, turn?, pivot?, swing?, spin? }`.
+The parts inside are measured from the group's `at`, and the group's `swing` or `spin` moves them all as one — say it once, not
+on every part. A part inside may still move by itself, and groups may lie in groups (four deep): an arm from the shoulder, on it a
+hand that turns.
+
+```json
+{ "at": [0, 0.2, 0.9], "swing": { "axis": "y", "degrees": 24, "seconds": 0.9, "when": "moving" }, "parts": [
+  { "shape": "box", "at": [0, 0, -0.25], "size": [0.14, 0.14, 0.46], "color": "tint" },
+  { "shape": "box", "at": [0.04, 0, -0.53], "size": [0.3, 0.2, 0.2], "color": "#4a4f57" }
+] }
+```
+
+A model is turned by the view's `angle` and sized by its `scale`; `size`, `width` and `height` are the shape's alone. 64 solid
+parts at most, groups counted through.
 
 ## Camera
 

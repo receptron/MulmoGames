@@ -3,7 +3,7 @@
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
-import { SOLIDS, type Game, type ModelPart, type Texture } from "../schema.ts";
+import { SOLIDS, type Game, type ModelPart, type SolidPart, type Texture } from "../schema.ts";
 import { posOf, type Cell, type GameState, type Pop } from "../types.ts";
 
 type Visual = {
@@ -111,7 +111,7 @@ const GEOMETRY: Record<ResolvedView["shape"], THREE.BufferGeometry> = {
 };
 
 /** The same solid shapes about their own middle, for the parts of a model: each is placed by where its middle is. */
-const PART: Record<ModelPart["shape"], THREE.BufferGeometry> = {
+const PART: Record<SolidPart["shape"], THREE.BufferGeometry> = {
   box: new THREE.BoxGeometry(1, 1, 1).rotateX(Math.PI / 2),
   sphere: new THREE.SphereGeometry(0.5, 24, 16).rotateX(Math.PI / 2),
   cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateX(Math.PI / 2),
@@ -308,47 +308,63 @@ export class GridRenderer {
   }
 
   /** What a shape is drawn with: its picture when it has one that has loaded, its colour otherwise. */
-  private surface(shape: string, color: string, opacity: number, texture?: Texture, across = 1, up = 1): THREE.Material {
+  /** `glow`: shown as it is whatever light falls on it, as a flat shape always is. */
+  private surface(shape: string, color: string, opacity: number, texture?: Texture, across = 1, up = 1, glow = false): THREE.Material {
+    const lit = SOLIDS.includes(shape) && !glow;
     const map = texture && (shape === "square" || SOLIDS.includes(shape)) ? this.tile(texture, across, up) : undefined;
-    if (!map) return this.paint(shape, color, opacity);
-    const key = `${map.uuid}@${opacity}${SOLIDS.includes(shape) ? "lit" : ""}`;
+    if (!map) return lit ? this.paint(shape, color, opacity) : this.material(color, opacity);
+    const key = `${map.uuid}@${opacity}${lit ? "lit" : ""}`;
     let material = this.textured.get(key);
     if (!material) {
       const look = opacity === 1 ? { map } : { map, opacity, transparent: true, depthWrite: false };
-      this.textured.set(key, (material = SOLIDS.includes(shape) ? new THREE.MeshLambertMaterial(look) : new THREE.MeshBasicMaterial(look)));
+      this.textured.set(key, (material = lit ? new THREE.MeshLambertMaterial(look) : new THREE.MeshBasicMaterial(look)));
     }
     return material;
   }
 
   /** A model as meshes: its parts where they belong, and those that move by themselves named for `tick`. */
   private build(name: string, tint: string, opacity: number): { group: THREE.Group; parts: Moving[]; top: number } {
-    const group = new THREE.Group();
-    const parts: Moving[] = [];
+    const moving: Moving[] = [];
     let top = 0;
-    for (const part of this.game.assets?.models?.[name]?.parts ?? []) {
-      const mesh = new THREE.Mesh(PART[part.shape], this.surface(part.shape, part.color === "tint" ? tint : part.color, opacity, part.texture));
-      mesh.scale.set(...part.size);
-      if (part.turn) mesh.rotation.set(radians(part.turn[0]), radians(part.turn[1]), radians(part.turn[2]));
-      // Hung from where it turns about, so that turning that carries the part round.
-      const pivot = part.pivot ?? part.at;
-      const node = new THREE.Group();
-      node.position.set(...pivot);
-      mesh.position.set(part.at[0] - pivot[0], part.at[1] - pivot[1], part.at[2] - pivot[2]);
-      node.add(mesh);
-      group.add(node);
-      top = Math.max(top, part.at[2] + part.size[2] / 2);
-      const { swing, spin } = part;
-      if (swing)
-        parts.push({
-          node,
-          axis: swing.axis,
-          swing: { radians: radians(swing.degrees), phase: swing.phase ?? 0 },
-          seconds: swing.seconds,
-          moving: swing.when === "moving",
-        });
-      else if (spin) parts.push({ node, axis: spin.axis, seconds: spin.seconds, moving: spin.when === "moving" });
-    }
-    return { group, parts, top };
+    /** Lays parts into `into`; `lifted` is how high that space already stands, for knowing how tall the whole is. */
+    const lay = (parts: ModelPart[], into: THREE.Object3D, lifted: number): void => {
+      for (const part of parts) {
+        const at = part.at ?? [0, 0, 0];
+        // Hung from where it turns about, so that turning there carries the part round.
+        const pivot = part.pivot ?? at;
+        const node = new THREE.Group();
+        node.position.set(...pivot);
+        let placed: THREE.Object3D;
+        if ("parts" in part) {
+          placed = new THREE.Group();
+          lay(part.parts, placed, lifted + at[2]);
+        } else {
+          placed = new THREE.Mesh(
+            PART[part.shape],
+            this.surface(part.shape, part.color === "tint" ? tint : part.color, opacity, part.texture, 1, 1, part.glow),
+          );
+          placed.scale.set(...part.size);
+          top = Math.max(top, lifted + at[2] + part.size[2] / 2);
+        }
+        if (part.turn) placed.rotation.set(radians(part.turn[0]), radians(part.turn[1]), radians(part.turn[2]));
+        placed.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
+        node.add(placed);
+        into.add(node);
+        const { swing, spin } = part;
+        if (swing)
+          moving.push({
+            node,
+            axis: swing.axis,
+            swing: { radians: radians(swing.degrees), phase: swing.phase ?? 0 },
+            seconds: swing.seconds,
+            moving: swing.when === "moving",
+          });
+        else if (spin) moving.push({ node, axis: spin.axis, seconds: spin.seconds, moving: spin.when === "moving" });
+      }
+    };
+    const group = new THREE.Group();
+    lay(this.game.assets?.models?.[name]?.parts ?? [], group, 0);
+    return { group, parts: moving, top };
   }
 
   private loadSheet(name: string, url: string, [cellW, cellH]: [number, number], pixelated: boolean): void {
@@ -876,11 +892,16 @@ export class GridRenderer {
     const chase = this.chasing ? this.chase : null;
     let x = chase && at ? at.x : along(at?.x ?? this.width / 2, this.half.x / this.zoom, this.width);
     let y = chase && at ? at.y : along(at?.y ?? this.height / 2, this.half.y / this.zoom, this.height);
+    // Through its own eyes a shake turns the head and does not move it: the eyes stay in the body, out of the walls,
+    // and what the hands hold stays in them.
+    const eyes = chase?.level === true;
+    const jolt = { x: 0, y: 0 };
     if (this.shaking.left > 0) {
       // Thrown about less and less until it is still. Only the picture: nothing here reaches the state.
       const reach = SHAKE_CELLS * this.shaking.strength * (this.shaking.left / SHAKE_SECONDS);
-      x += (Math.random() * 2 - 1) * reach;
-      y += (Math.random() * 2 - 1) * reach;
+      jolt.x = (Math.random() * 2 - 1) * reach;
+      jolt.y = (Math.random() * 2 - 1) * reach;
+      if (!eyes) [x, y] = [x + jolt.x, y + jolt.y];
     }
     if (chase) {
       // Behind what it follows and above the ground, looking past it the way it is heading.
@@ -892,7 +913,7 @@ export class GridRenderer {
       if (chase.level) {
         // Its own eyes: where it stands (or a little behind), looking level the way it faces.
         this.camera.position.set(x - fx * chase.distance, y - fy * chase.distance, up + chase.height);
-        this.camera.lookAt(x + fx, y + fy, up + chase.height);
+        this.camera.lookAt(x + fx - fy * jolt.x * 0.5, y + fy + fx * jolt.x * 0.5, up + chase.height + jolt.y * 0.5);
       } else {
         this.camera.position.set(x - fx * back, y - fy * back, up + chase.height / this.zoom);
         this.camera.lookAt(x + fx * back * 1.5, y + fy * back * 1.5, up + 0.2);
