@@ -707,7 +707,28 @@
           "type": "object",
           "properties": {
             "sound": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "required": [

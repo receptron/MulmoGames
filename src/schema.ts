@@ -148,8 +148,18 @@ const controls = z
     /**
      * A click or tap sends input.select { cell }; `on` limits it to cells holding that archetype.
      * `hold`: keeping the pointer down on a cell, or a right click, sends input.hold { cell } instead of the select.
+     * `press`: the select is sent the moment the pointer goes down, not when it is let go — for a game that judges
+     * when a cell was touched (the first touch starts its clock). It leaves no room for a hold.
      */
-    pointer: z.union([z.literal(true), z.object({ on: z.string().optional(), hold: z.literal(true).optional() }).strict()]).optional(),
+    pointer: z
+      .union([
+        z.literal(true),
+        z
+          .object({ on: z.string().optional(), hold: z.literal(true).optional(), press: z.literal(true).optional() })
+          .strict()
+          .refine((pointer) => !(pointer.hold && pointer.press), { message: "a pointer takes 'hold' or 'press', not both" }),
+      ])
+      .optional(),
     /**
      * For a game with a clock: every tick carries where the pointer is as `event.pointer` { x, y }
      * — in the units of `pos`, so 3 is the middle of column 3 — or null when it is away.

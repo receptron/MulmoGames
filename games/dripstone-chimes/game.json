@@ -1,0 +1,1169 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "dripstone-chimes",
+  "title": "Dripstone Chimes",
+  "description": "Deep in a cave, water drips from the stone in time with a tune. Strike each chime stone as its drop lands, and the cave plays the song with you.",
+  "howToPlay": "Drops fall down the lanes in time with the tune. Press a lane's key (D F J K L, left to right) or tap the lane just as its drop reaches the chime stone at the bottom. On the beat is Perfect, a little off is Good, and a drop that gets past is a Miss. Hits in a row are worth more; a press with no drop near breaks the run. The first press starts the song; R starts it again. Reach the score the song asks for by its end.",
+  "kits": [],
+  "clock": {
+    "ticksPerSecond": 60
+  },
+  "controls": {
+    "typing": "letters",
+    "pointer": {
+      "on": "lane",
+      "press": true
+    },
+    "restart": true,
+    "tools": "bottom-right"
+  },
+  "state": {
+    "song": "first-drops",
+    "t": 0,
+    "heard": 0,
+    "shown": 0,
+    "score": 0,
+    "combo": 0,
+    "streak": 0,
+    "perfect": 0,
+    "good": 0,
+    "missed": 0,
+    "done": false
+  },
+  "data": {
+    "keys": ["d", "f", "j", "k", "l"],
+    "line": 8,
+    "see": 2,
+    "lag": 4,
+    "perfectWithin": 2,
+    "goodWithin": 6,
+    "fade": 6,
+    "songs": {
+      "first-drops": {
+        "pace": 20,
+        "fall": 110,
+        "need": 1600,
+        "end": 74,
+        "notes": [
+          [0, "tock", null],
+          [2, "tock", null],
+          [4, "tock", null],
+          [6, "tock", null],
+          [8, "a4", 0],
+          [9, "a2", null],
+          [10, "c5", 1],
+          [11, "a2", null],
+          [12, "e5", 2],
+          [13, "a2", null],
+          [14, "c5", 1],
+          [15, "a2", null],
+          [16, "d5", 1],
+          [17, "g2", null],
+          [18, "c5", 1],
+          [19, "g2", null],
+          [20, "a4", 0],
+          [21, "g2", null],
+          [23, "g2", null],
+          [24, "a4", 0],
+          [25, "f2", null],
+          [26, "c5", 1],
+          [27, "f2", null],
+          [28, "d5", 1],
+          [29, "f2", null],
+          [30, "e5", 2],
+          [31, "f2", null],
+          [32, "e5", 2],
+          [33, "e2", null],
+          [35, "e2", null],
+          [36, "d5", 1],
+          [37, "e2", null],
+          [39, "e2", null],
+          [40, "e5", 2],
+          [41, "a2", null],
+          [42, "g5", 2],
+          [43, "a2", null],
+          [44, "e5", 2],
+          [45, "a2", null],
+          [46, "d5", 1],
+          [47, "a2", null],
+          [48, "c5", 1],
+          [49, "g2", null],
+          [50, "d5", 1],
+          [51, "g2", null],
+          [52, "e5", 2],
+          [53, "g2", null],
+          [55, "g2", null],
+          [56, "d5", 1],
+          [57, "f2", null],
+          [58, "c5", 1],
+          [59, "f2", null],
+          [60, "a4", 0],
+          [61, "f2", null],
+          [62, "c5", 1],
+          [63, "f2", null],
+          [64, "a4", 0],
+          [65, "e2", null],
+          [67, "e2", null],
+          [68, "a4", 0],
+          [69, "a2", null]
+        ]
+      },
+      "slow-seep": {
+        "pace": 18,
+        "fall": 100,
+        "need": 2400,
+        "end": 82,
+        "notes": [
+          [0, "tock", null],
+          [2, "tock", null],
+          [4, "tock", null],
+          [6, "tock", null],
+          [8, "d5", 1],
+          [9, "d3", null],
+          [10, "f5", 1],
+          [11, "d3", null],
+          [12, "e5", 1],
+          [13, "d5", 1],
+          [14, "a4", 0],
+          [15, "d3", null],
+          [16, "c5", 0],
+          [17, "c3", null],
+          [18, "e5", 1],
+          [19, "c3", null],
+          [20, "d5", 1],
+          [23, "c3", null],
+          [24, "d5", 1],
+          [25, "g2", null],
+          [26, "f5", 1],
+          [27, "g2", null],
+          [28, "g5", 2],
+          [29, "f5", 1],
+          [30, "e5", 1],
+          [31, "g2", null],
+          [32, "d5", 1],
+          [33, "a2", null],
+          [35, "a2", null],
+          [36, "a4", 0],
+          [37, "a2", null],
+          [39, "a2", null],
+          [40, "f5", 1],
+          [41, "d3", null],
+          [42, "a5", 2],
+          [43, "d3", null],
+          [44, "g5", 2],
+          [45, "f5", 1],
+          [46, "e5", 1],
+          [47, "d3", null],
+          [48, "c5", 0],
+          [49, "c3", null],
+          [50, "e5", 1],
+          [51, "c3", null],
+          [52, "g5", 2],
+          [55, "c3", null],
+          [56, "a5", 2],
+          [57, "g2", null],
+          [58, "g5", 2],
+          [59, "f5", 1],
+          [60, "e5", 1],
+          [61, "g2", null],
+          [62, "c5", 0],
+          [63, "g2", null],
+          [64, "d5", 1],
+          [65, "a2", null],
+          [66, "e5", 1],
+          [67, "a2", null],
+          [68, "d5", 1],
+          [69, "d3", null],
+          [72, "d5", 1],
+          [74, "a4", 0],
+          [76, "d5", 1]
+        ]
+      },
+      "echo-hall": {
+        "pace": 16,
+        "fall": 90,
+        "need": 3200,
+        "end": 90,
+        "notes": [
+          [0, "tock", null],
+          [2, "tock", null],
+          [4, "tock", null],
+          [6, "tock", null],
+          [8, "e5", 1],
+          [9, "e3", null],
+          [11, "g5", 2],
+          [13, "e3", null],
+          [14, "a5", 2],
+          [15, "g5", 2],
+          [16, "e5", 1],
+          [17, "d3", null],
+          [19, "d5", 1],
+          [21, "d3", null],
+          [22, "b4", 0],
+          [23, "d5", 1],
+          [24, "e5", 1],
+          [25, "c3", null],
+          [26, "g5", 2],
+          [28, "a5", 2],
+          [29, "c3", null],
+          [30, "b5", 3],
+          [31, "a5", 2],
+          [32, "g5", 2],
+          [33, "b2", null],
+          [35, "e5", 1],
+          [37, "b2", null],
+          [39, "b2", null],
+          [40, "b5", 3],
+          [41, "e3", null],
+          [43, "a5", 2],
+          [45, "e3", null],
+          [46, "g5", 2],
+          [47, "a5", 2],
+          [48, "b5", 3],
+          [49, "d3", null],
+          [50, "d6", 3],
+          [52, "b5", 3],
+          [53, "d3", null],
+          [54, "a5", 2],
+          [55, "g5", 2],
+          [56, "e5", 1],
+          [57, "c3", null],
+          [58, "g5", 2],
+          [59, "a5", 2],
+          [60, "b5", 3],
+          [61, "c3", null],
+          [62, "a5", 2],
+          [63, "g5", 2],
+          [64, "e5", 1],
+          [65, "b2", null],
+          [66, "d5", 1],
+          [67, "b2", null],
+          [68, "e5", 1],
+          [69, "e3", null],
+          [72, "e5", 1],
+          [75, "g5", 2],
+          [78, "a5", 2],
+          [80, "b5", 3],
+          [82, "a5", 2],
+          [83, "g5", 2],
+          [84, "e5", 1]
+        ]
+      },
+      "flowstone-reel": {
+        "pace": 14,
+        "fall": 80,
+        "need": 4800,
+        "end": 98,
+        "notes": [
+          [0, "tock", null],
+          [2, "tock", null],
+          [4, "tock", null],
+          [6, "tock", null],
+          [8, "g4", 0],
+          [9, "a4", 1],
+          [10, "b4", 1],
+          [11, "d5", 2],
+          [12, "e5", 2],
+          [13, "g2", null],
+          [14, "d5", 2],
+          [15, "b4", 1],
+          [16, "a4", 1],
+          [17, "d3", null],
+          [18, "b4", 1],
+          [19, "d5", 2],
+          [20, "a4", 1],
+          [21, "d3", null],
+          [23, "d3", null],
+          [24, "g4", 0],
+          [25, "a4", 1],
+          [26, "b4", 1],
+          [27, "d5", 2],
+          [28, "e5", 2],
+          [29, "g5", 3],
+          [30, "e5", 2],
+          [31, "d5", 2],
+          [32, "b4", 1],
+          [33, "e3", null],
+          [34, "d5", 2],
+          [35, "e3", null],
+          [36, "b4", 1],
+          [37, "e3", null],
+          [39, "e3", null],
+          [40, "e5", 2],
+          [41, "c3", null],
+          [42, "g5", 3],
+          [43, "e5", 2],
+          [44, "d5", 2],
+          [45, "c3", null],
+          [46, "b4", 1],
+          [47, "d5", 2],
+          [48, "e5", 2],
+          [49, "g2", null],
+          [50, "d5", 2],
+          [51, "b4", 1],
+          [52, "a4", 1],
+          [53, "g2", null],
+          [54, "g4", 0],
+          [55, "a4", 1],
+          [56, "b4", 1],
+          [57, "d5", 2],
+          [58, "e5", 2],
+          [59, "g5", 3],
+          [60, "a5", 3],
+          [61, "d3", null],
+          [62, "g5", 3],
+          [63, "e5", 2],
+          [64, "d5", 2],
+          [65, "d3", null],
+          [66, "b4", 1],
+          [67, "a4", 1],
+          [68, "g4", 0],
+          [69, "g2", null],
+          [72, "g4", 0],
+          [73, "b4", 1],
+          [74, "d5", 2],
+          [75, "g5", 3],
+          [77, "g2", null],
+          [79, "g2", null],
+          [80, "a5", 3],
+          [81, "g5", 3],
+          [82, "e5", 2],
+          [83, "d5", 2],
+          [84, "b4", 1],
+          [85, "a4", 1],
+          [86, "g4", 0],
+          [88, "g4", 0],
+          [92, "g5", 3]
+        ]
+      },
+      "the-underfall": {
+        "pace": 12,
+        "fall": 72,
+        "need": 6600,
+        "end": 106,
+        "notes": [
+          [0, "tock", null],
+          [2, "tock", null],
+          [4, "tock", null],
+          [6, "tock", null],
+          [8, "a4", 0],
+          [8, null, 2],
+          [9, "a2", null],
+          [10, "c5", 1],
+          [11, "e5", 2],
+          [12, "a5", 3],
+          [13, "a2", null],
+          [14, "g5", 3],
+          [15, "e5", 2],
+          [16, "d5", 1],
+          [17, "g2", null],
+          [18, "e5", 2],
+          [19, "g5", 3],
+          [20, "d5", 1],
+          [21, "g2", null],
+          [22, "c5", 1],
+          [23, "a4", 0],
+          [24, "c5", 1],
+          [24, null, 3],
+          [25, "f2", null],
+          [26, "e5", 2],
+          [27, "g5", 3],
+          [28, "c6", 4],
+          [29, "f2", null],
+          [30, "a5", 3],
+          [31, "g5", 3],
+          [32, "e5", 2],
+          [33, "e2", null],
+          [34, "d5", 1],
+          [35, "e5", 2],
+          [36, "g5", 3],
+          [36, null, 0],
+          [37, "e2", null],
+          [39, "e2", null],
+          [40, "a5", 3],
+          [41, "g5", 3],
+          [42, "e5", 2],
+          [43, "d5", 1],
+          [44, "c5", 1],
+          [45, "a2", null],
+          [46, "d5", 1],
+          [47, "e5", 2],
+          [48, "g5", 3],
+          [49, "e5", 2],
+          [50, "d5", 1],
+          [51, "c5", 1],
+          [52, "a4", 0],
+          [53, "g2", null],
+          [54, "c5", 1],
+          [55, "d5", 1],
+          [56, "e5", 2],
+          [56, null, 4],
+          [57, "f2", null],
+          [58, "g5", 3],
+          [59, "a5", 3],
+          [60, "c6", 4],
+          [61, "a5", 3],
+          [62, "g5", 3],
+          [63, "e5", 2],
+          [64, "d5", 1],
+          [65, "e2", null],
+          [66, "e5", 2],
+          [67, "d5", 1],
+          [68, "c5", 1],
+          [69, "e2", null],
+          [70, "a4", 0],
+          [72, "a4", 0],
+          [73, "c5", 1],
+          [74, "d5", 1],
+          [75, "e5", 2],
+          [76, "g5", 3],
+          [77, "a5", 3],
+          [78, "c6", 4],
+          [79, "a5", 3],
+          [80, "g5", 3],
+          [80, null, 0],
+          [81, "g2", null],
+          [82, "e5", 2],
+          [83, "g2", null],
+          [84, "d5", 1],
+          [84, null, 3],
+          [85, "g2", null],
+          [86, "c5", 1],
+          [87, "g2", null],
+          [88, "a4", 0],
+          [89, "c5", 1],
+          [90, "e5", 2],
+          [91, "a5", 3],
+          [92, "c6", 4],
+          [93, "a5", 3],
+          [94, "e5", 2],
+          [95, "c5", 1],
+          [96, "a4", 0],
+          [96, null, 2],
+          [100, "a5", 3],
+          [100, null, 0]
+        ]
+      }
+    }
+  },
+  "archetypes": {
+    "lane": {
+      "components": {
+        "lane": 0,
+        "cells": {
+          "w": 2,
+          "h": 10
+        }
+      },
+      "view": {
+        "shape": "square",
+        "color": "#121c30",
+        "size": 0.94,
+        "width": 1,
+        "layer": 0,
+        "states": [
+          {
+            "when": "it.lane % 2 == 1",
+            "color": "#0f1728"
+          }
+        ]
+      }
+    },
+    "tip": {
+      "view": {
+        "shape": "diamond",
+        "color": "#2c3954",
+        "size": 0.8,
+        "width": 1.5,
+        "layer": 1
+      }
+    },
+    "rail": {
+      "components": {
+        "lane": 0,
+        "cells": {
+          "w": 2,
+          "h": 1
+        }
+      },
+      "view": {
+        "shape": "square",
+        "color": {
+          "by": "lane",
+          "map": {
+            "0": "#5eead4",
+            "1": "#7dcfff",
+            "2": "#bb9af7",
+            "3": "#f7768e",
+            "4": "#e0af68"
+          }
+        },
+        "size": 0.94,
+        "width": 0.05,
+        "layer": 1,
+        "opacity": "0.35"
+      }
+    },
+    "stone": {
+      "components": {
+        "lane": 0,
+        "lit": -100
+      },
+      "view": {
+        "shape": "ring",
+        "color": {
+          "by": "lane",
+          "map": {
+            "0": "#5eead4",
+            "1": "#7dcfff",
+            "2": "#bb9af7",
+            "3": "#f7768e",
+            "4": "#e0af68"
+          }
+        },
+        "size": 1.5,
+        "layer": 2,
+        "scale": "1 + clamp(10 - (t - it.lit), 0, 10) * 0.018",
+        "opacity": "0.6 + clamp(10 - (t - it.lit), 0, 10) * 0.04",
+        "text": {
+          "value": "upper(data.keys[it.lane])",
+          "color": "#dbe7ff",
+          "size": 0.5
+        }
+      }
+    },
+    "drop": {
+      "components": {
+        "lane": 0,
+        "cross": 0,
+        "hit": 0,
+        "gone": 0,
+        "body": true
+      },
+      "view": {
+        "shape": "circle",
+        "color": {
+          "by": "lane",
+          "map": {
+            "0": "#5eead4",
+            "1": "#7dcfff",
+            "2": "#bb9af7",
+            "3": "#f7768e",
+            "4": "#e0af68"
+          }
+        },
+        "size": 1,
+        "layer": 3,
+        "scale": "it.gone > 0 ? max(0.03, 1 - (t - it.gone) / data.fade) : 0.55 + 0.45 * clamp(it.pos.y / data.line, 0, 1)",
+        "opacity": "it.cross < t ? max(0.2, 1 - (t - it.cross) / 12) : 1",
+        "inner": {
+          "shape": "circle",
+          "color": "#f4fbff",
+          "size": 0.3
+        }
+      }
+    }
+  },
+  "legend": {},
+  "functions": {
+    "beat": {
+      "args": ["n"],
+      "value": "n[0] * data.songs[song].pace + 1"
+    }
+  },
+  "procedures": {
+    "strike": {
+      "args": ["lane"],
+      "do": [
+        {
+          "if": {
+            "when": "t == 0 || done || lane < 0 || lane >= count('lane')",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('stone', s => s.lane == lane)",
+            "set": {
+              "lit": "t"
+            }
+          }
+        },
+        {
+          "let": {
+            "near": "least(filter('drop', d => d.lane == lane && abs(t - d.hit) <= data.goodWithin), d => abs(t - d.hit))"
+          }
+        },
+        {
+          "if": {
+            "when": "near == null",
+            "then": [
+              {
+                "set": {
+                  "combo": 0
+                }
+              },
+              {
+                "sound": "stray"
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "exact": "abs(t - near.hit) <= data.perfectWithin"
+          }
+        },
+        {
+          "set": {
+            "score": "score + (exact ? 100 : 50) + 2 * min(combo, 25)",
+            "combo": "combo + 1",
+            "streak": "max(streak, combo)",
+            "perfect": "perfect + (exact ? 1 : 0)",
+            "good": "good + (exact ? 0 : 1)"
+          }
+        },
+        {
+          "if": {
+            "when": "exact",
+            "then": [
+              {
+                "pop": {
+                  "at": "{ x: lane * 2 + 0.5, y: data.line - 1 }",
+                  "text": "Perfect",
+                  "color": "#fff1b8"
+                }
+              }
+            ],
+            "else": [
+              {
+                "pop": {
+                  "at": "{ x: lane * 2 + 0.5, y: data.line - 1 }",
+                  "text": "{t < near.hit ? 'Early' : 'Late'}",
+                  "color": "#9fd8ff"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "near"
+        },
+        {
+          "sound": "tap"
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "on": "tick",
+      "let": {
+        "s": "data.songs[song]"
+      },
+      "when": "!done",
+      "do": [
+        {
+          "set": {
+            "t": "t + 1"
+          }
+        },
+        {
+          "each": {
+            "in": "slice(s.notes, heard, heard + 3)",
+            "as": "n",
+            "do": [
+              {
+                "if": {
+                  "when": "beat(n) > t",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "when": "n[1] != null",
+                  "then": [
+                    {
+                      "sound": {
+                        "name": "n[1]"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "set": {
+                  "heard": "heard + 1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "slice(s.notes, shown, shown + 3)",
+            "as": "n",
+            "do": [
+              {
+                "if": {
+                  "when": "beat(n) + data.see - s.fall > t",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "when": "n[2] != null",
+                  "then": [
+                    {
+                      "spawn": {
+                        "type": "drop",
+                        "at": "{ x: n[2] * 2 + 0.5, y: 0 }",
+                        "with": {
+                          "lane": "n[2]",
+                          "cross": "beat(n) + data.see",
+                          "hit": "beat(n) + data.lag"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "set": {
+                  "shown": "shown + 1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('drop', d => d.gone == 0 && t > d.hit + data.goodWithin)",
+            "as": "d",
+            "do": [
+              {
+                "pop": {
+                  "at": "{ x: d.lane * 2 + 0.5, y: data.line - 1 }",
+                  "text": "Miss",
+                  "color": "#f7768e"
+                }
+              },
+              {
+                "update": {
+                  "entity": "d",
+                  "set": {
+                    "gone": "t"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "combo": 0,
+                  "missed": "missed + 1"
+                }
+              },
+              {
+                "sound": "slip"
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "filter('drop', d => d.gone > 0 && t >= d.gone + data.fade)"
+        },
+        {
+          "update": {
+            "entity": "'drop'",
+            "set": {
+              "pos": "{ x: it.lane * 2 + 0.5, y: data.line - (it.cross - t) * data.line / s.fall }"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "t > s.end * s.pace",
+            "then": [
+              {
+                "set": {
+                  "done": true
+                }
+              },
+              {
+                "if": {
+                  "when": "score >= s.need",
+                  "then": [
+                    {
+                      "sound": "ring"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "sound": "hush"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.key",
+      "when": "event.key == 'r'",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    },
+    {
+      "on": "input.key",
+      "do": [
+        {
+          "call": {
+            "name": "strike",
+            "with": {
+              "lane": "indexOf(data.keys, event.key)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "do": [
+        {
+          "call": {
+            "name": "strike",
+            "with": {
+              "lane": "floor(event.cell.x / 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "done && score >= data.songs[song].need",
+      "message": "The cave rings with it: {score} points — {perfect} perfect, {good} good, {missed} missed, {streak} in a row at best."
+    },
+    {
+      "result": "lose",
+      "when": "done",
+      "message": "{score} points, and the song asks for {data.songs[song].need}. {missed} drops got past."
+    }
+  ],
+  "best": "score",
+  "levelChecks": [
+    {
+      "check": "data.songs[song] != null",
+      "message": "A level names its song in vars.song: one of the songs in the game's data."
+    },
+    {
+      "check": "count('lane') * 2 == mapWidth() && all(range(count('lane')), i => count('lane', l => l.lane == i && l.pos.x == i * 2 && l.pos.y == 0) == 1)",
+      "message": "A lane is two cells wide and the board is all lanes: lane i is a 'lane' at [i * 2, 0] with lane: i."
+    },
+    {
+      "check": "all('lane', l => count('stone', s => s.lane == l.lane && s.pos.x == l.lane * 2 + 0.5 && s.pos.y == data.line) == 1)",
+      "message": "Every lane has one chime stone with the same `lane`, in its middle ([lane * 2 + 0.5, 8]) on the row the drops are timed to land on."
+    },
+    {
+      "check": "all(data.songs[song].notes, n => n[2] == null || n[2] < count('lane'))",
+      "message": "The song has drops in more lanes than the level has."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Score",
+      "value": "score",
+      "place": "top",
+      "size": "large",
+      "color": "#fff1b8"
+    },
+    {
+      "label": "To pass",
+      "value": "data.songs[song].need",
+      "place": "top-left",
+      "size": "small"
+    },
+    {
+      "label": "Run",
+      "value": "combo",
+      "place": "top-right",
+      "size": "medium",
+      "color": "#5eead4"
+    }
+  ],
+  "sounds": {
+    "e2": {
+      "tone": {
+        "freq": 82.41,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "f2": {
+      "tone": {
+        "freq": 87.31,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "g2": {
+      "tone": {
+        "freq": 98.0,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "a2": {
+      "tone": {
+        "freq": 110.0,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "b2": {
+      "tone": {
+        "freq": 123.47,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "c3": {
+      "tone": {
+        "freq": 130.81,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "d3": {
+      "tone": {
+        "freq": 146.83,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "e3": {
+      "tone": {
+        "freq": 164.81,
+        "ms": 150,
+        "wave": "triangle",
+        "gain": 0.55
+      }
+    },
+    "g4": {
+      "tone": {
+        "freq": 392.0,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "a4": {
+      "tone": {
+        "freq": 440.0,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "b4": {
+      "tone": {
+        "freq": 493.88,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "c5": {
+      "tone": {
+        "freq": 523.25,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "d5": {
+      "tone": {
+        "freq": 587.33,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "e5": {
+      "tone": {
+        "freq": 659.26,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "f5": {
+      "tone": {
+        "freq": 698.46,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "g5": {
+      "tone": {
+        "freq": 783.99,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "a5": {
+      "tone": {
+        "freq": 880.0,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "b5": {
+      "tone": {
+        "freq": 987.77,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "c6": {
+      "tone": {
+        "freq": 1046.5,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "d6": {
+      "tone": {
+        "freq": 1174.66,
+        "ms": 150,
+        "wave": "sine",
+        "gain": 0.9
+      }
+    },
+    "tock": {
+      "tone": {
+        "freq": 1400,
+        "ms": 40,
+        "wave": "triangle",
+        "gain": 0.5
+      }
+    },
+    "tap": {
+      "tone": {
+        "freq": 3200,
+        "ms": 30,
+        "wave": "noise",
+        "gain": 0.35
+      }
+    },
+    "stray": {
+      "tone": {
+        "freq": 110,
+        "ms": 60,
+        "wave": "square",
+        "gain": 0.3
+      }
+    },
+    "slip": {
+      "tone": {
+        "freq": 160,
+        "ms": 120,
+        "wave": "sawtooth",
+        "slideTo": 90,
+        "gain": 0.3
+      }
+    },
+    "ring": {
+      "notes": [
+        {
+          "freq": 440.0,
+          "ms": 110
+        },
+        {
+          "freq": 523.25,
+          "ms": 110
+        },
+        {
+          "freq": 659.26,
+          "ms": 110
+        },
+        {
+          "freq": 880.0,
+          "ms": 420
+        }
+      ]
+    },
+    "hush": {
+      "notes": [
+        {
+          "freq": 329.63,
+          "ms": 180,
+          "wave": "triangle"
+        },
+        {
+          "freq": 261.63,
+          "ms": 180,
+          "wave": "triangle"
+        },
+        {
+          "freq": 220.0,
+          "ms": 420,
+          "wave": "triangle"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#070b14",
+    "board": "#0b1120",
+    "cell": "#0b1120",
+    "font": "rounded",
+    "text": "#dbe7ff",
+    "accent": "#7dcfff",
+    "button": "#1c2942",
+    "buttonText": "#dbe7ff",
+    "buttonShape": "pill",
+    "readout": "plain"
+  }
+}

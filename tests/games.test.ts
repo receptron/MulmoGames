@@ -38,6 +38,7 @@ import {
   turnAndShoot,
   turnPipes,
 } from "./bots.ts";
+import { playMarks } from "./bots-dripstone-chimes.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -55,6 +56,7 @@ describe("every bundled game", () => {
       "backroom-poker",
       "bramble-patch",
       "dawn-bell",
+      "dripstone-chimes",
       "foghorn-night",
       "frost-bowl",
       "glassworks",
@@ -122,6 +124,8 @@ describe("every bundled game", () => {
       }),
     // The Frost's thinking is in the script and draws no number: the whole game is a tree of the player's own taps.
     hearthfrost: (g, start) => outplay(g, start, { mine: "Embers", theirs: "Frost" }),
+    // The drops on their way are in the state, each with the tick it is due: the bot presses its lane's key on that tick.
+    "dripstone-chimes": (g, start) => playMarks(g, start, { mark: "drop", lane: "lane", due: "hit", clock: "t", keys: (g.data as { keys: string[] }).keys }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 
