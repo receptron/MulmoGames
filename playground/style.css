@@ -305,6 +305,11 @@ body.playing {
 .gs-message {
   color: #a9b1d6;
 }
+.gs-level-name {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
 .gs-footer {
   display: flex;
   flex-direction: column;
@@ -335,6 +340,11 @@ body.playing {
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
+}
+/* Shown but not to be pressed now: what cannot be afforded yet keeps its place and its price. */
+.gs-player .gs-button:disabled {
+  opacity: 0.42;
+  cursor: default;
 }
 .gs-button:active {
   border-color: #7aa2f7;
@@ -582,6 +592,39 @@ body.playing {
   margin-right: auto;
 }
 
+/* A panel laid out as a list: one item under another, each a full line with room for a price and a few words. */
+.gs-panel.gs-panel-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+.gs-panel-list .gs-panel-title {
+  margin-right: 0;
+}
+.gs-panel-list .gs-panel-item {
+  min-height: 48px;
+  text-align: left;
+  line-height: 1.25;
+}
+/* The place that holds a list takes a row of its own, as wide as the screen but no wider than is easy to read. */
+.gs-edge .gs-place.gs-place-wide {
+  flex-basis: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+.gs-place-wide .gs-panel {
+  justify-content: flex-start;
+}
+.gs-place-wide .gs-place-panels {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
 /* A face beside the words of a message. */
 .gs-said {
   display: flex;
@@ -629,7 +672,12 @@ body.playing {
 }
 .gs-edge .gs-place {
   flex: 1 1 0;
+  /* As wide as what it holds, so that places go to a new row before they squeeze — but never wider than the screen:
+     a place with many buttons then wraps them instead of running off the side. */
   min-width: max-content;
+  min-width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .gs-edge-bottom .gs-place {
   flex-direction: column-reverse;
@@ -848,4 +896,80 @@ body.playing {
 .gs-overlay .gs-takeback {
   font-size: 14px;
   opacity: 0.85;
+}
+
+/* Pads of several players (controls.pads): a cross each at its own place, in its own colour, that player's button in the middle. */
+.gs-stick {
+  position: relative;
+  display: flex;
+  pointer-events: auto;
+}
+.gs-stick[hidden] {
+  display: none;
+}
+.gs-stick .gs-pad-key {
+  border-color: var(--gs-pad, rgba(255, 255, 255, 0.18));
+  background: rgba(15, 18, 30, 0.72);
+  color: var(--gs-pad, #c0caf5);
+}
+.gs-stick .gs-pad-key:active {
+  background: var(--gs-pad, rgba(122, 162, 247, 0.35));
+  color: #16161e;
+}
+.gs-stick-button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.gs-stick-button:empty {
+  display: none;
+}
+.gs-player .gs-stick-button .gs-button {
+  width: 50px;
+  min-width: 0;
+  height: 46px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1;
+}
+/* For the player at the far side of a screen lying between two: where fingers play. At a keyboard both sit on one side. */
+@media (pointer: coarse) {
+  .gs-turned {
+    transform: rotate(180deg);
+  }
+}
+/* With a mouse the crosses are away and a player's button stands at the pad's place by itself. */
+@media (hover: hover) and (pointer: fine) {
+  .gs-stick-button {
+    position: static;
+    display: block;
+  }
+  .gs-player .gs-stick-button .gs-button {
+    width: auto;
+    height: auto;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+}
+
+/* A game whose finished board is the reward (theme.result: "strip"): the end is told along the bottom, the picture stays in view. */
+.gs-result-strip .gs-overlay {
+  inset: auto 0 0 0;
+  flex-flow: row wrap;
+  gap: 6px 14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(22, 22, 30, 0.94);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+.gs-result-strip .gs-overlay .gs-result {
+  font-size: 20px;
+}
+.gs-result-strip .gs-overlay .gs-message {
+  font-size: 14px;
 }

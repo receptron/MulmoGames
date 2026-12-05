@@ -14,7 +14,7 @@ every field.
 | --- | --- |
 | `format`, `id`, `title`, `howToPlay` | `"mulmogamescript/0"`, a name in `kebab-case`, and words for the player. |
 | `kits` | The kits the game uses: `"grid"` (cells, pushing, falling), `"platform"` (a grid seen from the side), `"physics"` (bodies that move freely). `[]` is the core alone — enough for cards, stories and anything the script moves by its own arithmetic. |
-| `controls` | Which inputs exist: `dpad`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |
+| `controls` | Which inputs exist: `dpad`, `pads`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |
 | `clock` | `{ "ticksPerSecond": 30 }` makes the game real-time: a `tick` event at that rate, carrying what is held. |
 | `state` | The game's variables with their starting values: numbers, text, true/false, lists, records. |
 | `data` | Constants the rules read as `data.name`: tables, shapes, a story. |
@@ -236,9 +236,9 @@ Fields marked `expr` below are **expression strings**. Inside one:
 | Event | Needs | Carries |
 | --- | --- | --- |
 | `start` | — | Once, when a level begins. |
-| `tick` | clock | `event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
+| `tick` | clock | `event.dir` (the direction held, or null), `event.held` (every direction held, as a list: two at once is a diagonal), `event.buttons.<name>` (true while held), with `pads`: `event.dirs.<name>` (the direction that player holds, or null), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
 | `input.move` | controls.dpad (no clock) | `event.dir`: 'up', 'down', 'left', 'right'. |
-| `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. |
+| `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. With `pointer.press` it is sent as the pointer goes down, not when it is let go. |
 | `input.hold` | controls.pointer.hold | `event.cell`: the cell pressed and held (or right-clicked). |
 | `input.drag` | controls.drag | `event.cell` and `event.dir`: a swipe that began on a cell. |
 | `input.path` | controls.drag.path | `event.cells`: the cells crossed, in order. |
@@ -272,13 +272,61 @@ flying, running into the picture — `camera: { follow: "car", chase: { angle: "
 behind the followed entity, looking the way `angle` points (radians, an expression for that entity; the same angle its view is
 turned by). The simulation stays what it was: `pos` on the map, a heading the script keeps, `cos` and `sin` to move along it.
 `theme.sky` is the colour above the horizon; `theme.board` is the ground, which then reaches as far as can be seen.
+With `level: true` the camera looks level along `angle` instead of down at what it follows; with `distance: 0` — or about 0.35,
+standing at the back of its cell, so that a wall straight ahead is seen with the floor before it — that is the followed entity's
+own eyes: a maze or a dungeon walked from inside, `height` above the ground (0.5 is the middle of a wall one cell high). Turns and
+steps are shown smoothly. Walls are `box`es of `size: 1` with a `height`; what is to be found stands on the ground as solid shapes.
+Draw the followed entity itself flat (it lies under the eyes, unseen). `chase.when` (an expression of the state) chases only while
+it holds; otherwise the map is seen from above, as without `chase`: `"when": "!mapOpen"` and a button that sets `mapOpen` is a map
+of the same world, on which views may show less (`opacity`) of what has not been seen yet.
 `text` draws words or a number on the entity: `"text": "it.value"`, or `{ value, color?, size? }`.
 
 ## Buttons
 
-`controls.buttons` is `{ name: { label, keys?, when?, release?, place?, size?, color?, shape? } }`. A button is always drawn on screen; `keys`
+`controls.buttons` is `{ name: { label, keys?, when?, enabled?, release?, place?, size?, color?, shape?, pad?, turned? } }`. A button is always drawn on screen; `keys`
 (`["z", " "]`) adds keyboard keys for it. `when` shows it only while a condition holds; `release: true` also
-sends `input.release` when it is let go.
+sends `input.release` when it is let go. `enabled` keeps a button where it is but dimmed, and a press does nothing, while its
+condition does not hold: what the player cannot afford yet is shown with its price (`when` is for what does not belong now at all).
+
+## Panels
+
+`panels` is `{ name: { title?, when?, place?, layout?, items: { in, as?, label, enabled?, emit, with? } } }`: a list of buttons made from a list
+in the state or in `data` — a shop, a satchel, a choice of stakes. `label` is a template of the item; picking one raises `emit`
+with the fields of `with`. `enabled` (an expression of the item) lists an item dimmed that cannot be picked now.
+`layout: "list"` puts one item under another, each a full line (a shop with prices, under a thumb); left out, they stand in a row:
+
+```json
+"panels": { "shop": { "title": "Shop", "place": "bottom", "layout": "list", "items": { "in": "data.goods", "as": "g", "label": "{g.name} {g.cost}", "enabled": "coins >= g.cost", "emit": "buy", "with": { "id": "g.id" } } } }
+```
+
+## Two players at once
+
+`controls.pads` is `{ name: { keys?, place, color?, when? } }`: direction keys for several players on one screen, in a game
+with a `clock`. Every `tick` then carries `event.dirs.<name>` — the direction that player holds, or null — beside the `event.dir`
+of `dpad`, which may be left out. `keys` is that player's keys on a shared keyboard: `arrows`, `wasd` or `ijkl`. Where there are
+fingers the shell draws each pad a cross of its own at its `place`, in its `color`, and two can be held at the same time: put them
+at opposite ends (`bottom-right` and `top-left` are under the right thumbs of two people facing each other across a phone).
+A pad with `when` is there only while it holds and steers nothing otherwise — the second player's, while the script plays that side.
+
+- A button with `pad: name` is that player's: it sits in the middle of the pad's cross (one a pad) and is there while the pad is.
+  Its `keys` should be beside that player's direction keys.
+- `turned: true` on a read-out or a button writes it upside down where fingers play, for the player at the far side of a screen
+  lying between two; at a keyboard both sit on one side and it is written as usual.
+- Both players are moved in the same `tick`, by the script: decide there who goes first (in turn, tick by tick, is fair). A pad
+  that holds nothing gives null: test for it before stepping.
+- A game for two has no winner the shell knows: end it with `"result": "end"` and a `message` that names who won. To be played
+  alone as well, let the script play one side (a variable says which) and keep `win` and `lose` for that.
+
+```json
+"controls": {
+  "pads": { "one": { "keys": "arrows", "place": "bottom-right" }, "two": { "keys": "wasd", "place": "top-left", "when": "!rival" } },
+  "buttons": { "dash2": { "label": "Dash", "keys": ["q"], "pad": "two", "turned": true } }
+},
+"rules": [
+  { "on": "tick", "when": "event.dirs.one != null", "do": [{ "grid.step": { "entity": "'red'", "dir": "event.dirs.one" } }] },
+  { "on": "tick", "when": "event.dirs.two != null", "do": [{ "grid.step": { "entity": "'blue'", "dir": "event.dirs.two" } }] }
+]
+```
 
 ## Where the interface goes, and how it looks
 
@@ -293,13 +341,30 @@ the room that is left; under a camera that follows or chases, they lie over the 
   `large` `circle` at `bottom-right` or `bottom-left`.
 - `theme` sets the look of the whole game: `font` (`system`, `serif`, `mono`, `rounded`, `slab`, `condensed`), `text`,
   `accent` (labels), `button` and `buttonText` (colours), `buttonShape`, and `readout` (`pill`, `plate`, `plain` — plain is
-  bare text with a shadow, for over a world).
+  bare text with a shadow, for over a world). `result: "strip"` announces the end of a play in a strip along the bottom and
+  leaves the picture in view, where the finished board is the reward; otherwise it is laid over the whole picture.
 
 ```json
 "hud": [{ "label": "Score", "value": "score", "place": "top", "size": "large", "color": "#fff1b8" }],
 "controls": { "tools": "bottom-right", "buttons": { "jump": { "label": "Jump", "place": "bottom-right", "size": "large", "shape": "circle" } } },
 "theme": { "font": "rounded", "accent": "#7dcfff", "readout": "plain" }
 ```
+
+## Dragging things to places
+
+`controls.drop` is `{ on?, when?, with? }`. The pointer goes down on an entity (of the archetype `on`, when given), is
+dragged and let go; the script then gets `input.drop` with `event.from` and `event.to` and decides what that means. The
+shell only draws the entity following the pointer: nothing in the state moves until a rule moves it, so a drop the rules
+refuse (they change nothing) lets it glide back by itself. `when` is an expression of the entity under the pointer (`it`):
+whether it may be picked up at all. `with` is an expression of it too, giving the entities that travel along — the cards
+lying on the one taken from a column — so a whole run is carried as one:
+
+```json
+"controls": { "drop": { "on": "card", "when": "free(it)", "with": "filter('card', c => c.pile == it.pile && c.n > it.n)" } }
+```
+
+Entities drawn over one another with `lift` are picked up as they are seen: the one on top where the pointer is. The rule
+finds the entity from `event.from` and the place from `event.to` by its own arithmetic; both are in the units of `pos`.
 
 ## Points where they are won, and a play that just ends
 
@@ -388,6 +453,7 @@ of actions, and functions and procedures may call each other 40 deep.
 - `connected(start, 'component')` — the entities joined to the one at `start` through neighbours with the same value of the component
 - `groups(what, 'component', minSize)` — every such joined group of at least minSize, as a list of lists
 - `emptyCells()` — the cells with nothing on them
+- `wayTo(from, to, reach?)` — the first step ('up', 'left', 'right', 'down') of the shortest way between two cells or entities round everything solid; null when there is none within `reach` steps
 
 ### Kit `platform` — list it in `kits`
 
@@ -422,7 +488,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `pop` | `{ at: expr, text: text with {expr}, color?: expr }` | Shows words for a moment at a place of the map, rising and fading: the points a move made, where it made them. |
 | `after` | `{ ticks?: expr, seconds?: expr, emit: string, with?: { name: expr }, repeat?: true }` | Raises an event some ticks or seconds from now, once or again and again (a game with a clock). |
 | `cancel` | `string` | Stops the timers waiting to raise that event. |
-| `sound` | `string` | Plays a sound declared in `sounds`. |
+| `sound` | `string \| { name: expr }` | Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). |
 | `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
 | `ask` | `{ who?: text with {expr}, text: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
 | `travel` | `{ to: expr, at: expr }` | Moves every entity with `travels: true` to another map of the level. |
@@ -439,6 +505,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `grid.shift` | `{ entity: expr, dir: expr, far?: true }` | Moves a group as one piece, or not at all; with `far`, as far as it goes. |
 | `grid.turn` | `{ entity: expr, turn?: "right" \| "left", nudge?: true }` | Turns a group a quarter about its middle. |
 | `grid.stamp` | `{ type: string, shape: expr, at: expr, with?: { name: expr } }` | Makes one entity for every mark in rows of text such as ["##.", ".##"]. |
+| `grid.grow` | `{ left?: expr, right?: expr, top?: expr, bottom?: expr }` | Adds empty columns and rows at the sides of the map (`left`, `right`, `top`, `bottom`: whole numbers; 40 × 40 at most): a margin for what the script draws beside the board. Everything on the map moves along. |
 | `grid.clearLines` | `{ type: string }` | Removes every full row of an archetype and lowers what was above. |
 | `grid.slide` | `{ entity: expr, dir: expr, merge?: string }` | Slides everything named as far as it goes; with `merge`, equal ones that meet join. |
 

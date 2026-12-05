@@ -171,7 +171,7 @@ export function checkNames(game: Game): Problem[] {
           path: `${here}.portrait.sheet`,
           message: `unknown sheet '${face.sheet}' — sheets in assets: ${Object.keys(game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
         });
-      if (name === "sound" && !game.sounds?.[params as string])
+      if (name === "sound" && typeof params === "string" && !game.sounds?.[params])
         problems.push({ path: here, message: `unknown sound '${params as string}' — sounds: ${Object.keys(game.sounds ?? {}).join(", ") || "none declared"}` });
       if (name === "spawn" && !game.archetypes[(params as { type: string }).type])
         problems.push({
@@ -227,9 +227,13 @@ export function checkNames(game: Game): Problem[] {
     if (item.bar) checkExpr(item.bar.max, `hud.${i}.bar.max`, []);
     if (item.when !== undefined) checkExpr(item.when, `hud.${i}.when`, []);
   });
+  for (const [name, pad] of Object.entries(game.controls.pads ?? {})) {
+    if (pad.when !== undefined) checkExpr(pad.when, `controls.pads.${name}.when`, []);
+  }
   for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
     checkTemplate(button.label, `controls.buttons.${name}.label`, []);
     if (button.when !== undefined) checkExpr(button.when, `controls.buttons.${name}.when`, []);
+    if (button.enabled !== undefined) checkExpr(button.enabled, `controls.buttons.${name}.enabled`, []);
   }
   for (const [name, panel] of Object.entries(game.panels ?? {})) {
     const at = `panels.${name}`;
@@ -238,12 +242,14 @@ export function checkNames(game: Game): Problem[] {
     if (panel.when !== undefined) checkExpr(panel.when, `${at}.when`, []);
     checkExpr(panel.items.in, `${at}.items.in`, []);
     checkTemplate(panel.items.label, `${at}.items.label`, item);
+    if (panel.items.enabled !== undefined) checkExpr(panel.items.enabled, `${at}.items.enabled`, item);
     for (const [key, src] of Object.entries(panel.items.with ?? {})) checkExpr(src, `${at}.items.with.${key}`, item);
     raised.push({ name: panel.items.emit, path: `${at}.items.emit` });
   }
   if (game.camera?.zoom !== undefined) checkExpr(game.camera.zoom, "camera.zoom", []);
   if (game.camera?.chase) {
     checkExpr(game.camera.chase.angle, "camera.chase.angle", ["it"]);
+    if (game.camera.chase.when !== undefined) checkExpr(game.camera.chase.when, "camera.chase.when", []);
     if (game.camera.follow === undefined)
       problems.push({ path: "camera.chase", message: "a camera that chases needs `follow`: the archetype of the entity it stays behind" });
   }
@@ -254,6 +260,8 @@ export function checkNames(game: Game): Problem[] {
       path: "controls.drop.on",
       message: `unknown archetype '${game.controls.drop.on}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`,
     });
+  if (game.controls.drop?.when !== undefined) checkExpr(game.controls.drop.when, "controls.drop.when", ["it"]);
+  if (game.controls.drop?.with !== undefined) checkExpr(game.controls.drop.with, "controls.drop.with", ["it"]);
   if (game.music !== undefined) checkExpr(game.music, "music", []);
   for (const [name, archetype] of Object.entries(game.archetypes)) {
     const view = archetype.view;

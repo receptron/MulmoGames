@@ -1,0 +1,9 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "yewgate",
+  "title": "Brass and Iron",
+  "map": ["#########", "#@..#..E#", "#.#.#D###", "#.#...#f#", "#.###.#.#", "#k..#...#", "#########"],
+  "vars": {
+    "face": 1
+  }
+}

@@ -1,0 +1,1043 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "fernwick-glasshouse",
+  "title": "Fernwick Glasshouse",
+  "description": "Run a small glasshouse: plant beds, wait for them to ripen, sell at the day's price, and spend what you earn on a better glasshouse.",
+  "howToPlay": "Grow: plant a seed in an empty bed (it costs coins and takes days). Pick what is ripe into the shed. Market: sell a crop at today's price, or keep it for a better day if the shed has room. Workshop: spend coins on beds, shelves, compost, lamps, a sign or an almanac. End the day to let things grow; prices move every morning. Reach the goal, or pay off the loan, before the last day. Keys: P picks, L repays, Enter ends the day.",
+  "kits": [],
+  "random": "fresh",
+  "controls": {
+    "restart": true,
+    "tools": "top-right",
+    "buttons": {
+      "repay": {
+        "label": "Repay {min(debt, data.repay)}",
+        "keys": ["l"],
+        "when": "debt > 0",
+        "enabled": "coins >= min(debt, data.repay)",
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#7a3b2e"
+      },
+      "pick": {
+        "label": "Pick {length(ripe())} ripe",
+        "keys": ["p"],
+        "enabled": "any(ripe(), b => gives(beds[b].crop) <= room())",
+        "place": "bottom-left",
+        "size": "medium"
+      },
+      "end": {
+        "label": "End day {day}",
+        "keys": ["Enter"],
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#8a5a1c"
+      }
+    }
+  },
+  "data": {
+    "tabs": [
+      {
+        "id": "grow",
+        "name": "Grow"
+      },
+      {
+        "id": "market",
+        "name": "Market"
+      },
+      {
+        "id": "shop",
+        "name": "Workshop"
+      }
+    ],
+    "crops": [
+      {
+        "id": "cress",
+        "name": "Cress",
+        "seed": 2,
+        "days": 1,
+        "yield": 2,
+        "lo": 2,
+        "hi": 4,
+        "swing": 1
+      },
+      {
+        "id": "mint",
+        "name": "Mint",
+        "seed": 4,
+        "days": 2,
+        "yield": 3,
+        "lo": 3,
+        "hi": 7,
+        "swing": 2
+      },
+      {
+        "id": "pepper",
+        "name": "Lantern pepper",
+        "seed": 9,
+        "days": 3,
+        "yield": 4,
+        "lo": 5,
+        "hi": 11,
+        "swing": 2
+      },
+      {
+        "id": "saffron",
+        "name": "Saffron",
+        "seed": 22,
+        "days": 4,
+        "yield": 2,
+        "lo": 14,
+        "hi": 30,
+        "swing": 5
+      }
+    ],
+    "upgrades": [
+      {
+        "id": "bed",
+        "name": "Another bed",
+        "blurb": "one more bed to plant",
+        "stat": "beds",
+        "by": 1,
+        "costs": [24, 40, 60, 85],
+        "mark": "Beds",
+        "cap": 6
+      },
+      {
+        "id": "shed",
+        "name": "Shed shelves",
+        "blurb": "the shed holds 8 more",
+        "stat": "shed",
+        "by": 8,
+        "costs": [14, 30],
+        "mark": "Shed",
+        "cap": 24
+      },
+      {
+        "id": "compost",
+        "name": "Compost heap",
+        "blurb": "every bed gives 1 more",
+        "stat": "yield",
+        "by": 1,
+        "costs": [48, 100],
+        "mark": "Compost",
+        "cap": 2
+      },
+      {
+        "id": "lamps",
+        "name": "Heat lamps",
+        "blurb": "crops ripen a day sooner",
+        "stat": "speed",
+        "by": 1,
+        "costs": [80],
+        "mark": "Lamps",
+        "cap": 1
+      },
+      {
+        "id": "sign",
+        "name": "Painted sign",
+        "blurb": "+1 coin on all you sell",
+        "stat": "bonus",
+        "by": 1,
+        "costs": [44, 96],
+        "mark": "Sign",
+        "cap": 2
+      },
+      {
+        "id": "almanac",
+        "name": "Almanac",
+        "blurb": "shows tomorrow's prices",
+        "stat": "almanac",
+        "by": 1,
+        "costs": [24],
+        "mark": "Almanac",
+        "cap": 1
+      }
+    ],
+    "fairs": [
+      {
+        "id": "fair",
+        "name": "fair day",
+        "text": "A fair is in town: everything sells for half as much again.",
+        "crop": "*",
+        "times": 150
+      },
+      {
+        "id": "rain",
+        "name": "rain",
+        "text": "Rain keeps the square empty: everything sells for a quarter less.",
+        "crop": "*",
+        "times": 75
+      },
+      {
+        "id": "tea",
+        "name": "the tea house is buying",
+        "text": "The tea house has run dry: mint sells for double.",
+        "crop": "mint",
+        "times": 200
+      },
+      {
+        "id": "feast",
+        "name": "a wedding feast",
+        "text": "A wedding feast wants colour: saffron sells for half as much again.",
+        "crop": "saffron",
+        "times": 150
+      },
+      {
+        "id": "glut",
+        "name": "carts from the south",
+        "text": "Carts of peppers from the south: lantern peppers sell for half.",
+        "crop": "pepper",
+        "times": 50
+      }
+    ],
+    "repay": 20,
+    "fairOdds": 4
+  },
+  "state": {
+    "coins": 10,
+    "day": 1,
+    "lastDay": 12,
+    "goal": 0,
+    "debt": 0,
+    "rate": 0,
+    "rent": 0,
+    "crops": [0, 1],
+    "base": {
+      "beds": 2,
+      "shed": 8
+    },
+    "levels": [],
+    "beds": [],
+    "stock": [],
+    "prices": [],
+    "next": [],
+    "was": [],
+    "fair": -1,
+    "nextFair": -1,
+    "tab": "grow",
+    "brief": "",
+    "sold": 0
+  },
+  "functions": {
+    "stat": {
+      "args": ["name"],
+      "value": "fold(range(length(data.upgrades)), base[name] == null ? 0 : base[name], (total, u) => data.upgrades[u].stat == name ? total + data.upgrades[u].by * levels[u] : total)"
+    },
+    "days": {
+      "args": ["c"],
+      "value": "max(1, data.crops[c].days - stat('speed'))"
+    },
+    "gives": {
+      "args": ["c"],
+      "value": "data.crops[c].yield + stat('yield')"
+    },
+    "held": {
+      "args": [],
+      "value": "sum(stock)"
+    },
+    "room": {
+      "args": [],
+      "value": "stat('shed') - sum(stock)"
+    },
+    "ripe": {
+      "args": [],
+      "value": "filter(range(length(beds)), b => beds[b].crop >= 0 && beds[b].left <= 0)"
+    },
+    "empty": {
+      "args": [],
+      "value": "filter(range(length(beds)), b => beds[b].crop < 0)"
+    },
+    "cost": {
+      "args": ["u"],
+      "value": "data.upgrades[u].costs[levels[u]]"
+    },
+    "onSale": {
+      "args": ["u"],
+      "value": "levels[u] < length(data.upgrades[u].costs) && stat(data.upgrades[u].stat) < data.upgrades[u].cap"
+    },
+    "times": {
+      "args": ["f", "c"],
+      "value": "f >= 0 && (data.fairs[f].crop == '*' || data.fairs[f].crop == data.crops[c].id) ? data.fairs[f].times : 100"
+    },
+    "price": {
+      "args": ["c"],
+      "value": "max(1, floor(prices[c] * times(fair, c) / 100)) + stat('bonus')"
+    },
+    "tomorrow": {
+      "args": ["c"],
+      "value": "max(1, floor(next[c] * times(nextFair, c) / 100)) + stat('bonus')"
+    },
+    "trend": {
+      "args": ["c"],
+      "value": "price(c) > was[c] ? '▲' : price(c) < was[c] ? '▼' : ''"
+    },
+    "drift": {
+      "args": ["c", "from"],
+      "value": "clamp(from + random(2 * data.crops[c].swing + 1) - data.crops[c].swing + round(((data.crops[c].lo + data.crops[c].hi) / 2 - from) / 2), data.crops[c].lo, data.crops[c].hi)"
+    },
+    "fairsHere": {
+      "args": [],
+      "value": "filter(range(length(data.fairs)), f => data.fairs[f].crop == '*' || any(crops, c => data.crops[c].id == data.fairs[f].crop))"
+    },
+    "done": {
+      "args": [],
+      "value": "goal > 0 ? coins >= goal : debt <= 0"
+    }
+  },
+  "procedures": {
+    "tend": {
+      "args": [],
+      "do": [
+        {
+          "update": {
+            "entity": "'plant'",
+            "set": {
+              "kind": "it.n < length(beds) && beds[it.n].crop >= 0 ? data.crops[beds[it.n].crop].id : ''"
+            }
+          }
+        }
+      ]
+    },
+    "dawn": {
+      "args": [],
+      "do": [
+        {
+          "set": {
+            "was": "map(range(length(data.crops)), c => price(c))"
+          }
+        },
+        {
+          "set": {
+            "day": "day + 1",
+            "coins": "coins - rent",
+            "debt": "debt + ceil(debt * rate / 100)"
+          }
+        },
+        {
+          "set": {
+            "beds": "map(beds, b => b.crop < 0 ? b : { crop: b.crop, left: max(0, b.left - 1) })"
+          }
+        },
+        {
+          "set": {
+            "prices": "next",
+            "fair": "nextFair"
+          }
+        },
+        {
+          "set": {
+            "next": "map(range(length(data.crops)), c => drift(c, prices[c]))"
+          }
+        },
+        {
+          "set": {
+            "nextFair": "random(data.fairOdds) == 0 && length(fairsHere()) > 0 ? pick(fairsHere()) : -1"
+          }
+        },
+        {
+          "call": "tend"
+        }
+      ]
+    }
+  },
+  "archetypes": {
+    "trellis": {
+      "components": {
+        "n": 0
+      },
+      "view": {
+        "shape": "ladder",
+        "color": "#9fc7a0",
+        "size": 0.92,
+        "layer": 0,
+        "opacity": "it.n < length(beds) ? 0.5 : 0.07"
+      }
+    },
+    "plant": {
+      "components": {
+        "n": 0,
+        "kind": ""
+      },
+      "view": {
+        "shape": "circle",
+        "color": {
+          "by": "kind",
+          "map": {
+            "cress": "#a6d96a",
+            "mint": "#3fbf9b",
+            "pepper": "#e2573d",
+            "saffron": "#a56be0"
+          },
+          "default": "#6fbf5a"
+        },
+        "size": 0.9,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#f4fbe8",
+          "size": 0.22
+        },
+        "scale": "it.n < length(beds) && beds[it.n].crop >= 0 ? clamp(1 - 0.6 * beds[it.n].left / days(beds[it.n].crop), 0.3, 1) : 0",
+        "states": [
+          {
+            "when": "it.n < length(beds) && beds[it.n].crop >= 0 && beds[it.n].left <= 0",
+            "inner": {
+              "shape": "diamond",
+              "color": "#ffe27a",
+              "size": 0.46
+            },
+            "angle": "0.12 * sin(day * 2 + it.n)"
+          }
+        ]
+      }
+    },
+    "soil": {
+      "components": {
+        "n": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#5b3d28",
+        "size": 0.94,
+        "layer": 1,
+        "opacity": "it.n < length(beds) ? 1 : 0.14",
+        "text": {
+          "value": "!(it.n < length(beds) && beds[it.n].crop >= 0) ? '' : beds[it.n].left <= 0 ? 'ripe' : beds[it.n].left + ((beds[it.n].left == 1) ? ' day' : ' days')",
+          "color": "#f6e7c8",
+          "size": 0.26
+        },
+        "states": [
+          {
+            "when": "it.n < length(beds) && beds[it.n].crop >= 0 && beds[it.n].left <= 0",
+            "color": "#7a5a26"
+          }
+        ]
+      }
+    },
+    "fitting": {
+      "components": {
+        "u": 0,
+        "stat": ""
+      },
+      "view": {
+        "shape": "rounded",
+        "color": {
+          "by": "stat",
+          "map": {
+            "beds": "#5b3d28",
+            "shed": "#8a6a3c",
+            "yield": "#4c6b2f",
+            "speed": "#b8732a",
+            "bonus": "#2f6f8f",
+            "almanac": "#6a4c93"
+          },
+          "default": "#4a5a55"
+        },
+        "size": 0.92,
+        "layer": 1,
+        "opacity": "stat(it.stat) > 0 ? 1 : 0.2",
+        "text": {
+          "value": "it.stat == 'shed' ? held() + '/' + stat('shed') : it.stat == 'beds' ? length(beds) + ' beds' : data.upgrades[it.u].mark + (levels[it.u] > 1 ? ' ' + levels[it.u] : '')",
+          "color": "#fdf6e3",
+          "size": 0.2
+        }
+      }
+    }
+  },
+  "legend": {
+    ".": []
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "levels": "map(data.upgrades, u => 0)",
+            "stock": "map(data.crops, c => 0)"
+          }
+        },
+        {
+          "set": {
+            "prices": "map(data.crops, c => c.lo + random(c.hi - c.lo + 1))"
+          }
+        },
+        {
+          "set": {
+            "next": "map(range(length(data.crops)), c => drift(c, prices[c]))"
+          }
+        },
+        {
+          "set": {
+            "was": "map(range(length(data.crops)), c => price(c))"
+          }
+        },
+        {
+          "set": {
+            "beds": "map(range(stat('beds')), b => { crop: -1, left: 0 })"
+          }
+        },
+        {
+          "each": {
+            "in": "range(mapWidth())",
+            "as": "x",
+            "do": [
+              {
+                "spawn": {
+                  "type": "trellis",
+                  "at": "{ x: x, y: 0 }",
+                  "with": {
+                    "n": "x"
+                  }
+                }
+              },
+              {
+                "spawn": {
+                  "type": "plant",
+                  "at": "{ x: x, y: 0 }",
+                  "with": {
+                    "n": "x"
+                  }
+                }
+              },
+              {
+                "spawn": {
+                  "type": "soil",
+                  "at": "{ x: x, y: 1 }",
+                  "with": {
+                    "n": "x"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "range(min(mapWidth(), length(data.upgrades)))",
+            "as": "u",
+            "do": [
+              {
+                "spawn": {
+                  "type": "fitting",
+                  "at": "{ x: u, y: 2 }",
+                  "with": {
+                    "u": "u",
+                    "stat": "data.upgrades[u].stat"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "brief != ''",
+            "then": [
+              {
+                "say": {
+                  "who": "Fernwick Glasshouse",
+                  "text": "{brief}"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "tab",
+      "do": [
+        {
+          "set": {
+            "tab": "event.id"
+          }
+        },
+        {
+          "sound": "tab"
+        }
+      ]
+    },
+    {
+      "on": "plant",
+      "when": "coins >= data.crops[event.crop].seed && length(empty()) > 0",
+      "let": {
+        "b": "first(empty())"
+      },
+      "do": [
+        {
+          "set": {
+            "coins": "coins - data.crops[event.crop].seed",
+            "beds": "put(beds, b, { crop: event.crop, left: days(event.crop) })"
+          }
+        },
+        {
+          "call": "tend"
+        },
+        {
+          "pop": {
+            "at": "{ x: b, y: 0 }",
+            "text": "−{data.crops[event.crop].seed}",
+            "color": "#ffb4a2"
+          }
+        },
+        {
+          "sound": "plant"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'pick'",
+      "do": [
+        {
+          "let": {
+            "before": "held()"
+          }
+        },
+        {
+          "each": {
+            "in": "ripe()",
+            "as": "b",
+            "do": [
+              {
+                "let": {
+                  "c": "beds[b].crop"
+                }
+              },
+              {
+                "if": {
+                  "when": "gives(c) <= room()",
+                  "then": [
+                    {
+                      "pop": {
+                        "at": "{ x: b, y: 0 }",
+                        "text": "+{gives(c)}",
+                        "color": "#d8f5a2"
+                      }
+                    },
+                    {
+                      "set": {
+                        "stock": "put(stock, c, stock[c] + gives(c))",
+                        "beds": "put(beds, b, { crop: -1, left: 0 })"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "tend"
+        },
+        {
+          "if": {
+            "when": "length(ripe()) > 0",
+            "then": [
+              {
+                "toast": "The shed is full: sell something, or add shelves."
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "held() > before",
+            "then": [
+              {
+                "sound": "pick"
+              }
+            ],
+            "else": [
+              {
+                "sound": "no"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "sell",
+      "when": "stock[event.crop] > 0",
+      "let": {
+        "gain": "stock[event.crop] * price(event.crop)"
+      },
+      "do": [
+        {
+          "toast": "Sold {stock[event.crop]} {lower(data.crops[event.crop].name)} for {gain} coins."
+        },
+        {
+          "set": {
+            "coins": "coins + gain",
+            "sold": "sold + gain",
+            "stock": "put(stock, event.crop, 0)"
+          }
+        },
+        {
+          "sound": "coin"
+        }
+      ]
+    },
+    {
+      "on": "build",
+      "when": "onSale(event.u) && coins >= cost(event.u)",
+      "do": [
+        {
+          "set": {
+            "coins": "coins - cost(event.u)"
+          }
+        },
+        {
+          "set": {
+            "levels": "put(levels, event.u, levels[event.u] + 1)"
+          }
+        },
+        {
+          "set": {
+            "beds": "concat(beds, map(range(max(0, stat('beds') - length(beds))), b => { crop: -1, left: 0 }))"
+          }
+        },
+        {
+          "toast": "{data.upgrades[event.u].name}: {data.upgrades[event.u].blurb}."
+        },
+        {
+          "sound": "build"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'repay' && debt > 0 && coins >= min(debt, data.repay)",
+      "let": {
+        "paid": "min(debt, data.repay)"
+      },
+      "do": [
+        {
+          "set": {
+            "coins": "coins - paid",
+            "debt": "debt - paid"
+          }
+        },
+        {
+          "toast": "{debt > 0 ? 'Paid ' + paid + '. ' + debt + ' still owed.' : 'The loan is paid.'}"
+        },
+        {
+          "sound": "coin"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'end'",
+      "do": [
+        {
+          "call": "dawn"
+        },
+        {
+          "toast": "Day {day}{rent > 0 ? ': rent −' + rent : ''}{debt > 0 && rate > 0 ? ': the loan grows to ' + debt : ''}{length(ripe()) > 0 ? ' — ' + length(ripe()) + ' ripe' : ''}"
+        },
+        {
+          "if": {
+            "when": "fair >= 0",
+            "then": [
+              {
+                "toast": "{data.fairs[fair].text}"
+              },
+              {
+                "sound": "fair"
+              }
+            ],
+            "else": [
+              {
+                "sound": "day"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "done()",
+      "message": "{goal > 0 ? coins + ' coins in the till' : 'The loan is paid'} on day {day}, {lastDay - day} to spare. The market paid {sold} coins in all."
+    },
+    {
+      "result": "lose",
+      "when": "coins < 0",
+      "message": "The rent cannot be paid. The glasshouse is let to someone else."
+    },
+    {
+      "result": "lose",
+      "when": "day > lastDay",
+      "message": "{goal > 0 ? 'The season ends ' + (goal - coins) + ' coins short.' : 'The season ends with ' + debt + ' still owed.'}"
+    },
+    {
+      "result": "lose",
+      "when": "held() == 0 && all(beds, b => b.crop < 0) && all(crops, c => data.crops[c].seed > coins)",
+      "message": "No seed, nothing growing and nothing to sell."
+    }
+  ],
+  "best": "done() ? lastDay - day : 0",
+  "levelChecks": [
+    {
+      "check": "length(crops) > 0 && all(crops, c => c >= 0 && c < length(data.crops))",
+      "message": "`crops` lists places in data.crops."
+    },
+    {
+      "check": "goal > 0 || debt > 0",
+      "message": "A scenario has a `goal` in coins or a `debt` to pay off."
+    },
+    {
+      "check": "stat('beds') >= 1 && stat('beds') <= mapWidth()",
+      "message": "`base.beds` is from 1 to the width of the board."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Day",
+      "value": "day + ' of ' + lastDay",
+      "place": "top-left",
+      "size": "small"
+    },
+    {
+      "label": "Shed",
+      "value": "held() + '/' + stat('shed')",
+      "place": "top-left",
+      "size": "small"
+    },
+    {
+      "label": "Goal",
+      "value": "coins",
+      "bar": {
+        "max": "goal",
+        "color": "#ffd866"
+      },
+      "when": "goal > 0",
+      "place": "top-left",
+      "size": "small"
+    },
+    {
+      "label": "Loan",
+      "value": "debt + (rate > 0 ? ' +' + rate + '%' : '')",
+      "when": "debt > 0",
+      "place": "top-left",
+      "size": "small",
+      "color": "#ff9a8a"
+    },
+    {
+      "label": "Rent",
+      "value": "rent",
+      "when": "rent > 0",
+      "place": "top-left",
+      "size": "small",
+      "color": "#ff9a8a"
+    },
+    {
+      "label": "Coins",
+      "value": "goal > 0 ? coins + ' / ' + goal : coins",
+      "place": "top",
+      "size": "large",
+      "color": "#ffd866"
+    }
+  ],
+  "panels": {
+    "tabs": {
+      "place": "bottom",
+      "items": {
+        "in": "data.tabs",
+        "as": "t",
+        "label": "{t.id == tab ? '● ' : ''}{t.name}{t.id == 'market' && held() > 0 ? ' ' + held() : ''}",
+        "emit": "tab",
+        "with": {
+          "id": "t.id"
+        }
+      }
+    },
+    "seeds": {
+      "title": "Plant a bed ({length(empty())} empty)",
+      "when": "tab == 'grow'",
+      "place": "bottom",
+      "layout": "list",
+      "items": {
+        "in": "crops",
+        "as": "c",
+        "label": "{data.crops[c].name} · seed {data.crops[c].seed} · {days(c)} {days(c) == 1 ? 'day' : 'days'} · gives {gives(c)} × {price(c)}{trend(c)}",
+        "enabled": "coins >= data.crops[c].seed && length(empty()) > 0",
+        "emit": "plant",
+        "with": {
+          "crop": "c",
+          "id": "data.crops[c].id",
+          "cost": "data.crops[c].seed"
+        }
+      }
+    },
+    "market": {
+      "title": "Today's prices{fair >= 0 ? ' — ' + data.fairs[fair].name : ''}",
+      "when": "tab == 'market'",
+      "place": "bottom",
+      "layout": "list",
+      "items": {
+        "in": "crops",
+        "as": "c",
+        "label": "{stock[c] > 0 ? 'Sell ' + stock[c] + ' ' : ''}{data.crops[c].name} × {price(c)}{trend(c)}{stock[c] > 0 ? ' = ' + stock[c] * price(c) + ' coins' : ''}{stat('almanac') > 0 ? ' · tomorrow ' + tomorrow(c) : ''}",
+        "enabled": "stock[c] > 0",
+        "emit": "sell",
+        "with": {
+          "crop": "c",
+          "id": "data.crops[c].id",
+          "units": "stock[c]",
+          "price": "price(c)"
+        }
+      }
+    },
+    "workshop": {
+      "title": "Workshop",
+      "when": "tab == 'shop'",
+      "place": "bottom",
+      "layout": "list",
+      "items": {
+        "in": "filter(range(length(data.upgrades)), u => onSale(u))",
+        "as": "u",
+        "label": "{data.upgrades[u].name} · {cost(u)} coins · {data.upgrades[u].blurb}",
+        "enabled": "coins >= cost(u)",
+        "emit": "build",
+        "with": {
+          "u": "u",
+          "id": "data.upgrades[u].id",
+          "cost": "cost(u)"
+        }
+      }
+    }
+  },
+  "sounds": {
+    "tab": {
+      "tone": {
+        "freq": 520,
+        "ms": 30,
+        "wave": "triangle",
+        "gain": 0.2
+      }
+    },
+    "plant": {
+      "tone": {
+        "freq": 220,
+        "ms": 90,
+        "wave": "triangle",
+        "slideTo": 330,
+        "gain": 0.4
+      }
+    },
+    "pick": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 50,
+          "wave": "triangle"
+        },
+        {
+          "freq": 880,
+          "ms": 70,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "coin": {
+      "notes": [
+        {
+          "freq": 988,
+          "ms": 50,
+          "wave": "square",
+          "gain": 0.3
+        },
+        {
+          "freq": 1319,
+          "ms": 120,
+          "wave": "square",
+          "gain": 0.3
+        }
+      ]
+    },
+    "build": {
+      "notes": [
+        {
+          "freq": 196,
+          "ms": 60,
+          "wave": "sawtooth",
+          "gain": 0.3
+        },
+        {
+          "freq": 294,
+          "ms": 60,
+          "wave": "sawtooth",
+          "gain": 0.3
+        },
+        {
+          "freq": 392,
+          "ms": 120,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "day": {
+      "tone": {
+        "freq": 392,
+        "ms": 180,
+        "wave": "sine",
+        "slideTo": 523,
+        "gain": 0.35
+      }
+    },
+    "fair": {
+      "notes": [
+        {
+          "freq": 523,
+          "ms": 80,
+          "wave": "triangle"
+        },
+        {
+          "freq": 659,
+          "ms": 80,
+          "wave": "triangle"
+        },
+        {
+          "freq": 784,
+          "ms": 160,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "no": {
+      "tone": {
+        "freq": 110,
+        "ms": 90,
+        "wave": "square",
+        "gain": 0.25
+      }
+    }
+  },
+  "theme": {
+    "background": "#0f1f19",
+    "board": "#173328",
+    "cell": "#173328",
+    "font": "rounded",
+    "text": "#eef6e6",
+    "accent": "#ffd866",
+    "button": "#2c5e45",
+    "buttonText": "#f4fbe8",
+    "buttonShape": "rounded",
+    "readout": "pill"
+  }
+}

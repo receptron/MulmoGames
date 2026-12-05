@@ -1,0 +1,18 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Butterfly",
+  "map": [
+    ".pp.........pp.",
+    "pppp.......pppp",
+    "ppvpp.....ppvpp",
+    "pvvvpp.k.ppvvvp",
+    "ppvvvppkppvvvpp",
+    ".pppppkkkppppp.",
+    "..ppppkkkpppp..",
+    ".ppvvppkppvvpp.",
+    ".pvvvp.k.pvvvp.",
+    ".ppvpp.k.ppvpp.",
+    "..ppp.....ppp.."
+  ]
+}

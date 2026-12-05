@@ -5,6 +5,7 @@ import {
   bestOf,
   buttonsOf,
   cameraOf,
+  carriedOf,
   dispatch,
   MulmoGameScriptError,
   hudValues,
@@ -12,6 +13,7 @@ import {
   loadGame,
   loadLevel,
   musicOf,
+  padsOf,
   panelsOf,
   posOf,
   resolveView,
@@ -874,7 +876,7 @@ describe("the interface a script declares", () => {
         { label: "Out", value: "out", place: "top", size: "large", color: "#ffee00" },
         { label: "Plain", value: "out" },
       ],
-      panels: { shop: { place: "right", items: { in: "[1]", as: "g", label: "{g}", emit: "buy" } } },
+      panels: { shop: { place: "right", layout: "list", items: { in: "[1]", as: "g", label: "{g}", emit: "buy" } } },
       theme: { font: "serif", accent: "#00aa88", button: "#223344", buttonText: "#ffffff", buttonShape: "pill", readout: "plate" },
       rules: [
         { on: "input.button", do: [] },
@@ -890,7 +892,7 @@ describe("the interface a script declares", () => {
       { name: "go", label: "Go", keys: [], release: false, place: "bottom-left", size: "large" },
       { name: "wait", label: "Wait", keys: [], release: false },
     ]);
-    expect(panelsOf(game, state)[0]).toMatchObject({ name: "shop", place: "right" });
+    expect(panelsOf(game, state)[0]).toMatchObject({ name: "shop", place: "right", layout: "list" });
     expect(game.theme).toMatchObject({ font: "serif", buttonShape: "pill", readout: "plate" });
     // A place, a size or a look that does not exist is refused with the ones that do.
     expect(problems({ hud: [{ label: "Out", value: "out", place: "middle" }] }).join()).toContain("top-left");
@@ -970,16 +972,89 @@ describe("the interface a script declares", () => {
     expect(dispatch(game, state, { type: "input.pick", panel: "shop", index: 7 }).changed).toBe(false);
   });
 
+  test("a button or a panel item that is not `enabled` is still shown, cannot be pressed, and is not an input the solver lists", () => {
+    const game = make({
+      controls: { buttons: { hire: { label: "Hire {out + 2}", enabled: "out >= 2" }, earn: { label: "Earn" } } },
+      data: shown.data,
+      panels: { shop: { items: { in: "data.goods", as: "g", label: "{g.name} {g.cost}", enabled: "out >= g.cost", emit: "buy", with: { cost: "g.cost" } } } },
+      rules: [
+        { on: "input.button", do: [{ set: { out: "event.name == 'earn' ? out + 3 : out - 2", text: "event.name" } }] },
+        { on: "buy", do: [{ set: { out: "out - event.cost" } }] },
+      ],
+    });
+    const poor = begin(game);
+    // Both are there, with their prices; what cannot be paid for says so.
+    expect(buttonsOf(game, poor)).toEqual([
+      { name: "hire", label: "Hire 2", keys: [], release: false, disabled: true },
+      { name: "earn", label: "Earn", keys: [], release: false },
+    ]);
+    expect(panelsOf(game, poor)[0]!.items).toEqual([
+      { label: "Rope 3", event: "buy", with: { cost: 3 }, disabled: true },
+      { label: "Lamp 5", event: "buy", with: { cost: 5 }, disabled: true },
+    ]);
+    expect(dispatch(game, poor, { type: "input.button", name: "hire" }).changed).toBe(false);
+    expect(dispatch(game, poor, { type: "input.pick", panel: "shop", index: 0 }).changed).toBe(false);
+    expect(inputsFor(game, poor)).toEqual([{ type: "input.button", name: "earn" }]);
+    // Three coins buy the rope or the hire, not the lamp.
+    const paid = dispatch(game, poor, { type: "input.button", name: "earn" }).state;
+    expect(buttonsOf(game, paid)[0]).toEqual({ name: "hire", label: "Hire 5", keys: [], release: false });
+    expect(panelsOf(game, paid)[0]!.items.map((item) => item.disabled ?? false)).toEqual([false, true]);
+    expect(inputsFor(game, paid)).toEqual([
+      { type: "input.button", name: "hire" },
+      { type: "input.button", name: "earn" },
+      { type: "input.pick", panel: "shop", index: 0 },
+    ]);
+    expect(dispatch(game, paid, { type: "input.pick", panel: "shop", index: 0 }).state.vars.out).toBe(0);
+    expect(dispatch(game, paid, { type: "input.pick", panel: "shop", index: 1 }).changed).toBe(false);
+    // The names in `enabled` are checked when the game is loaded, like any other expression.
+    expect(problems({ controls: { buttons: { go: { label: "Go", enabled: "nothing > 1" } } }, rules: [{ on: "input.button", do: [] }] }).join()).toMatch(
+      /controls\.buttons\.go\.enabled/,
+    );
+    expect(
+      problems({ panels: { shop: { items: { in: "[1]", as: "g", label: "{g}", enabled: "h > 1", emit: "buy" } } }, rules: [{ on: "buy", do: [] }] }).join(),
+    ).toMatch(/panels\.shop\.items\.enabled/);
+  });
+
   test("a drop carries two places that need not be whole cells", () => {
     const game = make(shown);
     const state = dispatch(game, begin(game), { type: "input.drop", from: { x: 0.25, y: 0 }, to: { x: 2.5, y: 1 } }).state;
     expect(state.vars.text).toBe("0.25>2.5");
   });
 
+  test("a drop says what may be picked up, and what travels with it; the state is not touched until the script answers", () => {
+    const rules = [{ on: "input.drop", do: [{ set: { out: "out + 1" } }] }];
+    // Without `when` or `with`, the entity under the pointer is carried, alone; a game without drops carries nothing.
+    const plain = make({ controls: { drop: { on: "dot" } }, rules });
+    const first = begin(plain, ["d#d", "..d"]);
+    const [left, wall, right, low] = first.entities.map((e) => e.id);
+    expect(carriedOf(plain, first, left!)).toEqual([left]);
+    expect(carriedOf(plain, first, wall!), "not of the archetype that is dropped").toEqual([]);
+    expect(carriedOf(plain, first, 999), "no such entity").toEqual([]);
+    expect(carriedOf(make({}), first, left!)).toEqual([]);
+    // `when` refuses an entity; `with` names the others that go along: here every dot further right in the same row.
+    const runs = make({
+      controls: { drop: { on: "dot", when: "it.pos.y == 0", with: "filter('dot', d => d.pos.y == it.pos.y && d.pos.x > it.pos.x)" } },
+      rules,
+    });
+    const state = begin(runs, ["d#d", "..d"]);
+    expect(carriedOf(runs, state, left!)).toEqual([left, right]);
+    expect(carriedOf(runs, state, right!)).toEqual([right]);
+    expect(carriedOf(runs, state, low!), "`when` says no").toEqual([]);
+    // One entity is as good as a list of one, the carried one is not named twice, and what is not an entity is left out.
+    const one = (along: string) => carriedOf(make({ controls: { drop: { on: "dot", with: along } }, rules }), state, left!);
+    expect(one("most('dot', d => d.pos.x + d.pos.y)")).toEqual([left, low]);
+    expect(one("entities('*')"), "any archetype may travel along").toEqual([left, wall, right, low]);
+    expect(one("[it, 3, null, 'dot']")).toEqual([left]);
+    expect(JSON.stringify(state), "asking changes nothing").toBe(JSON.stringify(begin(runs, ["d#d", "..d"])));
+  });
+
   test("what the interface names is checked when the game is loaded", () => {
     expect(problems({ ...shown, controls: { ...shown.controls, drop: { on: "ghost" } } })).toEqual([
       expect.stringMatching(/controls\.drop\.on: unknown archetype 'ghost'/),
     ]);
+    expect(
+      problems({ ...shown, controls: { ...shown.controls, drop: { on: "dot", when: "it.n > nope", with: "filter('dot', d => d.n > other.n)" } } }),
+    ).toEqual([expect.stringMatching(/controls\.drop\.when.*unknown name 'nope'/), expect.stringMatching(/controls\.drop\.with.*unknown name 'other'/)]);
     expect(
       problems({ controls: { dpad: true, buttons: { go: { label: "{nope}", keys: ["g"], when: "missing > 1" } } }, rules: [{ on: "input.button", do: [] }] }),
     ).toEqual([
@@ -1140,6 +1215,27 @@ describe("the camera and the shake", () => {
       expect.stringMatching(/camera\.chase\.angle.*unknown name 'spin'/),
     ]);
     expect(problems({ camera: { chase: { angle: "0" } } })).toEqual([expect.stringMatching(/camera\.chase.*needs `follow`/)]);
+    // Looking level from where the entity stands, or a little behind: its own eyes.
+    expect(problems({ ...chasing, camera: { follow: "dot", chase: { angle: "it.a", distance: 0, height: 0.5, level: true } } })).toEqual([]);
+    expect(problems({ ...chasing, camera: { follow: "dot", chase: { angle: "it.a", distance: -1 } } })).toEqual([
+      expect.stringMatching(/camera\.chase\.distance/),
+    ]);
+  });
+
+  test("a camera chases only while its `when` holds; otherwise the map is seen from above", () => {
+    const game = make({
+      camera: { follow: "dot", chase: { angle: "it.a", distance: 0, when: "out % 2 == 0" } },
+      archetypes: { ...base.archetypes, dot: { components: { a: 0.5 }, view: { shape: "box", color: "#ffffff" } } },
+      rules: [{ on: "input.move", do: [{ set: { out: "out + 1" } }] }],
+    });
+    const state = begin(game, ["d"]);
+    expect(cameraOf(game, state)).toEqual({ zoom: 1, heading: 0.5 });
+    const above = dispatch(game, state, { type: "input.move", dir: "up" }).state;
+    expect(cameraOf(game, above)).toEqual({ zoom: 1, heading: 0.5, above: true });
+    expect(cameraOf(game, dispatch(game, above, { type: "input.move", dir: "up" }).state)).toEqual({ zoom: 1, heading: 0.5 });
+    expect(problems({ camera: { follow: "wall", chase: { angle: "0", when: "hidden" } } })).toEqual([
+      expect.stringMatching(/camera\.chase\.when.*unknown name 'hidden'/),
+    ]);
     expect(problems({ theme: { sky: "#a9d6ee" } })).toEqual([]);
   });
 
@@ -1237,5 +1333,202 @@ describe("what JSON invites is accepted", () => {
     expect(resolveView(game, state, state.entities[0]!).text).toMatchObject({ value: "8" });
     expect(make(withText({ value: "it.n", size: 0.3 })).archetypes.dot!.view.text).toEqual({ value: "it.n", size: 0.3 });
     expect(problems(withText("nope + 1"))).toEqual([expect.stringMatching(/^archetypes\.dot\.view\.text\.value: unknown name 'nope'/)]);
+  });
+
+  test("`sound` takes a name, or { name } with an expression: a tune kept as data is played note by note", () => {
+    const sounds = { lo: { tone: { freq: 220, ms: 100 } }, hi: { tone: { freq: 880, ms: 100 } } };
+    const game = make({
+      sounds,
+      data: { tune: ["lo", "hi", "hi"] },
+      rules: [{ on: "input.move", do: [{ sound: { name: "data.tune[out]" } }, { sound: "lo" }, { set: { out: "out + 1" } }] }],
+    });
+    let state = begin(game);
+    const heard: string[][] = [];
+    for (let i = 0; i < 3; i++) {
+      const result = dispatch(game, state, { type: "input.move", dir: "up" });
+      heard.push(result.sounds);
+      state = result.state;
+    }
+    expect(heard).toEqual([
+      ["lo", "lo"],
+      ["hi", "lo"],
+      ["hi", "lo"],
+    ]);
+    // Past the end of the tune the expression names nothing: the rule fails with what is allowed, and changes nothing.
+    const past = dispatch(game, state, { type: "input.move", dir: "up" });
+    expect(past.error).toMatch(/unknown sound null — sounds: lo, hi/);
+    expect(past.state).toBe(state);
+    // A name written out is still checked when the game is loaded; so are the names inside the expression.
+    expect(problems({ sounds, rules: [{ on: "input.move", do: [{ sound: "ding" }] }] })).toEqual([expect.stringMatching(/sound: unknown sound 'ding'/)]);
+    expect(problems({ sounds, rules: [{ on: "input.move", do: [{ sound: { name: "nope" } }] }] })).toEqual([
+      expect.stringMatching(/sound\.name: unknown name 'nope'/),
+    ]);
+  });
+
+  test("a pointer may send its select as it goes down (`press`), but not together with `hold`", () => {
+    const game = make({ controls: { pointer: { on: "dot", press: true } }, rules: [{ on: "input.select", do: [{ set: { out: "out + 1" } }] }] });
+    const state = begin(game);
+    expect(inputsFor(game, state)).toEqual([
+      { type: "input.select", cell: { x: 0, y: 0 } },
+      { type: "input.select", cell: { x: 2, y: 0 } },
+    ]);
+    expect(dispatch(game, state, { type: "input.select", cell: { x: 0, y: 0 } }).state.vars.out).toBe(1);
+    expect(problems({ controls: { pointer: { press: true, hold: true } } })).toEqual([
+      expect.stringMatching(/controls\.pointer: a pointer takes 'hold' or 'press', not both/),
+    ]);
+  });
+});
+
+describe("finding a way on the grid", () => {
+  const way = (map: string[], src = "wayTo(first(entities('dot')), last(entities('dot')))") => {
+    const game = make({ rules: [{ on: "start", do: [{ set: { text: `${src} || 'none'` } }] }] });
+    return begin(game, map).vars.text;
+  };
+
+  test("wayTo is the first step of the shortest way round what is solid, not the step straight at the target", () => {
+    expect(way(["d.d"])).toBe("right");
+    // Straight at it is a wall: the way is down and round.
+    expect(way(["d#d", "..."])).toBe("down");
+    expect(way(["d#..d", ".#...", "....."])).toBe("down");
+    // Of two ways as short, the same one every time: up before left before right before down.
+    expect(way(["...", "d#d", "..."])).toBe("up");
+  });
+
+  test("the ends are not in the way though they may be solid; with no way, or none within reach, it is null", () => {
+    expect(way(["d#.", "##.", "..d"])).toBe("none");
+    expect(way(["d.#", "#.#", "..d"], "wayTo(cell(0, 0), cell(2, 2), 4)")).toBe("right");
+    expect(way(["d.#", "#.#", "..d"], "wayTo(cell(0, 0), cell(2, 2), 3)")).toBe("none");
+    // Walking to a wall, or away from one, is a way like any other; from where it stands already there is no step to take.
+    expect(way(["d.#"], "wayTo(cell(0, 0), cell(2, 0))")).toBe("right");
+    expect(way(["d.#"], "wayTo(cell(2, 0), cell(0, 0))")).toBe("left");
+    expect(way(["d.#"], "wayTo(cell(0, 0), cell(0, 0))")).toBe("none");
+    expect(way(["d.#"], "wayTo(cell(0, 0), cell(9, 0))")).toBe("none");
+  });
+});
+
+describe("pads for several players at once", () => {
+  const forTwo = {
+    clock: { ticksPerSecond: 10 },
+    controls: {
+      dpad: true,
+      pads: { left: { keys: "wasd", place: "top-left" }, right: { keys: "arrows", place: "bottom-right", color: "#ff8800", when: "out < 2" } },
+      buttons: { jab: { label: "Jab", pad: "right", turned: true }, wait: { label: "Wait" } },
+    },
+    hud: [{ label: "Far", value: "out", place: "top", turned: true }],
+    rules: [
+      { on: "tick", do: [{ set: { text: "(event.dir || '-') + '/' + (event.dirs.left || '-') + '/' + (event.dirs.right || '-')" } }] },
+      { on: "input.button", do: [{ set: { out: "out + 1" } }] },
+    ],
+  };
+
+  test("a tick carries each pad's direction by name beside the dpad's own; what was not sent, or is no direction, is null", () => {
+    const game = make(forTwo);
+    const start = begin(game);
+    const said = (input: Record<string, unknown>) => dispatch(game, start, { type: "tick", ...input }).state.vars.text;
+    expect(said({ dir: "up", dirs: { left: "down", right: "left" } })).toBe("up/down/left");
+    expect(said({ dir: null, dirs: { left: "right" } })).toBe("-/right/-");
+    expect(said({ dir: null })).toBe("-/-/-");
+    expect(said({ dir: null, dirs: { left: "sideways", right: 3, other: "up" } })).toBe("-/-/-");
+    expect(said({ dir: null, dirs: "up" })).toBe("-/-/-");
+  });
+
+  test("a pad with `when` is there only while it holds, with its button; at another time it steers nothing and the button does nothing", () => {
+    const game = make(forTwo);
+    const start = begin(game);
+    expect(padsOf(game, start)).toEqual(["left", "right"]);
+    expect(buttonsOf(game, start).map((button) => button.name)).toEqual(["jab", "wait"]);
+    const gone = dispatch(game, dispatch(game, start, { type: "input.button", name: "wait" }).state, { type: "input.button", name: "wait" }).state;
+    expect(padsOf(game, gone)).toEqual(["left"]);
+    expect(buttonsOf(game, gone).map((button) => button.name)).toEqual(["wait"]);
+    expect(dispatch(game, gone, { type: "input.button", name: "jab" }).changed).toBe(false);
+    expect(dispatch(game, gone, { type: "tick", dir: null, dirs: { left: "up", right: "down" } }).state.vars.text).toBe("-/up/-");
+  });
+
+  test("the inputs of a state are every direction of every pad that is there, together", () => {
+    const game = make(forTwo);
+    const start = begin(game);
+    const ticks = inputsFor(game, start).filter((input) => input.type === "tick");
+    // The dpad, and two pads: five to the power of three.
+    expect(ticks).toHaveLength(125);
+    expect(ticks).toContainEqual({ type: "tick", dir: "up", dirs: { left: null, right: "down" } });
+    const pads = make({ ...forTwo, controls: { pads: forTwo.controls.pads }, rules: [forTwo.rules[0]] });
+    expect(inputsFor(pads, begin(pads))).toHaveLength(25);
+    expect(inputsFor(pads, begin(pads))).toContainEqual({ type: "tick", dir: null, dirs: { left: "left", right: "right" } });
+    // A game without pads lists its ticks as it always did.
+    const plain = make({ clock: { ticksPerSecond: 10 }, rules: [{ on: "tick", do: [] }] });
+    expect(inputsFor(plain, begin(plain))).toEqual([null, "up", "down", "left", "right"].map((dir) => ({ type: "tick", dir })));
+  });
+
+  test("a read-out and a button can be turned to face a player at the far side", () => {
+    const game = make(forTwo);
+    expect(hudValues(game, begin(game))).toEqual([{ label: "Far", value: "0", place: "top", turned: true }]);
+    expect(game.controls.buttons!.jab).toMatchObject({ pad: "right", turned: true });
+  });
+
+  test("pads need a clock, keys of their own, and at most one button each; all of it is said when the game is loaded", () => {
+    expect(problems({ ...forTwo, clock: undefined, rules: [{ on: "input.button", do: [] }] })).toEqual([
+      'controls.pads: pads travel in the ticks of a clock (event.dirs.<name>): add "clock": { "ticksPerSecond": … }',
+    ]);
+    const controls = (extra: Record<string, unknown>) => problems({ ...forTwo, controls: { ...forTwo.controls, ...extra } });
+    expect(controls({ pads: { a: { keys: "wasd", place: "top" }, b: { keys: "wasd", place: "bottom" } }, buttons: undefined })[0]).toContain(
+      "controls.pads.b.keys: the keys 'wasd' are the pad 'a' already",
+    );
+    expect(controls({ buttons: { jab: { label: "Jab", pad: "middle" } } })).toEqual(["controls.buttons.jab.pad: unknown pad 'middle' — pads: left, right"]);
+    expect(controls({ buttons: { jab: { label: "Jab", pad: "left" }, hook: { label: "Hook", pad: "left" } } })[0]).toContain(
+      "controls.buttons.hook.pad: the pad 'left' has a button already",
+    );
+    expect(controls({ pads: { left: { place: "top", when: "nope > 1" } }, buttons: undefined })[0]).toContain("controls.pads.left.when: unknown name 'nope'");
+    expect(controls({ pads: { left: { place: "top", keys: "numpad" } }, buttons: undefined })[0]).toContain("controls.pads.left.keys");
+  });
+});
+
+describe("a margin beside the board", () => {
+  const grown = (grow: Record<string, unknown>, map: string[] = ["d.d", "..#"]) =>
+    begin(make({ rules: [{ on: "start", do: [{ "grid.grow": grow }, { set: { out: "mapWidth() * 100 + mapHeight()" } }] }] }), map);
+
+  test("grid.grow adds empty columns and rows at the sides, and everything on the map moves along with it", () => {
+    const state = grown({ left: "1 + 1", top: 1, right: 3 });
+    expect([state.width, state.height, state.vars.out]).toEqual([8, 3, 803]);
+    expect(state.entities.map((e) => [e.type, posOf(e)])).toEqual([
+      ["dot", { x: 2, y: 1 }],
+      ["dot", { x: 4, y: 1 }],
+      ["wall", { x: 4, y: 2 }],
+    ]);
+    // Rows below and columns to the right move nothing.
+    const below = grown({ bottom: 2 });
+    expect([below.width, below.height]).toEqual([3, 4]);
+    expect(posOf(below.entities[0]!)).toEqual({ x: 0, y: 0 });
+    // What the margin is for: the script draws there, between cells if it likes, and the grid's functions see the new size.
+    const game = make({
+      rules: [
+        {
+          on: "start",
+          do: [
+            { "grid.grow": { left: 2 } },
+            { spawn: { type: "dot", at: "{ x: 0.5, y: 0 }", with: { n: "7" } } },
+            { set: { out: "inBounds(cell(4, 1)) ? 1 : 0" } },
+          ],
+        },
+      ],
+    });
+    const drawn = begin(game);
+    expect(drawn.vars.out).toBe(1);
+    expect(posOf(drawn.entities.at(-1)!)).toEqual({ x: 0.5, y: 0 });
+  });
+
+  test("a margin is a whole number of cells, and the map stays within what a level may be", () => {
+    const refused = (grow: Record<string, unknown>) => {
+      try {
+        grown(grow);
+        return "";
+      } catch (error) {
+        return (error as MulmoGameScriptError).message;
+      }
+    };
+    expect(refused({ left: "0.5" })).toMatch(/'grid.grow.left' must be a whole number of cells, 0 or more; got 0.5/);
+    expect(refused({ top: "0 - 1" })).toMatch(/'grid.grow.top' must be a whole number/);
+    expect(refused({ right: 38 })).toMatch(/would make the map 41 × 2; the most is 40 × 40/);
+    expect(grown({ right: 37 }).width).toBe(40);
+    expect(problems({ rules: [{ on: "start", do: [{ "grid.grow": { up: 1 } }] }] }).join()).toMatch(/grid.grow/);
   });
 });

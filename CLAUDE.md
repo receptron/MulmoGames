@@ -54,7 +54,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The twenty-five games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The thirty-five games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -97,6 +97,24 @@ Consequences that span files:
 - **A play need not be won**: an outcome may be `"end"`, its `message` a template; `best` is what the shell keeps the
   highest of (localStorage); `generate` without a `seed` deals from the play's seed (Pebble Pop). `pop` shows words at a
   cell for a moment and leaves `dispatch` like a sound (`pops`), never state.
+- **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
+  `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the ten newest games; the older ones are in `tests/games.test.ts`,
+  `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in
+  `tests/games.test.ts`, to the title list, the level loop and (if it has no sheet) the shapes-only list in
+  `e2e/playground.spec.ts`, and its count; two fingerprints in `tests/determinism.test.ts`.
+- **What a tick carries**: `event.dir` (the dpad's direction), `event.held` (every direction held, a list: a diagonal),
+  `event.dirs.<name>` (each player's direction with `controls.pads`: two players on one screen), `event.buttons`,
+  `event.pointer`. A button or a panel item with `enabled` is shown dimmed and cannot be pressed (`disabled` from
+  `buttonsOf`/`panelsOf`; the solver does not list it) — `when` is for what is not there at all.
+- **More that games brought**: `controls.drop` with `when` and `with` (a run of cards carried as one; `carriedOf`);
+  `wayTo` and `grid.grow` in the grid kit; `sound: { name: expr }`; `pointer.press` (a tap on pointer-down); the shell's
+  clock aims at the page's time and tick sounds go on the audio clock (Dripstone Chimes); `camera.chase` with `level`,
+  `distance: 0` and `when` (a first-person view, and a map from above: Yewgate); `theme.result: "strip"`; panels with
+  `layout: "list"`. A level submitted by a stranger is vetted by one call where a game needs more than `levelChecks`
+  (`vetLevel` in `tests/bots-thimble-sampler.ts`: exactly one solution).
+- **Browser tests must not measure the machine**: a test that asserts a tick rate or a deadline fails on a loaded
+  runner. Assert what the page did, not how fast. `e2e/kiln-hollow.spec.ts` stubs `Math.random` in a fixed order, so a
+  renderer change that makes more random calls before the game starts changes the floor it digs.
 - **A thing may lie between cells** (`things.at: [2.5, 1.17]`) and a picture may be taller than wide (`view.width`, a
   sheet's `cell: [w, h]`): Ivory Pairs lays each layer half a tile across the one below, counted in half tiles (`hx`, `hy`).
 - **A level without a map** is `board: { width, height }` (a card table, a story's page). A game with

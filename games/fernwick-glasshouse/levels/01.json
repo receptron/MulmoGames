@@ -1,0 +1,21 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "fernwick-glasshouse",
+  "author": "MulmoGameScript",
+  "title": "A Tray of Cress",
+  "board": {
+    "width": 6,
+    "height": 3
+  },
+  "vars": {
+    "coins": 10,
+    "goal": 120,
+    "lastDay": 12,
+    "crops": [0, 1],
+    "base": {
+      "beds": 2,
+      "shed": 8
+    },
+    "brief": "Two beds, ten coins and twelve days. Plant, pick and sell, and have 120 coins in the till before the season ends."
+  }
+}

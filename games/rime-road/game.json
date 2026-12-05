@@ -1,0 +1,1236 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "rime-road",
+  "title": "Rime Road",
+  "description": "A winter night on the road to a tea house. Frost walks the trodden path toward the great kettle, wave after wave; coal buys braziers, ember slings and steam vents to set in the snow beside it. Dozens of creatures and shots move at once on a clock, each along a route the script reads from the map, and the waves come on timers.",
+  "howToPlay": "Frost walks the dark path to the kettle; each one that arrives cools it. Tap a snowy cell beside the path, then press what to build there: a Brazier (1) burns fast at whatever is close, an Ember sling (2) throws far and hard, a Steam vent (3) scalds and slows everything round it. A button is there only while you have the coal for it. Melted frost leaves coal. Tap a fire you built to Upgrade (U) or Sell (X) it. Call wave (Space) brings the next wave at once, for a little coal. Outlast every wave.",
+  "kits": [],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "controls": {
+    "pointer": true,
+    "restart": true,
+    "tools": "bottom-right",
+    "buttons": {
+      "brazier": {
+        "label": "Brazier {data.wards.brazier.cost}",
+        "keys": ["1"],
+        "when": "free(sel) && coal >= data.wards.brazier.cost",
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#a8501c"
+      },
+      "sling": {
+        "label": "Sling {data.wards.sling.cost}",
+        "keys": ["2"],
+        "when": "free(sel) && coal >= data.wards.sling.cost",
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#7a5a2a"
+      },
+      "vent": {
+        "label": "Vent {data.wards.vent.cost}",
+        "keys": ["3"],
+        "when": "free(sel) && coal >= data.wards.vent.cost",
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#4d6a8a"
+      },
+      "raise": {
+        "label": "Upgrade {raise(wardOn(sel))}",
+        "keys": ["u"],
+        "when": "wardOn(sel) != null && wardOn(sel).rank < 3 && coal >= raise(wardOn(sel))",
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#a8501c"
+      },
+      "sell": {
+        "label": "Sell +{refund(wardOn(sel))}",
+        "keys": ["x"],
+        "when": "wardOn(sel) != null",
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#4a5368"
+      },
+      "send": {
+        "label": "Call wave",
+        "keys": [" "],
+        "when": "due >= 0",
+        "place": "top-right",
+        "size": "medium",
+        "shape": "pill",
+        "color": "#2f6f8f"
+      }
+    }
+  },
+  "data": {
+    "tps": 30,
+    "wards": {
+      "brazier": {
+        "cost": 20,
+        "reach": 1.6,
+        "rate": 8,
+        "harm": 1,
+        "slow": 0
+      },
+      "sling": {
+        "cost": 35,
+        "reach": 3.1,
+        "rate": 30,
+        "harm": 5,
+        "slow": 0
+      },
+      "vent": {
+        "cost": 45,
+        "reach": 1.6,
+        "rate": 36,
+        "harm": 2,
+        "slow": 54
+      }
+    },
+    "chills": {
+      "rime": {
+        "hp": 3,
+        "pace": 0.05,
+        "bounty": 1,
+        "bite": 1
+      },
+      "sleet": {
+        "hp": 2,
+        "pace": 0.09,
+        "bounty": 1,
+        "bite": 1
+      },
+      "hail": {
+        "hp": 16,
+        "pace": 0.032,
+        "bounty": 4,
+        "bite": 2
+      },
+      "berg": {
+        "hp": 120,
+        "pace": 0.022,
+        "bounty": 20,
+        "bite": 5
+      }
+    },
+    "flight": 0.22
+  },
+  "functions": {
+    "gap": {
+      "args": ["a", "b"],
+      "value": "hypot(a.x - b.x, a.y - b.y)"
+    },
+    "mix": {
+      "args": ["a", "b", "f"],
+      "value": "{ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }"
+    },
+    "spot": {
+      "args": ["lane", "d"],
+      "value": "mix(routes[lane][floor(d)], routes[lane][min(floor(d) + 1, length(routes[lane]) - 1)], d - floor(d))"
+    },
+    "togo": {
+      "args": ["c"],
+      "value": "length(routes[c.lane]) - 1 - c.d"
+    },
+    "wardOn": {
+      "args": ["p"],
+      "value": "p == null ? null : first(filter('ward', w => w.pos.x == p.x && w.pos.y == p.y))"
+    },
+    "free": {
+      "args": ["p"],
+      "value": "p != null && any('snow', s => s.pos.x == p.x && s.pos.y == p.y) && wardOn(p) == null && !any('pine', t => t.pos.x == p.x && t.pos.y == p.y)"
+    },
+    "raise": {
+      "args": ["w"],
+      "value": "w == null ? 0 : data.wards[w.kind].cost * w.rank"
+    },
+    "refund": {
+      "args": ["w"],
+      "value": "w == null ? 0 : floor(w.spent / 2)"
+    }
+  },
+  "procedures": {
+    "trace": {
+      "args": ["from"],
+      "do": [
+        {
+          "set": {
+            "trail": "[{ x: from.x, y: from.y }]"
+          }
+        },
+        {
+          "each": {
+            "in": "range(400)",
+            "as": "n",
+            "do": [
+              {
+                "let": {
+                  "here": "last(trail)"
+                }
+              },
+              {
+                "let": {
+                  "next": "least(filter(entities('*'), e => (e.type == 'road' || e.type == 'kettle') && abs(e.pos.x - here.x) + abs(e.pos.y - here.y) == 1 && !any(trail, t => t.x == e.pos.x && t.y == e.pos.y)), e => e.type == 'kettle' ? 0 : 1)"
+                }
+              },
+              {
+                "if": {
+                  "when": "next == null",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              },
+              {
+                "set": {
+                  "trail": "push(trail, { x: next.pos.x, y: next.pos.y })"
+                }
+              },
+              {
+                "if": {
+                  "when": "next.type == 'kettle'",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "routes": "push(routes, trail)",
+            "trail": "[]"
+          }
+        }
+      ]
+    },
+    "point": {
+      "args": ["p"],
+      "do": [
+        {
+          "set": {
+            "sel": "{ x: p.x, y: p.y }"
+          }
+        },
+        {
+          "let": {
+            "w": "wardOn(p)"
+          }
+        },
+        {
+          "update": {
+            "entity": "entities('mark')",
+            "set": {
+              "pos": "{ x: p.x, y: p.y }"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "entities('halo')",
+            "set": {
+              "pos": "{ x: p.x, y: p.y }",
+              "r": "w != null ? w.reach : free(p) ? data.wards.brazier.reach : 0",
+              "built": "w != null"
+            }
+          }
+        }
+      ]
+    },
+    "walk": {
+      "args": [],
+      "do": [
+        {
+          "update": {
+            "entity": "entities('chill')",
+            "set": {
+              "d": "it.d + it.pace * (it.slow > 0 ? 0.5 : 1)",
+              "slow": "max(0, it.slow - 1)",
+              "pos": "spot(it.lane, it.d)"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "filter('chill', c => togo(c) <= 0.001)",
+            "as": "c",
+            "do": [
+              {
+                "set": {
+                  "warmth": "max(0, warmth - c.bite)"
+                }
+              },
+              {
+                "pop": {
+                  "at": "c",
+                  "text": "-{c.bite}",
+                  "color": "#7dcfff"
+                }
+              },
+              {
+                "destroy": "c"
+              },
+              {
+                "shake": 0.4
+              },
+              {
+                "sound": "cool"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "tend": {
+      "args": [],
+      "do": [
+        {
+          "update": {
+            "entity": "entities('ward')",
+            "set": {
+              "cool": "max(0, it.cool - 1)"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "filter('ward', w => w.cool == 0)",
+            "as": "w",
+            "do": [
+              {
+                "let": {
+                  "near": "filter('chill', c => gap(c.pos, w.pos) <= w.reach)"
+                }
+              },
+              {
+                "if": {
+                  "when": "size(near) == 0",
+                  "then": [
+                    {
+                      "update": {
+                        "entity": "w",
+                        "set": {
+                          "cool": "3"
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "when": "w.slow > 0",
+                        "then": [
+                          {
+                            "update": {
+                              "entity": "near",
+                              "set": {
+                                "hp": "it.hp - w.harm",
+                                "slow": "w.slow"
+                              }
+                            }
+                          },
+                          {
+                            "spawn": {
+                              "type": "puff",
+                              "at": "w.pos",
+                              "with": {
+                                "born": "step",
+                                "r": "w.reach"
+                              }
+                            }
+                          },
+                          {
+                            "sound": "hiss"
+                          }
+                        ],
+                        "else": [
+                          {
+                            "let": {
+                              "prey": "least(near, c => togo(c) + (c.hp > c.doom ? 0 : 1000))"
+                            }
+                          },
+                          {
+                            "let": {
+                              "life": "max(2, ceil(gap(prey.pos, w.pos) / data.flight))"
+                            }
+                          },
+                          {
+                            "let": {
+                              "to": "spot(prey.lane, min(prey.d + prey.pace * (prey.slow > 0 ? 0.5 : 1) * life, length(routes[prey.lane]) - 1))"
+                            }
+                          },
+                          {
+                            "spawn": {
+                              "type": "ember",
+                              "at": "w.pos",
+                              "with": {
+                                "aim": "prey.id",
+                                "due": "step + life",
+                                "harm": "w.harm",
+                                "vel": "{ x: (to.x - w.pos.x) / life, y: (to.y - w.pos.y) / life }"
+                              }
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": "prey",
+                              "set": {
+                                "doom": "it.doom + w.harm"
+                              }
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": "w",
+                              "set": {
+                                "a": "atan2(to.y - w.pos.y, to.x - w.pos.x)"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "update": {
+                        "entity": "w",
+                        "set": {
+                          "cool": "w.rate",
+                          "fired": "step"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fly": {
+      "args": [],
+      "do": [
+        {
+          "update": {
+            "entity": "entities('ember')",
+            "set": {
+              "pos": "{ x: it.pos.x + it.vel.x, y: it.pos.y + it.vel.y }"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "filter('ember', s => step >= s.due)",
+            "as": "s",
+            "do": [
+              {
+                "update": {
+                  "entity": "filter('chill', c => c.id == s.aim)",
+                  "set": {
+                    "hp": "it.hp - s.harm",
+                    "doom": "it.doom - s.harm"
+                  }
+                }
+              },
+              {
+                "destroy": "s"
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "filter('puff', p => step - p.born >= 8)"
+        }
+      ]
+    },
+    "reap": {
+      "args": [],
+      "do": [
+        {
+          "each": {
+            "in": "filter('chill', c => c.hp <= 0)",
+            "as": "c",
+            "do": [
+              {
+                "set": {
+                  "coal": "coal + c.bounty",
+                  "melted": "melted + 1"
+                }
+              },
+              {
+                "pop": {
+                  "at": "c",
+                  "text": "+{c.bounty}",
+                  "color": "#ffe08a"
+                }
+              },
+              {
+                "destroy": "c"
+              },
+              {
+                "sound": "melt"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "step": 0,
+    "coal": 60,
+    "warmth": 10,
+    "wave": 0,
+    "waves": [],
+    "queue": [],
+    "sent": 0,
+    "melted": 0,
+    "due": -1,
+    "lull": 8,
+    "rest": 6,
+    "tough": 1,
+    "routes": [],
+    "trail": [],
+    "sel": null
+  },
+  "archetypes": {
+    "snow": {
+      "view": {
+        "shape": "rounded",
+        "color": "#3a5379",
+        "size": 0.96,
+        "layer": 0
+      }
+    },
+    "ice": {
+      "view": {
+        "shape": "rounded",
+        "color": "#6f9cc9",
+        "size": 0.96,
+        "layer": 0,
+        "inner": {
+          "shape": "bar",
+          "color": "#a9cdee",
+          "size": 0.55
+        }
+      }
+    },
+    "road": {
+      "view": {
+        "shape": "square",
+        "color": "#19212f",
+        "size": 1,
+        "layer": 0
+      }
+    },
+    "pine": {
+      "view": {
+        "shape": "circle",
+        "color": "#1d4f43",
+        "size": 0.92,
+        "layer": 2,
+        "inner": {
+          "shape": "diamond",
+          "color": "#2f7d62",
+          "size": 0.5
+        }
+      }
+    },
+    "gate": {
+      "view": {
+        "shape": "rounded",
+        "color": "#0b0f18",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "ring",
+          "color": "#7dcfff",
+          "size": 0.7
+        }
+      }
+    },
+    "kettle": {
+      "view": {
+        "shape": "circle",
+        "color": "#c26a2e",
+        "size": 1.25,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#f0a04b",
+          "size": 0.85
+        },
+        "text": {
+          "value": "warmth",
+          "color": "#2a1206",
+          "size": 0.5
+        },
+        "scale": "1 + 0.03 * sin(step * 0.15)"
+      }
+    },
+    "ward": {
+      "components": {
+        "kind": "brazier",
+        "rank": 1,
+        "reach": 1.6,
+        "rate": 10,
+        "harm": 1,
+        "slow": 0,
+        "cool": 0,
+        "spent": 0,
+        "a": 0,
+        "fired": -99
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#3a3f4d",
+        "size": 0.82,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#ff9a3c",
+          "size": 0.5
+        },
+        "text": {
+          "value": "it.rank == 3 ? '•••' : it.rank == 2 ? '••' : ''",
+          "color": "#fff4d6",
+          "size": 0.34
+        },
+        "scale": "(step - it.fired < 3 ? 1.12 : 1) * (0.92 + it.rank * 0.08)",
+        "states": [
+          {
+            "when": "it.kind == 'sling'",
+            "shape": "rounded",
+            "color": "#6b4a2a",
+            "inner": {
+              "shape": "bar",
+              "color": "#ffd27a",
+              "size": 0.7
+            },
+            "angle": "it.a",
+            "size": 0.78
+          },
+          {
+            "when": "it.kind == 'vent'",
+            "shape": "ring",
+            "color": "#8fa3bd",
+            "size": 0.95,
+            "inner": {
+              "shape": "circle",
+              "color": "#eaf4ff",
+              "size": 0.42
+            }
+          }
+        ]
+      }
+    },
+    "chill": {
+      "components": {
+        "kind": "rime",
+        "hp": 4,
+        "most": 4,
+        "pace": 0.05,
+        "bounty": 2,
+        "bite": 1,
+        "lane": 0,
+        "d": 0,
+        "slow": 0,
+        "doom": 0
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#8fe3ff",
+        "size": 0.44,
+        "layer": 3,
+        "inner": {
+          "shape": "circle",
+          "color": "#f2fbff",
+          "size": 0.2
+        },
+        "opacity": "it.slow > 0 ? 0.7 : 1",
+        "bar": {
+          "value": "it.hp",
+          "max": "it.most",
+          "color": "#7dcfff",
+          "back": "#0b0f18",
+          "when": "it.hp < it.most"
+        },
+        "states": [
+          {
+            "when": "it.kind == 'sleet'",
+            "shape": "diamond",
+            "color": "#dff8ff",
+            "size": 0.46,
+            "inner": {
+              "shape": "diamond",
+              "color": "#8fe3ff",
+              "size": 0.18
+            },
+            "angle": "(step + it.id * 7) * 0.2"
+          },
+          {
+            "when": "it.kind == 'hail'",
+            "shape": "rounded",
+            "color": "#5fa8e6",
+            "size": 0.72,
+            "inner": {
+              "shape": "diamond",
+              "color": "#f2fbff",
+              "size": 0.34
+            }
+          },
+          {
+            "when": "it.kind == 'berg'",
+            "shape": "diamond",
+            "color": "#3f7fd0",
+            "size": 1.15,
+            "inner": {
+              "shape": "ring",
+              "color": "#f2fbff",
+              "size": 0.5
+            }
+          }
+        ]
+      }
+    },
+    "ember": {
+      "components": {
+        "aim": 0,
+        "due": 0,
+        "harm": 1,
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#ffd27a",
+        "size": 0.2,
+        "layer": 4,
+        "scale": "it.harm >= 5 ? 1.7 : 1",
+        "states": [
+          {
+            "when": "it.harm >= 5",
+            "color": "#ff8a3c"
+          }
+        ]
+      }
+    },
+    "puff": {
+      "components": {
+        "born": 0,
+        "r": 1.6
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#eaf4ff",
+        "size": 1,
+        "layer": 4,
+        "scale": "it.r * 2 * (0.3 + 0.7 * (step - it.born) / 8)",
+        "opacity": "0.4 * (1 - (step - it.born) / 8)"
+      }
+    },
+    "halo": {
+      "components": {
+        "r": 0,
+        "built": false
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#fff1c9",
+        "size": 1,
+        "layer": 1,
+        "scale": "max(0.1, it.r * 2)",
+        "opacity": "sel == null || it.r == 0 ? 0 : it.built ? 0.13 : 0.08"
+      }
+    },
+    "mark": {
+      "view": {
+        "shape": "ring",
+        "color": "#ffe08a",
+        "size": 1.35,
+        "layer": 5,
+        "scale": "1 + 0.05 * sin(step * 0.3)",
+        "opacity": "sel == null ? 0 : 0.95"
+      }
+    }
+  },
+  "legend": {
+    ".": "snow",
+    "=": "road",
+    "^": ["snow", "pine"],
+    "~": "ice",
+    "G": "gate",
+    "K": "kettle"
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "each": {
+            "in": "entities('gate')",
+            "as": "g",
+            "do": [
+              {
+                "call": {
+                  "name": "trace",
+                  "with": {
+                    "from": "g.pos"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "spawn": {
+            "type": "halo",
+            "at": "{ x: 0, y: 0 }"
+          }
+        },
+        {
+          "spawn": {
+            "type": "mark",
+            "at": "{ x: 0, y: 0 }"
+          }
+        },
+        {
+          "after": {
+            "seconds": "lull",
+            "emit": "wave"
+          }
+        },
+        {
+          "set": {
+            "due": "lull * data.tps"
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "do": [
+        {
+          "set": {
+            "step": "step + 1"
+          }
+        },
+        {
+          "call": "walk"
+        },
+        {
+          "call": "tend"
+        },
+        {
+          "call": "fly"
+        },
+        {
+          "call": "reap"
+        }
+      ]
+    },
+    {
+      "on": "wave",
+      "when": "wave < length(waves)",
+      "let": {
+        "w": "waves[wave]"
+      },
+      "do": [
+        {
+          "cancel": "wave"
+        },
+        {
+          "set": {
+            "queue": "fold(w.troop, [], (all, g) => concat(all, map(range(g[1]), n => g[0])))",
+            "wave": "wave + 1",
+            "due": "-1"
+          }
+        },
+        {
+          "after": {
+            "ticks": "w.gap",
+            "emit": "march",
+            "repeat": true
+          }
+        },
+        {
+          "sound": "horn"
+        },
+        {
+          "toast": "Wave {wave} of {length(waves)}"
+        }
+      ]
+    },
+    {
+      "on": "march",
+      "do": [
+        {
+          "if": {
+            "when": "length(queue) > 0",
+            "then": [
+              {
+                "let": {
+                  "kind": "queue[0]",
+                  "lane": "sent % length(routes)"
+                }
+              },
+              {
+                "let": {
+                  "k": "data.chills[kind]"
+                }
+              },
+              {
+                "spawn": {
+                  "type": "chill",
+                  "at": "routes[lane][0]",
+                  "with": {
+                    "kind": "kind",
+                    "hp": "ceil(k.hp * tough)",
+                    "most": "ceil(k.hp * tough)",
+                    "pace": "k.pace",
+                    "bounty": "k.bounty",
+                    "bite": "k.bite",
+                    "lane": "lane"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "queue": "removeAt(queue, 0)",
+                  "sent": "sent + 1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "length(queue) == 0",
+            "then": [
+              {
+                "cancel": "march"
+              },
+              {
+                "if": {
+                  "when": "wave < length(waves)",
+                  "then": [
+                    {
+                      "after": {
+                        "seconds": "rest",
+                        "emit": "wave"
+                      }
+                    },
+                    {
+                      "set": {
+                        "due": "step + rest * data.tps"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "when": "event.cell.x >= 0 && event.cell.y >= 0 && event.cell.x < mapWidth() && event.cell.y < mapHeight()",
+      "do": [
+        {
+          "call": {
+            "name": "point",
+            "with": {
+              "p": "event.cell"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "let": {
+        "k": "data.wards[event.name]",
+        "w": "wardOn(sel)"
+      },
+      "do": [
+        {
+          "if": {
+            "when": "k != null && free(sel) && coal >= k.cost",
+            "then": [
+              {
+                "spawn": {
+                  "type": "ward",
+                  "at": "sel",
+                  "with": {
+                    "kind": "event.name",
+                    "reach": "k.reach",
+                    "rate": "k.rate",
+                    "harm": "k.harm",
+                    "slow": "k.slow",
+                    "spent": "k.cost",
+                    "cool": "5"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "coal": "coal - k.cost"
+                }
+              },
+              {
+                "sound": "build"
+              },
+              {
+                "call": {
+                  "name": "point",
+                  "with": {
+                    "p": "sel"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "event.name == 'raise' && w != null && w.rank < 3 && coal >= raise(w)",
+            "then": [
+              {
+                "set": {
+                  "coal": "coal - raise(w)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "w",
+                  "set": {
+                    "spent": "it.spent + raise(it)",
+                    "rank": "it.rank + 1",
+                    "harm": "data.wards[it.kind].harm * it.rank",
+                    "reach": "it.reach + 0.25"
+                  }
+                }
+              },
+              {
+                "sound": "build"
+              },
+              {
+                "call": {
+                  "name": "point",
+                  "with": {
+                    "p": "sel"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "event.name == 'sell' && w != null",
+            "then": [
+              {
+                "set": {
+                  "coal": "coal + refund(w)"
+                }
+              },
+              {
+                "pop": {
+                  "at": "w",
+                  "text": "+{refund(w)}",
+                  "color": "#ffe08a"
+                }
+              },
+              {
+                "destroy": "w"
+              },
+              {
+                "sound": "sell"
+              },
+              {
+                "call": {
+                  "name": "point",
+                  "with": {
+                    "p": "sel"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "event.name == 'send' && due >= 0",
+            "then": [
+              {
+                "set": {
+                  "coal": "coal + max(0, floor((due - step) / data.tps))"
+                }
+              },
+              {
+                "emit": "wave"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "lose",
+      "when": "warmth <= 0",
+      "message": "The kettle has gone cold, in wave {wave} of {length(waves)}."
+    },
+    {
+      "result": "win",
+      "when": "wave >= length(waves) && length(queue) == 0 && count('chill') == 0",
+      "message": "Morning. The kettle still sings, with {warmth} warmth to spare."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('kettle') == 1",
+      "message": "a road has exactly one kettle (K)"
+    },
+    {
+      "check": "count('gate') >= 1",
+      "message": "a road needs a gate (G) for the frost to come from"
+    },
+    {
+      "check": "all(routes, r => any('kettle', k => k.pos.x == last(r).x && k.pos.y == last(r).y))",
+      "message": "the path (=) from every gate (G) must lead, one cell after another without forks, to the kettle (K)"
+    },
+    {
+      "check": "length(waves) >= 1 && all(waves, w => w.gap >= 1 && all(w.troop, g => data.chills[g[0]] != null && g[1] >= 1))",
+      "message": "vars.waves lists waves as { gap, troop: [[kind, how many], …] } with kinds rime, sleet, hail, berg"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Warmth",
+      "value": "warmth",
+      "place": "top-left",
+      "size": "large",
+      "color": "#ffb454"
+    },
+    {
+      "label": "Coal",
+      "value": "coal",
+      "place": "top-left",
+      "size": "large",
+      "color": "#ffe08a"
+    },
+    {
+      "label": "Wave",
+      "value": "wave + '/' + length(waves)",
+      "place": "top",
+      "size": "medium"
+    },
+    {
+      "label": "Next wave",
+      "value": "ceil((due - step) / data.tps) + 's'",
+      "when": "due >= 0",
+      "place": "top",
+      "size": "medium",
+      "color": "#7dcfff"
+    }
+  ],
+  "sounds": {
+    "build": {
+      "notes": [
+        {
+          "freq": 220,
+          "ms": 60,
+          "wave": "triangle"
+        },
+        {
+          "freq": 330,
+          "ms": 90,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "sell": {
+      "tone": {
+        "freq": 500,
+        "ms": 120,
+        "wave": "triangle",
+        "slideTo": 250,
+        "gain": 0.6
+      }
+    },
+    "melt": {
+      "tone": {
+        "freq": 900,
+        "ms": 70,
+        "wave": "sine",
+        "slideTo": 1400,
+        "gain": 0.25
+      }
+    },
+    "hiss": {
+      "tone": {
+        "freq": 1800,
+        "ms": 160,
+        "wave": "noise",
+        "gain": 0.2
+      }
+    },
+    "cool": {
+      "tone": {
+        "freq": 180,
+        "ms": 320,
+        "wave": "sawtooth",
+        "slideTo": 70,
+        "gain": 0.8
+      }
+    },
+    "horn": {
+      "notes": [
+        {
+          "freq": 196,
+          "ms": 220,
+          "wave": "sawtooth",
+          "gain": 0.5
+        },
+        {
+          "freq": 147,
+          "ms": 380,
+          "wave": "sawtooth",
+          "gain": 0.5
+        }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#0d1320",
+    "board": "#26364f",
+    "cell": "#31476a",
+    "font": "rounded",
+    "text": "#e8eef7",
+    "accent": "#ffb454",
+    "button": "#a8501c",
+    "buttonText": "#fff4d6",
+    "buttonShape": "pill",
+    "readout": "plate"
+  }
+}

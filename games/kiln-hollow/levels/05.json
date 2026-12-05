@@ -1,0 +1,19 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "kiln-hollow",
+  "title": "Cinder Galleries",
+  "board": {
+    "width": 33,
+    "height": 25
+  },
+  "vars": {
+    "depth": 5,
+    "cols": 4,
+    "rows": 3,
+    "wisps": 4,
+    "shardlings": 3,
+    "crawlers": 3,
+    "tonics": 3,
+    "charms": 1
+  }
+}

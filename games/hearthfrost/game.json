@@ -1,0 +1,660 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "hearthfrost",
+  "title": "Hearthfrost",
+  "description": "A winter window, pane by pane. You breathe embers onto the glass; the Frost answers with crystals. Whatever lies in a straight line between two of your own turns to your side.",
+  "howToPlay": "Tap a pane marked with a dot to breathe an ember there (or move with the arrow keys and press Space). Every run of frost crystals in a straight line between the new ember and another ember — across, down or slantwise — thaws into embers. Then the Frost does the same to you. A side that has nowhere to go waits. When neither can move, the side holding more panes has the window. Z takes back your move and the Frost's answer, R restarts.",
+  "kits": [],
+  "controls": {
+    "dpad": true,
+    "pointer": true,
+    "undo": true,
+    "restart": true,
+    "tools": "bottom-right",
+    "buttons": {
+      "place": {
+        "label": "Breathe",
+        "keys": [" ", "Enter"],
+        "when": "keyed && !over",
+        "place": "bottom-left",
+        "size": "medium",
+        "shape": "pill",
+        "color": "#b7791f"
+      }
+    }
+  },
+  "state": {
+    "depth": 1,
+    "keen": 0,
+    "board": [],
+    "worth": [],
+    "cells": [],
+    "dirs": [],
+    "pw": 0,
+    "reach": 0,
+    "open": [],
+    "embers": 0,
+    "frost": 0,
+    "turn": "you",
+    "over": false,
+    "lastAt": -1,
+    "cur": -1,
+    "keyed": false
+  },
+  "data": {
+    "worth": [1, 1, 2, 3, 10]
+  },
+  "functions": {
+    "run": {
+      "args": ["b", "i", "d", "p"],
+      "value": "fold(range(1, reach + 1), { got: [], end: 0 }, (s, k) => s.end != 0 ? s : b[i + k * d] == 3 - p ? { got: push(s.got, i + k * d), end: 0 } : { got: b[i + k * d] == p ? s.got : [], end: 1 }).got"
+    },
+    "flips": {
+      "args": ["b", "i", "p"],
+      "value": "fold(dirs, [], (all, d) => b[i + d] == 3 - p ? concat(all, run(b, i, d, p)) : all)"
+    },
+    "moves": {
+      "args": ["b", "p"],
+      "value": "filter(cells, i => b[i] == 0 && any(dirs, d => b[i + d] == 3 - p && length(run(b, i, d, p)) > 0))"
+    },
+    "play": {
+      "args": ["b", "i", "p"],
+      "value": "fold(flips(b, i, p), put(b, i, p), (next, j) => put(next, j, p))"
+    },
+    "tally": {
+      "args": ["b", "p"],
+      "value": "count(cells, i => b[i] == p)"
+    },
+    "judge": {
+      "args": ["b", "p"],
+      "value": "sum(cells, i => b[i] == p ? worth[i] : b[i] == 3 - p ? 0 - worth[i] : 0)"
+    },
+    "value": {
+      "args": ["b", "p", "d"],
+      "value": "d <= 0 ? judge(b, p) : bestOf(b, p, d, moves(b, p))"
+    },
+    "bestOf": {
+      "args": ["b", "p", "d", "ms"],
+      "value": "length(ms) == 0 ? 0 - value(b, 3 - p, d - 1) : fold(ms, -9999, (top, m) => max(top, 0 - value(play(b, m, p), 3 - p, d - 1)))"
+    },
+    "choose": {
+      "args": ["b", "p", "d"],
+      "value": "most(moves(b, p), m => 0 - value(play(b, m, p), 3 - p, d - 1))"
+    },
+    "indexOfCell": {
+      "args": ["c"],
+      "value": "(c.y + 1) * pw + c.x + 1"
+    },
+    "cellOf": {
+      "args": ["i"],
+      "value": "{ x: i % pw - 1, y: floor(i / pw) - 1 }"
+    }
+  },
+  "procedures": {
+    "lay": {
+      "args": ["i", "p"],
+      "do": [
+        {
+          "let": {
+            "turned": "flips(board, i, p)"
+          }
+        },
+        {
+          "spawn": {
+            "type": "glow",
+            "at": "cellOf(i)",
+            "with": {
+              "side": "p"
+            }
+          }
+        },
+        {
+          "spawn": {
+            "type": "piece",
+            "at": "cellOf(i)",
+            "with": {
+              "side": "p",
+              "i": "i"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "p == 1",
+            "then": [
+              {
+                "sound": "ember"
+              }
+            ],
+            "else": [
+              {
+                "sound": "crystal"
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('piece', e => contains(turned, e.i))",
+            "set": {
+              "side": "p"
+            }
+          }
+        },
+        {
+          "set": {
+            "board": "fold(turned, put(board, i, p), (next, j) => put(next, j, p))",
+            "lastAt": "i"
+          }
+        },
+        {
+          "set": {
+            "embers": "tally(board, 1)",
+            "frost": "tally(board, 2)"
+          }
+        },
+        {
+          "sound": "turn"
+        },
+        {
+          "destroy": "'glow'"
+        }
+      ]
+    },
+    "move": {
+      "args": ["i"],
+      "do": [
+        {
+          "set": {
+            "turn": "'frost'"
+          }
+        },
+        {
+          "call": {
+            "name": "lay",
+            "with": {
+              "i": "i",
+              "p": 1
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "range(64)",
+            "as": "n",
+            "do": [
+              {
+                "if": {
+                  "when": "length(moves(board, 2)) == 0",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              },
+              {
+                "call": {
+                  "name": "lay",
+                  "with": {
+                    "i": "choose(board, 2, depth)",
+                    "p": 2
+                  }
+                }
+              },
+              {
+                "if": {
+                  "when": "length(moves(board, 1)) > 0",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "when": "length(moves(board, 2)) > 0",
+                  "then": [
+                    {
+                      "toast": "No pane will take your breath — the Frost creeps again."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "open": "moves(board, 1)",
+            "turn": "'you'"
+          }
+        },
+        {
+          "if": {
+            "when": "length(open) == 0",
+            "then": [
+              {
+                "set": {
+                  "over": "true",
+                  "turn": "'over'"
+                }
+              },
+              {
+                "if": {
+                  "when": "embers > frost",
+                  "then": [
+                    {
+                      "sound": "thaw"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "sound": "freeze"
+                    }
+                  ]
+                }
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "length(moves(board, 2)) == 0",
+                  "then": [
+                    {
+                      "toast": "The Frost has nowhere to creep — breathe again."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "tap": {
+      "args": ["i"],
+      "do": [
+        {
+          "if": {
+            "when": "over",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "contains(open, i)",
+            "then": [
+              {
+                "call": {
+                  "name": "move",
+                  "with": {
+                    "i": "i"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "sound": "no"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "archetypes": {
+    "pane": {
+      "components": {
+        "i": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#22304a",
+        "size": 0.94,
+        "layer": 1,
+        "states": [
+          {
+            "when": "(it.pos.x + it.pos.y) % 2 == 1",
+            "color": "#28395a"
+          },
+          {
+            "when": "!over && contains(open, it.i)",
+            "inner": {
+              "shape": "circle",
+              "color": "#c98a2b",
+              "size": 0.22
+            }
+          },
+          {
+            "when": "keyed && !over && it.i == cur",
+            "color": "#4a6596"
+          }
+        ]
+      }
+    },
+    "lead": {
+      "view": {
+        "shape": "square",
+        "color": "#0b111c",
+        "size": 1,
+        "layer": 1,
+        "inner": {
+          "shape": "diamond",
+          "color": "#39455c",
+          "size": 0.34
+        }
+      }
+    },
+    "piece": {
+      "components": {
+        "side": 1,
+        "i": 0
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#ffa63d",
+        "size": 0.74,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": "#ffe9a8",
+          "size": 0.3
+        },
+        "states": [
+          {
+            "when": "it.side == 1 && it.i == lastAt",
+            "inner": {
+              "shape": "ring",
+              "color": "#fff6d6",
+              "size": 0.42
+            }
+          },
+          {
+            "when": "it.side == 2",
+            "shape": "diamond",
+            "color": "#bfe6ff",
+            "size": 0.82,
+            "inner": {
+              "shape": "diamond",
+              "color": "#ffffff",
+              "size": 0.3
+            }
+          },
+          {
+            "when": "it.side == 2 && it.i == lastAt",
+            "inner": {
+              "shape": "ring",
+              "color": "#4f8fc0",
+              "size": 0.36
+            }
+          }
+        ]
+      }
+    },
+    "glow": {
+      "components": {
+        "side": 1
+      },
+      "view": {
+        "shape": "ring",
+        "color": "#ffd27a",
+        "size": 1,
+        "layer": 3,
+        "states": [
+          {
+            "when": "it.side == 2",
+            "color": "#e8f6ff"
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": "pane",
+    "#": "lead",
+    " ": [],
+    "o": [
+      "pane",
+      {
+        "type": "piece",
+        "with": {
+          "side": 1
+        }
+      }
+    ],
+    "x": [
+      "pane",
+      {
+        "type": "piece",
+        "with": {
+          "side": 2
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "pw": "mapWidth() + 2",
+            "reach": "max(mapWidth(), mapHeight())"
+          }
+        },
+        {
+          "set": {
+            "dirs": "[0 - pw - 1, 0 - pw, 1 - pw, -1, 1, pw - 1, pw, pw + 1]"
+          }
+        },
+        {
+          "update": {
+            "entity": "'*'",
+            "set": {
+              "i": "indexOfCell(it.pos)"
+            }
+          }
+        },
+        {
+          "set": {
+            "cells": "map('pane', e => e.i)"
+          }
+        },
+        {
+          "set": {
+            "board": "fold('piece', fold(cells, map(range(pw * (mapHeight() + 2)), n => 3), (b, i) => put(b, i, 0)), (b, e) => put(b, e.i, e.side))"
+          }
+        },
+        {
+          "set": {
+            "worth": "map(range(length(board)), i => board[i] == 3 ? 0 : keen ? data.worth[count([1, pw - 1, pw, pw + 1], d => board[i + d] == 3 || board[i - d] == 3)] : 1)"
+          }
+        },
+        {
+          "set": {
+            "open": "moves(board, 1)",
+            "embers": "tally(board, 1)",
+            "frost": "tally(board, 2)",
+            "cur": "first(cells)"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "do": [
+        {
+          "set": {
+            "keyed": "false"
+          }
+        },
+        {
+          "call": {
+            "name": "tap",
+            "with": {
+              "i": "indexOfCell(event.cell)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "when": "!over",
+      "let": {
+        "step": "event.dir == 'left' ? -1 : event.dir == 'right' ? 1 : event.dir == 'up' ? 0 - pw : pw"
+      },
+      "do": [
+        {
+          "set": {
+            "cur": "keyed && board[cur + step] != 3 ? cur + step : cur",
+            "keyed": "true"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'place'",
+      "do": [
+        {
+          "call": {
+            "name": "tap",
+            "with": {
+              "i": "cur"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "over && embers > frost",
+      "message": "The window is yours: {embers} embers to {frost} crystals."
+    },
+    {
+      "result": "lose",
+      "when": "over",
+      "message": "{frost} crystals to {embers} embers — the window ices over."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "length(open) > 0",
+      "message": "A window starts with a pane the player can breathe on: an ember (o) with a crystal (x) and an empty pane (.) in a line beyond it."
+    },
+    {
+      "check": "depth >= 1 && depth <= 3",
+      "message": "The Frost looks 1, 2 or 3 moves ahead (depth)."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Embers",
+      "value": "embers",
+      "place": "top-left",
+      "size": "large",
+      "color": "#ffb347"
+    },
+    {
+      "label": "Turn",
+      "value": "over ? 'Done' : turn == 'you' ? 'Yours' : 'Frost'",
+      "place": "top",
+      "size": "small"
+    },
+    {
+      "label": "Frost",
+      "value": "frost",
+      "place": "top-right",
+      "size": "large",
+      "color": "#bfe6ff"
+    }
+  ],
+  "sounds": {
+    "ember": {
+      "tone": {
+        "freq": 392,
+        "ms": 90,
+        "wave": "triangle",
+        "slideTo": 523
+      }
+    },
+    "crystal": {
+      "tone": {
+        "freq": 1320,
+        "ms": 90,
+        "wave": "sine",
+        "slideTo": 990,
+        "gain": 0.6
+      }
+    },
+    "turn": {
+      "tone": {
+        "freq": 660,
+        "ms": 50,
+        "wave": "sine",
+        "gain": 0.4
+      }
+    },
+    "no": {
+      "tone": {
+        "freq": 150,
+        "ms": 70,
+        "wave": "square",
+        "gain": 0.3
+      }
+    },
+    "thaw": {
+      "notes": [
+        { "freq": 392, "ms": 110, "wave": "triangle" },
+        { "freq": 494, "ms": 110, "wave": "triangle" },
+        { "freq": 587, "ms": 110, "wave": "triangle" },
+        { "freq": 784, "ms": 260, "wave": "triangle" }
+      ]
+    },
+    "freeze": {
+      "notes": [
+        { "freq": 880, "ms": 140, "wave": "sine" },
+        { "freq": 659, "ms": 140, "wave": "sine" },
+        { "freq": 440, "ms": 320, "wave": "sine" }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#0b101a",
+    "board": "#121a2a",
+    "cell": "#121a2a",
+    "font": "serif",
+    "text": "#e8eef8",
+    "accent": "#9fc4e8",
+    "button": "#24344f",
+    "buttonText": "#e8eef8",
+    "buttonShape": "pill",
+    "readout": "pill"
+  }
+}

@@ -334,6 +334,39 @@ defineAction(
   },
 );
 
+/** The most cells a map may be across or down, as a level's own `board` and `generate` have it. */
+const MAX_SPAN = 40;
+
+// Adds empty columns and rows at the sides of the map — a margin for what the script draws beside the board (the
+// clues of a puzzle, a row of keys). Everything on the map keeps its place in the picture: it moves along with it.
+const span = expr.optional();
+defineAction("grid.grow", z.object({ left: span, right: span, top: span, bottom: span }).strict(), (ctx, params, scope) => {
+  const by = (side: "left" | "right" | "top" | "bottom"): number => {
+    const src = params[side];
+    const value = src === undefined ? 0 : evalExpr(ctx, src, scope);
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
+      throw new MulmoGameScriptError(`'grid.grow.${side}' must be a whole number of cells, 0 or more; got ${JSON.stringify(value)}`);
+    return value;
+  };
+  const [left, right, top, bottom] = [by("left"), by("right"), by("top"), by("bottom")];
+  const [width, height] = [ctx.state.width + left + right, ctx.state.height + top + bottom];
+  if (width > MAX_SPAN || height > MAX_SPAN)
+    throw new MulmoGameScriptError(`'grid.grow' would make the map ${width} × ${height}; the most is ${MAX_SPAN} × ${MAX_SPAN}`);
+  if (width === ctx.state.width && height === ctx.state.height) return;
+  ctx.state.width = width;
+  ctx.state.height = height;
+  if (left > 0 || top > 0) {
+    for (const e of ctx.state.entities) {
+      const pos = posOf(e);
+      if (!pos) continue;
+      e.c.pos = { ...pos, x: pos.x + left, y: pos.y + top };
+      // It has not moved in the picture: nothing should be seen to glide.
+      ctx.warped.push(e.id);
+    }
+  }
+  beat(ctx);
+});
+
 // Removes every row that is full of one archetype from side to side, and lowers what was above it.
 defineAction("grid.clearLines", z.object({ type: z.string() }).strict(), (ctx, params) => {
   const { width } = ctx.state;
@@ -364,6 +397,45 @@ defineFunction("emptyCells", (ctx) => {
   const out: Cell[] = [];
   for (let y = 0; y < ctx.state.height; y++) for (let x = 0; x < ctx.state.width; x++) if (!taken.has(key({ x, y }))) out.push({ x, y });
   return out;
+});
+
+/**
+ * wayTo(from, to, reach?): the first step ('up', 'left', 'right' or 'down') of the shortest way from one cell or
+ * entity to another, a cell at a time and never across a cell that holds something `solid`. The two ends do not count
+ * as in the way: the walker and what it walks to are usually solid themselves. null when there is no way of at most
+ * `reach` steps (as far as the map goes when left out), or when it is there already. Of equally short ways, the one
+ * found first going up, left, right, down — the same every time. The search is bounded by the map: each cell once.
+ */
+defineFunction("wayTo", (ctx, [from, to, reach]) => {
+  const start = asCell(from);
+  const goal = asCell(to);
+  const whole = (cell: Cell) => Number.isInteger(cell.x) && Number.isInteger(cell.y) && inBounds(ctx.state, cell);
+  if (!whole(start) || !whole(goal) || (start.x === goal.x && start.y === goal.y)) return null;
+  const most = typeof reach === "number" ? reach : ctx.state.width * ctx.state.height;
+  const blocked = new Set(ctx.state.entities.filter((e) => e.c.solid === true && posOf(e)).flatMap((e) => cellsOf(e).map(key)));
+  blocked.delete(key(goal));
+  // Searched from the far end, so that every cell knows how far it is from there; the first step is then read off beside the start.
+  const far = new Map<number, number>([[key(goal), 0]]);
+  const queue: Cell[] = [goal];
+  for (let head = 0; head < queue.length; head++) {
+    const cell = queue[head]!;
+    const steps = far.get(key(cell))! + 1;
+    if (steps > most) break;
+    for (const d of Object.values(DIRS)) {
+      const next = { x: cell.x + d.x, y: cell.y + d.y };
+      if (next.x === start.x && next.y === start.y) {
+        // `cell` is one step from the start on a shortest way; any other such neighbour is as good, so take the first in the fixed order.
+        for (const dir of ["up", "left", "right", "down"]) {
+          const beside = { x: start.x + DIRS[dir]!.x, y: start.y + DIRS[dir]!.y };
+          if (far.get(key(beside)) === steps - 1) return dir;
+        }
+      }
+      if (!inBounds(ctx.state, next) || blocked.has(key(next)) || far.has(key(next))) continue;
+      far.set(key(next), steps);
+      queue.push(next);
+    }
+  }
+  return null;
 });
 
 // Everything named slides as far as it can go, the ones nearest the far side first. With `merge`

@@ -1,0 +1,61 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rime-road",
+  "title": "The Long Night",
+  "author": "MulmoGameScript",
+  "map": [
+    "G========.",
+    "........=.",
+    ".======.=.",
+    ".=....=.=.",
+    ".=.K^.=.=.",
+    ".=.=..=.=.",
+    ".=.=.~=.=.",
+    ".=.=..=.=.",
+    ".=.====.=.",
+    ".=......=.",
+    ".========.",
+    "..^......."
+  ],
+  "vars": {
+    "coal": 100,
+    "tough": 2.5,
+    "warmth": 12,
+    "waves": [
+      {
+        "gap": 8,
+        "troop": [["rime", 20]]
+      },
+      {
+        "gap": 6,
+        "troop": [["sleet", 24]]
+      },
+      {
+        "gap": 6,
+        "troop": [
+          ["hail", 8],
+          ["rime", 20]
+        ]
+      },
+      {
+        "gap": 5,
+        "troop": [["rime", 40]]
+      },
+      {
+        "gap": 6,
+        "troop": [
+          ["hail", 12],
+          ["sleet", 24]
+        ]
+      },
+      {
+        "gap": 5,
+        "troop": [
+          ["sleet", 24],
+          ["hail", 8],
+          ["berg", 3]
+        ]
+      }
+    ]
+  }
+}

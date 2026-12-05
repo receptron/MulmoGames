@@ -1,0 +1,9 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "yewgate",
+  "title": "The Trellis Walk",
+  "map": ["#########", "#@.#f..L#", "#..#.####", "#.##.#.f#", "#....T..#", "#.##.##.#", "#.#k.##D#", "#.#####E#", "#########"],
+  "vars": {
+    "face": 0
+  }
+}

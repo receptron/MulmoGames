@@ -1,0 +1,22 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "fernwick-glasshouse",
+  "author": "MulmoGameScript",
+  "title": "The Seed Loan",
+  "board": {
+    "width": 6,
+    "height": 3
+  },
+  "vars": {
+    "coins": 40,
+    "debt": 280,
+    "rate": 4,
+    "lastDay": 16,
+    "crops": [0, 1, 2],
+    "base": {
+      "beds": 3,
+      "shed": 8
+    },
+    "brief": "You borrowed 280 coins to open, and what is owed grows 4% every morning. Repay it all within sixteen days. Paying early is cheaper; so is a bigger glasshouse."
+  }
+}

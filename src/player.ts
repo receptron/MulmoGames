@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { bestOf, buttonsOf, hudValues, musicOf, panelsOf, type HudItem, type Place } from "./engine.ts";
+import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, musicOf, padsOf, panelsOf, type HudItem, type Place } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level, Note, Tone } from "./schema.ts";
@@ -14,7 +14,19 @@ const WALK_MS = STEP_SECONDS * 1000;
 /** How long a step that only moves pieces stays on screen before the next one, in milliseconds. */
 const MOVE_MS = 150;
 
+/** How long after a tick was due its sounds are heard: longer than a timer is usually late, shorter than an ear notices. */
+const TICK_SOUND_MS = 30;
+
+/** How many ticks a late clock makes up for at once; further behind than this, the time is dropped. */
+const MAX_LATE_TICKS = 4;
+
 const KEYS: Record<string, string> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+
+/** The keys of each set a pad may take (`controls.pads.<name>.keys`): up, left, down, right. */
+const KEY_SETS = { arrows: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], wasd: ["w", "a", "s", "d"], ijkl: ["i", "j", "k", "l"] };
+
+/** The one pad of `controls.dpad`, among the named ones of `controls.pads`: its direction is `event.dir`. */
+const DPAD = "";
 
 let audio: AudioContext | undefined;
 let hiss: AudioBuffer | undefined;
@@ -115,6 +127,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   if (theme.button) root.style.setProperty("--gs-button", theme.button);
   if (theme.buttonText) root.style.setProperty("--gs-button-text", theme.buttonText);
   root.classList.add(`gs-buttons-${theme.buttonShape ?? "rounded"}`, `gs-readout-${theme.readout ?? "pill"}`);
+  if (theme.result === "strip") root.classList.add("gs-result-strip");
   const header = el("div", "gs-header");
   const title = el("div", "gs-title", game.title);
   const picker = el("select", "gs-levels");
@@ -140,6 +153,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const placed = new Map<Place, { hud: HTMLElement; panels: HTMLElement; buttons: HTMLElement }>();
   const places = PLACES.map((name) => {
     const box = el("div", `gs-place gs-place-${name}`);
+    // A player's pad (`controls.pads`) lies among the buttons of its place.
     const parts = { hud: el("div", "gs-place-hud"), panels: el("div", "gs-place-panels"), buttons: el("div", "gs-place-buttons") };
     box.append(parts.hud, parts.panels, parts.buttons);
     placed.set(name, parts);
@@ -190,7 +204,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     renderer.setState(state, instant, warped);
     warped = [];
     const chipOf = (item: HudItem) => {
-      const chip = el("span", `gs-chip gs-size-${item.size ?? "medium"}`);
+      const chip = el("span", `gs-chip gs-size-${item.size ?? "medium"}${item.turned ? " gs-turned" : ""}`);
       chip.append(el("span", "gs-chip-label", item.label));
       if (item.bar) {
         // A gauge: the number is still there for a reader that cannot see the bar.
@@ -219,15 +233,20 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     for (const [name, node] of buttonNodes) {
       const button = there.get(name);
       node.hidden = !button;
+      node.disabled = button?.disabled === true;
       if (button) node.textContent = touch || !button.keys?.[0] ? button.label : `${button.label} (${keyName(button.keys[0])})`;
     }
+    // A player's pad is there while its `when` holds.
+    const padsThere = game.controls.pads ? padsOf(game, state) : [];
+    for (const [name, node] of stickNodes) node.hidden = !padsThere.includes(name);
     const shownPanels = panelsOf(game, state);
     const panelBox = (panel: (typeof shownPanels)[number]) => {
-      const box = el("div", "gs-panel");
+      const box = el("div", panel.layout === "list" ? "gs-panel gs-panel-list" : "gs-panel");
       box.dataset.panel = panel.name;
       if (panel.title) box.append(el("span", "gs-panel-title", panel.title));
       panel.items.forEach((item, index) => {
         const node = el("button", "gs-button gs-panel-item", item.label);
+        node.disabled = item.disabled === true;
         node.onclick = () => {
           startClock();
           send({ type: "input.pick", panel: panel.name, index });
@@ -237,7 +256,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       return box;
     };
     panels.replaceChildren(...shownPanels.filter((panel) => !panel.place).map(panelBox));
-    for (const [name, parts] of placed) parts.panels.replaceChildren(...shownPanels.filter((panel) => panel.place === name).map(panelBox));
+    for (const [name, parts] of placed) {
+      const here = shownPanels.filter((panel) => panel.place === name);
+      parts.panels.replaceChildren(...here.map(panelBox));
+      // A list wants the width of the screen: its place then takes a row of its own.
+      parts.panels.parentElement!.classList.toggle(
+        "gs-place-wide",
+        here.some((panel) => panel.layout === "list"),
+      );
+    }
     layout();
   };
   /**
@@ -255,7 +282,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const taken = (name: Place, side: "width" | "height") => (filled(name) ? Math.ceil(placed.get(name)!.hud.parentElement!.getBoundingClientRect()[side]) : 0);
     const edge = (side: "top" | "bottom") =>
       PLACES.some((name) => name.startsWith(side) && filled(name)) ? Math.ceil(edges[side].getBoundingClientRect().height) : 0;
-    const [top, bottom] = [edge("top"), edge("bottom")];
+    // The end of a play told in a strip (theme.result) is not laid over the picture: the board is drawn above it.
+    const strip = theme.result === "strip" && overlay.classList.contains("gs-show") ? Math.ceil(overlay.getBoundingClientRect().height) : 0;
+    const [top, bottom] = [edge("top"), Math.max(edge("bottom"), strip)];
     const [left, right] = [taken("left", "width"), taken("right", "width")];
     const inset = `${top} ${right} ${bottom} ${left}`;
     if (inset === room) return;
@@ -268,8 +297,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // The rows wrap when the screen narrows or a phone is turned, and are then a different height: the board's room is
   // measured again whenever they or the stage change size, not only when the state does.
   const measured = new ResizeObserver(() => layout());
-  for (const box of [stage, edges.top, edges.bottom, ...places]) measured.observe(box);
+  for (const box of [stage, edges.top, edges.bottom, overlay, ...places]) measured.observe(box);
   const buttonNodes = new Map<string, HTMLButtonElement>();
+  /** The box of each named pad: its cross, and the one button that may sit in the middle of it. */
+  const stickNodes = new Map<string, HTMLElement>();
   // What a player ended with at best, kept by the browser for each level: never part of the state.
   const bestKey = () => `mulmogamescript.best.${game.id}.${levels[index]!.title}`;
   const best = (): number | null => {
@@ -338,10 +369,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     return node;
   };
 
-  const sound = (names: string[]) =>
+  /** Plays the sounds of an input one after another, the first `delay` seconds from now. */
+  const sound = (names: string[], delay = 0) =>
     names.forEach((name, i) => {
       const found = game.sounds?.[name];
-      if (found) playSound(found, i * 0.06);
+      if (found) playSound(found, delay + i * 0.06);
     });
 
   // Music is the sound the state names, played again as it ends. It starts with the player's
@@ -466,6 +498,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       height,
       entities: entities.length,
       ...(followed ? { follow: posOf(followed) } : {}),
+      // The way a chasing camera looks, and whether it has been put aside for the view from above.
+      ...(game.camera?.chase ? { camera: cameraOf(game, session.state) } : {}),
+      // The seed a play dealt anew began from: with it and the inputs, a check can run the same play without the page.
+      ...(session.seed !== undefined ? { seed: session.seed } : {}),
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
       // Where what can be picked up is on the page, so that a script driving the page can drag it whatever the camera.
       ...(game.controls.drop
@@ -486,6 +522,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (beaten) show(session.state, instant);
       overlay.append(
         el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : outcome.result === "end" ? "Game over" : "Try again"),
+        // Which level it was, where there are several: the name of a puzzle's picture is part of having solved it.
+        ...(outcome.result === "win" && levels.length > 1 ? [el("div", "gs-level-name", levels[index]!.title)] : []),
         el("div", "gs-message", outcome.message),
       );
       const kept = best();
@@ -519,36 +557,70 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Each tick carries the direction being held, so the input log alone replays the play.
   const clock = game.clock;
   const aims = game.controls.aim === true;
-  let aim: Cell | null = null;
-  const held: string[] = [];
-  let tapped: string | null = null;
+  // Where the pointer is on the page. What it points at on the map is worked out on each tick, not when it last
+  // moved: under a camera that scrolls, a finger held still points at a new place every tick.
+  let aim: { x: number; y: number } | null = null;
+  const aimed = (): Cell | null => (aim ? renderer.pointAt(aim.x, aim.y) : null);
+  // What each pad holds: the directions down, the last one last, and one tapped and let go since the last tick.
+  const sticks = new Map<string, { held: string[]; tapped: string | null }>();
+  for (const name of [DPAD, ...Object.keys(game.controls.pads ?? {})]) sticks.set(name, { held: [], tapped: null });
+  const stickDir = (name: string): string | null => sticks.get(name)!.held.at(-1) ?? sticks.get(name)!.tapped;
+  // Every direction the first pad holds, oldest first; one tapped and let go counts for its tick.
+  const stickHeld = (name: string): string[] => {
+    const stick = sticks.get(name)!;
+    return stick.held.length > 0 ? [...stick.held] : stick.tapped ? [stick.tapped] : [];
+  };
   const holding = new Set<string>();
   let running = false;
   let ticker = 0;
+  /** When the next tick is due, and when the one being sent was, by the page's clock (performance.now), in milliseconds. */
+  let due = 0;
+  let tickDue: number | null = null;
   const stopClock = () => {
-    clearInterval(ticker);
+    clearTimeout(ticker);
     running = false;
-    held.length = 0;
-    tapped = null;
+    for (const stick of sticks.values()) {
+      stick.held.length = 0;
+      stick.tapped = null;
+    }
     holding.clear();
   };
   const startClock = () => {
     if (!clock || running || session.state.outcome) return;
     running = true;
-    ticker = window.setInterval(() => {
-      if (session.state.outcome || document.hidden) return;
-      // A key tapped and let go between two ticks still counts for the next one.
-      // Buttons being held go along too, so a rule can tell a tap from a long press (a higher jump).
-      send({
-        type: "tick",
-        dir: held.at(-1) ?? tapped,
-        ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
-        // Rounded, so that a recorded play is short and the same on every screen.
-        ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null, pointerDown: down !== null } : {}),
-      });
-      tapped = null;
+    // Ticks are due at even steps of the page's clock, and each timer is set for the next one due: a timer that fires
+    // late, or a rate that no whole number of milliseconds fits, makes one tick late and not every tick after it. What
+    // is played in time with the ticks (a tune) then keeps the tempo it was written in.
+    const period = 1000 / clock.ticksPerSecond;
+    due = performance.now() + period;
+    const wait = () => (ticker = window.setTimeout(beat, Math.max(0, due - performance.now())));
+    const beat = () => {
+      const now = performance.now();
+      // A page that was away or busy for long does not rush through what it missed: that time is let go.
+      if (session.state.outcome || document.hidden || now - due > MAX_LATE_TICKS * period) due = now + period;
+      while (running && !session.state.outcome && due <= now) {
+        tickDue = due;
+        due += period;
+        // A key tapped and let go between two ticks still counts for the next one.
+        // Buttons being held go along too, so a rule can tell a tap from a long press (a higher jump).
+        send({
+          type: "tick",
+          dir: stickDir(DPAD),
+          // Every direction held, oldest first: two at once is a diagonal, for a game that moves by its own arithmetic.
+          ...(game.controls.dpad ? { held: stickHeld(DPAD) } : {}),
+          // Each player's own direction, by the name of the pad.
+          ...(game.controls.pads ? { dirs: Object.fromEntries(Object.keys(game.controls.pads).map((name) => [name, stickDir(name)])) } : {}),
+          ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
+          // Rounded, so that a recorded play is short and the same on every screen.
+          ...(aims ? { pointer: aim ? fine(aimed()!) : null, pointerDown: down !== null } : {}),
+        });
+        tickDue = null;
+        for (const stick of sticks.values()) stick.tapped = null;
+      }
       if (session.state.outcome) stopClock();
-    }, 1000 / clock.ticksPerSecond);
+      else if (running) wait();
+    };
+    wait();
   };
   const press = (name: string) => {
     startClock();
@@ -570,7 +642,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     warped = result.warped;
     if (clock) {
       // No step-by-step playback in real time: the next tick is already on its way.
-      sound(result.sounds);
+      // What a tick sounds is set on the sound card's own clock, a moment after the tick was due — not "now", which is
+      // whenever the timer got round to it. Notes played tick by tick are then evenly spaced, however unevenly the ticks ran.
+      sound(result.sounds, tickDue === null ? 0 : Math.max(0, tickDue + TICK_SOUND_MS - performance.now()) / 1000);
       if (result.changed || input.type === "input.restart") refresh(input.type === "input.restart");
       return;
     }
@@ -600,7 +674,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   for (const name of Object.keys(game.controls.buttons ?? {})) {
     // Its words are written when the state is shown: under a finger the name is enough; with a keyboard the key is worth showing.
     const declared = game.controls.buttons![name]!;
-    const node = el("button", `gs-button gs-action gs-size-${declared.size ?? "medium"}${declared.shape ? ` gs-shape-${declared.shape}` : ""}`);
+    const node = el(
+      "button",
+      `gs-button gs-action gs-size-${declared.size ?? "medium"}${declared.shape ? ` gs-shape-${declared.shape}` : ""}${declared.turned ? " gs-turned" : ""}`,
+    );
     if (declared.color) node.style.setProperty("--gs-button", declared.color);
     // Held on screen as on the keyboard: down presses it, up lets it go.
     node.onpointerdown = (event) => {
@@ -611,8 +688,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     node.onpointerup = node.onpointercancel = () => letGo(name);
     node.oncontextmenu = (event) => event.preventDefault();
     buttonNodes.set(name, node);
-    // Where the game put it over the picture, or in the bar below.
-    (declared.place ? placed.get(declared.place)!.buttons : buttons).append(node);
+    // A player's button waits for that player's pad, made below; any other is where the game put it over the picture, or in the bar below.
+    if (declared.pad === undefined) (declared.place ? placed.get(declared.place)!.buttons : buttons).append(node);
   }
   if (game.controls.restart) {
     const restart = el("button", tool, touch ? "Restart" : "Restart (R)");
@@ -636,19 +713,22 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     // Typing comes first: in a word game 'w' is a letter, not a step up.
     const typed = event.key === "Enter" ? "enter" : event.key === "Backspace" ? "backspace" : event.key.toLowerCase();
     if (typable.includes(typed)) {
-      startClock();
-      send({ type: "input.key", key: typed });
+      // Against a clock a key is a press, made once: held down, it does not go on typing.
+      if (!(clock && event.repeat)) {
+        startClock();
+        send({ type: "input.key", key: typed });
+      }
       event.preventDefault();
       return;
     }
-    const dir = KEYS[event.key];
+    const steer = steers.get(event.key);
     const button = Object.entries(game.controls.buttons ?? {}).find(([, b]) => b.keys?.includes(event.key))?.[0];
     // A button may claim an arrow key (Up to jump or to turn a piece); it then no longer steers.
     if (button) {
       holding.add(button);
       if (!event.repeat) press(button);
-    } else if (dir && game.controls.dpad) {
-      if (!event.repeat || clock) dirDown(dir);
+    } else if (steer) {
+      if (!event.repeat || clock) dirDown(steer.dir, steer.stick);
     } else if ((event.key === "z" || event.key === "u" || event.key === "Backspace") && game.controls.undo) send({ type: "input.undo" });
     else if (event.key === "r" && game.controls.restart) {
       stopClock();
@@ -662,11 +742,24 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     clearInterval(walker);
     walking = null;
   };
-  /** A direction pressed, by a key or by the pad on screen. */
-  const dirDown = (dir: string): void => {
+  // Which key steers which pad. The one pad of `dpad` has the arrows and W A S D, less the sets the named pads took;
+  // a named pad hears its letters in capitals too, so that Shift or Caps Lock under another hand does not stop it.
+  const steers = new Map<string, { stick: string; dir: string }>();
+  if (game.controls.dpad) for (const [key, dir] of Object.entries(KEYS)) steers.set(key, { stick: DPAD, dir });
+  for (const [name, declared] of Object.entries(game.controls.pads ?? {})) {
+    if (!declared.keys) continue;
+    KEY_SETS[declared.keys].forEach((key, i) => {
+      const steer = { stick: name, dir: ["up", "left", "down", "right"][i]! };
+      steers.set(key, steer);
+      if (key.length === 1) steers.set(key.toUpperCase(), steer);
+    });
+  }
+  /** A direction pressed, by a key or by a pad on screen. */
+  const dirDown = (dir: string, name = DPAD): void => {
     if (clock) {
-      if (!held.includes(dir)) held.push(dir);
-      tapped = dir;
+      const stick = sticks.get(name)!;
+      if (!stick.held.includes(dir)) stick.held.push(dir);
+      stick.tapped = dir;
       startClock();
       return;
     }
@@ -679,32 +772,50 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       WALK_MS,
     );
   };
-  const dirUp = (dir: string): void => {
-    if (dir === walking) stopWalking();
+  const dirUp = (dir: string, name = DPAD): void => {
+    if (name === DPAD && dir === walking) stopWalking();
+    const { held } = sticks.get(name)!;
     if (held.includes(dir)) held.splice(held.indexOf(dir), 1);
   };
-  for (const [dir, arrow] of [
-    ["up", "▲"],
-    ["left", "◀"],
-    ["right", "▶"],
-    ["down", "▼"],
-  ] as const) {
-    const key = el("button", `gs-pad-key gs-pad-${dir}`, arrow);
-    key.setAttribute("aria-label", dir);
-    key.onpointerdown = (event) => {
-      event.preventDefault();
-      key.setPointerCapture(event.pointerId);
-      // While a question shows, the pad moves through its choices.
-      if (session.state.messages.length > 0) return answer(dir === "up" ? "ArrowUp" : dir === "down" ? "ArrowDown" : "Enter");
-      dirDown(dir);
-    };
-    key.onpointerup = key.onpointercancel = () => dirUp(dir);
-    key.oncontextmenu = (event) => event.preventDefault();
-    pad.append(key);
+  /** The four keys of a cross on screen. Each finger is a pointer of its own, so two crosses can be held at once. */
+  const cross = (box: HTMLElement, name: string): void => {
+    for (const [dir, arrow] of [
+      ["up", "▲"],
+      ["left", "◀"],
+      ["right", "▶"],
+      ["down", "▼"],
+    ] as const) {
+      const key = el("button", `gs-pad-key gs-pad-${dir}`, arrow);
+      key.setAttribute("aria-label", name === DPAD ? dir : `${name} ${dir}`);
+      key.onpointerdown = (event) => {
+        event.preventDefault();
+        key.setPointerCapture(event.pointerId);
+        // While a question shows, the pad moves through its choices.
+        if (session.state.messages.length > 0) return answer(dir === "up" ? "ArrowUp" : dir === "down" ? "ArrowDown" : "Enter");
+        dirDown(dir, name);
+      };
+      key.onpointerup = key.onpointercancel = () => dirUp(dir, name);
+      key.oncontextmenu = (event) => event.preventDefault();
+      box.append(key);
+    }
+  };
+  cross(pad, DPAD);
+  // The pads of several players, each at its own place over the picture, with that player's button in the middle of the cross.
+  for (const [name, declared] of Object.entries(game.controls.pads ?? {})) {
+    const stick = el("div", "gs-stick");
+    stick.dataset.pad = name;
+    if (declared.color) stick.style.setProperty("--gs-pad", declared.color);
+    const keys = el("div", "gs-pad");
+    cross(keys, name);
+    const own = el("div", "gs-stick-button");
+    for (const [button, node] of buttonNodes) if (game.controls.buttons![button]!.pad === name) own.append(node);
+    stick.append(keys, own);
+    stickNodes.set(name, stick);
+    placed.get(declared.place)!.buttons.append(stick);
   }
   const onKeyUp = (event: KeyboardEvent) => {
-    const dir = KEYS[event.key];
-    if (dir) dirUp(dir);
+    const steer = steers.get(event.key);
+    if (steer) dirUp(steer.dir, steer.stick);
     for (const [name, button] of Object.entries(game.controls.buttons ?? {})) if (button.keys?.includes(event.key)) letGo(name);
   };
   window.addEventListener("keydown", onKey);
@@ -713,7 +824,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const holds = (cell: Cell, type: string | undefined) => session.state.entities.some((e) => (!type || e.type === type) && covers(e, cell));
   /** How long the pointer stays down on a cell before it is a hold rather than a click. */
   const HOLD_MS = 450;
-  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean; from: Cell; carried: number | null } | null = null;
+  let down: { x: number; y: number; cell: Cell | null; path: Cell[]; held: boolean; from: Cell; carried: number[] | null } | null = null;
   /** A place in the units of `pos`, rounded so that a recorded play is short and the same on every screen. */
   const fine = (point: Cell): Cell => ({ x: Math.round(point.x * 64) / 64, y: Math.round(point.y * 64) / 64 });
   let holdTimer = 0;
@@ -722,17 +833,29 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (event.button !== 0) return;
     const cell = renderer.cellAt(event.clientX, event.clientY);
     const from = renderer.pointAt(event.clientX, event.clientY);
-    // What a drop would carry: the entity under the pointer, if the game takes drops.
-    const carried = game.controls.drop && session.state.messages.length === 0 ? renderer.entityNear(from, game.controls.drop.on) : null;
+    // What a drop would carry: the entity under the pointer, if the game takes drops and lets that one be picked up,
+    // and whatever the game says travels with it.
+    const under = game.controls.drop && session.state.messages.length === 0 ? renderer.entityNear(from, game.controls.drop.on) : null;
+    const taken = under === null ? [] : carriedOf(game, session.state, under);
+    const carried = taken.length > 0 ? taken : null;
     const press = { x: event.clientX, y: event.clientY, cell, path: cell ? [cell] : [], held: false, from, carried };
     down = press;
     canvas.setPointerCapture(event.pointerId);
     if (aims) {
-      aim = renderer.pointAt(event.clientX, event.clientY);
+      aim = { x: event.clientX, y: event.clientY };
       startClock();
     }
     const { pointer } = game.controls;
     clearTimeout(holdTimer);
+    // With `press` the cell is chosen as the pointer goes down, not when it is let go: it is judged by its moment.
+    if (typeof pointer === "object" && pointer.press) {
+      down = null;
+      if (cell && holds(cell, pointer.on) && session.state.messages.length === 0) {
+        startClock();
+        send({ type: "input.select", cell });
+      }
+      return;
+    }
     if (typeof pointer === "object" && pointer.hold && cell && holds(cell, pointer.on)) {
       holdTimer = window.setTimeout(() => {
         if (down !== press) return;
@@ -742,15 +865,19 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
   };
   canvas.onpointermove = (event) => {
-    if (aims) aim = renderer.pointAt(event.clientX, event.clientY);
+    if (aims) aim = { x: event.clientX, y: event.clientY };
     if (!down) return;
     // A hold is a pointer that stays where it went down.
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) >= 12) clearTimeout(holdTimer);
     if (down.carried !== null) {
       const at = renderer.pointAt(event.clientX, event.clientY);
-      renderer.carry({ id: down.carried, dx: at.x - down.from.x, dy: at.y - down.from.y });
+      renderer.carry({ ids: down.carried, dx: at.x - down.from.x, dy: at.y - down.from.y });
     }
+    const crossed = down.path.length;
     extend(down.path, renderer.cellAt(event.clientX, event.clientY));
+    // A path is only acted on when the pointer is let go: until then the cells it has crossed are marked.
+    const { drag } = game.controls;
+    if (drag?.path && down.path.length > crossed && down.cell && holds(down.cell, drag.on)) renderer.trace(down.path);
   };
   /**
    * Adds the cells from the end of a path to `cell`, one step at a time: the pointer is only seen
@@ -788,6 +915,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const { cell, path, held: wasHeld, from, carried } = down;
     down = null;
     renderer.carry(null);
+    renderer.trace(null);
     if (carried !== null && Math.hypot(dx, dy) >= 12) {
       startClock();
       return void send({ type: "input.drop", from: fine(from), to: fine(renderer.pointAt(event.clientX, event.clientY)) });
@@ -808,7 +936,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (drag && cell && holds(cell, drag.on) && (drag.dirs ?? ["up", "down", "left", "right"]).includes(dir as "up")) send({ type: "input.drag", cell, dir });
     else if (dpad && clock) {
       // A swipe in a game with a clock is a key tapped: it starts the clock and travels in the next tick.
-      tapped = dir;
+      sticks.get(DPAD)!.tapped = dir;
       startClock();
     } else if (dpad) send({ type: "input.move", dir });
   };

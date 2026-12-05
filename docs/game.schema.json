@@ -100,13 +100,25 @@
             },
             "distance": {
               "type": "number",
-              "minimum": 0.5,
+              "minimum": 0,
               "maximum": 20
             },
             "height": {
               "type": "number",
               "minimum": 0.2,
               "maximum": 20
+            },
+            "level": {
+              "type": "boolean",
+              "const": true
+            },
+            "when": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -207,6 +219,10 @@
                 "hold": {
                   "type": "boolean",
                   "const": true
+                },
+                "press": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "additionalProperties": false
@@ -272,11 +288,76 @@
             "bottom-right"
           ]
         },
+        "pads": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "keys": {
+                "type": "string",
+                "enum": [
+                  "arrows",
+                  "wasd",
+                  "ijkl"
+                ]
+              },
+              "place": {
+                "type": "string",
+                "enum": [
+                  "top-left",
+                  "top",
+                  "top-right",
+                  "left",
+                  "right",
+                  "bottom-left",
+                  "bottom",
+                  "bottom-right"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "when": {
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "place"
+            ],
+            "additionalProperties": false
+          }
+        },
         "drop": {
           "type": "object",
           "properties": {
             "on": {
               "type": "string"
+            },
+            "when": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "with": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             }
           },
           "additionalProperties": false
@@ -300,6 +381,14 @@
                 }
               },
               "when": {
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "enabled": {
                 "description": "An expression, as a string. A plain number or true/false is read as that value.",
                 "type": [
                   "string",
@@ -344,6 +433,14 @@
                   "square",
                   "circle"
                 ]
+              },
+              "pad": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "turned": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1401,6 +1498,10 @@
           "color": {
             "type": "string",
             "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "turned": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -1443,6 +1544,13 @@
               "bottom-right"
             ]
           },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "row",
+              "list"
+            ]
+          },
           "items": {
             "type": "object",
             "properties": {
@@ -1460,6 +1568,14 @@
               },
               "label": {
                 "type": "string"
+              },
+              "enabled": {
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "emit": {
                 "type": "string",
@@ -1698,6 +1814,13 @@
             "pill",
             "plate",
             "plain"
+          ]
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "strip"
           ]
         }
       },
@@ -2220,7 +2343,28 @@
           "type": "object",
           "properties": {
             "sound": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "required": [
@@ -2694,6 +2838,53 @@
           },
           "required": [
             "grid.stamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "grid.grow": {
+              "type": "object",
+              "properties": {
+                "left": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "right": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "top": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "bottom": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "grid.grow"
           ],
           "additionalProperties": false
         },

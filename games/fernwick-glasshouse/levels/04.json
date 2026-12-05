@@ -1,0 +1,22 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "fernwick-glasshouse",
+  "author": "MulmoGameScript",
+  "title": "A Narrow Shed",
+  "board": {
+    "width": 6,
+    "height": 3
+  },
+  "vars": {
+    "coins": 30,
+    "goal": 520,
+    "lastDay": 15,
+    "rent": 3,
+    "crops": [1, 2, 3],
+    "base": {
+      "beds": 4,
+      "shed": 6
+    },
+    "brief": "Four beds, but a shed that holds only six: sell before you pick, or build shelves. Saffron is dear to plant and its price swings wide. 520 coins in fifteen days, and 3 a day in rent."
+  }
+}

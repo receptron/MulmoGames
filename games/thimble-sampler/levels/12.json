@@ -1,0 +1,6 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Tree",
+  "map": ["...gggg...", "..gggggg..", ".ggrgggrg.", "gggggggggg", "ggggrggggg", ".gggggggg.", "..gggggg..", "....nn....", "....nn....", "..nnnnnn.."]
+}

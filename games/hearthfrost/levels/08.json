@@ -1,0 +1,11 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "hearthfrost",
+  "title": "Attic Skylight",
+  "author": "MulmoGameScript",
+  "map": ["......", ".#..#.", "..xo..", "..ox..", ".#..#.", "......"],
+  "vars": {
+    "depth": 3,
+    "keen": 1
+  }
+}

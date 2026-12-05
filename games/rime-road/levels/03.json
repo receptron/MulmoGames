@@ -1,0 +1,47 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rime-road",
+  "title": "Frozen Pond",
+  "author": "MulmoGameScript",
+  "map": [".........", ".=======G", ".=.......", ".=.~~~...", ".=.~~~.^.", ".=.~~~...", ".=.......", ".=======.", ".......=.", ".^.....=.", "..K=====."],
+  "vars": {
+    "coal": 80,
+    "tough": 1.9,
+    "warmth": 10,
+    "waves": [
+      {
+        "gap": 9,
+        "troop": [["rime", 18]]
+      },
+      {
+        "gap": 7,
+        "troop": [["sleet", 18]]
+      },
+      {
+        "gap": 8,
+        "troop": [
+          ["rime", 14],
+          ["hail", 4]
+        ]
+      },
+      {
+        "gap": 6,
+        "troop": [["rime", 30]]
+      },
+      {
+        "gap": 7,
+        "troop": [
+          ["hail", 8],
+          ["sleet", 16]
+        ]
+      },
+      {
+        "gap": 6,
+        "troop": [
+          ["rime", 24],
+          ["berg", 1]
+        ]
+      }
+    ]
+  }
+}

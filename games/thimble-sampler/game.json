@@ -1,0 +1,875 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "thimble-sampler",
+  "title": "Thimble Sampler",
+  "description": "A pattern card counts the stitches in every row and column of the linen. Work out where they go, and a small picture appears in coloured thread.",
+  "howToPlay": "The numbers beside a row and above a column are the lengths of its runs of stitches, in order, with at least one bare square between two runs. Tap a square to stitch it; tap it again to mark it bare (×), and once more to clear it. Drag along a row or a column to work a whole run at once. Hold, or right-click, marks a square bare straight away, and the Skip button makes that what a tap does. With keys: the arrows move the hoop, Space stitches, X marks bare. A line whose stitches match its numbers fades. Z takes a move back, R restarts.",
+  "kits": ["grid"],
+  "controls": {
+    "dpad": true,
+    "pointer": {
+      "on": "cell",
+      "hold": true
+    },
+    "drag": {
+      "on": "cell",
+      "path": true
+    },
+    "buttons": {
+      "stitch": {
+        "label": "{brush == 1 ? '◆ ' : ''}Stitch",
+        "keys": [" "],
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#2f3e73"
+      },
+      "skip": {
+        "label": "{brush == 2 ? '◆ ' : ''}Skip ×",
+        "keys": ["x"],
+        "place": "bottom-left",
+        "size": "medium",
+        "color": "#7a6648"
+      }
+    },
+    "undo": true,
+    "restart": true,
+    "tools": "bottom-right"
+  },
+  "state": {
+    "w": 0,
+    "h": 0,
+    "ox": 1,
+    "oy": 1,
+    "rows": [],
+    "cols": [],
+    "rowDone": [],
+    "colDone": [],
+    "won": 0,
+    "loose": 0,
+    "brush": 1,
+    "keys": 0,
+    "cx": 0,
+    "cy": 0,
+    "paper": ""
+  },
+  "functions": {
+    "runs": {
+      "args": ["bits"],
+      "value": "fold(push(bits, 0), { out: [], n: 0 }, (acc, b) => b == 1 ? { out: acc.out, n: acc.n + 1 } : (acc.n > 0 ? { out: push(acc.out, acc.n), n: 0 } : acc)).out"
+    },
+    "rowOf": {
+      "args": ["y"],
+      "value": "sortBy(filter('cell', c => c.gy == y), c => c.gx)"
+    },
+    "colOf": {
+      "args": ["x"],
+      "value": "sortBy(filter('cell', c => c.gx == x), c => c.gy)"
+    },
+    "drawn": {
+      "args": ["line"],
+      "value": "runs(map(line, c => c.ink != '' ? 1 : 0))"
+    },
+    "worked": {
+      "args": ["line"],
+      "value": "runs(map(line, c => c.mark == 1 ? 1 : 0))"
+    },
+    "rowDoneNow": {
+      "args": ["y"],
+      "value": "join(worked(rowOf(y)), ',') == join(rows[y], ',') ? 1 : 0"
+    },
+    "colDoneNow": {
+      "args": ["x"],
+      "value": "join(worked(colOf(x)), ',') == join(cols[x], ',') ? 1 : 0"
+    },
+    "tap": {
+      "args": ["mark", "with"],
+      "value": "with == 1 ? [1, 2, 0][mark] : [2, 2, 0][mark]"
+    },
+    "between": {
+      "args": ["v", "p", "q"],
+      "value": "v >= min(p, q) && v <= max(p, q)"
+    },
+    "bit": {
+      "args": ["pic", "x", "y"],
+      "value": "x < 0 || y < 0 || x >= w || y >= h ? 0 : pic[y][x]"
+    },
+    "looseAt": {
+      "args": ["pic", "x", "y"],
+      "value": "bit(pic, x, y) != bit(pic, x + 1, y) && bit(pic, x, y) == bit(pic, x + 1, y + 1) && bit(pic, x + 1, y) == bit(pic, x, y + 1) && bit(pic, x - 1, y) + bit(pic, x + 2, y) + bit(pic, x - 1, y + 1) + bit(pic, x + 2, y + 1) + bit(pic, x, y - 1) + bit(pic, x, y + 2) + bit(pic, x + 1, y - 1) + bit(pic, x + 1, y + 2) == 0"
+    }
+  },
+  "procedures": {
+    "work": {
+      "args": ["list", "to"],
+      "do": [
+        {
+          "if": {
+            "when": "size(list) == 0",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "before": "sum(rowDone) + sum(colDone)",
+            "ys": "unique(map(list, c => c.gy))",
+            "xs": "unique(map(list, c => c.gx))"
+          }
+        },
+        {
+          "update": {
+            "entity": "list",
+            "set": {
+              "mark": "to"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "ys",
+            "as": "y",
+            "do": [
+              {
+                "set": {
+                  "rowDone": "put(rowDone, y, rowDoneNow(y))"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "xs",
+            "as": "x",
+            "do": [
+              {
+                "set": {
+                  "colDone": "put(colDone, x, colDoneNow(x))"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "won": "sum(rowDone) + sum(colDone) == w + h ? 1 : 0"
+          }
+        },
+        {
+          "sound": {
+            "name": "to == 1 ? 'stitch' : to == 2 ? 'skip' : 'pull'"
+          }
+        },
+        {
+          "if": {
+            "when": "won == 1",
+            "then": [
+              {
+                "sound": "finished"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "sum(rowDone) + sum(colDone) > before",
+                  "then": [
+                    {
+                      "sound": "line"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "hoopTo": {
+      "args": ["x", "y", "shown"],
+      "do": [
+        {
+          "set": {
+            "cx": "x",
+            "cy": "y",
+            "keys": "shown"
+          }
+        },
+        {
+          "update": {
+            "entity": "'hoop'",
+            "set": {
+              "pos": "cell(ox + x, oy + y)"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "archetypes": {
+    "cell": {
+      "components": {
+        "gx": 0,
+        "gy": 0,
+        "mark": 0,
+        "ink": "",
+        "back": ""
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#f3ead3",
+        "size": 0.94,
+        "layer": 1,
+        "text": {
+          "value": "it.mark == 2 && won == 0 ? '×' : ''",
+          "color": "#a48c66",
+          "size": 0.62
+        },
+        "states": [
+          {
+            "when": "(floor(it.gx / 5) + floor(it.gy / 5)) % 2 == 1",
+            "color": "#e8dbbb"
+          },
+          {
+            "when": "it.mark == 1",
+            "color": "#2f3e73",
+            "size": 0.9
+          },
+          {
+            "when": "won == 1 && it.mark != 1 && it.back != ''",
+            "color": {
+              "by": "back",
+              "map": {
+                "i": "#2f3e73",
+                "r": "#c2402f",
+                "o": "#e07b28",
+                "y": "#e6b53a",
+                "g": "#4f8f3f",
+                "t": "#2a9d8f",
+                "b": "#3f82c9",
+                "v": "#7c52a6",
+                "p": "#e68fab",
+                "n": "#7b4c2c",
+                "k": "#2b2b33",
+                "w": "#fffaf0",
+                "s": "#9aa1a8"
+              },
+              "default": "#f3ead3"
+            },
+            "size": 1,
+            "shape": "square"
+          },
+          {
+            "when": "won == 1 && it.mark == 1",
+            "color": {
+              "by": "ink",
+              "map": {
+                "i": "#2f3e73",
+                "r": "#c2402f",
+                "o": "#e07b28",
+                "y": "#e6b53a",
+                "g": "#4f8f3f",
+                "t": "#2a9d8f",
+                "b": "#3f82c9",
+                "v": "#7c52a6",
+                "p": "#e68fab",
+                "n": "#7b4c2c",
+                "k": "#2b2b33",
+                "w": "#fffaf0",
+                "s": "#9aa1a8"
+              },
+              "default": "#2f3e73"
+            },
+            "size": 1,
+            "shape": "square"
+          }
+        ]
+      }
+    },
+    "band": {
+      "components": {
+        "axis": "row",
+        "line": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#d9c9a3",
+        "size": 0.94,
+        "layer": 1,
+        "states": [
+          {
+            "when": "it.line % 2 == 1",
+            "color": "#cfbd94"
+          },
+          {
+            "when": "it.axis == 'row' ? rowDone[it.line] == 1 : colDone[it.line] == 1",
+            "color": "#b7c095"
+          }
+        ]
+      }
+    },
+    "count": {
+      "components": {
+        "axis": "row",
+        "line": 0,
+        "order": 0,
+        "n": 0
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#cfbd94",
+        "size": 0.05,
+        "layer": 2,
+        "text": {
+          "value": "it.n",
+          "color": "#33261c",
+          "size": 0.5
+        },
+        "states": [
+          {
+            "when": "it.axis == 'row' ? rowDone[it.line] == 1 : colDone[it.line] == 1",
+            "color": "#b7c095",
+            "text": {
+              "value": "it.n",
+              "color": "#8a9470",
+              "size": 0.5
+            }
+          }
+        ]
+      }
+    },
+    "hoop": {
+      "view": {
+        "shape": "ring",
+        "color": "#e0562f",
+        "size": 1.08,
+        "layer": 3,
+        "opacity": "keys == 1 && won == 0 ? 1 : 0"
+      }
+    }
+  },
+  "legend": {
+    ".": "cell",
+    "#": {
+      "type": "cell",
+      "with": {
+        "ink": "i"
+      }
+    },
+    "i": {
+      "type": "cell",
+      "with": {
+        "ink": "i"
+      }
+    },
+    "r": {
+      "type": "cell",
+      "with": {
+        "ink": "r"
+      }
+    },
+    "o": {
+      "type": "cell",
+      "with": {
+        "ink": "o"
+      }
+    },
+    "y": {
+      "type": "cell",
+      "with": {
+        "ink": "y"
+      }
+    },
+    "g": {
+      "type": "cell",
+      "with": {
+        "ink": "g"
+      }
+    },
+    "t": {
+      "type": "cell",
+      "with": {
+        "ink": "t"
+      }
+    },
+    "b": {
+      "type": "cell",
+      "with": {
+        "ink": "b"
+      }
+    },
+    "v": {
+      "type": "cell",
+      "with": {
+        "ink": "v"
+      }
+    },
+    "p": {
+      "type": "cell",
+      "with": {
+        "ink": "p"
+      }
+    },
+    "n": {
+      "type": "cell",
+      "with": {
+        "ink": "n"
+      }
+    },
+    "k": {
+      "type": "cell",
+      "with": {
+        "ink": "k"
+      }
+    },
+    "w": {
+      "type": "cell",
+      "with": {
+        "ink": "w"
+      }
+    },
+    "s": {
+      "type": "cell",
+      "with": {
+        "ink": "s"
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "w": "mapWidth()",
+            "h": "mapHeight()",
+            "won": "0",
+            "loose": "0",
+            "brush": "1",
+            "keys": "0",
+            "cx": "0",
+            "cy": "0"
+          }
+        },
+        {
+          "update": {
+            "entity": "'cell'",
+            "set": {
+              "gx": "it.pos.x",
+              "gy": "it.pos.y",
+              "back": "paper"
+            }
+          }
+        },
+        {
+          "set": {
+            "rows": "map(range(h), y => drawn(rowOf(y)))",
+            "cols": "map(range(w), x => drawn(colOf(x)))"
+          }
+        },
+        {
+          "if": {
+            "when": "count('cell') == w * h",
+            "then": [
+              {
+                "let": {
+                  "pic": "map(range(h), y => map(rowOf(y), c => c.ink != '' ? 1 : 0))"
+                }
+              },
+              {
+                "set": {
+                  "loose": "count(range((w - 1) * (h - 1)), i => looseAt(pic, i % (w - 1), floor(i / (w - 1))))"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "ox": "max(1, ceil(0.75 + (length(most(rows, r => length(r))) - 1) * 0.62))",
+            "oy": "max(1, ceil(0.7 + (length(most(cols, c => length(c))) - 1) * 0.56))"
+          }
+        },
+        {
+          "grid.grow": {
+            "left": "ox",
+            "top": "oy"
+          }
+        },
+        {
+          "each": {
+            "in": "range(h)",
+            "as": "y",
+            "do": [
+              {
+                "let": {
+                  "r": "length(rows[y]) == 0 ? [0] : rows[y]"
+                }
+              },
+              {
+                "spawn": {
+                  "type": "band",
+                  "at": "{ x: 0, y: oy + y }",
+                  "with": {
+                    "axis": "'row'",
+                    "line": "y",
+                    "cells": "{ w: ox, h: 1 }"
+                  }
+                }
+              },
+              {
+                "each": {
+                  "in": "range(length(r))",
+                  "as": "j",
+                  "do": [
+                    {
+                      "spawn": {
+                        "type": "count",
+                        "at": "{ x: ox - 0.95 - (length(r) - 1 - j) * 0.62, y: oy + y }",
+                        "with": {
+                          "axis": "'row'",
+                          "line": "y",
+                          "order": "j",
+                          "n": "r[j]"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "range(w)",
+            "as": "x",
+            "do": [
+              {
+                "let": {
+                  "r": "length(cols[x]) == 0 ? [0] : cols[x]"
+                }
+              },
+              {
+                "spawn": {
+                  "type": "band",
+                  "at": "{ x: ox + x, y: 0 }",
+                  "with": {
+                    "axis": "'col'",
+                    "line": "x",
+                    "cells": "{ w: 1, h: oy }"
+                  }
+                }
+              },
+              {
+                "each": {
+                  "in": "range(length(r))",
+                  "as": "j",
+                  "do": [
+                    {
+                      "spawn": {
+                        "type": "count",
+                        "at": "{ x: ox + x, y: oy - 0.92 - (length(r) - 1 - j) * 0.56 }",
+                        "with": {
+                          "axis": "'col'",
+                          "line": "x",
+                          "order": "j",
+                          "n": "r[j]"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "spawn": {
+            "type": "hoop",
+            "at": "cell(ox, oy)"
+          }
+        },
+        {
+          "set": {
+            "rowDone": "map(range(h), y => rowDoneNow(y))",
+            "colDone": "map(range(w), x => colDoneNow(x))"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "c": "first(at(event.cell, 'cell'))"
+      },
+      "when": "c != null",
+      "do": [
+        {
+          "call": {
+            "name": "work",
+            "with": {
+              "list": "[c]",
+              "to": "tap(c.mark, brush)"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "hoopTo",
+            "with": {
+              "x": "c.gx",
+              "y": "c.gy",
+              "shown": "0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.hold",
+      "let": {
+        "c": "first(at(event.cell, 'cell'))"
+      },
+      "when": "c != null",
+      "do": [
+        {
+          "call": {
+            "name": "work",
+            "with": {
+              "list": "[c]",
+              "to": "c.mark == 2 ? 0 : 2"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "hoopTo",
+            "with": {
+              "x": "c.gx",
+              "y": "c.gy",
+              "shown": "0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.path",
+      "let": {
+        "a": "first(at(first(event.cells), 'cell'))",
+        "z": "last(event.cells)"
+      },
+      "when": "a != null",
+      "do": [
+        {
+          "let": {
+            "along": "abs(z.x - a.pos.x) >= abs(z.y - a.pos.y)"
+          }
+        },
+        {
+          "call": {
+            "name": "work",
+            "with": {
+              "list": "filter('cell', c => c.mark == a.mark && (along ? c.gy == a.gy && between(c.pos.x, a.pos.x, z.x) : c.gx == a.gx && between(c.pos.y, a.pos.y, z.y)))",
+              "to": "tap(a.mark, brush)"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "hoopTo",
+            "with": {
+              "x": "a.gx",
+              "y": "a.gy",
+              "shown": "0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "do": [
+        {
+          "call": {
+            "name": "hoopTo",
+            "with": {
+              "x": "keys == 1 ? clamp(cx + (event.dir == 'left' ? -1 : event.dir == 'right' ? 1 : 0), 0, w - 1) : cx",
+              "y": "keys == 1 ? clamp(cy + (event.dir == 'up' ? -1 : event.dir == 'down' ? 1 : 0), 0, h - 1) : cy",
+              "shown": "1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "let": {
+        "c": "first(filter('cell', c => c.gx == cx && c.gy == cy))",
+        "to": "event.name == 'stitch' ? 1 : 2"
+      },
+      "do": [
+        {
+          "set": {
+            "brush": "to"
+          }
+        },
+        {
+          "if": {
+            "when": "keys == 1 && c != null",
+            "then": [
+              {
+                "call": {
+                  "name": "work",
+                  "with": {
+                    "list": "[c]",
+                    "to": "c.mark == to ? 0 : to"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "won == 1",
+      "message": "Every count is met: the sampler is finished."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('cell') == w * h",
+      "message": "A level is only the picture: every row of `map` has the same number of characters, each '.' (bare linen) or a stitch — '#' (indigo), or a thread colour: i r o y g t b v p n k w s. No spaces."
+    },
+    {
+      "check": "w >= 5 && w <= 15 && h >= 5 && h <= 15",
+      "message": "A picture is from 5 to 15 squares wide and from 5 to 15 tall."
+    },
+    {
+      "check": "any('cell', c => c.ink != '')",
+      "message": "A picture needs at least one stitch."
+    },
+    {
+      "check": "paper == '' || contains(chars('iroygtbvpnkws'), paper)",
+      "message": "`vars.paper`, the colour shown behind the finished picture, is one thread letter: i r o y g t b v p n k w s."
+    },
+    {
+      "check": "loose == 0",
+      "message": "Two lone stitches touch only at their corners with bare linen all round (in their two rows and two columns): they could sit on the other diagonal and every count would stay the same, so the puzzle has more than one answer. Join one of them to something. (This is only the cheapest sign of a second answer; `vetLevel` in tests/bots-thimble-sampler.ts proves there is exactly one.)"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Lines",
+      "value": "(sum(rowDone) + sum(colDone)) + '/' + (w + h)",
+      "place": "top-left",
+      "size": "large",
+      "color": "#f3ead3"
+    },
+    {
+      "label": "Stitches",
+      "value": "count('cell', c => c.mark == 1)",
+      "place": "top-right",
+      "size": "small"
+    }
+  ],
+  "sounds": {
+    "stitch": {
+      "tone": {
+        "freq": 540,
+        "ms": 45,
+        "wave": "triangle"
+      }
+    },
+    "skip": {
+      "tone": {
+        "freq": 300,
+        "ms": 40,
+        "wave": "square",
+        "gain": 0.4
+      }
+    },
+    "pull": {
+      "tone": {
+        "freq": 420,
+        "ms": 60,
+        "wave": "triangle",
+        "slideTo": 260
+      }
+    },
+    "line": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 70,
+          "wave": "sine"
+        },
+        {
+          "freq": 880,
+          "ms": 110,
+          "wave": "sine"
+        }
+      ]
+    },
+    "finished": {
+      "notes": [
+        {
+          "freq": 523,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 659,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 784,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 1047,
+          "ms": 320,
+          "wave": "triangle"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#2b211c",
+    "board": "#3a2d25",
+    "cell": "#3a2d25",
+    "font": "serif",
+    "text": "#f3ead3",
+    "accent": "#e6b53a",
+    "button": "#5a4636",
+    "buttonText": "#f8f1df",
+    "buttonShape": "pill",
+    "readout": "plate",
+    "result": "strip"
+  }
+}

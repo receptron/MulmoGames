@@ -1,0 +1,19 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "kiln-hollow",
+  "title": "The Clay Stair",
+  "board": {
+    "width": 21,
+    "height": 17
+  },
+  "vars": {
+    "depth": 1,
+    "cols": 3,
+    "rows": 2,
+    "wisps": 3,
+    "shardlings": 0,
+    "crawlers": 0,
+    "tonics": 1,
+    "charms": 0
+  }
+}

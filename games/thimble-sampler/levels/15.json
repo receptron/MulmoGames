@@ -1,0 +1,17 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Duck",
+  "map": [
+    ".....yyy....",
+    "....yykyy...",
+    "....yyyyyoo.",
+    "....yyyy....",
+    "y....yyy....",
+    "yy..yyyyyy..",
+    "yyyyyyyyyyy.",
+    ".yyyyyyyyyy.",
+    "..yyyyyyyy..",
+    "....yyyy...."
+  ]
+}

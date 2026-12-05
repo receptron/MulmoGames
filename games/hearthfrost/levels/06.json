@@ -1,0 +1,11 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "hearthfrost",
+  "title": "Rose Window",
+  "author": "MulmoGameScript",
+  "map": ["  ...  ", " ..... ", "..xo...", "..o#x..", "...xo..", " ..... ", "  ...  "],
+  "vars": {
+    "depth": 2,
+    "keen": 1
+  }
+}

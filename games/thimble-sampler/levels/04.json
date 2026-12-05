@@ -1,0 +1,6 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Thimble",
+  "map": [".ssss.", ".ssss.", ".s.ss.", ".ssss.", ".ssss.", "ssssss"]
+}

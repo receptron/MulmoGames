@@ -1,0 +1,464 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "kiln-hollow",
+  "title": "Kiln Hollow",
+  "description": "A potter's apprentice goes down through the old kiln vaults by lamplight. The vaults are dug anew on every visit, the dark keeps what the lamp has not shown, and the things made of ash and clay down there come looking once they have seen the light.",
+  "howToPlay": "Step with the arrows, a swipe, or the pad: every step is a turn, and then the creatures take theirs. Walk into a creature to strike it. Your lamp shows only what is near; what you have passed stays drawn but dim. Find the key, then the hatch down. Tap a tonic in your satchel to drink it when hurt, the ember charm to scorch every creature in sight.",
+  "kits": ["grid"],
+  "random": "fresh",
+  "controls": {
+    "dpad": true,
+    "restart": true,
+    "tools": "top-right"
+  },
+  "camera": {
+    "follow": "hero",
+    "view": { "width": 11, "height": 11 }
+  },
+  "state": {
+    "depth": 1,
+    "cols": 3,
+    "rows": 2,
+    "wisps": 2,
+    "shardlings": 0,
+    "crawlers": 0,
+    "tonics": 1,
+    "charms": 0,
+    "deepest": false,
+    "hp": 12,
+    "maxHp": 12,
+    "power": 2,
+    "sight": 5,
+    "bag": [],
+    "turn": 0,
+    "slain": 0,
+    "seen": 0,
+    "cells": 1,
+    "won": false,
+    "dug": false
+  },
+  "data": {
+    "items": {
+      "tonic": { "name": "Tonic", "heals": 6 },
+      "charm": { "name": "Ember charm", "burns": 3 },
+      "key": { "name": "Key" }
+    }
+  },
+  "archetypes": {
+    "wall": {
+      "components": { "solid": true },
+      "view": { "shape": "square", "color": "#6e523c", "size": 1, "layer": 1, "inner": { "shape": "rounded", "color": "#9c7758", "size": 0.78 } }
+    },
+    "floor": {
+      "view": { "shape": "square", "color": "#2b2119", "size": 1, "layer": 0, "inner": { "shape": "rounded", "color": "#463628", "size": 0.9 } }
+    },
+    "fog": {
+      "components": { "dark": 2 },
+      "view": { "shape": "square", "color": "#0b0908", "size": 1, "layer": 9, "opacity": "it.dark == 2 ? 1 : it.dark == 1 ? 0.7 : 0" }
+    },
+    "hero": {
+      "components": { "solid": true },
+      "view": { "shape": "circle", "color": "#f4b942", "size": 0.8, "layer": 6, "inner": { "shape": "diamond", "color": "#fff6d8", "size": 0.4 } }
+    },
+    "wisp": {
+      "components": { "foe": true, "solid": true, "name": "ash wisp", "hp": 2, "max": 2, "hit": 1, "pace": 1, "awake": false, "lit": false },
+      "view": {
+        "shape": "diamond",
+        "color": "#ff7a45",
+        "size": 0.66,
+        "layer": 5,
+        "inner": { "shape": "circle", "color": "#ffe0a8", "size": 0.24 },
+        "opacity": "it.lit ? 1 : 0",
+        "text": { "value": "it.awake ? '' : 'z'", "color": "#ffffff", "size": 0.3 },
+        "bar": { "value": "it.hp", "max": "it.max", "color": "#ff7a45", "when": "it.lit && it.hp < it.max" }
+      }
+    },
+    "shardling": {
+      "components": { "foe": true, "solid": true, "name": "shardling", "hp": 5, "max": 5, "hit": 2, "pace": 2, "awake": false, "lit": false },
+      "view": {
+        "shape": "rounded",
+        "color": "#c9b79c",
+        "size": 0.84,
+        "layer": 5,
+        "inner": { "shape": "square", "color": "#7b6650", "size": 0.36 },
+        "opacity": "it.lit ? 1 : 0",
+        "text": { "value": "it.awake ? '' : 'z'", "color": "#ffffff", "size": 0.3 },
+        "bar": { "value": "it.hp", "max": "it.max", "color": "#c9b79c", "when": "it.lit && it.hp < it.max" }
+      }
+    },
+    "crawler": {
+      "components": { "foe": true, "solid": true, "name": "slag crawler", "hp": 4, "max": 4, "hit": 2, "pace": 1, "awake": false, "lit": false },
+      "view": {
+        "shape": "ring",
+        "color": "#d1495b",
+        "size": 0.8,
+        "layer": 5,
+        "inner": { "shape": "circle", "color": "#5c1f2b", "size": 0.36 },
+        "opacity": "it.lit ? 1 : 0",
+        "text": { "value": "it.awake ? '' : 'z'", "color": "#ffffff", "size": 0.3 },
+        "bar": { "value": "it.hp", "max": "it.max", "color": "#d1495b", "when": "it.lit && it.hp < it.max" }
+      }
+    },
+    "tonic": {
+      "components": { "loot": "tonic" },
+      "view": { "shape": "circle", "color": "#3fb8a5", "size": 0.5, "layer": 3, "text": { "value": "'+'", "color": "#eafffa", "size": 0.36 } }
+    },
+    "charm": {
+      "components": { "loot": "charm" },
+      "view": { "shape": "diamond", "color": "#e5484d", "size": 0.56, "layer": 3, "inner": { "shape": "diamond", "color": "#ffd166", "size": 0.26 } }
+    },
+    "key": {
+      "components": { "loot": "key" },
+      "view": { "shape": "ring", "color": "#ffd166", "size": 0.5, "layer": 3, "inner": { "shape": "bar", "color": "#ffd166", "size": 0.3 } }
+    },
+    "hatch": {
+      "components": { "heart": false },
+      "view": {
+        "shape": "rounded",
+        "color": "#0f0c0a",
+        "size": 0.9,
+        "layer": 2,
+        "inner": { "shape": "ladder", "color": "#c69c6d", "size": 0.7 },
+        "states": [{ "when": "it.heart", "shape": "circle", "color": "#7a2e12", "inner": { "shape": "circle", "color": "#ff9f43", "size": 0.5 } }]
+      }
+    }
+  },
+  "legend": {
+    "#": "wall",
+    ".": "floor",
+    "@": ["floor", "hero"],
+    "w": ["floor", "wisp"],
+    "s": ["floor", "shardling"],
+    "c": ["floor", "crawler"],
+    "!": ["floor", "tonic"],
+    "*": ["floor", "charm"],
+    "k": ["floor", "key"],
+    ">": ["floor", "hatch"]
+  },
+  "functions": {
+    "sees": {
+      "args": ["ax", "ay", "bx", "by", "n"],
+      "value": "all(range(1, n), i => size(at(cell(round(ax + (bx - ax) * i / n), round(ay + (by - ay) * i / n)), 'wall')) == 0)"
+    },
+    "shown": { "args": ["c"], "value": "any(at(c, 'fog'), f => f.dark == 0)" }
+  },
+  "procedures": {
+    "dig": {
+      "args": [],
+      "do": [
+        {
+          "let": {
+            "w": "mapWidth()",
+            "h": "mapHeight()",
+            "n": "cols * rows",
+            "sw": "floor((mapWidth() - 1) / cols)",
+            "sh": "floor((mapHeight() - 5) / rows)"
+          }
+        },
+        { "let": { "sizes": "map(range(n), i => { w: 3 + random(sw - 3), h: 3 + random(sh - 3) })" } },
+        {
+          "let": {
+            "placed": "map(range(n), i => { x: 1 + (i % cols) * sw + random(sw - sizes[i].w), y: 3 + floor(i / cols) * sh + random(sh - sizes[i].h), w: sizes[i].w, h: sizes[i].h })"
+          }
+        },
+        { "let": { "rooms": "map(placed, r => merge(r, { px: r.x + random(r.w), py: r.y + random(r.h) }))" } },
+        {
+          "let": {
+            "tree": "map(range(1, n), i => { a: i, b: i % cols == 0 ? i - cols : i < cols ? i - 1 : random(2) == 0 ? i - 1 : i - cols })"
+          }
+        },
+        {
+          "let": {
+            "spare": "filter(concat(map(filter(range(n), i => i % cols > 0), i => { a: i, b: i - 1 }), map(range(cols, n), i => { a: i, b: i - cols })), e => !contains(tree, e) && random(4) == 0)"
+          }
+        },
+        { "let": { "links": "concat(tree, spare)" } },
+        {
+          "let": {
+            "halls": "concat(map(links, e => { x: min(rooms[e.a].px, rooms[e.b].px), y: rooms[e.a].py, w: abs(rooms[e.a].px - rooms[e.b].px) + 1, h: 1 }), map(links, e => { x: rooms[e.b].px, y: min(rooms[e.a].py, rooms[e.b].py), w: 1, h: abs(rooms[e.a].py - rooms[e.b].py) + 1 }))"
+          }
+        },
+        { "let": { "open": "concat(rooms, halls)" } },
+        {
+          "let": { "plan": "map(range(h), y => join(map(range(w), x => any(open, r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) ? '.' : '#')))" }
+        },
+        {
+          "let": {
+            "walls": "map(range(h), y => join(map(range(w), x => plan[y][x] == '#' && any(range(9), k => plan[clamp(y + floor(k / 3) - 1, 0, h - 1)][clamp(x + k % 3 - 1, 0, w - 1)] == '.') ? '#' : '.')))"
+          }
+        },
+        { "grid.stamp": { "type": "floor", "shape": "map(plan, row => join(map(chars(row), c => c == '.' ? 'f' : '.')))", "at": "cell(0, 0)" } },
+        { "grid.stamp": { "type": "wall", "shape": "walls", "at": "cell(0, 0)" } },
+        { "let": { "home": "random(n)" } },
+        { "let": { "far": "most(range(n), i => abs(rooms[i].px - rooms[home].px) + abs(rooms[i].py - rooms[home].py))" } },
+        { "let": { "exit": "cell(rooms[far].px, rooms[far].py)" } },
+        {
+          "let": {
+            "spots": "filter(shuffle(fold(filter(range(n), i => i != home), [], (acc, i) => concat(acc, map(range(rooms[i].w * rooms[i].h), k => cell(rooms[i].x + k % rooms[i].w, rooms[i].y + floor(k / rooms[i].w)))))), c => c != exit)"
+          }
+        },
+        { "spawn": { "type": "hatch", "at": "exit", "with": { "heart": "deepest" } } },
+        { "spawn": { "type": "key", "at": "spots[0]" } },
+        { "each": { "in": "range(wisps)", "as": "i", "do": [{ "spawn": { "type": "wisp", "at": "spots[1 + i]" } }] } },
+        { "each": { "in": "range(shardlings)", "as": "i", "do": [{ "spawn": { "type": "shardling", "at": "spots[1 + wisps + i]" } }] } },
+        { "each": { "in": "range(crawlers)", "as": "i", "do": [{ "spawn": { "type": "crawler", "at": "spots[1 + wisps + shardlings + i]" } }] } },
+        { "each": { "in": "range(tonics)", "as": "i", "do": [{ "spawn": { "type": "tonic", "at": "spots[1 + wisps + shardlings + crawlers + i]" } }] } },
+        {
+          "each": {
+            "in": "range(charms)",
+            "as": "i",
+            "do": [{ "spawn": { "type": "charm", "at": "spots[1 + wisps + shardlings + crawlers + tonics + i]" } }]
+          }
+        },
+        { "spawn": { "type": "hero", "at": "cell(rooms[home].px, rooms[home].py)" } },
+        {
+          "grid.stamp": {
+            "type": "fog",
+            "shape": "map(range(h), y => join(map(range(w), x => plan[y][x] == '.' || walls[y][x] == '#' ? 'x' : '.')))",
+            "at": "cell(0, 0)"
+          }
+        },
+        { "set": { "cells": "count('fog')", "dug": true } }
+      ]
+    },
+    "look": {
+      "args": [],
+      "do": [
+        { "let": { "h": "first(entities('hero')).pos" } },
+        { "update": { "entity": "filter('fog', f => f.dark == 0)", "set": { "dark": 1 } } },
+        {
+          "update": {
+            "entity": "filter('fog', f => abs(f.pos.x - h.x) <= sight && abs(f.pos.y - h.y) <= sight && (f.pos.x - h.x) * (f.pos.x - h.x) + (f.pos.y - h.y) * (f.pos.y - h.y) <= sight * sight + sight && sees(h.x, h.y, f.pos.x, f.pos.y, max(abs(f.pos.x - h.x), abs(f.pos.y - h.y))))",
+            "set": { "dark": 0 }
+          }
+        },
+        { "set": { "seen": "count('fog', f => f.dark < 2)" } },
+        { "update": { "entity": "filter(entities('*'), e => e.foe == true)", "set": { "lit": "shown(it.pos)" } } }
+      ]
+    },
+    "strike": {
+      "args": ["foe", "harm"],
+      "do": [
+        { "update": { "entity": "foe", "set": { "hp": "it.hp - harm", "awake": true } } },
+        { "pop": { "at": "foe", "text": "-{harm}", "color": "#ffd166" } },
+        {
+          "if": {
+            "when": "foe.hp <= 0",
+            "then": [{ "destroy": "foe" }, { "set": { "slain": "slain + 1" } }, { "sound": "fell" }],
+            "else": [{ "sound": "hit" }]
+          }
+        }
+      ]
+    },
+    "gather": {
+      "args": [],
+      "do": [
+        { "let": { "hero": "first(entities('hero'))" } },
+        {
+          "each": {
+            "in": "filter(at(hero.pos), e => e.loot != null)",
+            "as": "item",
+            "do": [
+              { "set": { "bag": "push(bag, item.loot)" } },
+              { "pop": { "at": "hero", "text": "{data.items[item.loot].name}", "color": "#eafffa" } },
+              { "sound": "take" },
+              { "destroy": "item" }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "on(hero, 'hatch')",
+            "then": [
+              {
+                "if": {
+                  "when": "contains(bag, 'key')",
+                  "then": [{ "set": { "won": true } }, { "sound": "down" }],
+                  "else": [{ "toast": "Locked. The key is somewhere on this floor." }, { "sound": "bump" }]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "worldTurn": {
+      "args": [],
+      "do": [
+        { "set": { "turn": "turn + 1" } },
+        { "if": { "when": "won", "then": [{ "return": true }] } },
+        { "call": "look" },
+        { "let": { "hero": "first(entities('hero'))", "woken": "filter(entities('*'), e => e.foe == true && !e.awake && e.lit)" } },
+        { "if": { "when": "size(woken) > 0", "then": [{ "update": { "entity": "woken", "set": { "awake": true } } }, { "sound": "stir" }] } },
+        {
+          "each": {
+            "in": "filter(entities('*'), e => e.foe == true && e.awake && !contains(woken, e) && turn % e.pace == 0)",
+            "as": "foe",
+            "do": [
+              {
+                "if": {
+                  "when": "abs(foe.pos.x - hero.pos.x) + abs(foe.pos.y - hero.pos.y) == 1",
+                  "then": [
+                    { "set": { "hp": "max(0, hp - foe.hit)" } },
+                    { "pop": { "at": "hero", "text": "-{foe.hit}", "color": "#ff6b6b" } },
+                    { "shake": 0.3 },
+                    { "sound": "hurt" }
+                  ],
+                  "else": [
+                    { "let": { "dir": "wayTo(foe, hero, 18)" } },
+                    { "if": { "when": "dir != null", "then": [{ "update": { "entity": "foe", "set": { "pos": "neighbor(it, dir)" } } }] } }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        { "update": { "entity": "filter(entities('*'), e => e.foe == true)", "set": { "lit": "shown(it.pos)" } } }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "if": {
+            "when": "count('hero') == 0",
+            "then": [{ "call": "dig" }],
+            "else": [
+              {
+                "each": {
+                  "in": "filter(entities('*'), e => e.type == 'wall' || e.type == 'floor')",
+                  "as": "tile",
+                  "do": [{ "spawn": { "type": "fog", "at": "tile" } }]
+                }
+              },
+              { "set": { "cells": "count('fog')" } }
+            ]
+          }
+        },
+        { "call": "look" }
+      ]
+    },
+    {
+      "on": "input.move",
+      "let": { "hero": "first(entities('hero'))", "to": "neighbor(first(entities('hero')), event.dir)" },
+      "do": [
+        { "let": { "foe": "first(filter(at(to), e => e.foe == true))" } },
+        {
+          "if": {
+            "when": "foe != null",
+            "then": [{ "call": { "name": "strike", "with": { "foe": "foe", "harm": "power" } } }],
+            "else": [
+              { "if": { "when": "!inBounds(to) || any(at(to), e => e.solid == true)", "then": [{ "sound": "bump" }, { "return": true }] } },
+              { "grid.step": { "entity": "hero", "dir": "event.dir" } },
+              { "sound": "step" },
+              { "call": "gather" }
+            ]
+          }
+        },
+        { "call": "worldTurn" }
+      ]
+    },
+    {
+      "on": "use",
+      "when": "event.kind == 'tonic'",
+      "do": [
+        { "if": { "when": "hp >= maxHp", "then": [{ "toast": "You are not hurt." }, { "return": true }] } },
+        { "set": { "hp": "min(maxHp, hp + data.items.tonic.heals)", "bag": "removeAt(bag, indexOf(bag, 'tonic'))" } },
+        { "pop": { "at": "first(entities('hero'))", "text": "+{data.items.tonic.heals}", "color": "#3fb8a5" } },
+        { "sound": "drink" },
+        { "call": "worldTurn" }
+      ]
+    },
+    {
+      "on": "use",
+      "when": "event.kind == 'charm'",
+      "let": { "near": "filter(entities('*'), e => e.foe == true && e.lit)" },
+      "do": [
+        { "if": { "when": "size(near) == 0", "then": [{ "toast": "Nothing in sight to scorch." }, { "return": true }] } },
+        { "set": { "bag": "removeAt(bag, indexOf(bag, 'charm'))" } },
+        { "sound": "burn" },
+        { "shake": 0.5 },
+        { "each": { "in": "near", "as": "foe", "do": [{ "call": { "name": "strike", "with": { "foe": "foe", "harm": "data.items.charm.burns" } } }] } },
+        { "call": "worldTurn" }
+      ]
+    },
+    { "on": "use", "when": "event.kind == 'key'", "do": [{ "toast": "It fits the hatch on this floor." }] },
+    { "on": "input.restart", "do": [{ "restart": true }] }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "won",
+      "message": "{deepest ? 'The heart kiln is found. Its fire can be laid again.' : 'Down the hatch, deeper into the hollow.'}"
+    },
+    { "result": "lose", "when": "hp <= 0", "message": "The lamp goes out on floor {depth}." }
+  ],
+  "levelChecks": [
+    { "check": "count('hero') == 1", "message": "A floor has one apprentice (@)." },
+    { "check": "!dug || (count('hatch') == 1 && count('key') == 1)", "message": "A floor that was dug has one key and one hatch." },
+    {
+      "check": "!dug || count('wisp') + count('shardling') + count('crawler') == wisps + shardlings + crawlers",
+      "message": "On a floor that was dug, every creature asked for found a place."
+    }
+  ],
+  "hud": [
+    { "label": "Health", "value": "hp", "bar": { "max": "maxHp", "color": "#e5484d" }, "place": "top-left", "size": "large", "color": "#ffb4a8" },
+    { "label": "HP", "value": "hp + ' / ' + maxHp", "place": "top-left", "size": "small" },
+    { "label": "Mapped", "value": "floor(100 * seen / cells) + '%'", "place": "top-right", "size": "small" }
+  ],
+  "panels": {
+    "bag": {
+      "place": "bottom-left",
+      "when": "size(bag) > 0",
+      "items": {
+        "in": "unique(bag)",
+        "as": "kind",
+        "label": "{data.items[kind].name} ×{count(bag, b => b == kind)}",
+        "emit": "use",
+        "with": { "kind": "kind" }
+      }
+    }
+  },
+  "sounds": {
+    "step": { "tone": { "freq": 150, "ms": 40, "wave": "triangle", "gain": 0.25 } },
+    "bump": { "tone": { "freq": 90, "ms": 70, "wave": "square", "gain": 0.3 } },
+    "hit": { "tone": { "freq": 320, "ms": 80, "wave": "sawtooth", "slideTo": 180, "gain": 0.5 } },
+    "fell": {
+      "notes": [
+        { "freq": 300, "ms": 60, "wave": "sawtooth" },
+        { "freq": 140, "ms": 160, "wave": "sawtooth", "slideTo": 60 }
+      ]
+    },
+    "hurt": { "tone": { "freq": 200, "ms": 140, "wave": "square", "slideTo": 90, "gain": 0.6 } },
+    "stir": { "tone": { "freq": 520, "ms": 120, "wave": "sine", "slideTo": 700, "gain": 0.4 } },
+    "take": {
+      "notes": [
+        { "freq": 660, "ms": 60, "wave": "triangle" },
+        { "freq": 990, "ms": 90, "wave": "triangle" }
+      ]
+    },
+    "drink": { "tone": { "freq": 400, "ms": 220, "wave": "sine", "slideTo": 800 } },
+    "burn": { "tone": { "freq": 900, "ms": 380, "wave": "noise", "slideTo": 200 } },
+    "down": {
+      "notes": [
+        { "freq": 392, "ms": 110, "wave": "triangle" },
+        { "freq": 330, "ms": 110, "wave": "triangle" },
+        { "freq": 262, "ms": 260, "wave": "triangle" }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#0b0908",
+    "board": "#0b0908",
+    "cell": "#0b0908",
+    "font": "slab",
+    "text": "#f3e6d0",
+    "accent": "#f4b942",
+    "button": "#3a2a20",
+    "buttonText": "#ffe9c2",
+    "buttonShape": "rounded",
+    "readout": "plate"
+  }
+}

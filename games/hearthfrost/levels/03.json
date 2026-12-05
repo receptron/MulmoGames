@@ -1,0 +1,11 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "hearthfrost",
+  "title": "Leaded Light",
+  "author": "MulmoGameScript",
+  "map": ["...#...", ".......", "..xo...", "...ox..", ".......", "...#..."],
+  "vars": {
+    "depth": 1,
+    "keen": 1
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rime-road",
+  "title": "The Low Road",
+  "author": "MulmoGameScript",
+  "map": [".........", "G=====...", ".....=.^.", ".^...=...", ".=====...", ".=.......", ".=...^...", ".======..", "......=..", "..^...=..", "......K.."],
+  "vars": {
+    "coal": 70,
+    "warmth": 10,
+    "waves": [
+      {
+        "gap": 12,
+        "troop": [["rime", 10]]
+      },
+      {
+        "gap": 10,
+        "troop": [["rime", 16]]
+      },
+      {
+        "gap": 9,
+        "troop": [
+          ["rime", 12],
+          ["sleet", 8]
+        ]
+      },
+      {
+        "gap": 8,
+        "troop": [
+          ["rime", 20],
+          ["hail", 3]
+        ]
+      }
+    ]
+  }
+}

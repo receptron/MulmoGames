@@ -1,0 +1,20 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "kiln-hollow",
+  "title": "The Heart Kiln",
+  "board": {
+    "width": 37,
+    "height": 29
+  },
+  "vars": {
+    "depth": 6,
+    "cols": 5,
+    "rows": 4,
+    "wisps": 5,
+    "shardlings": 4,
+    "crawlers": 4,
+    "tonics": 4,
+    "charms": 2,
+    "deepest": true
+  }
+}

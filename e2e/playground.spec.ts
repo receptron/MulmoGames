@@ -86,15 +86,19 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Backroom Draw Poker",
     "Bramble Patch",
     "The Dawn Bell",
+    "Dripstone Chimes",
+    "Fernwick Glasshouse",
     "霧笛の夜",
     "Frost Bowl",
     "Glassworks",
     "Glowroot",
     "Grove Doubles",
     "Harbour Fresco",
+    "Hearthfrost",
     "Ivory Pairs",
     "Ivy Trail",
     "Juniper Hop",
+    "Kiln Hollow",
     "Lantern Keeper",
     "Larkspur Rally",
     "Letter Loom",
@@ -105,8 +109,14 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Orchard Tumble",
     "Pantry Run",
     "Pebble Pop",
+    "Rime Road",
+    "Saltmarsh Patience",
+    "Scuttle Cove",
     "Stoneloft",
+    "Stormglass Run",
+    "Thimble Sampler",
     "Thistle Drift",
+    "Yewgate",
   ]);
   await expect(page.locator("#games button.active strong")).toHaveText("Backroom Blackjack");
   await page.locator("#games button", { hasText: "Bramble Patch" }).click();
@@ -585,7 +595,7 @@ test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counte
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(25);
+  await expect(page.locator("#games button")).toHaveCount(35);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -605,15 +615,19 @@ for (const id of [
   "backroom-poker",
   "bramble-patch",
   "dawn-bell",
+  "dripstone-chimes",
+  "fernwick-glasshouse",
   "foghorn-night",
   "frost-bowl",
   "glassworks",
   "glowroot",
   "grove-doubles",
   "harbour-fresco",
+  "hearthfrost",
   "ivory-pairs",
   "ivy-trail",
   "juniper-hop",
+  "kiln-hollow",
   "lantern-keeper",
   "larkspur-rally",
   "letter-loom",
@@ -624,14 +638,35 @@ for (const id of [
   "orchard-tumble",
   "pantry-run",
   "pebble-pop",
+  "rime-road",
+  "saltmarsh-patience",
+  "scuttle-cove",
   "stoneloft",
+  "stormglass-run",
+  "thimble-sampler",
   "thistle-drift",
+  "yewgate",
 ]) {
   test(`${id}: every level opens from the level picker`, async ({ page }) => {
     await page.goto(`/#${id}`);
     await page.reload();
-    // A game with pictures must load each of its sheets in the built playground; three games draw shapes and text only.
-    if (!["ninefold", "letter-loom", "larkspur-rally"].includes(id))
+    // A game with pictures must load each of its sheets in the built playground; these draw shapes and text only.
+    if (
+      ![
+        "dripstone-chimes",
+        "fernwick-glasshouse",
+        "hearthfrost",
+        "kiln-hollow",
+        "larkspur-rally",
+        "letter-loom",
+        "ninefold",
+        "rime-road",
+        "scuttle-cove",
+        "stormglass-run",
+        "thimble-sampler",
+        "yewgate",
+      ].includes(id)
+    )
       await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
     else await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);
     const count = await page.locator(".gs-levels option").count();

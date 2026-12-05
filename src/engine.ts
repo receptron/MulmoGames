@@ -10,7 +10,19 @@ import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type View } from "./schema.ts";
-import { cloneState, extent, MulmoGameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Pop, type Problem } from "./types.ts";
+import {
+  cloneState,
+  extent,
+  MulmoGameScriptError,
+  isEntity,
+  posOf,
+  randomInt,
+  type Entity,
+  type GameEvent,
+  type GameState,
+  type Pop,
+  type Problem,
+} from "./types.ts";
 
 /** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
 const MAX_STATE = 4_000_000;
@@ -64,6 +76,24 @@ export function loadGame(doc: unknown): Game {
   if (game.controls.aim && !game.clock)
     problems.push({ path: "controls.aim", message: '\'aim\' travels in the ticks of a clock: add "clock": { "ticksPerSecond": … }' });
   if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
+  const pads = Object.entries(game.controls.pads ?? {});
+  if (pads.length > 0 && !game.clock)
+    problems.push({ path: "controls.pads", message: 'pads travel in the ticks of a clock (event.dirs.<name>): add "clock": { "ticksPerSecond": … }' });
+  pads.forEach(([pad, { keys }], i) => {
+    const earlier = pads.slice(0, i).find(([, other]) => keys !== undefined && other.keys === keys);
+    if (earlier)
+      problems.push({ path: `controls.pads.${pad}.keys`, message: `the keys '${keys}' are the pad '${earlier[0]}' already — keys: arrows, wasd, ijkl` });
+  });
+  const bound = new Set<string>();
+  for (const [button, { pad }] of Object.entries(game.controls.buttons ?? {})) {
+    if (pad === undefined) continue;
+    const path = `controls.buttons.${button}.pad`;
+    if (!game.controls.pads?.[pad])
+      problems.push({ path, message: `unknown pad '${pad}' — pads: ${pads.map(([known]) => known).join(", ") || "none declared"}` });
+    else if (bound.has(pad))
+      problems.push({ path, message: `the pad '${pad}' has a button already; one fits in the middle of its cross — give this one a 'place' instead` });
+    bound.add(pad);
+  }
   // The checker reads the actions' schemas again, which must know the script's own functions as the parse did.
   problems.push(...withScripted(Object.keys(game.functions ?? {}), () => checkNames(game)));
   if (problems.length > 0) throw new MulmoGameScriptError("The game document is not valid MulmoGameScript.", problems);
@@ -277,6 +307,7 @@ export type DispatchResult = {
 };
 
 const ALWAYS = new Set(["input.undo", "input.restart"]);
+const DIRECTIONS = ["up", "down", "left", "right"];
 /** What an input that does nothing gives back: the state it was given. */
 const idle = (state: GameState): DispatchResult => ({
   state,
@@ -318,18 +349,28 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
     if (chosen) ctx.queue.push({ ...chosen.with, type: chosen.event });
     else if (message.event) ctx.queue.push({ type: message.event });
   } else if (input.type === "input.button" || input.type === "input.release") {
-    // A button that is not there now cannot be pressed.
+    // A button that is not there now cannot be pressed, and neither can one that is shown but not enabled.
     const button = game.controls.buttons?.[String(input.name)];
     if (button?.when !== undefined && !truthy(evalExpr(viewCtx(game, state), button.when, {}))) return false;
+    if (button?.pad !== undefined && !padsOf(game, state).includes(button.pad)) return false;
+    if (button?.enabled !== undefined && !truthy(evalExpr(viewCtx(game, state), button.enabled, {}))) return false;
     ctx.queue.push(input);
   } else if (input.type === "input.pick") {
     // An item of a panel: the event it raises is the panel's, with what this item carries.
     const item = panelsOf(game, state).find((panel) => panel.name === input.panel)?.items[Number(input.index)];
-    if (!item) return false;
+    if (!item || item.disabled) return false;
     // What it carries was worked out on the state given; an entity among it must be the one in the state being changed.
     ctx.queue.push({ ...(rebind(item.with, ctx.state) as Record<string, unknown>), type: item.event });
   } else {
-    ctx.queue.push(input);
+    // Every pad has its direction in a tick, null for none: a rule reads event.dirs.<name> whatever was sent,
+    // and a pad that is not there now steers nothing.
+    const pads = input.type === "tick" ? game.controls.pads : undefined;
+    if (pads) {
+      const sent = typeof input.dirs === "object" && input.dirs !== null ? (input.dirs as Record<string, unknown>) : {};
+      const there = padsOf(game, state);
+      const dirs = Object.keys(pads).map((pad) => [pad, there.includes(pad) && DIRECTIONS.includes(String(sent[pad])) ? sent[pad] : null]);
+      ctx.queue.push({ ...input, dirs: Object.fromEntries(dirs) });
+    } else ctx.queue.push(input);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
     if (input.type === "tick" && ctx.state.timers) {
       const waiting: typeof ctx.state.timers = [];
@@ -440,14 +481,16 @@ const numberOr = (value: unknown, otherwise: number, least: number, most: number
 /**
  * How the camera looks at this state: `zoom` worked out, from a quarter to four times; and, for a camera
  * that chases, the way it looks (`heading`, in radians) — absent while there is nothing to follow.
+ * `above: true` while a chasing camera's `when` does not hold: the map is then seen from above.
  */
-export function cameraOf(game: Game, state: GameState): { zoom: number; heading?: number } {
+export function cameraOf(game: Game, state: GameState): { zoom: number; heading?: number; above?: true } {
   const { zoom, chase, follow } = game.camera ?? {};
   const ctx = viewCtx(game, state);
   const followed = chase && follow ? state.entities.find((entity) => entity.type === follow) : undefined;
   return {
     zoom: zoom === undefined ? 1 : numberOr(evalExpr(ctx, zoom, {}), 1, 0.25, 4),
     ...(chase && followed ? { heading: numberOr(evalExpr(ctx, chase.angle, { it: followed }), 0, -1e6, 1e6) } : {}),
+    ...(chase?.when !== undefined && !truthy(evalExpr(ctx, chase.when, {})) ? { above: true as const } : {}),
   };
 }
 
@@ -554,6 +597,8 @@ export type HudItem = {
   size?: "small" | "medium" | "large";
   /** The colour of the value, when the game gave it one. */
   color?: string;
+  /** Written upside down, for a player at the far side of the screen. */
+  turned?: true;
 };
 
 /** The number this play is measured by now (the game's `best`), or null when the game keeps none. */
@@ -579,28 +624,77 @@ export function hudValues(game: Game, state: GameState): HudItem[] {
         ...(item.place ? { place: item.place } : {}),
         ...(item.size ? { size: item.size } : {}),
         ...(item.color ? { color: item.color } : {}),
+        ...(item.turned ? { turned: true as const } : {}),
       };
     });
 }
 
-export type ShownButton = { name: string; label: string; keys: string[]; release: boolean; place?: Place; size?: "small" | "medium" | "large" };
-
-/** The game's buttons that are there now (`when`), with their labels filled in. */
-export function buttonsOf(game: Game, state: GameState): ShownButton[] {
+/** The names of the pads (`controls.pads`) that are there now: those without a `when`, and those whose `when` holds. */
+export function padsOf(game: Game, state: GameState): string[] {
   const ctx = viewCtx(game, state);
-  return Object.entries(game.controls.buttons ?? {})
-    .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
-    .map(([name, button]) => ({
-      name,
-      label: fill(ctx, button.label, {}),
-      keys: button.keys ?? [],
-      release: button.release === true,
-      ...(button.place ? { place: button.place } : {}),
-      ...(button.size ? { size: button.size } : {}),
-    }));
+  return Object.entries(game.controls.pads ?? {})
+    .filter(([, pad]) => pad.when === undefined || truthy(evalExpr(ctx, pad.when, {})))
+    .map(([name]) => name);
 }
 
-export type ShownPanel = { name: string; title: string; place?: Place; items: { label: string; event: string; with: Record<string, unknown> }[] };
+export type ShownButton = {
+  name: string;
+  label: string;
+  keys: string[];
+  release: boolean;
+  /** There while its `enabled` does not hold: drawn dimmed, and a press does nothing. */
+  disabled?: true;
+  place?: Place;
+  size?: "small" | "medium" | "large";
+};
+
+/** The game's buttons that are there now (`when`), with their labels filled in and whether each can be pressed (`enabled`). */
+export function buttonsOf(game: Game, state: GameState): ShownButton[] {
+  const ctx = viewCtx(game, state);
+  const there = game.controls.pads ? padsOf(game, state) : [];
+  return (
+    Object.entries(game.controls.buttons ?? {})
+      .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
+      // A player's button is there while that player's pad is.
+      .filter(([, button]) => button.pad === undefined || there.includes(button.pad))
+      .map(([name, button]) => ({
+        name,
+        label: fill(ctx, button.label, {}),
+        keys: button.keys ?? [],
+        release: button.release === true,
+        ...(button.enabled === undefined || truthy(evalExpr(ctx, button.enabled, {})) ? {} : { disabled: true as const }),
+        ...(button.place ? { place: button.place } : {}),
+        ...(button.size ? { size: button.size } : {}),
+      }))
+  );
+}
+
+/**
+ * What a pointer that goes down on an entity picks up, by the game's `controls.drop`: the entity itself first, then
+ * those that travel with it (`with`), as ids. Empty when the entity may not be picked up (`on`, `when`) or is not there.
+ */
+export function carriedOf(game: Game, state: GameState, id: number): number[] {
+  const drop = game.controls.drop;
+  const entity = state.entities.find((e) => e.id === id);
+  if (!drop || !entity || !posOf(entity) || (drop.on && entity.type !== drop.on)) return [];
+  const ctx = viewCtx(game, state);
+  if (drop.when !== undefined && !truthy(evalExpr(ctx, drop.when, { it: entity }))) return [];
+  if (drop.with === undefined) return [id];
+  const along = evalExpr(ctx, drop.with, { it: entity });
+  const there = new Set(state.entities.filter((e) => posOf(e)).map((e) => e.id));
+  const ids = (Array.isArray(along) ? along : [along]).filter(isEntity).map((other) => other.id);
+  return [id, ...new Set(ids.filter((other) => other !== id && there.has(other)))];
+}
+
+export type ShownPanel = {
+  name: string;
+  title: string;
+  place?: Place;
+  /** There when the items are laid one under another, each a full line. */
+  layout?: "list";
+  /** `disabled` marks an item that is listed but cannot be picked now (its `enabled` does not hold). */
+  items: { label: string; event: string; with: Record<string, unknown>; disabled?: true }[];
+};
 
 /** The panels that are there now, each with its items as they are in this state. None while a message is showing. */
 export function panelsOf(game: Game, state: GameState): ShownPanel[] {
@@ -612,13 +706,15 @@ export function panelsOf(game: Game, state: GameState): ShownPanel[] {
       name,
       title: panel.title === undefined ? "" : fill(ctx, panel.title, {}),
       ...(panel.place ? { place: panel.place } : {}),
+      ...(panel.layout === "list" ? { layout: "list" as const } : {}),
       items: items(ctx, evalExpr(ctx, panel.items.in, {}))
         .slice(0, MAX_PANEL_ITEMS)
         .map((item) => {
           const scope = { [panel.items.as ?? "it"]: item };
           const carried: Record<string, unknown> = {};
           for (const [key, src] of Object.entries(panel.items.with ?? {})) carried[key] = evalExpr(ctx, src, scope);
-          return { label: fill(ctx, panel.items.label, scope), event: panel.items.emit, with: carried };
+          const enabled = panel.items.enabled === undefined || truthy(evalExpr(ctx, panel.items.enabled, scope));
+          return { label: fill(ctx, panel.items.label, scope), event: panel.items.emit, with: carried, ...(enabled ? {} : { disabled: true as const }) };
         }),
     }));
 }

@@ -38,9 +38,19 @@ import {
   turnAndShoot,
   turnPipes,
 } from "./bots.ts";
+import { playMarks } from "./bots-dripstone-chimes.ts";
+import { playPatience } from "./bots-saltmarsh-patience.ts";
+import { delve, kilnHollow } from "./bots-kiln-hollow.ts";
+import { holdThePath } from "./bots-rime-road.ts";
+import { stitchByNumbers, thimbleSampler } from "./bots-thimble-sampler.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
+import { outplay } from "./bots-hearthfrost.ts";
+import { flyAndShoot } from "./bots-stormglass-run.ts";
+import { walkMaze } from "./bots-yewgate.ts";
+import { racePrizes } from "./bots-scuttle-cove.ts";
+import { fernwick, keepShop } from "./bots-fernwick-glasshouse.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -48,21 +58,25 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("twenty-five games share one engine", () =>
+  test("thirty-five games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "backroom-blackjack",
       "backroom-poker",
       "bramble-patch",
       "dawn-bell",
+      "dripstone-chimes",
+      "fernwick-glasshouse",
       "foghorn-night",
       "frost-bowl",
       "glassworks",
       "glowroot",
       "grove-doubles",
       "harbour-fresco",
+      "hearthfrost",
       "ivory-pairs",
       "ivy-trail",
       "juniper-hop",
+      "kiln-hollow",
       "lantern-keeper",
       "larkspur-rally",
       "letter-loom",
@@ -73,8 +87,14 @@ describe("every bundled game", () => {
       "orchard-tumble",
       "pantry-run",
       "pebble-pop",
+      "rime-road",
+      "saltmarsh-patience",
+      "scuttle-cove",
       "stoneloft",
+      "stormglass-run",
+      "thimble-sampler",
       "thistle-drift",
+      "yewgate",
     ]));
 
   // Games no search can play are played by a bot that knows the genre (tests/bots.ts).
@@ -118,6 +138,39 @@ describe("every bundled game", () => {
         pull: 5,
         worth: (state) => parseInt(hudValues(g, state).find((item) => item.label === "Score")!.value, 10),
       }),
+    // The Frost's thinking is in the script and draws no number: the whole game is a tree of the player's own taps.
+    hearthfrost: (g, start) => outplay(g, start, { mine: "Embers", theirs: "Frost" }),
+    // The drops on their way are in the state, each with the tick it is due: the bot presses its lane's key on that tick.
+    "dripstone-chimes": (g, start) => playMarks(g, start, { mark: "drop", lane: "lane", due: "hit", clock: "t", keys: (g.data as { keys: string[] }).keys }),
+    // What may land on what is learnt by dropping cards; the deals bundled are ones this search wins quickly.
+    "saltmarsh-patience": (g, start) =>
+      playPatience(g, start, { card: "card", pile: "pile", order: "n", face: "value", slot: "slot", alike: "kind", home: "home", grip: 0.6 }),
+    // The floor is dug from the seed and lies under fog: the bot explores it, and reads only what the lamp has shown.
+    "kiln-hollow": (g, start) => delve(g, start, kilnHollow),
+    // A brazier, a vent, a sling and a brazier, again and again, each where it reaches the most road; the bot reads prices and reach from play.
+    "rime-road": (g, start) =>
+      holdThePath(g, start, {
+        path: "road",
+        foe: "chill",
+        ward: "ward",
+        reach: "reach",
+        coin: "Coal",
+        plan: ["brazier", "vent", "sling", "brazier"],
+        raise: "raise",
+        raises: 2,
+        call: "send",
+      }),
+    // The hail's paths can be known ahead: before it flies into anything the bot plays each way to go a third of a second on.
+    "stormglass-run": (g, start) => flyAndShoot(g, start, { craft: "skiff", foe: "foe", shot: "hail", gift: "gift", lives: "lives", fire: "fire" }),
+    // Where the walker has been is state (the map is drawn from it): the search leaves that memory out of what it compares.
+    yewgate: (g, start) => walkMaze(g, start, { components: ["seen", "trod"], vars: ["mapOpen"], toward: "flowers" }),
+    // The rival's steps are drawn from the state's seed, so each thing the bot could do now can be tried exactly before it is done.
+    "scuttle-cove": (g, start) =>
+      racePrizes(g, start, { pad: "one", burst: "dash1", racer: "crab", side: "side", mine: 1, prize: "pearl", score: "Coral", theirs: "Rival" }),
+    // The picture is hidden: the bot reads the numbers drawn beside the grid, solves them, and fills the answer in.
+    "thimble-sampler": (g, start) => stitchByNumbers(g, start, thimbleSampler),
+    // A season is played through by one plan after another — what to plant, what to build first — until one of them wins.
+    "fernwick-glasshouse": (g, start) => keepShop(g, start, fernwick),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

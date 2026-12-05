@@ -148,8 +148,18 @@ const controls = z
     /**
      * A click or tap sends input.select { cell }; `on` limits it to cells holding that archetype.
      * `hold`: keeping the pointer down on a cell, or a right click, sends input.hold { cell } instead of the select.
+     * `press`: the select is sent the moment the pointer goes down, not when it is let go — for a game that judges
+     * when a cell was touched (the first touch starts its clock). It leaves no room for a hold.
      */
-    pointer: z.union([z.literal(true), z.object({ on: z.string().optional(), hold: z.literal(true).optional() }).strict()]).optional(),
+    pointer: z
+      .union([
+        z.literal(true),
+        z
+          .object({ on: z.string().optional(), hold: z.literal(true).optional(), press: z.literal(true).optional() })
+          .strict()
+          .refine((pointer) => !(pointer.hold && pointer.press), { message: "a pointer takes 'hold' or 'press', not both" }),
+      ])
+      .optional(),
     /**
      * For a game with a clock: every tick carries where the pointer is as `event.pointer` { x, y }
      * — in the units of `pos`, so 3 is the middle of column 3 — or null when it is away.
@@ -174,17 +184,33 @@ const controls = z
     /** Where Undo and Restart are put over the picture, small; left out, they are in the bar below it. */
     tools: place.optional(),
     /**
+     * Direction keys for several players at once, each with a name: a game with a clock gets, in every tick,
+     * `event.dirs.<name>` — the direction that player holds, or null. `keys` is the set of keys on the keyboard
+     * ('arrows', 'wasd' or 'ijkl'; `dpad` no longer hears a set a pad took). The shell draws each a cross of its own
+     * at `place` where there are fingers, and two can be held at the same time. `color` tints the cross. With
+     * `when`, the pad is there only while it holds, and steers nothing at another time.
+     */
+    pads: z
+      .record(name, z.object({ keys: z.enum(["arrows", "wasd", "ijkl"]).optional(), place, color: hex.optional(), when: expr.optional() }).strict())
+      .optional(),
+    /**
      * Dropping: the pointer goes down on an entity (of `on`, when given), is dragged and let go, and that
      * sends input.drop { from, to } — both places in the units of `pos`, not whole cells (3.5 is half way
      * between columns 3 and 4). The shell draws the entity under the pointer on the way. A card carried to
      * the table; a stone pulled back and let fly.
+     * `when` (an expression of the entity under the pointer, `it`) says whether it may be picked up at all.
+     * `with` (an expression of it too) gives the entities that travel with it: the cards lying on the one
+     * taken from a column. The shell draws them all following the pointer; the state is not touched until
+     * the script answers input.drop, so a drop the script refuses puts them back where they were.
      */
-    drop: z.object({ on: z.string().optional() }).strict().optional(),
+    drop: z.object({ on: z.string().optional(), when: expr.optional(), with: expr.optional() }).strict().optional(),
     /**
      * Named buttons: a press sends input.button { name }. `keys` are KeyboardEvent.key values and may be left out: the shell always draws
      * a button to press.
      * `label` may hold {expressions}. With `when`, the button is there only while it holds, and a press at another
      * time does nothing. With `release`, letting go sends input.release { name } (a throw charged while held).
+     * With `enabled`, the button stays where it is but is drawn dimmed and cannot be pressed while the condition does
+     * not hold: something the player cannot afford yet, shown with its price rather than taken away.
      */
     buttons: z
       .record(
@@ -194,12 +220,17 @@ const controls = z
             label: template,
             keys: z.array(z.string()).min(1).optional(),
             when: expr.optional(),
+            enabled: expr.optional(),
             release: z.literal(true).optional(),
             place: place.optional(),
             size: prominence.optional(),
             /** Its own colour and outline, where they are not the theme's. */
             color: hex.optional(),
             shape: buttonShape.optional(),
+            /** One player's button: it sits in the middle of that pad's cross (one a pad), and is there while the pad is. */
+            pad: name.optional(),
+            /** Written upside down where fingers play, for a player at the far side of a screen lying between two; at a keyboard, as usual. */
+            turned: z.literal(true).optional(),
           })
           .strict(),
       )
@@ -235,7 +266,8 @@ export const gameSchema = z
     kits: z.array(z.enum(["grid", "platform", "physics"])),
     /**
      * Makes the game real-time: the event `tick` arrives this many times a second. With `dpad`,
-     * the direction being held travels in it as `event.dir` (null when none) instead of input.move.
+     * the direction being held travels in it as `event.dir` (null when none) instead of input.move, and
+     * every direction held as `event.held` (a list: two at once is a diagonal).
      */
     clock: z
       .object({ ticksPerSecond: z.number().min(1).max(60) })
@@ -249,6 +281,10 @@ export const gameSchema = z
      * and a `pos` with a `z` raised above the ground. `chase` (with `follow`) is the view of a driving game:
      * the camera stands `distance` cells behind the followed entity and `height` above the ground, and looks
      * the way `angle` points — an expression for that entity (`it`), in radians like a view's `angle`.
+     * With `level: true` the camera looks level along `angle` instead of down at what it follows, which with a
+     * `distance` of 0 — or a little, standing at the back of its cell — makes it the entity's own eyes: a maze
+     * walked from inside. `when` (an expression of the state) chases only while it holds; otherwise the map is
+     * seen from above as without `chase` — a map to look at.
      */
     camera: z
       .object({
@@ -260,7 +296,13 @@ export const gameSchema = z
         zoom: expr.optional(),
         tilt: z.number().min(0).max(75).optional(),
         chase: z
-          .object({ angle: expr, distance: z.number().min(0.5).max(20).optional(), height: z.number().min(0.2).max(20).optional() })
+          .object({
+            angle: expr,
+            distance: z.number().min(0).max(20).optional(),
+            height: z.number().min(0.2).max(20).optional(),
+            level: z.literal(true).optional(),
+            when: expr.optional(),
+          })
           .strict()
           .optional(),
       })
@@ -327,6 +369,8 @@ export const gameSchema = z
             size: prominence.optional(),
             /** The colour its value is written in, where it is not the theme's. */
             color: hex.optional(),
+            /** Written upside down where fingers play, for a player at the far side of a screen lying between two; at a keyboard, as usual. */
+            turned: z.literal(true).optional(),
           })
           .strict(),
       )
@@ -334,7 +378,8 @@ export const gameSchema = z
     /**
      * Lists on the screen, beside the board and not on it, so they stay put when a map scrolls: an
      * inventory, a hand, a choice of stakes. Each item is a button; pressing one sends input.pick
-     * { panel, index }, which raises the item's event with what it carries.
+     * { panel, index }, which raises the item's event with what it carries. With `enabled` (an expression of
+     * the item), an item for which it does not hold is still listed, dimmed, and cannot be picked.
      */
     panels: z
       .record(
@@ -345,7 +390,21 @@ export const gameSchema = z
             when: expr.optional(),
             /** Over the picture at that edge or corner, instead of in the bar below it. */
             place: place.optional(),
-            items: z.object({ in: expr, as: name.optional(), label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict(),
+            /**
+             * `list`: one item under another, each as wide as the panel — a shop whose entries carry a price and a few
+             * words, for a thumb. Left out, the items stand side by side in a row that wraps.
+             */
+            layout: z.enum(["row", "list"]).optional(),
+            items: z
+              .object({
+                in: expr,
+                as: name.optional(),
+                label: template,
+                enabled: expr.optional(),
+                emit: eventName,
+                with: z.record(z.string(), expr).optional(),
+              })
+              .strict(),
           })
           .strict(),
       )
@@ -384,6 +443,11 @@ export const gameSchema = z
         buttonText: hex.optional(),
         buttonShape: buttonShape.optional(),
         readout: z.enum(["pill", "plate", "plain"]).optional(),
+        /**
+         * How the end of a play is announced: `cover` (the default) lays it over the whole picture; `strip` puts it in a
+         * strip along the bottom and leaves the picture in view — for a game whose finished board is the reward.
+         */
+        result: z.enum(["cover", "strip"]).optional(),
       })
       .strict()
       .optional(),
