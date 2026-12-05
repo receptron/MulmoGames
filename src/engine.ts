@@ -9,7 +9,7 @@ import { checkNames } from "./check.ts";
 import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
-import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type ModelPart, type Texture, type View } from "./schema.ts";
+import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type ModelPart, type Scene, type Texture, type View } from "./schema.ts";
 import {
   cloneState,
   extent,
@@ -121,12 +121,14 @@ export function loadGame(doc: unknown): Game {
     problems.push({ path: "theme.fog.far", message: `'far' (${game.theme.fog.far}) must be further than 'near' (${game.theme.fog.near})` });
   if (game.controls.look && !game.clock)
     problems.push({ path: "controls.look", message: '\'look\' travels in the ticks of a clock (event.look): add "clock": { "ticksPerSecond": … }' });
-  const trigger = typeof game.controls.look === "object" ? game.controls.look.button : undefined;
-  if (trigger !== undefined && !game.controls.buttons?.[trigger])
-    problems.push({
-      path: "controls.look.button",
-      message: `unknown button '${trigger}' — buttons: ${Object.keys(game.controls.buttons ?? {}).join(", ") || "none declared"}`,
-    });
+  for (const which of ["button", "second"] as const) {
+    const held = typeof game.controls.look === "object" ? game.controls.look[which] : undefined;
+    if (held !== undefined && !game.controls.buttons?.[held])
+      problems.push({
+        path: `controls.look.${which}`,
+        message: `unknown button '${held}' — buttons: ${Object.keys(game.controls.buttons ?? {}).join(", ") || "none declared"}`,
+      });
+  }
   if (typeof game.controls.pointer === "object" && game.controls.pointer.on) knownType(game.controls.pointer.on, "controls.pointer.on");
   if (game.controls.aim && !game.clock)
     problems.push({ path: "controls.aim", message: '\'aim\' travels in the ticks of a clock: add "clock": { "ticksPerSecond": … }' });
@@ -173,6 +175,23 @@ export function loadLevel(game: Game, doc: unknown): Level {
           things: level.things,
         },
       ];
+  // A place's own looks name pictures the game has, and its mist ends further off than it begins.
+  const sceneChecked = (scene: Scene | undefined, path: string): void => {
+    const sheets = Object.keys(game.assets?.sheets ?? {});
+    for (const [key, texture] of [
+      ["ground", scene?.ground],
+      ["ceiling.texture", scene?.ceiling?.texture],
+    ] as const)
+      if (texture && !game.assets?.sheets[texture.sheet])
+        problems.push({
+          path: `${path}.${key}.sheet`,
+          message: `unknown sheet '${texture.sheet}' — sheets in assets: ${sheets.join(", ") || "none declared"}`,
+        });
+    if (scene?.fog && scene.fog.far <= scene.fog.near)
+      problems.push({ path: `${path}.fog.far`, message: `'far' (${scene.fog.far}) must be further than 'near' (${scene.fog.near})` });
+  };
+  sceneChecked(level.scene, "scene");
+  for (const [name, part] of Object.entries(level.maps ?? {})) sceneChecked(part.scene, `maps.${name}.scene`);
   for (const part of parts) {
     part.map.forEach((row, y) => {
       [...row].forEach((char, x) => {
@@ -429,7 +448,8 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
       sound = { ...sound, dirs: Object.fromEntries(dirs) };
     }
     // How far the player turned is always a number in a tick, and never more than half a turn: a rule adds it as it is.
-    if (input.type === "tick" && game.controls.look) sound = { ...sound, look: numberOr(input.look, 0, -3.2, 3.2) };
+    // And nothing at all while the game says nobody looks round (a map is open).
+    if (input.type === "tick" && game.controls.look) sound = { ...sound, look: lookingOf(game, state) ? numberOr(input.look, 0, -3.2, 3.2) : 0 };
     ctx.queue.push(sound);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
     if (input.type === "tick" && ctx.state.timers) {
@@ -518,6 +538,8 @@ export type ResolvedView = {
   texture?: Texture;
   /** The model of `assets.models` drawn in place of the shape where the camera sees depth. */
   model?: string;
+  /** Parts of it that are not there now, each by its place in the lists of parts ("0", "2.1"). */
+  hidden?: string[];
   /** For an entity that covers more than its own cell (component `cells`): how many, across and down. */
   cells?: { w: number; h: number };
   /** Words or a number drawn on top; `size` is the height of the letters in cells. */
@@ -600,6 +622,18 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
   const full = bar ? numberOr(worked(bar.max), 0, 0, Infinity) : 0;
   const written = text ? evalExpr(ctx, text.value, { it: entity }) : null;
   const words = written === null || written === undefined || written === false ? "" : String(written);
+  // The parts of the model that are not there now (their `when` fails), each by its place in the lists: "0", "2.1".
+  const hiddenOf = (name: string): { hidden?: string[] } => {
+    const hidden: string[] = [];
+    const walk = (parts: ModelPart[], path: string): void =>
+      parts.forEach((part, i) => {
+        const here = `${path}${i}`;
+        if (part.when !== undefined && !truthy(evalExpr(ctx, part.when, { it: entity }))) hidden.push(here);
+        else if ("parts" in part) walk(part.parts, `${here}.`);
+      });
+    walk(game.assets?.models?.[name]?.parts ?? [], "");
+    return hidden.length > 0 ? { hidden } : {};
+  };
   const across = size ?? 0.9;
   const within = inner?.size ?? 0.4;
   return {
@@ -623,7 +657,7 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
       : {}),
     ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
     ...(texture ? { texture } : {}),
-    ...(model !== undefined ? { model } : {}),
+    ...(model !== undefined ? { model, ...hiddenOf(model) } : {}),
     ...(extent(entity) ? { cells: extent(entity)! } : {}),
     ...(text && words !== "" ? { text: { value: words.slice(0, 24), color: text.color ?? "#ffffff", size: text.size ?? 0.45 } } : {}),
     angle: numberOr(worked(angle), 0, -1e6, 1e6),
@@ -699,6 +733,19 @@ export function hudValues(game: Game, state: GameState): HudItem[] {
 }
 
 /** The names of the pads (`controls.pads`) that are there now: those without a `when`, and those whose `when` holds. */
+/** What the place the state is in looks like, where the level says other than the game's theme: the level's `scene`, and its map's on top. */
+export function sceneOf(level: Level, state: GameState): Scene | undefined {
+  const [whole, here] = [level.scene, level.maps?.[state.map]?.scene];
+  return whole || here ? { ...whole, ...here } : undefined;
+}
+
+/** Whether the player looks round now (`controls.look`, and its `when` holds): the shell then keeps the mouse for turning. */
+export function lookingOf(game: Game, state: GameState): boolean {
+  const { look } = game.controls;
+  if (look === undefined) return false;
+  return look === true || look.when === undefined || truthy(evalExpr(viewCtx(game, state), look.when, {}));
+}
+
 export function padsOf(game: Game, state: GameState): string[] {
   const ctx = viewCtx(game, state);
   return Object.entries(game.controls.pads ?? {})

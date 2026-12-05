@@ -19,5 +19,21 @@
   ],
   "vars": {
     "face": 0
+  },
+  "scene": {
+    "sky": "#07141a",
+    "fog": {
+      "color": "#07141a",
+      "near": 4,
+      "far": 19
+    },
+    "ceiling": {
+      "height": 1.25,
+      "color": "#1c2a30",
+      "texture": {
+        "sheet": "textures",
+        "frame": 11
+      }
+    }
   }
 }

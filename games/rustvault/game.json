@@ -61,74 +61,26 @@
                 "size": [0.02, 0.017, 0.03],
                 "color": "#6a4a32",
                 "turn": [0, -14, 0]
-              }
-            ],
-            "pivot": [0, -0.0225, 0.45],
-            "swing": {
-              "axis": "x",
-              "degrees": 2.2,
-              "seconds": 0.62,
-              "when": "moving"
-            }
-          },
-          {
-            "shape": "sphere",
-            "at": [0.6, 0, 0.62],
-            "size": [0.006, 0.006, 0.006],
-            "color": "#f4f1e8",
-            "glow": true
-          }
-        ]
-      },
-      "rivetFire": {
-        "parts": [
-          {
-            "parts": [
-              {
-                "shape": "box",
-                "at": [0.1505, -0.0225, 0.594],
-                "size": [0.075, 0.01, 0.012],
-                "color": "#8b939c"
               },
               {
-                "shape": "box",
-                "at": [0.1205, -0.0225, 0.589],
-                "size": [0.035, 0.015, 0.023],
-                "color": "#2a2d33"
-              },
-              {
-                "shape": "box",
-                "at": [0.128, -0.0225, 0.602],
-                "size": [0.006, 0.004, 0.006],
-                "color": "#c9a24a"
-              },
-              {
-                "shape": "cylinder",
-                "at": [0.123, -0.0225, 0.576],
-                "size": [0.017, 0.017, 0.01],
-                "color": "#c9a24a"
-              },
-              {
-                "shape": "box",
-                "at": [0.109, -0.0225, 0.576],
-                "size": [0.02, 0.017, 0.03],
-                "color": "#6a4a32",
-                "turn": [0, -14, 0]
-              },
-              {
-                "shape": "sphere",
-                "at": [0.206, -0.0225, 0.594],
-                "size": [0.025, 0.025, 0.025],
-                "color": "#ffe08a",
-                "glow": true
-              },
-              {
-                "shape": "cone",
-                "at": [0.225, -0.0225, 0.594],
-                "size": [0.015, 0.015, 0.035],
-                "color": "#ffb347",
-                "glow": true,
-                "turn": [0, 90, 0]
+                "parts": [
+                  {
+                    "shape": "sphere",
+                    "at": [0.206, -0.0225, 0.594],
+                    "size": [0.025, 0.025, 0.025],
+                    "color": "#ffe08a",
+                    "glow": true
+                  },
+                  {
+                    "shape": "cone",
+                    "at": [0.225, -0.0225, 0.594],
+                    "size": [0.015, 0.015, 0.035],
+                    "color": "#ffb347",
+                    "glow": true,
+                    "turn": [0, 90, 0]
+                  }
+                ],
+                "when": "flash > 0"
               }
             ],
             "pivot": [0, -0.0225, 0.45],
@@ -187,76 +139,6 @@
           }
         ]
       },
-      "scatterFire": {
-        "parts": [
-          {
-            "parts": [
-              {
-                "shape": "cylinder",
-                "at": [0.155, -0.029, 0.591],
-                "size": [0.011, 0.011, 0.1],
-                "color": "#8b939c",
-                "turn": [0, 90, 0]
-              },
-              {
-                "shape": "cylinder",
-                "at": [0.155, -0.016, 0.591],
-                "size": [0.011, 0.011, 0.1],
-                "color": "#8b939c",
-                "turn": [0, 90, 0]
-              },
-              {
-                "shape": "box",
-                "at": [0.12, -0.0225, 0.586],
-                "size": [0.05, 0.025, 0.02],
-                "color": "#2a2d33"
-              },
-              {
-                "shape": "box",
-                "at": [0.0975, -0.0225, 0.578],
-                "size": [0.035, 0.018, 0.025],
-                "color": "#8a5a30",
-                "turn": [0, -18, 0]
-              },
-              {
-                "shape": "box",
-                "at": [0.135, -0.0225, 0.574],
-                "size": [0.03, 0.02, 0.015],
-                "color": "#6a4a32"
-              },
-              {
-                "shape": "sphere",
-                "at": [0.225, -0.0225, 0.591],
-                "size": [0.0425, 0.0425, 0.0375],
-                "color": "#ffe08a",
-                "glow": true
-              },
-              {
-                "shape": "cone",
-                "at": [0.25, -0.0225, 0.591],
-                "size": [0.03, 0.03, 0.05],
-                "color": "#ff9a3c",
-                "glow": true,
-                "turn": [0, 90, 0]
-              }
-            ],
-            "pivot": [0, -0.0225, 0.45],
-            "swing": {
-              "axis": "x",
-              "degrees": 2.2,
-              "seconds": 0.62,
-              "when": "moving"
-            }
-          },
-          {
-            "shape": "sphere",
-            "at": [0.6, 0, 0.62],
-            "size": [0.006, 0.006, 0.006],
-            "color": "#f4f1e8",
-            "glow": true
-          }
-        ]
-      },
       "arc": {
         "parts": [
           {
@@ -307,84 +189,6 @@
               "axis": "z",
               "seconds": 2.4
             }
-          }
-        ]
-      },
-      "arcFire": {
-        "parts": [
-          {
-            "parts": [
-              {
-                "shape": "box",
-                "at": [0.135, -0.0225, 0.589],
-                "size": [0.055, 0.017, 0.022],
-                "color": "#2f5d63"
-              },
-              {
-                "shape": "box",
-                "at": [0.115, -0.0225, 0.576],
-                "size": [0.02, 0.017, 0.03],
-                "color": "#6a4a32",
-                "turn": [0, -14, 0]
-              },
-              {
-                "shape": "cylinder",
-                "at": [0.1675, -0.0225, 0.593],
-                "size": [0.006, 0.006, 0.045],
-                "color": "#c9a24a",
-                "turn": [0, 90, 0]
-              },
-              {
-                "shape": "cylinder",
-                "at": [0.1575, -0.0225, 0.593],
-                "size": [0.018, 0.018, 0.004],
-                "color": "#c97a3a",
-                "turn": [0, 90, 0]
-              },
-              {
-                "shape": "cylinder",
-                "at": [0.1685, -0.0225, 0.593],
-                "size": [0.018, 0.018, 0.004],
-                "color": "#c97a3a",
-                "turn": [0, 90, 0]
-              },
-              {
-                "shape": "cylinder",
-                "at": [0.1795, -0.0225, 0.593],
-                "size": [0.018, 0.018, 0.004],
-                "color": "#c97a3a",
-                "turn": [0, 90, 0]
-              },
-              {
-                "shape": "sphere",
-                "at": [0.194, -0.0225, 0.593],
-                "size": [0.025, 0.025, 0.025],
-                "color": "#7df3ff",
-                "glow": true
-              },
-              {
-                "shape": "box",
-                "at": [0.775, -0.0112, 0.606],
-                "size": [1.1, 0.004, 0.004],
-                "color": "#b8fbff",
-                "glow": true,
-                "turn": [0, 0, 1.4]
-              }
-            ],
-            "pivot": [0, -0.0225, 0.45],
-            "swing": {
-              "axis": "x",
-              "degrees": 2.2,
-              "seconds": 0.62,
-              "when": "moving"
-            }
-          },
-          {
-            "shape": "sphere",
-            "at": [0.6, 0, 0.62],
-            "size": [0.006, 0.006, 0.006],
-            "color": "#f4f1e8",
-            "glow": true
           }
         ]
       },
@@ -1357,7 +1161,9 @@
   "controls": {
     "dpad": true,
     "look": {
-      "button": "fire"
+      "button": "fire",
+      "second": "swap",
+      "when": "!mapOpen"
     },
     "restart": true,
     "tools": "top-right",
@@ -1418,7 +1224,7 @@
     },
     "sees": {
       "args": ["f", "g"],
-      "value": "is(ray(f, bearing(f, g), gap(f, g) + 1, 'hero').hit, 'hero')"
+      "value": "is(ray(f, bearing(f, g), gap(f, g) + 1, 'hero', 'pane').hit, 'hero')"
     },
     "ammo": {
       "args": [],
@@ -1923,6 +1729,20 @@
         ]
       }
     },
+    "pane": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "box",
+        "color": "#9fd8e0",
+        "size": 1,
+        "width": 1,
+        "height": 1.25,
+        "layer": 1,
+        "opacity": "mapOpen ? 0.6 : 0.26"
+      }
+    },
     "crate": {
       "components": {
         "solid": true
@@ -2035,24 +1855,12 @@
         "model": "rivet",
         "states": [
           {
-            "when": "flash > 0",
-            "model": "rivetFire"
-          },
-          {
             "when": "gun == 'scatter'",
             "model": "scatter"
           },
           {
-            "when": "gun == 'scatter' && flash > 0",
-            "model": "scatterFire"
-          },
-          {
             "when": "gun == 'arc'",
             "model": "arc"
-          },
-          {
-            "when": "gun == 'arc' && flash > 0",
-            "model": "arcFire"
           },
           {
             "when": "mapOpen",
@@ -2299,6 +2107,7 @@
       }
     },
     "c": "crate",
+    "w": "pane",
     "o": "barrel",
     "D": "door",
     "B": {

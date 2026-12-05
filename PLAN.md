@@ -478,6 +478,14 @@ at share time or in the browser — decided per type when each is integrated.
   - Fingerprints of ivory-pairs, ninefold and pebble-pop changed, on purpose.
   - Not done: the request to bring in the levels of an existing open-source game under its name (see open
     question 5: shipped games stay original takes; more levels come from a generator checked by the solver).
+- 2026-12-05 — **After two reviews of the 3D work** (Codex on the code, Gemini on how far the language reaches).
+  - Fixed: `pads` with `look` in one tick; the trigger let go when pointer lock is lost; the shell's clock, which played
+    no tick at all on a machine slower than four ticks a picture; a shake through the hero's own eyes.
+  - Added, all general: groups of parts and `glow` in a model; a part's `when`; `look.second` and `look.when`; `ray`'s
+    `through`; a level's `scene`; `?seed=` for the first play of a game dealt afresh. Rustvault uses each (glass in the
+    Press Hall, three levels with their own dark, one model a gun).
+  - Left for the game that needs them, by decision: looking up and down (it will be a field beside `event.look`, which
+    stays the turn sideways), rays and floors with height, camera modes apart from `chase`, ShapeScript as a model.
 - 2026-12-05 — **Models, textures and a shooter: thirty-six games** (270 levels).
   - Engine, all general: `assets.models` (things built of solid parts, with parts that swing or spin on the renderer's
     clock) and a view's `model`; `texture` on a `square`, a solid shape, an `inner` and a model's part; `theme.ground`,

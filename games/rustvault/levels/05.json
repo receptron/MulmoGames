@@ -23,5 +23,18 @@
   ],
   "vars": {
     "face": 0
+  },
+  "scene": {
+    "sky": "#050608",
+    "fog": {
+      "color": "#050608",
+      "near": 2,
+      "far": 12
+    },
+    "ground": {
+      "sheet": "textures",
+      "frame": 14,
+      "cells": 1
+    }
   }
 }

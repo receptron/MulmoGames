@@ -113,8 +113,10 @@ Consequences that span files:
   `layout: "list"`. A level submitted by a stranger is vetted by one call where a game needs more than `levelChecks`
   (`vetLevel` in `tests/bots-thimble-sampler.ts`: exactly one solution).
 - **Browser tests must not measure the machine**: a test that asserts a tick rate or a deadline fails on a loaded
-  runner. Assert what the page did, not how fast. `e2e/kiln-hollow.spec.ts` stubs `Math.random` in a fixed order, so a
-  renderer change that makes more random calls before the game starts changes the floor it digs.
+  runner. Assert what the page did, not how fast. A game dealt afresh takes the seed of its first play from the
+  address (`/?seed=5#kiln-hollow`; `PlayerOptions.seed`): a test of one starts there, never from a stubbed `Math.random`
+  (three.js draws from it too). Chromium without a window refuses pointer lock: `standIn` in `e2e/rustvault.spec.ts` stands
+  in for it. The shell's clock still plays one tick however late it is — a slow machine plays slowly, not never.
 - **A thing may lie between cells** (`things.at: [2.5, 1.17]`) and a picture may be taller than wide (`view.width`, a
   sheet's `cell: [w, h]`): Ivory Pairs lays each layer half a tile across the one below, counted in half tiles (`hx`, `hy`).
 - **A level without a map** is `board: { width, height }` (a card table, a story's page). A game with
@@ -169,7 +171,14 @@ Consequences that span files:
 - **A world walked through its own eyes** (Rustvault): `controls.look` puts `event.look` in each tick (radians turned by a
   mouse the page has locked, or a finger dragged; `look.button` is the trigger the mouse's button holds); the physics kit
   with no gravity and bodies with `middle: true` walks and slides along walls; `ray(from, angle, reach, what?)` is a shot
-  and a line of sight. An entity already faded to nothing is not flashed when it goes (sparks, blasts).
+  and a line of sight, and `through` names solid things it passes (glass for a look). `look.second` is the other mouse
+  button's; `look.when` gives the mouse back to the page while it fails (`lookingOf`). A shake turns such a camera's head
+  and does not move it. An entity already faded to nothing is not flashed when it goes (sparks, blasts).
+- **More about models and places**: a model's part may be a group (`{ parts, at?, swing?, … }`, four deep, 64 solids in all)
+  that moves as one; a part may `glow` (unlit) and may have `when` (of `it` and the state — `resolveView` lists the
+  `hidden` ones, so one model serves every state of a thing). A level's `scene` (and a map's) lays its own `sky`, `board`,
+  `ground`, `ceiling`, `fog` over the theme, `null` taking one away (`sceneOf`; the shell hands it to the renderer): looks
+  only, never state.
 - **Three dimensions are a camera and shapes, not a second engine.** `box`, `sphere`, `cylinder`, `cone` are solid
   (`SOLIDS` in `src/schema.ts`): lit, standing on the ground, with `height` and `width`; `inner` sits on top.
   `camera.chase` (with `follow`) stands behind an entity and looks along an expression of it (`cameraOf(...).heading`);

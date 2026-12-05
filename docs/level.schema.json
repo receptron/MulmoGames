@@ -142,6 +142,143 @@
               ],
               "additionalProperties": false
             }
+          },
+          "scene": {
+            "type": "object",
+            "properties": {
+              "sky": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "board": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "ground": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "sheet": {
+                        "type": "string"
+                      },
+                      "frame": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "cells": {
+                        "type": "number",
+                        "minimum": 0.25,
+                        "maximum": 16
+                      }
+                    },
+                    "required": [
+                      "sheet",
+                      "frame"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ceiling": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 16
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "texture": {
+                        "type": "object",
+                        "properties": {
+                          "sheet": {
+                            "type": "string"
+                          },
+                          "frame": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "repeat": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number",
+                                "minimum": 0.1,
+                                "maximum": 64
+                              },
+                              {
+                                "type": "number",
+                                "minimum": 0.1,
+                                "maximum": 64
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "required": [
+                          "sheet",
+                          "frame"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "height"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fog": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "near": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 200
+                      },
+                      "far": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 600
+                      }
+                    },
+                    "required": [
+                      "color",
+                      "near",
+                      "far"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [
@@ -149,6 +286,143 @@
         ],
         "additionalProperties": false
       }
+    },
+    "scene": {
+      "type": "object",
+      "properties": {
+        "sky": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "board": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "ground": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "type": "string"
+                },
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "cells": {
+                  "type": "number",
+                  "minimum": 0.25,
+                  "maximum": 16
+                }
+              },
+              "required": [
+                "sheet",
+                "frame"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ceiling": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 16
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "texture": {
+                  "type": "object",
+                  "properties": {
+                    "sheet": {
+                      "type": "string"
+                    },
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "repeat": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 64
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 64
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "required": [
+                    "sheet",
+                    "frame"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "height"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fog": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "near": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 200
+                },
+                "far": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 600
+                }
+              },
+              "required": [
+                "color",
+                "near",
+                "far"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "start": {
       "type": "string"

@@ -121,11 +121,9 @@ test("Rustvault: a finger dragged over the picture turns the hero", async ({ pag
   await expect.poll(async () => (await summary(page)).camera.heading, SLOW).toBeCloseTo(0.42, 1);
 });
 
-test("Rustvault: the mouse taken back lets go of the trigger", async ({ page }) => {
-  // This browser refuses to lock the pointer when it has no window, so the lock itself is stood in for: the page is
-  // told it holds the mouse, and later that it lost it, by the event a browser raises. What the shell does on hearing
-  // that is its own.
-  await page.addInitScript(() => {
+/** Stands in for the lock: the page is told it holds the mouse, and that it lost it, by the event a browser raises. */
+const standIn = (page: Page) =>
+  page.addInitScript(() => {
     let locked: Element | null = null;
     Object.defineProperty(document, "pointerLockElement", { get: () => locked });
     const change = (to: Element | null) => {
@@ -138,6 +136,12 @@ test("Rustvault: the mouse taken back lets go of the trigger", async ({ page }) 
     };
     document.exitPointerLock = () => change(null);
   });
+
+test("Rustvault: the mouse taken back lets go of the trigger", async ({ page }) => {
+  // This browser refuses to lock the pointer when it has no window, so the lock itself is stood in for: the page is
+  // told it holds the mouse, and later that it lost it, by the event a browser raises. What the shell does on hearing
+  // that is its own.
+  await standIn(page);
   await open(page);
   const box = (await page.locator(".gs-canvas").boundingBox())!;
   // The first click gives the mouse to the game.
@@ -156,4 +160,32 @@ test("Rustvault: the mouse taken back lets go of the trigger", async ({ page }) 
     await page.waitForTimeout(60);
   }
   await page.mouse.up();
+});
+
+test("Rustvault: over the map the mouse is the page's again, and a deeper level is its own place", async ({ page }) => {
+  await standIn(page);
+  await open(page);
+  const box = (await page.locator(".gs-canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null), SLOW).toBe(true);
+  // The map: nobody looks round over it, so the game lets the mouse go.
+  await page.keyboard.press("m");
+  await expect.poll(async () => (await summary(page)).camera.above, SLOW).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement === null), SLOW).toBe(true);
+  // A click there does not take it back, nor fire.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+  expect(Number((await summary(page)).vars.flash)).toBe(0);
+  await page.keyboard.press("m");
+  await expect.poll(async () => (await summary(page)).camera.above, SLOW).toBeUndefined();
+  // The deep vault has its own dark and its own floor: drawn without a complaint, pictures and all.
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  const before = (await summary(page)).textures!;
+  await page.locator(".gs-player select").selectOption({ index: 4 });
+  await expect.poll(async () => (await summary(page)).level, SLOW).toBe(4);
+  await expect.poll(async () => (await summary(page)).textures, SLOW).toBeGreaterThan(before);
+  await expect.poll(() => colours(page), SLOW).toBeGreaterThan(30);
+  expect(problems).toEqual([]);
 });

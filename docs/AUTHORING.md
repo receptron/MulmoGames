@@ -306,6 +306,10 @@ hand that turns.
 ] }
 ```
 
+A part or a group with `when` (a condition on the entity shown, `it`, and the state) is there only while it holds:
+`"when": "flash > 0"` on the flash of a gun, `"when": "it.open == 0"` on a door's leaf. One model then serves every state of a
+thing; a view's `states` change the whole model, for when little of it stays.
+
 A model is turned by the view's `angle` and sized by its `scale`; `size`, `width` and `height` are the shape's alone. 64 solid
 parts at most, groups counted through.
 
@@ -333,10 +337,12 @@ above); `theme.fog: { color, near, far }` fades what is far away into a colour, 
 
 A game seen through its own eyes in real time moves by arithmetic: `controls.look` puts `event.look` in every tick — how far the
 player turned the mouse (or dragged a finger over the picture) since the last one, in radians — and a rule adds it to the
-heading; `look: { button: "fire" }` also holds that button down with the mouse's own. With the physics kit and no gravity
+heading; `look: { button: "fire", second: "swap" }` also holds those buttons down with the mouse's own two, and
+`when: "!mapOpen"` gives the mouse back to the page while it does not hold (a map to point at: `event.look` is then 0, and a
+click is whatever `pointer` makes of it). With the physics kit and no gravity
 (`{ "physics.step": {} }`), a body with `middle: true` whose `vel` a rule sets each tick walks and slides along walls;
 `ray(it, heading, reach)` says what a shot along the heading meets, and `ray(foe, atan2(dy, dx), reach, 'hero').hit` whether a
-foe sees the hero. The followed entity's own model turns with the camera exactly, so parts of it placed a little forward of the
+foe sees the hero — add `'pane'` after it and the look passes glass that still stops feet and shots. The followed entity's own model turns with the camera exactly, so parts of it placed a little forward of the
 eyes (x 0.1 to 0.3, at eye height) are what it holds in its hands.
 `text` draws words or a number on the entity: `"text": "it.value"`, or `{ value, color?, size? }`.
 
@@ -433,6 +439,10 @@ A game played again and again for a score has no `win`: its outcome is `"result"
 from the state (`"{score} points"`). `best` (an expression, usually `"score"`) is what the shell keeps the highest of and
 shows as Best. With `random: "fresh"` and a `generate` without a `seed`, every play is a new board.
 
+A level may say what its own place looks like, where that is not the game's `theme`: `"scene": { sky?, board?, ground?, ceiling?,
+fog? }`, each as in `theme`, and `null` to take away what the theme has (`"ceiling": null` out of doors). In a level of several
+`maps` each map may have its own `scene` on top. Only looks: nothing of it is in the state.
+
 A level's `things` may lie between cells (`"at": [2.5, 1.5]`): a tile laid across the joint of others. A view's `width`
 makes a picture taller or shorter than its `size` (a sheet's `cell` may be `[w, h]`).
 
@@ -524,7 +534,7 @@ of actions, and functions and procedures may call each other 40 deep.
 
 - `vec(x, y)` — a pair of numbers: a velocity, a size
 - `touching(entity, what, slack?)` — the entities of `what` whose box overlaps the entity's
-- `ray(from, angle, reach, what?)` — what a straight line meets first, a shot or a look: { hit, x, y, distance }; it stops at `solid` things and at bodies (those among `what`)
+- `ray(from, angle, reach, what?, through?)` — what a straight line meets first, a shot or a look: { hit, x, y, distance }; it stops at `solid` things and at bodies (those among `what`), and passes the solid things among `through` (glass for a look, a fence for a shot)
 
 ## Actions
 
