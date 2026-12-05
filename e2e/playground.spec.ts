@@ -108,8 +108,8 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Orchard Tumble",
     "Pantry Run",
     "Pebble Pop",
-    "Saltmarsh Patience",
     "Rime Road",
+    "Saltmarsh Patience",
     "Stoneloft",
     "Thistle Drift",
   ]);
