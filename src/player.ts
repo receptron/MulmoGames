@@ -1,9 +1,10 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
 import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, padsOf, panelsOf, sceneOf, type HudItem, type Place } from "./engine.ts";
-import type { Frame } from "./registry.ts";
+import { madeOf, play, prepare, watchers, type Playing } from "./audio.ts";
+import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
-import type { Game, Level, Note, Tone } from "./schema.ts";
+import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
 import { typedKeys } from "./solve.ts";
 import { covers, posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
@@ -27,72 +28,6 @@ const KEY_SETS = { arrows: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], 
 
 /** The one pad of `controls.dpad`, among the named ones of `controls.pads`: its direction is `event.dir`. */
 const DPAD = "";
-
-let audio: AudioContext | undefined;
-let hiss: AudioBuffer | undefined;
-
-/** Two seconds of noise, made once: what 'noise' tones are cut from. */
-function noiseBuffer(context: AudioContext): AudioBuffer {
-  if (hiss) return hiss;
-  hiss = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-  const data = hiss.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  return hiss;
-}
-
-/** Plays one tone `delay` seconds from now; returns what makes the sound, so that music can be cut short. */
-function playTone(tone: Tone, delay: number): AudioScheduledSourceNode {
-  audio ??= new AudioContext();
-  const start = audio.currentTime + delay;
-  const end = start + tone.ms / 1000;
-  const gain = audio.createGain();
-  const loud = 0.12 * (tone.gain ?? 1);
-  let source: AudioScheduledSourceNode;
-  if (tone.wave === "noise") {
-    const noise = audio.createBufferSource();
-    noise.buffer = noiseBuffer(audio);
-    noise.loop = true;
-    const filter = audio.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(tone.freq, start);
-    if (tone.slideTo) filter.frequency.exponentialRampToValueAtTime(tone.slideTo, end);
-    noise.connect(filter).connect(gain);
-    source = noise;
-  } else {
-    const osc = audio.createOscillator();
-    osc.type = tone.wave ?? "sine";
-    osc.frequency.setValueAtTime(tone.freq, start);
-    if (tone.slideTo) osc.frequency.exponentialRampToValueAtTime(tone.slideTo, end);
-    osc.connect(gain);
-    source = osc;
-  }
-  // A long tone swells and fades; a short one starts at once.
-  const swell = Math.min(0.25, tone.ms / 4000);
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(loud, start + Math.max(0.01, swell));
-  gain.gain.exponentialRampToValueAtTime(0.0001, end);
-  gain.connect(audio.destination);
-  source.start(start);
-  source.stop(end + 0.02);
-  return source;
-}
-
-type Sound = NonNullable<Game["sounds"]>[string];
-
-/** Plays a sound — one tone, or its notes one after another — and returns its length in seconds and what is sounding. */
-function playSound(sound: Sound, delay: number): { seconds: number; sources: AudioScheduledSourceNode[] } {
-  const notes: Note[] = "tone" in sound ? [sound.tone] : sound.notes;
-  const sources: AudioScheduledSourceNode[] = [];
-  let at = 0;
-  for (const note of notes) {
-    if ("rest" in note) at += note.rest / 1000;
-    else {
-      sources.push(playTone(note, delay + at));
-      at += note.ms / 1000;
-    }
-  }
-  return { seconds: at, sources };
-}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -377,29 +312,36 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     return node;
   };
 
-  /** Plays the sounds of an input one after another, the first `delay` seconds from now. */
-  const sound = (names: string[], delay = 0) =>
+  // The sounds JingleScript makes are begun at once: by the first move most are ready.
+  prepare(game.sounds);
+  // How far that is — how many there are, how many are ready — is written on the element as each is made, for a check to read.
+  const made = () => {
+    if (madeOf(game.sounds).sounds > 0) root.dataset.audio = JSON.stringify(madeOf(game.sounds));
+  };
+  watchers.add(made);
+  made();
+  /**
+   * Plays the sounds of an input one after another, the first `delay` seconds from now. `tuned` says which of the
+   * input's sounds are played higher or louder than written, by their place among all of them; `from` is the place
+   * of the first of `names` there (a step of several shown one by one).
+   */
+  const sound = (names: string[], delay = 0, tuned: Tuned[] = [], from = 0) =>
     names.forEach((name, i) => {
       const found = game.sounds?.[name];
-      if (found) playSound(found, delay + i * 0.06);
+      const how = tuned.find((one) => one.at === from + i);
+      if (found) play(found, delay + i * 0.06, how ? { pitch: how.pitch, gain: how.gain } : {});
     });
 
   // Music is the sound the state names, played again as it ends. It starts with the player's
   // first input (a browser allows no sound before one) and changes when the state names another.
   let playing: string | null = null;
-  let voices: AudioScheduledSourceNode[] = [];
+  let voice: Playing | null = null;
   let again: ReturnType<typeof setTimeout> | undefined;
   let touched = false;
   const stopMusic = () => {
     clearTimeout(again);
-    for (const voice of voices) {
-      try {
-        voice.stop();
-      } catch {
-        // already over
-      }
-    }
-    voices = [];
+    voice?.stop();
+    voice = null;
     playing = null;
   };
   const music = () => {
@@ -409,9 +351,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!name) return;
     playing = name;
     const loop = () => {
-      const { seconds, sources } = playSound(game.sounds![name]!, 0);
-      voices = sources;
-      again = setTimeout(loop, Math.max(50, seconds * 1000));
+      // A tune of notes is played again as it ends; a sound of JingleScript goes round by itself, without a seam.
+      voice = play(game.sounds![name]!, 0, { loop: true });
+      if (Number.isFinite(voice.seconds)) again = setTimeout(loop, Math.max(50, voice.seconds * 1000));
     };
     loop();
   };
@@ -419,18 +361,27 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Steps of the last input still waiting to be shown. The session is already at the final state;
   // only the picture lags behind, so a new input may cut the rest short.
   let pending: Frame[] = [];
+  // Where each step's sounds begin among all the sounds of its input, and which of those are tuned.
+  const starts = new WeakMap<Frame, number>();
+  let tunedNow: Tuned[] = [];
   let timer = 0;
   const flush = () => {
     if (pending.length === 0) return;
     clearTimeout(timer);
-    sound(pending.flatMap((frame) => frame.sounds));
+    if (pending.length > 0)
+      sound(
+        pending.flatMap((frame) => frame.sounds),
+        0,
+        tunedNow,
+        starts.get(pending[0]!) ?? 0,
+      );
     pending = [];
     refresh();
   };
   const playNext = (shown: GameState) => {
     const frame = pending.shift();
     if (!frame) return refresh();
-    sound(frame.sounds);
+    sound(frame.sounds, 0, tunedNow, starts.get(frame) ?? 0);
     if (pending.length === 0) return refresh();
     show(frame.state);
     const vanished = frame.state.entities.length < shown.entities.length;
@@ -684,16 +635,22 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       // No step-by-step playback in real time: the next tick is already on its way.
       // What a tick sounds is set on the sound card's own clock, a moment after the tick was due — not "now", which is
       // whenever the timer got round to it. Notes played tick by tick are then evenly spaced, however unevenly the ticks ran.
-      sound(result.sounds, tickDue === null ? 0 : Math.max(0, tickDue + TICK_SOUND_MS - performance.now()) / 1000);
+      sound(result.sounds, tickDue === null ? 0 : Math.max(0, tickDue + TICK_SOUND_MS - performance.now()) / 1000, result.tuned);
       if (result.changed || input.type === "input.restart") refresh(input.type === "input.restart");
       return;
     }
     if (result.frames.length > 0) {
       pending = [...result.frames];
+      tunedNow = result.tuned ?? [];
+      let begun = 0;
+      for (const frame of pending) {
+        starts.set(frame, begun);
+        begun += frame.sounds.length;
+      }
       playNext(before);
       return;
     }
-    sound(result.sounds);
+    sound(result.sounds, 0, result.tuned);
     if (result.changed) refresh(input.type === "input.restart");
     else music();
   };
@@ -1050,6 +1007,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       clearTimeout(timer);
       stopClock();
       stopWalking();
+      watchers.delete(made);
       document.removeEventListener("pointerlockchange", lockLost);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);

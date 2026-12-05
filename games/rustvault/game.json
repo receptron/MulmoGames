@@ -1649,7 +1649,8 @@
         },
         {
           "sound": {
-            "name": "w.sound"
+            "name": "w.sound",
+            "pitch": "0.94 + (step % 5) * 0.03"
           }
         }
       ]
@@ -2751,39 +2752,59 @@
   ],
   "sounds": {
     "rivet": {
-      "tone": {
-        "freq": 520,
-        "ms": 70,
-        "wave": "square",
-        "slideTo": 140,
-        "gain": 0.3
-      }
+      "sfx": "pistol",
+      "variant": "cartoon",
+      "len": 0.5,
+      "gain": 0.7
     },
     "scatter": {
-      "tone": {
-        "freq": 900,
-        "ms": 190,
-        "wave": "noise",
-        "slideTo": 200,
-        "gain": 0.7
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 60,
+        "length": {
+          "seconds": 1.2
+        },
+        "master": {
+          "reverb": "room"
+        },
+        "tracks": [
+          {
+            "instrument": "pistol",
+            "notes": [
+              {
+                "at": {
+                  "seconds": 0
+                },
+                "variant": "shot"
+              }
+            ]
+          },
+          {
+            "instrument": "impact",
+            "gain": -6,
+            "notes": [
+              {
+                "at": {
+                  "seconds": 0
+                },
+                "variant": "hard"
+              }
+            ]
+          }
+        ]
       }
     },
     "arc": {
-      "tone": {
-        "freq": 1700,
-        "ms": 45,
-        "wave": "sawtooth",
-        "slideTo": 900,
-        "gain": 0.16
-      }
+      "sfx": "laser",
+      "pitch": "C6",
+      "len": 0.35,
+      "gain": 0.45
     },
     "dry": {
-      "tone": {
-        "freq": 180,
-        "ms": 40,
-        "wave": "square",
-        "gain": 0.2
-      }
+      "sfx": "knock",
+      "variant": "table",
+      "len": 0.3,
+      "gain": 0.5
     },
     "clang": {
       "tone": {
@@ -2830,13 +2851,10 @@
       }
     },
     "throw": {
-      "tone": {
-        "freq": 400,
-        "ms": 160,
-        "wave": "noise",
-        "slideTo": 1400,
-        "gain": 0.3
-      }
+      "sfx": "whoosh",
+      "variant": "fast",
+      "len": 0.6,
+      "gain": 0.6
     },
     "wake": {
       "notes": [
@@ -2855,53 +2873,28 @@
       ]
     },
     "door": {
-      "tone": {
-        "freq": 260,
-        "ms": 320,
-        "wave": "noise",
-        "slideTo": 90,
-        "gain": 0.3
-      }
+      "sfx": "whoosh",
+      "variant": "soft",
+      "len": 0.8,
+      "gain": 0.5
     },
     "pick": {
-      "notes": [
-        {
-          "freq": 660,
-          "ms": 60,
-          "wave": "triangle"
-        },
-        {
-          "freq": 990,
-          "ms": 110,
-          "wave": "triangle"
-        }
-      ]
+      "sfx": "powerup",
+      "variant": "chime",
+      "pitch": "C5",
+      "len": 0.9,
+      "gain": 0.6
     },
     "swap": {
-      "tone": {
-        "freq": 480,
-        "ms": 50,
-        "wave": "triangle",
-        "gain": 0.3
-      }
+      "sfx": "clock",
+      "variant": "tock",
+      "len": 0.3
     },
     "boom": {
-      "notes": [
-        {
-          "freq": 160,
-          "ms": 220,
-          "wave": "noise",
-          "slideTo": 60,
-          "gain": 1
-        },
-        {
-          "freq": 70,
-          "ms": 260,
-          "wave": "sawtooth",
-          "slideTo": 40,
-          "gain": 0.6
-        }
-      ]
+      "sfx": "explosion",
+      "variant": "large",
+      "len": 2.6,
+      "reverb": "room"
     },
     "out": {
       "notes": [

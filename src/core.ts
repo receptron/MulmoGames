@@ -526,10 +526,27 @@ defineAction("cancel", z.string(), (ctx, params) => {
 });
 
 // A sound by its name, or — { name: expr } — the one an expression names: a tune kept as data, played note by note.
-defineAction("sound", z.union([z.string(), z.object({ name: expr }).strict()]), (ctx, params, scope) => {
+/**
+ * sound: "name", or { name, pitch?, gain? } with expressions. `pitch` and `gain` multiply what the sound is written
+ * as (1 = as written; pitch 2 is an octave up): a chain that rings higher at every link, steps that are never twice
+ * the same. Pitch is held between a quarter and four, gain between nothing and two.
+ */
+defineAction("sound", z.union([z.string(), z.object({ name: expr, pitch: expr.optional(), gain: expr.optional() }).strict()]), (ctx, params, scope) => {
   const name = typeof params === "string" ? params : evalExpr(ctx, params.name, scope);
   if (typeof name !== "string" || !ctx.game.sounds?.[name])
     throw new MulmoGameScriptError(`unknown sound ${JSON.stringify(name)} — sounds: ${Object.keys(ctx.game.sounds ?? {}).join(", ") || "none declared"}`);
+  if (typeof params !== "string" && (params.pitch !== undefined || params.gain !== undefined)) {
+    const within = (source: string | undefined, low: number, high: number, what: string): number | undefined => {
+      if (source === undefined) return undefined;
+      const value = evalExpr(ctx, source, scope);
+      if (typeof value !== "number" || !Number.isFinite(value)) throw new MulmoGameScriptError(`sound: '${what}' needs a number, got ${JSON.stringify(value)}`);
+      // Rounded: a result is the same on every machine, and short when written down.
+      return Math.round(Math.min(high, Math.max(low, value)) * 1024) / 1024;
+    };
+    const [pitch, gain] = [within(params.pitch, 0.25, 4, "pitch"), within(params.gain, 0, 2, "gain")];
+    const how = { at: ctx.sounds.length, ...(pitch !== undefined && pitch !== 1 ? { pitch } : {}), ...(gain !== undefined && gain !== 1 ? { gain } : {}) };
+    if (how.pitch !== undefined || how.gain !== undefined) ctx.tuned.push(how);
+  }
   ctx.sounds.push(name);
 });
 

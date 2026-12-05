@@ -1945,6 +1945,63 @@
               "notes"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "sfx": {
+                "type": "string"
+              },
+              "variant": {
+                "type": "string"
+              },
+              "pitch": {
+                "type": "string"
+              },
+              "len": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 30
+              },
+              "reverb": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "room",
+                  "hall"
+                ]
+              },
+              "gain": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 2
+              }
+            },
+            "required": [
+              "sfx"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "jingle": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "gain": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 2
+              }
+            },
+            "required": [
+              "jingle"
+            ],
+            "additionalProperties": false
           }
         ]
       }
@@ -3074,6 +3131,22 @@
                   "type": "object",
                   "properties": {
                     "name": {
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "pitch": {
+                      "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "gain": {
                       "description": "An expression, as a string. A plain number or true/false is read as that value.",
                       "type": [
                         "string",

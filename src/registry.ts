@@ -14,6 +14,8 @@ export type Ctx = {
   state: GameState;
   queue: GameEvent[];
   sounds: string[];
+  /** Which of `sounds` (by its place in the list) is played higher, lower, louder or softer than written. */
+  tuned: Tuned[];
   /** Short notices to show for a moment, in order: not state, like sounds. */
   toasts: string[];
   /** Words to show for a moment at places of the map (`pop`), in order: not state either. */
@@ -266,6 +268,9 @@ export function runActions(ctx: Ctx, list: Action[], given: Scope): void {
     actions.get(name)!.run(ctx, action[name] as never, scope);
   }
 }
+
+/** A sound played other than as written: `at` is its place in the input's `sounds`; `pitch` and `gain` multiply (1 = as written). */
+export type Tuned = { at: number; pitch?: number; gain?: number };
 
 /** A state on the way through one input, with the sounds that belong to it. */
 export type Frame = { state: GameState; sounds: string[] };

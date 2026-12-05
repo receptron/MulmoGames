@@ -8,7 +8,8 @@ import "./kits/physics.ts";
 import { checkNames } from "./check.ts";
 import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
-import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
+import { soundProblems } from "./sound.ts";
+import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame, type Tuned } from "./registry.ts";
 import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type ModelPart, type Scene, type Texture, type View } from "./schema.ts";
 import {
   cloneState,
@@ -116,6 +117,8 @@ export function loadGame(doc: unknown): Game {
       });
   }
   knownTexture(game.theme?.ground, "theme.ground");
+  // Sounds made by JingleScript are scores of its own: checked by it, and held to what a browser can make unaided.
+  problems.push(...soundProblems(game.sounds));
   knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
   if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)
     problems.push({ path: "theme.fog.far", message: `'far' (${game.theme.fog.far}) must be further than 'near' (${game.theme.fog.near})` });
@@ -246,6 +249,7 @@ function newCtx(game: Game, state: GameState, frames = false): Ctx {
     state,
     queue: [],
     sounds: [],
+    tuned: [],
     toasts: [],
     pops: [],
     shake: 0,
@@ -361,6 +365,8 @@ export type DispatchResult = {
   changed: boolean;
   /** Names of sounds to play, in order. */
   sounds: string[];
+  /** Those of them played other than as written (`sound` with `pitch` or `gain`), each by its place in `sounds`. Absent when none. */
+  tuned?: Tuned[];
   /** Notices to show for a moment (`toast`), in order. */
   toasts: string[];
   /** Words to show for a moment at places of the map (`pop`), in order. */
@@ -379,6 +385,8 @@ export type DispatchResult = {
   /** Set when a rule failed at run time; the state is left as it was. */
   error?: string;
 };
+
+const tunedOf = (ctx: Ctx): { tuned?: Tuned[] } => (ctx.tuned.length > 0 ? { tuned: ctx.tuned } : {});
 
 const ALWAYS = new Set(["input.undo", "input.restart"]);
 const DIRECTIONS = ["up", "down", "left", "right"];
@@ -403,7 +411,7 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     // Whether the input counts now is worked out by the script's own expressions, which can fail like any other.
     if (!accept(ctx, game, state, input)) return idle(state);
     drain(ctx);
-    if (ctx.request) return { ...idle(state), sounds: ctx.sounds, request: ctx.request };
+    if (ctx.request) return { ...idle(state), sounds: ctx.sounds, ...tunedOf(ctx), request: ctx.request };
     settleOutcome(ctx);
   } catch (error) {
     if (error instanceof MulmoGameScriptError) return { ...idle(state), error: error.message };
@@ -499,7 +507,7 @@ function finish(ctx: Ctx, state: GameState): DispatchResult {
     return { ...idle(state), error: `the state grew past ${MAX_STATE} characters; a rule is probably adding to a list or a text without end` };
   const before = written(state);
   const changed = after.text !== before.text || after.stash.length !== before.stash.length || after.stash.some((map, i) => map !== before.stash[i]);
-  if (!changed) return { ...idle(state), sounds: ctx.sounds, toasts: ctx.toasts, pops: ctx.pops, shake: ctx.shake };
+  if (!changed) return { ...idle(state), sounds: ctx.sounds, ...tunedOf(ctx), toasts: ctx.toasts, pops: ctx.pops, shake: ctx.shake };
   // The last step and the final state usually differ only in variables and the outcome: show them together.
   const frames = ctx.frames ?? [];
   const rest = ctx.sounds.slice(ctx.framedSounds);
@@ -514,6 +522,7 @@ function finish(ctx: Ctx, state: GameState): DispatchResult {
     state: ctx.state,
     changed,
     sounds: ctx.sounds,
+    ...tunedOf(ctx),
     toasts: ctx.toasts,
     pops: ctx.pops,
     shake: ctx.shake,

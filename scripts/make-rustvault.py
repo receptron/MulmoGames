@@ -586,7 +586,8 @@ procedures = {
             # A shot is heard: what sleeps near by wakes.
             {"update": {"entity": "filter('foe', f => !f.awake && gap(f, me()) < data.heard)", "set": {"awake": "true"}}},
             {"if": {"when": "w.kick > 0", "then": [{"shake": 0.2}]}},
-            {"sound": {"name": "w.sound"}},
+            # No two shots sound quite alike — by the step, not by chance, so nothing is drawn from the state.
+            {"sound": {"name": "w.sound", "pitch": "0.94 + (step % 5) * 0.03"}},
         ],
     },
     "take": {
@@ -852,20 +853,32 @@ game = {
         {"label": "Machines", "value": "count('foe')", "place": "top", "size": "small"},
     ],
     "sounds": {
-        "rivet": {"tone": {"freq": 520, "ms": 70, "wave": "square", "slideTo": 140, "gain": 0.3}},
-        "scatter": {"tone": {"freq": 900, "ms": 190, "wave": "noise", "slideTo": 200, "gain": 0.7}},
-        "arc": {"tone": {"freq": 1700, "ms": 45, "wave": "sawtooth", "slideTo": 900, "gain": 0.16}},
-        "dry": {"tone": {"freq": 180, "ms": 40, "wave": "square", "gain": 0.2}},
+        # The tools, the blast and what is found are JingleScript's own effects; the rest are plain tones.
+        "rivet": {"sfx": "pistol", "variant": "cartoon", "len": 0.5, "gain": 0.7},
+        "scatter": {
+            "jingle": {
+                "format": "jinglescript/1",
+                "tempo": 60,
+                "length": {"seconds": 1.2},
+                "master": {"reverb": "room"},
+                "tracks": [
+                    {"instrument": "pistol", "notes": [{"at": {"seconds": 0}, "variant": "shot"}]},
+                    {"instrument": "impact", "gain": -6, "notes": [{"at": {"seconds": 0}, "variant": "hard"}]},
+                ],
+            }
+        },
+        "arc": {"sfx": "laser", "pitch": "C6", "len": 0.35, "gain": 0.45},
+        "dry": {"sfx": "knock", "variant": "table", "len": 0.3, "gain": 0.5},
         "clang": {"tone": {"freq": 1250, "ms": 60, "wave": "triangle", "slideTo": 700, "gain": 0.3}},
         "fall": {"notes": [{"freq": 300, "ms": 70, "wave": "sawtooth", "slideTo": 120, "gain": 0.4}, {"freq": 110, "ms": 140, "wave": "noise", "gain": 0.3}]},
         "hurt": {"tone": {"freq": 220, "ms": 200, "wave": "sawtooth", "slideTo": 70, "gain": 0.6}},
         "bite": {"tone": {"freq": 700, "ms": 60, "wave": "square", "slideTo": 300, "gain": 0.3}},
-        "throw": {"tone": {"freq": 400, "ms": 160, "wave": "noise", "slideTo": 1400, "gain": 0.3}},
+        "throw": {"sfx": "whoosh", "variant": "fast", "len": 0.6, "gain": 0.6},
         "wake": {"notes": [{"freq": 90, "ms": 90, "wave": "sawtooth", "gain": 0.3}, {"freq": 130, "ms": 120, "wave": "sawtooth", "gain": 0.3}]},
-        "door": {"tone": {"freq": 260, "ms": 320, "wave": "noise", "slideTo": 90, "gain": 0.3}},
-        "pick": {"notes": [{"freq": 660, "ms": 60, "wave": "triangle"}, {"freq": 990, "ms": 110, "wave": "triangle"}]},
-        "swap": {"tone": {"freq": 480, "ms": 50, "wave": "triangle", "gain": 0.3}},
-        "boom": {"notes": [{"freq": 160, "ms": 220, "wave": "noise", "slideTo": 60, "gain": 1}, {"freq": 70, "ms": 260, "wave": "sawtooth", "slideTo": 40, "gain": 0.6}]},
+        "door": {"sfx": "whoosh", "variant": "soft", "len": 0.8, "gain": 0.5},
+        "pick": {"sfx": "powerup", "variant": "chime", "pitch": "C5", "len": 0.9, "gain": 0.6},
+        "swap": {"sfx": "clock", "variant": "tock", "len": 0.3},
+        "boom": {"sfx": "explosion", "variant": "large", "len": 2.6, "reverb": "room"},
         "out": {"notes": [{"freq": 392, "ms": 110, "wave": "triangle"}, {"freq": 523, "ms": 110, "wave": "triangle"}, {"freq": 784, "ms": 260, "wave": "triangle"}]},
         "hum": {
             "notes": [

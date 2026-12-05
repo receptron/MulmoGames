@@ -446,6 +446,72 @@ fog? }`, each as in `theme`, and `null` to take away what the theme has (`"ceili
 A level's `things` may lie between cells (`"at": [2.5, 1.5]`): a tile laid across the joint of others. A view's `width`
 makes a picture taller or shorter than its `size` (a sheet's `cell` may be `[w, h]`).
 
+## Sounds
+
+A sound in `sounds` is one of four things. The first two are plain and always enough for a blip:
+
+```json
+"sounds": {
+  "take":  { "tone": { "freq": 880, "ms": 80, "wave": "triangle" } },
+  "tune":  { "notes": [{ "freq": 440, "ms": 120 }, { "rest": 60 }, { "freq": 660, "ms": 200 }] },
+  "boom":  { "sfx": "explosion", "variant": "large" },
+  "chime": { "sfx": "marimba", "pitch": "C5", "reverb": "room" },
+  "storm": { "sfx": "rain", "variant": "heavy", "len": 8 },
+  "theme": { "jingle": { "format": "jinglescript/1", "tempo": 96, "length": { "beats": 8 }, "tracks": [
+    { "instrument": "musicbox", "notes": [{ "at": 0, "pitch": "C4" }, { "at": 1, "pitch": "E4" }, { "at": 2, "pitch": "G4" }, { "at": 4, "pitch": ["C4", "E4", "G4"], "len": 2 }] }
+  ] } }
+}
+```
+
+`sfx` sounds one instrument or effect of JingleScript once: `variant` where it has several, `pitch` (a note name like `"C5"`)
+where it is pitched, `len` (seconds, 2 when left out) for how long — the ones that last (`rain`, `wind`, `ocean`, `organ`) fill it.
+`jingle` is a whole JingleScript score — chords, several instruments, a tune — and is what to loop as `music`: it goes round
+without a seam, as long as its `length`. `gain` (0.05 to 2) sets either beside the game's other sounds. Both are checked when
+the game is loaded, with the path of what is wrong. They are made into audio by the browser, never by the rules: a rule only
+says which sound.
+
+A rule may play any sound other than as written: `{ "sound": { "name": "'pop'", "pitch": "1 + chain * 0.12" } }` rings higher
+at every link of a chain; `gain` is the same for loudness. For a tone or notes `pitch` raises the frequency and keeps the
+length; for `sfx` and `jingle` it plays the audio faster, so higher is also shorter.
+
+Only what is synthesized is taken — nothing is fetched to play a game:
+
+| `sfx` | | `pitch` | `variant` | |
+| --- | --- | --- | --- | --- |
+| `marimba` | instrument | C2 to C7 | — | Wooden bar struck with a soft mallet |
+| `xylophone` | instrument | C3 to C7 | — | Hard wooden bars, bright and dry with a short ring |
+| `glockenspiel` | instrument | C3 to C8 | — | Small steel bars |
+| `vibraphone` | instrument | C3 to C7 | — | Metal bars with a shimmering tremolo |
+| `musicbox` | instrument | C3 to C7 | — | Tiny plucked steel comb |
+| `organ` | instrument | C2 to C7 | — | Drawbar organ with a gentle wobble |
+| `ukulele` | instrument | C3 to C6 | — | Nylon-string ukulele, finger-plucked |
+| `piccolo` | instrument | C4 to C7 | — | Synthetic piccolo/flute |
+| `trumpet` | instrument | E3 to C6 | — | Synthetic trumpet |
+| `clap` | instrument | — | studio, snappy, hands, group | Hand clap |
+| `clock` | effect | — | tick, tock | Clock tick-tock |
+| `heels` | effect | — | left, right | High-heel footsteps |
+| `tapdance` | effect | — | toe, heel, shuffle | Tap-dance taps |
+| `pistol` | effect | — | shot, cartoon | Pistol shot |
+| `laser` | effect | C5 to C8 | — | Laser zap 'pew' |
+| `whoosh` | effect | — | soft, fast | Whoosh |
+| `riser` | effect | — | noise, tone | Riser |
+| `impact` | effect | — | soft, hard | Impact boom |
+| `pop` | effect | C4 to C7 | — | Pop |
+| `knock` | effect | — | door, table | Knock on wood |
+| `explosion` | effect | — | small, large | Explosion blast |
+| `jump` | effect | C3 to C6 | arcade, soft | Jump / hop sweep |
+| `powerup` | effect | C4 to C6 | chime, arcade | Power-up arpeggio |
+| `alarm` | effect | — | siren, beep, klaxon | Warning alarm |
+| `ocean` | effect | — | gentle, surf | Ocean waves ambience |
+| `wind` | effect | — | breeze, gale, howl | Wind ambience |
+| `rain` | effect | — | light, heavy | Rain ambience |
+| `foghorn` | effect | C1 to C3 | deep, distant | Ship / lighthouse foghorn |
+| `thunder` | effect | — | rumble, crack | Thunder |
+
+At most 32 sounds of these two kinds in a game, each at most 32 seconds and 8 tracks, 60 seconds in all.
+Within a score: at most 1024 notes (repeats counted), a note repeated at most 256 times and held no longer than a sound may be,
+at most 12 pitches in a chord, and JingleScript's own instruments only (no `instruments` of the score's).
+
 ## Limits
 
 A text is at most 16384 characters, a map 4096 entities, a state 4 MB of JSON; one input may run a bounded number
@@ -558,7 +624,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `pop` | `{ at: expr, text: text with {expr}, color?: expr }` | Shows words for a moment at a place of the map, rising and fading: the points a move made, where it made them. |
 | `after` | `{ ticks?: expr, seconds?: expr, emit: string, with?: { name: expr }, repeat?: true }` | Raises an event some ticks or seconds from now, once or again and again (a game with a clock). |
 | `cancel` | `string` | Stops the timers waiting to raise that event. |
-| `sound` | `string \| { name: expr }` | Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). |
+| `sound` | `string \| { name: expr, pitch?: expr, gain?: expr }` | Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). `pitch` and `gain` (expressions) play it higher or lower, louder or softer than written: 1 is as written, pitch 2 an octave up (held between 0.25 and 4), gain between 0 and 2. |
 | `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
 | `ask` | `{ who?: text with {expr}, text: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
 | `travel` | `{ to: expr, at: expr }` | Moves every entity with `travels: true` to another map of the level. |

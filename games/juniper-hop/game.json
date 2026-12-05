@@ -784,20 +784,17 @@
   ],
   "sounds": {
     "jump": {
-      "tone": {
-        "freq": 380,
-        "ms": 110,
-        "wave": "square",
-        "slideTo": 760
-      }
+      "sfx": "jump",
+      "variant": "arcade",
+      "len": 0.5,
+      "gain": 0.6
     },
     "acorn": {
-      "tone": {
-        "freq": 900,
-        "ms": 70,
-        "wave": "triangle",
-        "slideTo": 1300
-      }
+      "sfx": "powerup",
+      "variant": "chime",
+      "pitch": "C6",
+      "len": 0.7,
+      "gain": 0.6
     },
     "squash": {
       "tone": {
@@ -816,12 +813,10 @@
       }
     },
     "spring": {
-      "tone": {
-        "freq": 300,
-        "ms": 180,
-        "wave": "sine",
-        "slideTo": 1200
-      }
+      "sfx": "jump",
+      "variant": "soft",
+      "pitch": "C5",
+      "len": 0.7
     }
   },
   "theme": {

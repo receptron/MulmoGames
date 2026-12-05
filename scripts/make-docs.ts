@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadGame, loadLevel, solve, startLevel } from "../src/index.ts";
 import { actions, actionSchema, expr, functions, kitEvents } from "../src/registry.ts";
+import { listInstruments } from "jinglescript/browser";
 import { gameSchema, levelSchema, viewText } from "../src/schema.ts";
+import { MOST_MADE, MOST_NOTES, MOST_REPEATS, MOST_SECONDS, MOST_SECONDS_IN_ALL, MOST_TOGETHER, MOST_TRACKS } from "../src/sound.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -111,7 +113,8 @@ export const ACTIONS: Record<string, string> = {
   return: "Ends the procedure it is in — or, in a rule, the rule.",
   after: "Raises an event some ticks or seconds from now, once or again and again (a game with a clock).",
   cancel: "Stops the timers waiting to raise that event.",
-  sound: "Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks).",
+  sound:
+    "Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). `pitch` and `gain` (expressions) play it higher or lower, louder or softer than written: 1 is as written, pitch 2 an octave up (held between 0.25 and 4), gain between 0 and 2.",
   toast: "Shows a short notice for a moment, without stopping the game.",
   pop: "Shows words for a moment at a place of the map, rising and fading: the points a move made, where it made them.",
   shake: "Shakes the picture for a moment, from 0 to 1.",
@@ -598,6 +601,49 @@ function guide(): string {
     "",
     "A level's `things` may lie between cells (`\"at\": [2.5, 1.5]`): a tile laid across the joint of others. A view's `width`",
     "makes a picture taller or shorter than its `size` (a sheet's `cell` may be `[w, h]`).",
+    "",
+    "## Sounds",
+    "",
+    "A sound in `sounds` is one of four things. The first two are plain and always enough for a blip:",
+    "",
+    "```json",
+    '"sounds": {',
+    '  "take":  { "tone": { "freq": 880, "ms": 80, "wave": "triangle" } },',
+    '  "tune":  { "notes": [{ "freq": 440, "ms": 120 }, { "rest": 60 }, { "freq": 660, "ms": 200 }] },',
+    '  "boom":  { "sfx": "explosion", "variant": "large" },',
+    '  "chime": { "sfx": "marimba", "pitch": "C5", "reverb": "room" },',
+    '  "storm": { "sfx": "rain", "variant": "heavy", "len": 8 },',
+    '  "theme": { "jingle": { "format": "jinglescript/1", "tempo": 96, "length": { "beats": 8 }, "tracks": [',
+    '    { "instrument": "musicbox", "notes": [{ "at": 0, "pitch": "C4" }, { "at": 1, "pitch": "E4" }, { "at": 2, "pitch": "G4" }, { "at": 4, "pitch": ["C4", "E4", "G4"], "len": 2 }] }',
+    "  ] } }",
+    "}",
+    "```",
+    "",
+    '`sfx` sounds one instrument or effect of JingleScript once: `variant` where it has several, `pitch` (a note name like `"C5"`)',
+    "where it is pitched, `len` (seconds, 2 when left out) for how long — the ones that last (`rain`, `wind`, `ocean`, `organ`) fill it.",
+    "`jingle` is a whole JingleScript score — chords, several instruments, a tune — and is what to loop as `music`: it goes round",
+    "without a seam, as long as its `length`. `gain` (0.05 to 2) sets either beside the game's other sounds. Both are checked when",
+    "the game is loaded, with the path of what is wrong. They are made into audio by the browser, never by the rules: a rule only",
+    "says which sound.",
+    "",
+    'A rule may play any sound other than as written: `{ "sound": { "name": "\'pop\'", "pitch": "1 + chain * 0.12" } }` rings higher',
+    "at every link of a chain; `gain` is the same for loudness. For a tone or notes `pitch` raises the frequency and keeps the",
+    "length; for `sfx` and `jingle` it plays the audio faster, so higher is also shorter.",
+    "",
+    "Only what is synthesized is taken — nothing is fetched to play a game:",
+    "",
+    "| `sfx` | | `pitch` | `variant` | |",
+    "| --- | --- | --- | --- | --- |",
+    ...listInstruments()
+      .filter((instrument) => !instrument.sampled)
+      .map(
+        (i) =>
+          `| \`${i.name}\` | ${i.kind === "sfx" ? "effect" : "instrument"} | ${i.range ? `${i.range.low} to ${i.range.high}` : "—"} | ${i.variants.join(", ") || "—"} | ${i.description.split(/[.:(]/)[0]!.trim()} |`,
+      ),
+    "",
+    `At most ${MOST_MADE} sounds of these two kinds in a game, each at most ${MOST_SECONDS} seconds and ${MOST_TRACKS} tracks, ${MOST_SECONDS_IN_ALL} seconds in all.`,
+    `Within a score: at most ${MOST_NOTES} notes (repeats counted), a note repeated at most ${MOST_REPEATS} times and held no longer than a sound may be,`,
+    `at most ${MOST_TOGETHER} pitches in a chord, and JingleScript's own instruments only (no \`instruments\` of the score's).`,
     "",
     "## Limits",
     "",

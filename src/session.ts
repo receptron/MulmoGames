@@ -2,7 +2,7 @@
 // a replay (or a leaderboard check) can run again.
 import { dispatch, startLevel } from "./engine.ts";
 import type { Game, Level } from "./schema.ts";
-import type { Frame } from "./registry.ts";
+import type { Frame, Tuned } from "./registry.ts";
 import type { GameEvent, GameState, Pop } from "./types.ts";
 
 export class Session {
@@ -28,6 +28,7 @@ export class Session {
   send(input: GameEvent): {
     changed: boolean;
     sounds: string[];
+    tuned?: Tuned[];
     toasts: string[];
     pops: Pop[];
     shake: number;
@@ -36,20 +37,21 @@ export class Session {
     error?: string;
   } {
     const result = dispatch(this.game, this.state, input, { frames: true });
+    const tuned = result.tuned ? { tuned: result.tuned } : {};
     if (result.request === "undo") {
       const previous = this.history.pop();
       if (previous) {
         this.state = previous;
         this.log.pop();
       }
-      return { changed: previous !== undefined, sounds: result.sounds, toasts: [], pops: [], shake: 0, warped: [], frames: [] };
+      return { changed: previous !== undefined, sounds: result.sounds, ...tuned, toasts: [], pops: [], shake: 0, warped: [], frames: [] };
     }
     if (result.request === "restart") {
       const changed = this.state !== this.initial;
       this.state = this.initial;
       this.history = [];
       this.log = [];
-      return { changed, sounds: result.sounds, toasts: [], pops: [], shake: 0, warped: [], frames: [] };
+      return { changed, sounds: result.sounds, ...tuned, toasts: [], pops: [], shake: 0, warped: [], frames: [] };
     }
     if (result.changed) {
       // A real-time game without undo would otherwise keep a state per tick for nothing.
@@ -60,6 +62,7 @@ export class Session {
     return {
       changed: result.changed,
       sounds: result.sounds,
+      ...tuned,
       toasts: result.toasts,
       pops: result.pops,
       shake: result.shake,
