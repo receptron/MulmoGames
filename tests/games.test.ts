@@ -46,6 +46,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
 import { outplay } from "./bots-hearthfrost.ts";
+import { racePrizes } from "./bots-scuttle-cove.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -83,6 +84,7 @@ describe("every bundled game", () => {
       "pebble-pop",
       "rime-road",
       "saltmarsh-patience",
+      "scuttle-cove",
       "stoneloft",
       "thistle-drift",
     ]));
@@ -150,6 +152,9 @@ describe("every bundled game", () => {
         raises: 2,
         call: "send",
       }),
+    // The rival's steps are drawn from the state's seed, so each thing the bot could do now can be tried exactly before it is done.
+    "scuttle-cove": (g, start) =>
+      racePrizes(g, start, { pad: "one", burst: "dash1", racer: "crab", side: "side", mine: 1, prize: "pearl", score: "Coral", theirs: "Rival" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

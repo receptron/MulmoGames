@@ -227,6 +227,9 @@ export function checkNames(game: Game): Problem[] {
     if (item.bar) checkExpr(item.bar.max, `hud.${i}.bar.max`, []);
     if (item.when !== undefined) checkExpr(item.when, `hud.${i}.when`, []);
   });
+  for (const [name, pad] of Object.entries(game.controls.pads ?? {})) {
+    if (pad.when !== undefined) checkExpr(pad.when, `controls.pads.${name}.when`, []);
+  }
   for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
     checkTemplate(button.label, `controls.buttons.${name}.label`, []);
     if (button.when !== undefined) checkExpr(button.when, `controls.buttons.${name}.when`, []);

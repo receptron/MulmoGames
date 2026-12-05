@@ -14,7 +14,7 @@ every field.
 | --- | --- |
 | `format`, `id`, `title`, `howToPlay` | `"mulmogamescript/0"`, a name in `kebab-case`, and words for the player. |
 | `kits` | The kits the game uses: `"grid"` (cells, pushing, falling), `"platform"` (a grid seen from the side), `"physics"` (bodies that move freely). `[]` is the core alone — enough for cards, stories and anything the script moves by its own arithmetic. |
-| `controls` | Which inputs exist: `dpad`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |
+| `controls` | Which inputs exist: `dpad`, `pads`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |
 | `clock` | `{ "ticksPerSecond": 30 }` makes the game real-time: a `tick` event at that rate, carrying what is held. |
 | `state` | The game's variables with their starting values: numbers, text, true/false, lists, records. |
 | `data` | Constants the rules read as `data.name`: tables, shapes, a story. |
@@ -236,7 +236,7 @@ Fields marked `expr` below are **expression strings**. Inside one:
 | Event | Needs | Carries |
 | --- | --- | --- |
 | `start` | — | Once, when a level begins. |
-| `tick` | clock | `event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
+| `tick` | clock | `event.dir` (the direction held, or null), `event.buttons.<name>` (true while held), with `pads`: `event.dirs.<name>` (the direction that player holds, or null), with `aim`: `event.pointer` ({ x, y } or null) and `event.pointerDown`. |
 | `input.move` | controls.dpad (no clock) | `event.dir`: 'up', 'down', 'left', 'right'. |
 | `input.select` | controls.pointer | `event.cell`: the cell tapped or clicked. With `pointer.press` it is sent as the pointer goes down, not when it is let go. |
 | `input.hold` | controls.pointer.hold | `event.cell`: the cell pressed and held (or right-clicked). |
@@ -276,9 +276,38 @@ turned by). The simulation stays what it was: `pos` on the map, a heading the sc
 
 ## Buttons
 
-`controls.buttons` is `{ name: { label, keys?, when?, release?, place?, size?, color?, shape? } }`. A button is always drawn on screen; `keys`
+`controls.buttons` is `{ name: { label, keys?, when?, release?, place?, size?, color?, shape?, pad?, turned? } }`. A button is always drawn on screen; `keys`
 (`["z", " "]`) adds keyboard keys for it. `when` shows it only while a condition holds; `release: true` also
 sends `input.release` when it is let go.
+
+## Two players at once
+
+`controls.pads` is `{ name: { keys?, place, color?, when? } }`: direction keys for several players on one screen, in a game
+with a `clock`. Every `tick` then carries `event.dirs.<name>` — the direction that player holds, or null — beside the `event.dir`
+of `dpad`, which may be left out. `keys` is that player's keys on a shared keyboard: `arrows`, `wasd` or `ijkl`. Where there are
+fingers the shell draws each pad a cross of its own at its `place`, in its `color`, and two can be held at the same time: put them
+at opposite ends (`bottom-right` and `top-left` are under the right thumbs of two people facing each other across a phone).
+A pad with `when` is there only while it holds and steers nothing otherwise — the second player's, while the script plays that side.
+
+- A button with `pad: name` is that player's: it sits in the middle of the pad's cross (one a pad) and is there while the pad is.
+  Its `keys` should be beside that player's direction keys.
+- `turned: true` on a read-out or a button writes it upside down where fingers play, for the player at the far side of a screen
+  lying between two; at a keyboard both sit on one side and it is written as usual.
+- Both players are moved in the same `tick`, by the script: decide there who goes first (in turn, tick by tick, is fair). A pad
+  that holds nothing gives null: test for it before stepping.
+- A game for two has no winner the shell knows: end it with `"result": "end"` and a `message` that names who won. To be played
+  alone as well, let the script play one side (a variable says which) and keep `win` and `lose` for that.
+
+```json
+"controls": {
+  "pads": { "one": { "keys": "arrows", "place": "bottom-right" }, "two": { "keys": "wasd", "place": "top-left", "when": "!rival" } },
+  "buttons": { "dash2": { "label": "Dash", "keys": ["q"], "pad": "two", "turned": true } }
+},
+"rules": [
+  { "on": "tick", "when": "event.dirs.one != null", "do": [{ "grid.step": { "entity": "'red'", "dir": "event.dirs.one" } }] },
+  { "on": "tick", "when": "event.dirs.two != null", "do": [{ "grid.step": { "entity": "'blue'", "dir": "event.dirs.two" } }] }
+]
+```
 
 ## Where the interface goes, and how it looks
 

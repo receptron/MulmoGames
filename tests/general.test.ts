@@ -13,6 +13,7 @@ import {
   loadGame,
   loadLevel,
   musicOf,
+  padsOf,
   panelsOf,
   posOf,
   resolveView,
@@ -1338,5 +1339,81 @@ describe("finding a way on the grid", () => {
     expect(way(["d.#"], "wayTo(cell(2, 0), cell(0, 0))")).toBe("left");
     expect(way(["d.#"], "wayTo(cell(0, 0), cell(0, 0))")).toBe("none");
     expect(way(["d.#"], "wayTo(cell(0, 0), cell(9, 0))")).toBe("none");
+  });
+});
+
+describe("pads for several players at once", () => {
+  const forTwo = {
+    clock: { ticksPerSecond: 10 },
+    controls: {
+      dpad: true,
+      pads: { left: { keys: "wasd", place: "top-left" }, right: { keys: "arrows", place: "bottom-right", color: "#ff8800", when: "out < 2" } },
+      buttons: { jab: { label: "Jab", pad: "right", turned: true }, wait: { label: "Wait" } },
+    },
+    hud: [{ label: "Far", value: "out", place: "top", turned: true }],
+    rules: [
+      { on: "tick", do: [{ set: { text: "(event.dir || '-') + '/' + (event.dirs.left || '-') + '/' + (event.dirs.right || '-')" } }] },
+      { on: "input.button", do: [{ set: { out: "out + 1" } }] },
+    ],
+  };
+
+  test("a tick carries each pad's direction by name beside the dpad's own; what was not sent, or is no direction, is null", () => {
+    const game = make(forTwo);
+    const start = begin(game);
+    const said = (input: Record<string, unknown>) => dispatch(game, start, { type: "tick", ...input }).state.vars.text;
+    expect(said({ dir: "up", dirs: { left: "down", right: "left" } })).toBe("up/down/left");
+    expect(said({ dir: null, dirs: { left: "right" } })).toBe("-/right/-");
+    expect(said({ dir: null })).toBe("-/-/-");
+    expect(said({ dir: null, dirs: { left: "sideways", right: 3, other: "up" } })).toBe("-/-/-");
+    expect(said({ dir: null, dirs: "up" })).toBe("-/-/-");
+  });
+
+  test("a pad with `when` is there only while it holds, with its button; at another time it steers nothing and the button does nothing", () => {
+    const game = make(forTwo);
+    const start = begin(game);
+    expect(padsOf(game, start)).toEqual(["left", "right"]);
+    expect(buttonsOf(game, start).map((button) => button.name)).toEqual(["jab", "wait"]);
+    const gone = dispatch(game, dispatch(game, start, { type: "input.button", name: "wait" }).state, { type: "input.button", name: "wait" }).state;
+    expect(padsOf(game, gone)).toEqual(["left"]);
+    expect(buttonsOf(game, gone).map((button) => button.name)).toEqual(["wait"]);
+    expect(dispatch(game, gone, { type: "input.button", name: "jab" }).changed).toBe(false);
+    expect(dispatch(game, gone, { type: "tick", dir: null, dirs: { left: "up", right: "down" } }).state.vars.text).toBe("-/up/-");
+  });
+
+  test("the inputs of a state are every direction of every pad that is there, together", () => {
+    const game = make(forTwo);
+    const start = begin(game);
+    const ticks = inputsFor(game, start).filter((input) => input.type === "tick");
+    // The dpad, and two pads: five to the power of three.
+    expect(ticks).toHaveLength(125);
+    expect(ticks).toContainEqual({ type: "tick", dir: "up", dirs: { left: null, right: "down" } });
+    const pads = make({ ...forTwo, controls: { pads: forTwo.controls.pads }, rules: [forTwo.rules[0]] });
+    expect(inputsFor(pads, begin(pads))).toHaveLength(25);
+    expect(inputsFor(pads, begin(pads))).toContainEqual({ type: "tick", dir: null, dirs: { left: "left", right: "right" } });
+    // A game without pads lists its ticks as it always did.
+    const plain = make({ clock: { ticksPerSecond: 10 }, rules: [{ on: "tick", do: [] }] });
+    expect(inputsFor(plain, begin(plain))).toEqual([null, "up", "down", "left", "right"].map((dir) => ({ type: "tick", dir })));
+  });
+
+  test("a read-out and a button can be turned to face a player at the far side", () => {
+    const game = make(forTwo);
+    expect(hudValues(game, begin(game))).toEqual([{ label: "Far", value: "0", place: "top", turned: true }]);
+    expect(game.controls.buttons!.jab).toMatchObject({ pad: "right", turned: true });
+  });
+
+  test("pads need a clock, keys of their own, and at most one button each; all of it is said when the game is loaded", () => {
+    expect(problems({ ...forTwo, clock: undefined, rules: [{ on: "input.button", do: [] }] })).toEqual([
+      'controls.pads: pads travel in the ticks of a clock (event.dirs.<name>): add "clock": { "ticksPerSecond": … }',
+    ]);
+    const controls = (extra: Record<string, unknown>) => problems({ ...forTwo, controls: { ...forTwo.controls, ...extra } });
+    expect(controls({ pads: { a: { keys: "wasd", place: "top" }, b: { keys: "wasd", place: "bottom" } }, buttons: undefined })[0]).toContain(
+      "controls.pads.b.keys: the keys 'wasd' are the pad 'a' already",
+    );
+    expect(controls({ buttons: { jab: { label: "Jab", pad: "middle" } } })).toEqual(["controls.buttons.jab.pad: unknown pad 'middle' — pads: left, right"]);
+    expect(controls({ buttons: { jab: { label: "Jab", pad: "left" }, hook: { label: "Hook", pad: "left" } } })[0]).toContain(
+      "controls.buttons.hook.pad: the pad 'left' has a button already",
+    );
+    expect(controls({ pads: { left: { place: "top", when: "nope > 1" } }, buttons: undefined })[0]).toContain("controls.pads.left.when: unknown name 'nope'");
+    expect(controls({ pads: { left: { place: "top", keys: "numpad" } }, buttons: undefined })[0]).toContain("controls.pads.left.keys");
   });
 });

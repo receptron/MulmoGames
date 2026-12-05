@@ -276,6 +276,55 @@
             "bottom-right"
           ]
         },
+        "pads": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "keys": {
+                "type": "string",
+                "enum": [
+                  "arrows",
+                  "wasd",
+                  "ijkl"
+                ]
+              },
+              "place": {
+                "type": "string",
+                "enum": [
+                  "top-left",
+                  "top",
+                  "top-right",
+                  "left",
+                  "right",
+                  "bottom-left",
+                  "bottom",
+                  "bottom-right"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "when": {
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "place"
+            ],
+            "additionalProperties": false
+          }
+        },
         "drop": {
           "type": "object",
           "properties": {
@@ -364,6 +413,14 @@
                   "square",
                   "circle"
                 ]
+              },
+              "pad": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "turned": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1421,6 +1478,10 @@
           "color": {
             "type": "string",
             "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "turned": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
