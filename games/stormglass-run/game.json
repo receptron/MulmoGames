@@ -1,0 +1,1244 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "stormglass-run",
+  "title": "Stormglass Run",
+  "description": "A weather skiff carries a stormglass up through a storm front. The sky scrolls by on its own, far longer than the screen; squalls wake as the view reaches them, throw hail, and leave prisms that widen the skiff's fire. Hundreds of bolts, hailstones and sparks are made and gone again every few seconds, each moved by the script's own arithmetic.",
+  "howToPlay": "The skiff climbs by itself. Arrows (or WASD) steer it and Space or Z, held, fires; on a touch screen drag anywhere and the skiff moves with your finger and fires while it is down. Squalls throw hail: one stone costs a hull plate and a step of fire. Prisms widen your fire, flasks mend a plate. At the top of each sky waits the storm front itself: break it to win. R restarts.",
+  "kits": [],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "camera": {
+    "follow": "eye",
+    "view": {
+      "width": 11,
+      "height": 15
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "aim": true,
+    "restart": true,
+    "tools": "top-right",
+    "buttons": {
+      "fire": {
+        "label": "Fire",
+        "keys": [" ", "z"],
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#0f766e"
+      }
+    }
+  },
+  "data": {
+    "rows": 15,
+    "mid": 7,
+    "speed": 0.2,
+    "drag": 0.5,
+    "bolt": 0.5,
+    "cool": 5,
+    "reach": 0.36,
+    "grab": 0.85,
+    "mercy": 60,
+    "guns": [
+      [[0, 0, -0.5]],
+      [
+        [-0.22, 0, -0.5],
+        [0.22, 0, -0.5]
+      ],
+      [
+        [0, 0, -0.5],
+        [-0.26, -0.07, -0.495],
+        [0.26, 0.07, -0.495]
+      ],
+      [
+        [0, 0, -0.5],
+        [-0.24, -0.05, -0.497],
+        [0.24, 0.05, -0.497],
+        [-0.4, -0.12, -0.485],
+        [0.4, 0.12, -0.485]
+      ]
+    ]
+  },
+  "functions": {
+    "me": {
+      "args": [],
+      "value": "first(entities('skiff'))"
+    },
+    "gap": {
+      "args": ["a", "b"],
+      "value": "hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)"
+    }
+  },
+  "procedures": {
+    "steer": {
+      "args": ["g", "dirs", "p", "scroll"],
+      "do": [
+        {
+          "let": {
+            "dx": "((contains(dirs, 'right') ? data.speed : 0) - (contains(dirs, 'left') ? data.speed : 0)) + (p != null && grip != null ? clamp(p.x - grip.x, 0 - data.drag, data.drag) : 0)",
+            "dy": "((contains(dirs, 'down') ? data.speed : 0) - (contains(dirs, 'up') ? data.speed : 0)) + (p != null && grip != null ? clamp(p.y - top - grip.y, 0 - data.drag, data.drag) : 0)"
+          }
+        },
+        {
+          "set": {
+            "grip": "p == null ? null : { x: p.x, y: p.y - top }"
+          }
+        },
+        {
+          "update": {
+            "entity": "g",
+            "set": {
+              "lean": "sign(dx)",
+              "pos": "{ x: clamp(g.pos.x + dx, 0, mapWidth() - 1), y: clamp(g.pos.y - scroll + dy, top + 0.5, top + data.rows - 1.5) }"
+            }
+          }
+        }
+      ]
+    },
+    "shoot": {
+      "args": ["g"],
+      "do": [
+        {
+          "each": {
+            "in": "data.guns[power - 1]",
+            "as": "s",
+            "do": [
+              {
+                "spawn": {
+                  "type": "bolt",
+                  "at": "{ x: g.pos.x + s[0], y: g.pos.y - 0.45 }",
+                  "with": {
+                    "vx": "s[1]",
+                    "vy": "s[2]"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "cool": "data.cool"
+          }
+        },
+        {
+          "sound": "zap"
+        }
+      ]
+    },
+    "burst": {
+      "args": ["at", "n", "zip"],
+      "do": [
+        {
+          "each": {
+            "in": "range(n)",
+            "as": "i",
+            "do": [
+              {
+                "spawn": {
+                  "type": "mote",
+                  "at": "at",
+                  "with": {
+                    "vx": "cos(i * 2.4 + step) * zip * (1 + i % 3) / 2",
+                    "vy": "sin(i * 2.4 + step) * zip * (1 + i % 3) / 2",
+                    "born": "step"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fell": {
+      "args": ["f"],
+      "do": [
+        {
+          "set": {
+            "score": "score + f.worth",
+            "felled": "felled || f.kind == 'front'"
+          }
+        },
+        {
+          "pop": {
+            "at": "f",
+            "text": "+{f.worth}",
+            "color": "#fde68a"
+          }
+        },
+        {
+          "call": {
+            "name": "burst",
+            "with": {
+              "at": "f.pos",
+              "n": "f.kind == 'front' ? 24 : 5",
+              "zip": "f.kind == 'front' ? 0.3 : 0.14"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "f.gift != ''",
+            "then": [
+              {
+                "spawn": {
+                  "type": "gift",
+                  "at": "f.pos",
+                  "with": {
+                    "kind": "f.gift"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "f"
+        },
+        {
+          "if": {
+            "when": "felled",
+            "then": [
+              {
+                "destroy": "'hail'"
+              },
+              {
+                "set": {
+                  "score": "score + lives * 100",
+                  "gale": "0"
+                }
+              },
+              {
+                "pop": {
+                  "at": "me()",
+                  "text": "+{lives * 100} hull",
+                  "color": "#5eead4"
+                }
+              },
+              {
+                "shake": 1
+              },
+              {
+                "sound": "break"
+              }
+            ],
+            "else": [
+              {
+                "shake": 0.15
+              },
+              {
+                "sound": "burst"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fire": {
+      "args": ["f", "g"],
+      "do": [
+        {
+          "if": {
+            "when": "f.rate > 0 && f.t % f.rate == 0",
+            "then": [
+              {
+                "let": {
+                  "a": "atan2(g.pos.y - f.pos.y, g.pos.x - f.pos.x)"
+                }
+              },
+              {
+                "each": {
+                  "in": "range(f.fan)",
+                  "as": "i",
+                  "do": [
+                    {
+                      "spawn": {
+                        "type": "hail",
+                        "at": "f.pos",
+                        "with": {
+                          "vx": "cos(a + (i - (f.fan - 1) / 2) * f.spread) * f.zip",
+                          "vy": "sin(a + (i - (f.fan - 1) / 2) * f.spread) * f.zip"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "f.spin > 0 && f.t % f.spin == 0",
+            "then": [
+              {
+                "each": {
+                  "in": "range(f.ring)",
+                  "as": "i",
+                  "do": [
+                    {
+                      "spawn": {
+                        "type": "hail",
+                        "at": "f.pos",
+                        "with": {
+                          "vx": "cos(f.t * 0.017 + i * 2 * pi() / f.ring) * f.zip * 0.8",
+                          "vy": "sin(f.t * 0.017 + i * 2 * pi() / f.ring) * f.zip * 0.8"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "sound": "hail"
+        }
+      ]
+    },
+    "take": {
+      "args": ["k", "g"],
+      "do": [
+        {
+          "if": {
+            "when": "k.kind == 'flask'",
+            "then": [
+              {
+                "set": {
+                  "lives": "min(5, lives + 1)"
+                }
+              },
+              {
+                "pop": {
+                  "at": "g",
+                  "text": "hull +1",
+                  "color": "#fda4af"
+                }
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "power < length(data.guns)",
+                  "then": [
+                    {
+                      "set": {
+                        "power": "power + 1"
+                      }
+                    },
+                    {
+                      "pop": {
+                        "at": "g",
+                        "text": "glass {power}",
+                        "color": "#a5f3fc"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "set": {
+                        "score": "score + 50"
+                      }
+                    },
+                    {
+                      "pop": {
+                        "at": "g",
+                        "text": "+50",
+                        "color": "#fde68a"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "k"
+        },
+        {
+          "sound": "gift"
+        }
+      ]
+    }
+  },
+  "state": {
+    "step": 0,
+    "top": 0,
+    "pace": 0.06,
+    "lives": 3,
+    "power": 1,
+    "score": 0,
+    "cool": 0,
+    "hurt": 0,
+    "gale": 0,
+    "felled": false,
+    "grip": null,
+    "front": {
+      "hp": 60,
+      "rate": 40,
+      "fan": 3,
+      "spread": 0.3,
+      "spin": 0,
+      "ring": 0,
+      "zip": 0.1,
+      "sway": 3,
+      "wave": 0.03
+    }
+  },
+  "archetypes": {
+    "eye": {
+      "view": {
+        "shape": "circle",
+        "color": "#000000",
+        "size": 0.1,
+        "opacity": "0",
+        "layer": 0
+      }
+    },
+    "cloud": {
+      "components": {
+        "r": 2,
+        "dim": 0.1
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#94a3b8",
+        "size": 1,
+        "layer": 0,
+        "scale": "it.r",
+        "opacity": "it.dim"
+      }
+    },
+    "skiff": {
+      "components": {
+        "lean": 0
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#5eead4",
+        "size": 0.95,
+        "layer": 5,
+        "inner": {
+          "shape": "circle",
+          "color": "#fef3c7",
+          "size": 0.32
+        },
+        "angle": "it.lean * 0.28",
+        "opacity": "hurt > 0 && step % 6 < 3 ? 0.3 : 1"
+      }
+    },
+    "bolt": {
+      "components": {
+        "vx": 0,
+        "vy": -0.5
+      },
+      "view": {
+        "shape": "bar",
+        "color": "#fef08a",
+        "size": 0.42,
+        "layer": 4,
+        "angle": "atan2(it.vy, it.vx)"
+      }
+    },
+    "hail": {
+      "components": {
+        "vx": 0,
+        "vy": 0.1
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#e0f2fe",
+        "size": 0.34,
+        "layer": 6,
+        "inner": {
+          "shape": "circle",
+          "color": "#38bdf8",
+          "size": 0.16
+        }
+      }
+    },
+    "mote": {
+      "components": {
+        "vx": 0,
+        "vy": 0,
+        "born": 0
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#fde68a",
+        "size": 0.26,
+        "layer": 7,
+        "opacity": "max(0, 1 - (step - it.born) / 12)",
+        "scale": "1 + (step - it.born) / 10",
+        "angle": "(step + it.id) * 0.4"
+      }
+    },
+    "gift": {
+      "components": {
+        "kind": "prism"
+      },
+      "view": {
+        "shape": "diamond",
+        "color": "#a5f3fc",
+        "size": 0.6,
+        "layer": 3,
+        "inner": {
+          "shape": "diamond",
+          "color": "#ffffff",
+          "size": 0.26
+        },
+        "angle": "step * 0.08",
+        "scale": "1 + 0.12 * sin(step * 0.25)",
+        "states": [
+          {
+            "when": "it.kind == 'flask'",
+            "shape": "circle",
+            "color": "#fb7185",
+            "inner": {
+              "shape": "ring",
+              "color": "#ffe4e6",
+              "size": 0.34
+            },
+            "angle": "0"
+          }
+        ]
+      }
+    },
+    "foe": {
+      "components": {
+        "kind": "gust",
+        "hp": 1,
+        "most": 1,
+        "worth": 10,
+        "girth": 0.5,
+        "big": 1,
+        "t": 0,
+        "flash": -9,
+        "vx": 0,
+        "vy": 0.03,
+        "sway": 0,
+        "wave": 0.08,
+        "hold": 0,
+        "stay": 0,
+        "rate": 0,
+        "fan": 1,
+        "spread": 0.25,
+        "spin": 0,
+        "ring": 0,
+        "zip": 0.1,
+        "gift": ""
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#64748b",
+        "size": 0.8,
+        "layer": 2,
+        "inner": {
+          "shape": "ring",
+          "color": "#cbd5e1",
+          "size": 0.5
+        },
+        "scale": "it.big * (1 + 0.05 * sin((step + it.id * 5) * 0.2))",
+        "bar": {
+          "value": "it.hp",
+          "max": "it.most",
+          "color": "#f472b6",
+          "back": "#0b1220",
+          "when": "it.hp < it.most"
+        },
+        "states": [
+          {
+            "when": "it.kind == 'wisp'",
+            "shape": "diamond",
+            "color": "#c4b5fd",
+            "size": 0.7,
+            "inner": {
+              "shape": "circle",
+              "color": "#f5f3ff",
+              "size": 0.24
+            },
+            "angle": "(step + it.id * 9) * 0.15"
+          },
+          {
+            "when": "it.kind == 'hailer'",
+            "shape": "rounded",
+            "color": "#3b5b92",
+            "size": 0.9,
+            "inner": {
+              "shape": "circle",
+              "color": "#e0f2fe",
+              "size": 0.4
+            }
+          },
+          {
+            "when": "it.kind == 'vane'",
+            "shape": "ring",
+            "color": "#f59e0b",
+            "size": 1,
+            "inner": {
+              "shape": "diamond",
+              "color": "#fde68a",
+              "size": 0.5
+            },
+            "angle": "step * 0.1"
+          },
+          {
+            "when": "it.kind == 'front'",
+            "shape": "circle",
+            "color": "#312e81",
+            "size": 1,
+            "inner": {
+              "shape": "ring",
+              "color": "#a5b4fc",
+              "size": 0.62
+            }
+          },
+          {
+            "when": "it.gift != '' && it.kind != 'front'",
+            "inner": {
+              "shape": "diamond",
+              "color": "#a5f3fc",
+              "size": 0.36
+            }
+          },
+          {
+            "when": "step - it.flash < 3",
+            "color": "#f8fafc"
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "@": "skiff",
+    "g": "foe",
+    "G": {
+      "type": "foe",
+      "with": {
+        "gift": "prism"
+      }
+    },
+    "<": {
+      "type": "foe",
+      "with": {
+        "vx": -0.04,
+        "vy": 0.02
+      }
+    },
+    ">": {
+      "type": "foe",
+      "with": {
+        "vx": 0.04,
+        "vy": 0.02
+      }
+    },
+    "w": {
+      "type": "foe",
+      "with": {
+        "kind": "wisp",
+        "sway": 1.6,
+        "vy": 0.02,
+        "worth": 15
+      }
+    },
+    "W": {
+      "type": "foe",
+      "with": {
+        "kind": "wisp",
+        "sway": 1.6,
+        "vy": 0.02,
+        "worth": 15,
+        "gift": "prism"
+      }
+    },
+    "h": {
+      "type": "foe",
+      "with": {
+        "kind": "hailer",
+        "hp": 4,
+        "most": 4,
+        "worth": 40,
+        "vy": 0,
+        "hold": 2.5,
+        "stay": 210,
+        "rate": 50,
+        "zip": 0.11
+      }
+    },
+    "H": {
+      "type": "foe",
+      "with": {
+        "kind": "hailer",
+        "hp": 4,
+        "most": 4,
+        "worth": 40,
+        "vy": 0,
+        "hold": 2.5,
+        "stay": 210,
+        "rate": 50,
+        "zip": 0.11,
+        "gift": "prism"
+      }
+    },
+    "t": {
+      "type": "foe",
+      "with": {
+        "kind": "hailer",
+        "hp": 6,
+        "most": 6,
+        "worth": 60,
+        "vy": 0,
+        "hold": 3.5,
+        "stay": 240,
+        "rate": 60,
+        "fan": 3,
+        "zip": 0.11,
+        "big": 1.15
+      }
+    },
+    "v": {
+      "type": "foe",
+      "with": {
+        "kind": "vane",
+        "hp": 6,
+        "most": 6,
+        "worth": 60,
+        "vy": 0,
+        "spin": 55,
+        "ring": 8,
+        "zip": 0.1,
+        "girth": 0.55
+      }
+    },
+    "V": {
+      "type": "foe",
+      "with": {
+        "kind": "vane",
+        "hp": 6,
+        "most": 6,
+        "worth": 60,
+        "vy": 0,
+        "spin": 55,
+        "ring": 8,
+        "zip": 0.1,
+        "girth": 0.55,
+        "gift": "flask"
+      }
+    },
+    "F": {
+      "type": "foe",
+      "with": {
+        "kind": "front",
+        "worth": 500,
+        "girth": 1.25,
+        "big": 2.7,
+        "vy": 0,
+        "hold": 2.5,
+        "stay": 1000000
+      }
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "set": {
+            "top": "mapHeight() - data.rows"
+          }
+        },
+        {
+          "spawn": {
+            "type": "eye",
+            "at": "{ x: (mapWidth() - 1) / 2, y: top + data.mid }"
+          }
+        },
+        {
+          "each": {
+            "in": "range(floor(mapHeight() / 2))",
+            "as": "i",
+            "do": [
+              {
+                "spawn": {
+                  "type": "cloud",
+                  "at": "{ x: random(mapWidth() * 4) / 4, y: i * 2 + random(8) / 4 }",
+                  "with": {
+                    "r": "1.5 + random(6) / 2",
+                    "dim": "0.05 + random(6) / 100"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('foe', f => f.kind == 'front')",
+            "set": {
+              "hp": "front.hp",
+              "most": "front.hp",
+              "rate": "front.rate",
+              "fan": "front.fan",
+              "spread": "front.spread",
+              "spin": "front.spin",
+              "ring": "front.ring",
+              "zip": "front.zip",
+              "sway": "front.sway",
+              "wave": "front.wave"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "scroll": "min(pace, top)",
+        "g": "me()"
+      },
+      "do": [
+        {
+          "set": {
+            "step": "step + 1",
+            "cool": "max(0, cool - 1)",
+            "hurt": "max(0, hurt - 1)",
+            "top": "top - scroll"
+          }
+        },
+        {
+          "update": {
+            "entity": "'eye'",
+            "set": {
+              "pos": "{ x: it.pos.x, y: top + data.mid }"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "steer",
+            "with": {
+              "g": "g",
+              "dirs": "event.dirs != null ? event.dirs : event.dir != null ? [event.dir] : []",
+              "p": "event.pointerDown == true ? event.pointer : null",
+              "scroll": "scroll"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "'bolt'",
+            "set": {
+              "pos": "{ x: it.pos.x + it.vx, y: it.pos.y + it.vy - scroll }"
+            }
+          }
+        },
+        {
+          "destroy": "filter('bolt', b => b.pos.y < top - 0.6 || b.pos.x < -0.6 || b.pos.x > mapWidth() - 0.4)"
+        },
+        {
+          "update": {
+            "entity": "'hail'",
+            "set": {
+              "pos": "{ x: it.pos.x + it.vx, y: it.pos.y + it.vy - scroll }"
+            }
+          }
+        },
+        {
+          "destroy": "filter('hail', h => h.pos.y < top - 1 || h.pos.y > top + data.rows + 1 || h.pos.x < -1 || h.pos.x > mapWidth())"
+        },
+        {
+          "update": {
+            "entity": "'gift'",
+            "set": {
+              "pos": "{ x: it.pos.x, y: it.pos.y + 0.045 - scroll }"
+            }
+          }
+        },
+        {
+          "destroy": "filter('gift', k => k.pos.y > top + data.rows + 0.5)"
+        },
+        {
+          "update": {
+            "entity": "'mote'",
+            "set": {
+              "pos": "{ x: it.pos.x + it.vx, y: it.pos.y + it.vy - scroll }"
+            }
+          }
+        },
+        {
+          "destroy": "filter('mote', m => step - m.born >= 12)"
+        },
+        {
+          "if": {
+            "when": "cool == 0 && (event.pointerDown == true || (event.buttons != null && event.buttons.fire == true))",
+            "then": [
+              {
+                "call": {
+                  "name": "shoot",
+                  "with": {
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "awake": "filter('foe', f => f.pos.y > top - 1.5)"
+          }
+        },
+        {
+          "update": {
+            "entity": "awake",
+            "set": {
+              "t": "it.t + 1",
+              "vx": "it.pos.x + it.vx < 0 || it.pos.x + it.vx > mapWidth() - 1 ? 0 - it.vx : it.vx",
+              "pos": "{ x: clamp(it.pos.x + it.vx + it.sway * (sin(it.t * it.wave) - sin((it.t - 1) * it.wave)), 0, mapWidth() - 1), y: it.t >= it.stay ? it.pos.y + it.vy + (it.hold > 0 ? 0.05 : 0) : it.hold > 0 ? min(it.pos.y + it.vy, top + it.hold) : it.pos.y + it.vy }"
+            }
+          }
+        },
+        {
+          "destroy": "filter(awake, f => f.pos.y > top + data.rows + 0.5)"
+        },
+        {
+          "each": {
+            "in": "filter(awake, f => f.pos.y > top - 0.6 && f.pos.y < top + data.rows)",
+            "as": "f",
+            "do": [
+              {
+                "let": {
+                  "struck": "filter('bolt', b => hypot(b.pos.x - f.pos.x, b.pos.y - f.pos.y) < f.girth)"
+                }
+              },
+              {
+                "if": {
+                  "when": "size(struck) > 0",
+                  "then": [
+                    {
+                      "destroy": "struck"
+                    },
+                    {
+                      "if": {
+                        "when": "f.hp <= size(struck)",
+                        "then": [
+                          {
+                            "call": {
+                              "name": "fell",
+                              "with": {
+                                "f": "f"
+                              }
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "update": {
+                              "entity": "f",
+                              "set": {
+                                "hp": "it.hp - size(struck)",
+                                "flash": "step"
+                              }
+                            }
+                          },
+                          {
+                            "sound": "hit"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('foe', f => f.pos.y > top - 0.3 && f.pos.y < top + data.rows - 4 && ((f.rate > 0 && f.t % f.rate == 0) || (f.spin > 0 && f.t % f.spin == 0)))",
+            "as": "f",
+            "do": [
+              {
+                "call": {
+                  "name": "fire",
+                  "with": {
+                    "f": "f",
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('gift', k => gap(k, g) < data.grab)",
+            "as": "k",
+            "do": [
+              {
+                "call": {
+                  "name": "take",
+                  "with": {
+                    "k": "k",
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "hurt == 0 && !felled",
+            "then": [
+              {
+                "let": {
+                  "stone": "first(filter('hail', h => hypot(h.pos.x - g.pos.x, h.pos.y - g.pos.y) < data.reach))",
+                  "ram": "first(filter('foe', f => hypot(f.pos.x - g.pos.x, f.pos.y - g.pos.y) < f.girth + 0.2))"
+                }
+              },
+              {
+                "if": {
+                  "when": "stone != null || ram != null",
+                  "then": [
+                    {
+                      "destroy": "stone"
+                    },
+                    {
+                      "set": {
+                        "lives": "lives - 1",
+                        "hurt": "data.mercy",
+                        "power": "max(1, power - 1)"
+                      }
+                    },
+                    {
+                      "pop": {
+                        "at": "g",
+                        "text": "-1",
+                        "color": "#fb7185"
+                      }
+                    },
+                    {
+                      "call": {
+                        "name": "burst",
+                        "with": {
+                          "at": "g.pos",
+                          "n": "6",
+                          "zip": "0.16"
+                        }
+                      }
+                    },
+                    {
+                      "shake": 0.7
+                    },
+                    {
+                      "sound": "hurt"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "gale": "sum(filter('foe', f => f.kind == 'front' && f.pos.y > top - 0.6), f => f.hp)"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'fire' && cool == 0",
+      "do": [
+        {
+          "call": {
+            "name": "shoot",
+            "with": {
+              "g": "me()"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "felled",
+      "message": "The front breaks and the sky clears. {score} points."
+    },
+    {
+      "result": "lose",
+      "when": "lives <= 0",
+      "message": "The skiff is down in the storm, with {score} points."
+    }
+  ],
+  "best": "score",
+  "levelChecks": [
+    {
+      "check": "count('skiff') == 1",
+      "message": "a sky has exactly one skiff (@), near the bottom"
+    },
+    {
+      "check": "count('foe', f => f.kind == 'front') == 1",
+      "message": "a sky has exactly one storm front (F), near the top"
+    },
+    {
+      "check": "mapHeight() >= data.rows",
+      "message": "a sky is at least 15 rows long"
+    },
+    {
+      "check": "pace > 0 && pace <= 0.2 && front.hp >= 1",
+      "message": "vars.pace is the climb in rows a tick (0.06 is usual); vars.front.hp is at least 1"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Score",
+      "value": "score",
+      "place": "top",
+      "size": "large",
+      "color": "#fef08a"
+    },
+    {
+      "label": "Hull",
+      "value": "lives",
+      "bar": {
+        "max": "5",
+        "color": "#fb7185"
+      },
+      "place": "top-left",
+      "size": "medium",
+      "color": "#fda4af"
+    },
+    {
+      "label": "Glass",
+      "value": "power",
+      "place": "top-left",
+      "size": "small",
+      "color": "#a5f3fc"
+    },
+    {
+      "label": "Front",
+      "value": "gale",
+      "bar": {
+        "max": "front.hp",
+        "color": "#a5b4fc"
+      },
+      "when": "gale > 0",
+      "place": "bottom",
+      "size": "small",
+      "color": "#c7d2fe"
+    }
+  ],
+  "sounds": {
+    "zap": {
+      "tone": {
+        "freq": 1250,
+        "ms": 35,
+        "wave": "square",
+        "slideTo": 800,
+        "gain": 0.08
+      }
+    },
+    "hit": {
+      "tone": {
+        "freq": 420,
+        "ms": 40,
+        "wave": "triangle",
+        "gain": 0.25
+      }
+    },
+    "burst": {
+      "tone": {
+        "freq": 320,
+        "ms": 110,
+        "wave": "sawtooth",
+        "slideTo": 90,
+        "gain": 0.4
+      }
+    },
+    "hail": {
+      "tone": {
+        "freq": 2400,
+        "ms": 60,
+        "wave": "noise",
+        "gain": 0.15
+      }
+    },
+    "gift": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 60,
+          "wave": "triangle"
+        },
+        {
+          "freq": 990,
+          "ms": 110,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "hurt": {
+      "tone": {
+        "freq": 200,
+        "ms": 320,
+        "wave": "sawtooth",
+        "slideTo": 60,
+        "gain": 0.8
+      }
+    },
+    "break": {
+      "notes": [
+        {
+          "freq": 160,
+          "ms": 180,
+          "wave": "sawtooth",
+          "slideTo": 60
+        },
+        {
+          "freq": 392,
+          "ms": 120,
+          "wave": "triangle"
+        },
+        {
+          "freq": 523,
+          "ms": 120,
+          "wave": "triangle"
+        },
+        {
+          "freq": 784,
+          "ms": 260,
+          "wave": "triangle"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "background": "#070b16",
+    "board": "#0f172a",
+    "cell": "#0f172a",
+    "font": "condensed",
+    "text": "#e2e8f0",
+    "accent": "#5eead4",
+    "button": "#0f766e",
+    "buttonText": "#f0fdfa",
+    "buttonShape": "circle",
+    "readout": "plain"
+  }
+}

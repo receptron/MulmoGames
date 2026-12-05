@@ -528,7 +528,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Each tick carries the direction being held, so the input log alone replays the play.
   const clock = game.clock;
   const aims = game.controls.aim === true;
-  let aim: Cell | null = null;
+  // Where the pointer is on the page. What it points at on the map is worked out on each tick, not when it last
+  // moved: under a camera that scrolls, a finger held still points at a new place every tick.
+  let aim: { x: number; y: number } | null = null;
+  const aimed = (): Cell | null => (aim ? renderer.pointAt(aim.x, aim.y) : null);
   const held: string[] = [];
   let tapped: string | null = null;
   const holding = new Set<string>();
@@ -565,9 +568,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         send({
           type: "tick",
           dir: held.at(-1) ?? tapped,
+          // Every direction held, oldest first: two at once is a diagonal, for a game that moves by its own arithmetic.
+          ...(game.controls.dpad ? { dirs: held.length > 0 ? [...held] : tapped ? [tapped] : [] } : {}),
           ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
           // Rounded, so that a recorded play is short and the same on every screen.
-          ...(aims ? { pointer: aim ? { x: Math.round(aim.x * 64) / 64, y: Math.round(aim.y * 64) / 64 } : null, pointerDown: down !== null } : {}),
+          ...(aims ? { pointer: aim ? fine(aimed()!) : null, pointerDown: down !== null } : {}),
         });
         tickDue = null;
         tapped = null;
@@ -763,7 +768,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     down = press;
     canvas.setPointerCapture(event.pointerId);
     if (aims) {
-      aim = renderer.pointAt(event.clientX, event.clientY);
+      aim = { x: event.clientX, y: event.clientY };
       startClock();
     }
     const { pointer } = game.controls;
@@ -786,7 +791,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
   };
   canvas.onpointermove = (event) => {
-    if (aims) aim = renderer.pointAt(event.clientX, event.clientY);
+    if (aims) aim = { x: event.clientX, y: event.clientY };
     if (!down) return;
     // A hold is a pointer that stays where it went down.
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) >= 12) clearTimeout(holdTimer);
