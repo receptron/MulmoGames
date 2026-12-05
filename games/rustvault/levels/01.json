@@ -1,0 +1,24 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rustvault",
+  "title": "Loading Dock",
+  "author": "MulmoGameScript",
+  "map": [
+    "#####################",
+    "#   #    *     %    #",
+    "# P D          %  X #",
+    "#   #   1  c   %    #",
+    "##D##          %%D%%%",
+    "#   #    o     #    #",
+    "# + #  1       D 1  #",
+    "#   #          #  + #",
+    "#####=====D=====#####",
+    "    =    *    =",
+    "    = 1     a =",
+    "    =    c    =",
+    "    ==========="
+  ],
+  "vars": {
+    "face": 0
+  }
+}

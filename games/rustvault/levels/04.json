@@ -1,0 +1,23 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rustvault",
+  "title": "Coil Gallery",
+  "author": "MulmoGameScript",
+  "map": [
+    "ggggggggggggggggggggggggg",
+    "g  A g       1       g Xg",
+    "gP   D  o         o  B  g",
+    "g e  g    1     1    g  g",
+    "gggggg               gggg",
+    "g +  g 1    cc    1  g",
+    "g    D       *       g",
+    "g a  g   1       1   g",
+    "gggggg  o    2    o  g",
+    "     g               g",
+    "     g  1    b    1  g",
+    "     ggggggggggggggggg"
+  ],
+  "vars": {
+    "face": 0
+  }
+}

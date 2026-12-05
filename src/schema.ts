@@ -15,7 +15,63 @@ const color = z.union([hex, z.object({ by: z.string(), map: z.record(z.string(),
 const size = z.number().min(0.05).max(1.5);
 /** How far a solid shape reaches up, or across where that differs from `size`: in cells. */
 const reach = z.number().min(0.02).max(8);
-const inner = z.object({ shape, color, size: size.optional(), width: reach.optional(), height: reach.optional() }).strict();
+/**
+ * A picture laid on a shape instead of its colour: one cell of a sheet, drawn once across each face of a solid shape
+ * (and across a `square`), or `repeat` times across and up — bricks on a wall, planks on a floor. The colour stays as
+ * what shows until the sheet has loaded. An entity of several cells repeats it for each cell.
+ */
+const texture = z
+  .object({
+    sheet: z.string(),
+    frame: z.number().int().min(0),
+    repeat: z.tuple([z.number().min(0.1).max(64), z.number().min(0.1).max(64)]).optional(),
+  })
+  .strict();
+const inner = z.object({ shape, color, size: size.optional(), width: reach.optional(), height: reach.optional(), texture: texture.optional() }).strict();
+
+const triple = z.tuple([z.number().min(-16).max(16), z.number().min(-16).max(16), z.number().min(-16).max(16)]);
+const axis = z.enum(["x", "y", "z"]);
+/** Whether a part moves all the time, or only while its entity is going somewhere (legs, wheels). */
+const moves = z.enum(["always", "moving"]);
+/**
+ * One part of a model: a solid shape, placed and sized in the model's own space — x is forward (the way the entity's
+ * `angle` points), y is to its left, z is up, all in cells, and `at` is the middle of the part. A cylinder and a cone
+ * stand along z until `turn` (degrees about x, then y, then z) lays them down: a wheel is a cylinder turned 90 about x.
+ * `color` is a colour, or 'tint' for the colour of the view that shows the model — one model, cars of several paints.
+ * `swing` rocks the part to and fro about `pivot` (a place in the model; left out, the part's middle): `degrees` each
+ * way, once every `seconds`, `phase` (0 to 1) setting it against the others — the two legs of a walker half a swing
+ * apart. `spin` turns it round and round, once every `seconds`. Both are the renderer's own clock, like the frames of
+ * a sprite: nothing of them is in the state.
+ */
+const modelPart = z
+  .object({
+    shape: z.enum(["box", "sphere", "cylinder", "cone"]),
+    at: triple,
+    size: z.tuple([z.number().min(0.002).max(16), z.number().min(0.002).max(16), z.number().min(0.002).max(16)]),
+    color: z.union([hex, z.literal("tint")]),
+    texture: texture.optional(),
+    turn: z.tuple([z.number().min(-360).max(360), z.number().min(-360).max(360), z.number().min(-360).max(360)]).optional(),
+    pivot: triple.optional(),
+    swing: z
+      .object({
+        axis,
+        degrees: z.number().min(-180).max(180),
+        seconds: z.number().min(0.05).max(60),
+        phase: z.number().min(0).max(1).optional(),
+        when: moves.optional(),
+      })
+      .strict()
+      .optional(),
+    spin: z
+      .object({ axis, seconds: z.number().min(-60).max(60), when: moves.optional() })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((part) => !(part.swing && part.spin), { message: "a part takes 'swing' or 'spin', not both" })
+  .refine((part) => part.spin === undefined || Math.abs(part.spin.seconds) >= 0.05, { message: "'spin.seconds' is at least 0.05 either way" });
+/** A thing built of solid parts, drawn in place of an entity's shape under a camera that sees depth (`camera.tilt`, `camera.chase`). */
+const model = z.object({ parts: z.array(modelPart).min(1).max(48) }).strict();
 /**
  * Words or a number drawn on the entity: `value` is worked out for it (`it`) every time the state
  * changes — "it.value", "it.hp + '/' + it.max". Nothing is drawn for null or ''. `size` is the
@@ -70,6 +126,13 @@ const view = z
     stand: z.literal(true).optional(),
     /** A picture to draw instead; the shape and colour stay as what shows without pictures. */
     sprite: sprite.optional(),
+    /** A picture laid on the shape (a `square` or a solid one) in place of its colour: a wall of bricks. */
+    texture: texture.optional(),
+    /**
+     * A model of `assets.models` to draw in place of the shape, where the camera sees depth (`camera.tilt` or
+     * `camera.chase`); it is turned by `angle` and sized by `scale`. Looked at straight down, the shape is drawn.
+     */
+    model: z.string().optional(),
     /** Fraction of a cell, default 0.9. */
     size: size.optional(),
     /**
@@ -111,6 +174,8 @@ const view = z
             height: reach.optional(),
             inner: inner.optional(),
             sprite: sprite.optional(),
+            texture: texture.optional(),
+            model: z.string().optional(),
             text: viewText.optional(),
           })
           .strict(),
@@ -165,6 +230,14 @@ const controls = z
      * — in the units of `pos`, so 3 is the middle of column 3 — or null when it is away.
      */
     aim: z.literal(true).optional(),
+    /**
+     * Looking round, for a game with a clock seen through its own eyes: every tick carries `event.look`, how far the
+     * player turned since the last one — radians, clockwise as a map is seen, like a view's `angle` (0 when not at
+     * all). A click on the picture gives the mouse to the game until Escape, and its movement sideways turns; a finger
+     * dragged across the picture turns too. `button` names one of `buttons` that the mouse's own button holds down
+     * while the game has the mouse: the trigger.
+     */
+    look: z.union([z.literal(true), z.object({ button: z.string().optional() }).strict()]).optional(),
     /**
      * Dragging from a cell sends input.drag { cell, dir }. With `path` it sends instead
      * input.path { cells }: every cell the pointer crossed, in order, from the one it went down on.
@@ -302,6 +375,8 @@ export const gameSchema = z
             height: z.number().min(0.2).max(20).optional(),
             level: z.literal(true).optional(),
             when: expr.optional(),
+            /** How wide the camera sees, top to bottom, in degrees; default 62. */
+            fov: z.number().min(30).max(100).optional(),
           })
           .strict()
           .optional(),
@@ -314,17 +389,24 @@ export const gameSchema = z
      */
     assets: z
       .object({
-        sheets: z.record(
-          z.string(),
-          z
-            .object({
-              src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
-              cell: z.union([z.number().int().min(1).max(1024), z.tuple([z.number().int().min(1).max(1024), z.number().int().min(1).max(1024)])]),
-              /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
-              pixelated: z.boolean().optional(),
-            })
-            .strict(),
-        ),
+        sheets: z
+          .record(
+            z.string(),
+            z
+              .object({
+                src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
+                cell: z.union([z.number().int().min(1).max(1024), z.tuple([z.number().int().min(1).max(1024), z.number().int().min(1).max(1024)])]),
+                /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
+                pixelated: z.boolean().optional(),
+              })
+              .strict(),
+          )
+          .default({}),
+        /**
+         * Things built of solid parts, by name: a view's `model` draws one in place of its shape. A model is data like
+         * everything else here — boxes, spheres, cylinders and cones, each placed, sized, coloured or given a picture.
+         */
+        models: z.record(name, model).optional(),
       })
       .strict()
       .optional(),
@@ -431,6 +513,24 @@ export const gameSchema = z
         cell: hex.optional(),
         sky: hex.optional(),
         /**
+         * For a world seen from inside it or along it (`camera.chase`, `camera.tilt`). `ground`: a picture laid over the
+         * whole ground, once every `cells` cells (default 1). `ceiling`: a roof `height` cells up, of a colour or a
+         * picture, there only while the camera chases — a map seen from above has none. `fog`: what is far away fades
+         * into `color`, beginning `near` cells off and gone by `far`: dusk, mist, the dark of a cellar.
+         */
+        ground: z
+          .object({ sheet: z.string(), frame: z.number().int().min(0), cells: z.number().min(0.25).max(16).optional() })
+          .strict()
+          .optional(),
+        ceiling: z
+          .object({ height: z.number().min(0.5).max(16), color: hex.optional(), texture: texture.optional() })
+          .strict()
+          .optional(),
+        fog: z
+          .object({ color: hex, near: z.number().min(0).max(200), far: z.number().min(1).max(600) })
+          .strict()
+          .optional(),
+        /**
          * How the interface round the picture looks, so that a card table does not read like a racing game:
          * `font` is the lettering of everything written; `text` its colour; `accent` the colour of labels and of what is
          * pressed; `button` and `buttonText` the fill and lettering of buttons, `buttonShape` their outline;
@@ -456,6 +556,8 @@ export const gameSchema = z
 
 export type Game = z.infer<typeof gameSchema>;
 export type View = z.infer<typeof view>;
+export type Texture = z.infer<typeof texture>;
+export type ModelPart = z.infer<typeof modelPart>;
 export type Tone = z.infer<typeof tone>;
 export type Note = z.infer<typeof note>;
 

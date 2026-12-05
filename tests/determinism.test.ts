@@ -88,6 +88,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "pebble-pop/4": "0b282753ecb9d343",
       "rime-road/1": "ecbca5af4f00a6d3",
       "rime-road/4": "004e7cd74cf266f1",
+      "rustvault/1": "cd8b2111b10b9f6a",
+      "rustvault/4": "4058392c9d24f335",
       "saltmarsh-patience/1": "7c106c49728a7d7f",
       "saltmarsh-patience/4": "35959278f56da03c",
       "scuttle-cove/1": "9d07a9f559c04d6c",

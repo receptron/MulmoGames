@@ -9,7 +9,7 @@ import { checkNames } from "./check.ts";
 import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
-import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type View } from "./schema.ts";
+import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type Texture, type View } from "./schema.ts";
 import {
   cloneState,
   extent,
@@ -72,6 +72,41 @@ export function loadGame(doc: unknown): Game {
         });
     }
   }
+  // Pictures laid on shapes and models drawn in their place: each names something `assets` must hold.
+  const models = Object.keys(game.assets?.models ?? {});
+  const knownTexture = (texture: { sheet: string } | undefined, path: string) => {
+    if (texture && !game.assets?.sheets[texture.sheet])
+      problems.push({ path: `${path}.sheet`, message: `unknown sheet '${texture.sheet}' — sheets in assets: ${sheets.join(", ") || "none declared"}` });
+  };
+  const knownModel = (model: string | undefined, path: string) => {
+    if (model !== undefined && !game.assets?.models?.[model])
+      problems.push({ path, message: `unknown model '${model}' — models in assets: ${models.join(", ") || "none declared"}` });
+  };
+  for (const [name, archetype] of Object.entries(game.archetypes)) {
+    const at = `archetypes.${name}.view`;
+    knownTexture(archetype.view.texture, `${at}.texture`);
+    knownTexture(archetype.view.inner?.texture, `${at}.inner.texture`);
+    knownModel(archetype.view.model, `${at}.model`);
+    (archetype.view.states ?? []).forEach((variant, i) => {
+      knownTexture(variant.texture, `${at}.states.${i}.texture`);
+      knownTexture(variant.inner?.texture, `${at}.states.${i}.inner.texture`);
+      knownModel(variant.model, `${at}.states.${i}.model`);
+    });
+  }
+  for (const [name, model] of Object.entries(game.assets?.models ?? {}))
+    model.parts.forEach((part, i) => knownTexture(part.texture, `assets.models.${name}.parts.${i}.texture`));
+  knownTexture(game.theme?.ground, "theme.ground");
+  knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
+  if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)
+    problems.push({ path: "theme.fog.far", message: `'far' (${game.theme.fog.far}) must be further than 'near' (${game.theme.fog.near})` });
+  if (game.controls.look && !game.clock)
+    problems.push({ path: "controls.look", message: '\'look\' travels in the ticks of a clock (event.look): add "clock": { "ticksPerSecond": … }' });
+  const trigger = typeof game.controls.look === "object" ? game.controls.look.button : undefined;
+  if (trigger !== undefined && !game.controls.buttons?.[trigger])
+    problems.push({
+      path: "controls.look.button",
+      message: `unknown button '${trigger}' — buttons: ${Object.keys(game.controls.buttons ?? {}).join(", ") || "none declared"}`,
+    });
   if (typeof game.controls.pointer === "object" && game.controls.pointer.on) knownType(game.controls.pointer.on, "controls.pointer.on");
   if (game.controls.aim && !game.clock)
     problems.push({ path: "controls.aim", message: '\'aim\' travels in the ticks of a clock: add "clock": { "ticksPerSecond": … }' });
@@ -370,6 +405,9 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
       const there = padsOf(game, state);
       const dirs = Object.keys(pads).map((pad) => [pad, there.includes(pad) && DIRECTIONS.includes(String(sent[pad])) ? sent[pad] : null]);
       ctx.queue.push({ ...input, dirs: Object.fromEntries(dirs) });
+    } else if (input.type === "tick" && game.controls.look) {
+      // How far the player turned is always a number in a tick, and never more than half a turn: a rule adds it as it is.
+      ctx.queue.push({ ...input, look: numberOr(input.look, 0, -3.2, 3.2) });
     } else ctx.queue.push(input);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
     if (input.type === "tick" && ctx.state.timers) {
@@ -452,8 +490,12 @@ export type ResolvedView = {
   /** How far a solid shape reaches across and up, in cells; a flat one has no height. */
   width: number;
   height: number;
-  inner?: { shape: View["shape"]; color: string; size: number; width: number; height: number };
+  inner?: { shape: View["shape"]; color: string; size: number; width: number; height: number; texture?: Texture };
   sprite?: ResolvedSprite;
+  /** A picture laid on the shape in place of its colour. */
+  texture?: Texture;
+  /** The model of `assets.models` drawn in place of the shape where the camera sees depth. */
+  model?: string;
   /** For an entity that covers more than its own cell (component `cells`): how many, across and down. */
   cells?: { w: number; h: number };
   /** Words or a number drawn on top; `size` is the height of the letters in cells. */
@@ -509,7 +551,7 @@ function resolveColor(color: View["color"], entity: Entity): string {
 /** How an entity looks right now: its archetype's view with the `states` that currently hold. */
 export function resolveView(game: Game, state: GameState, entity: Entity): ResolvedView {
   const view = game.archetypes[entity.type]!.view;
-  let { shape, color, size, width, height, inner, sprite, text, angle, scale, opacity, flipX, flipY } = view;
+  let { shape, color, size, width, height, inner, sprite, texture, model, text, angle, scale, opacity, flipX, flipY } = view;
   const ctx = viewCtx(game, state);
   if (view.states) {
     for (const variant of view.states) {
@@ -521,6 +563,8 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
       height = variant.height ?? height;
       inner = variant.inner ?? inner;
       sprite = variant.sprite ?? sprite;
+      texture = variant.texture ?? texture;
+      model = variant.model ?? model;
       text = variant.text ?? text;
       angle = variant.angle ?? angle;
       scale = variant.scale ?? scale;
@@ -551,10 +595,13 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
             size: within,
             width: inner.width ?? within,
             height: SOLIDS.includes(inner.shape) ? (inner.height ?? within) : 0,
+            ...(inner.texture ? { texture: inner.texture } : {}),
           },
         }
       : {}),
     ...(sprite ? { sprite: resolveSprite(sprite, entity) } : {}),
+    ...(texture ? { texture } : {}),
+    ...(model !== undefined ? { model } : {}),
     ...(extent(entity) ? { cells: extent(entity)! } : {}),
     ...(text && words !== "" ? { text: { value: words.slice(0, 24), color: text.color ?? "#ffffff", size: text.size ?? 0.45 } } : {}),
     angle: numberOr(worked(angle), 0, -1e6, 1e6),

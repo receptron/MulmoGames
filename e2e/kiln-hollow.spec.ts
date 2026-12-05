@@ -57,8 +57,9 @@ function next(state: GameState): GameEvent | undefined {
 async function begin(page: Page): Promise<GameState> {
   // The page's own randomness in a fixed order, so that the test plays the same floor every time it runs:
   // one on which the apprentice is hurt and finds a tonic (another start would do, if the floor it gives has both).
+  // (The start is 11 since the renderer makes more shapes as it loads, each of which draws a number: see CLAUDE.md.)
   await page.addInitScript(() => {
-    let n = 7;
+    let n = 11;
     Math.random = () => {
       n = (Math.imul(n, 1103515245) + 12345) >>> 0;
       return n / 4294967296;

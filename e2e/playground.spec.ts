@@ -13,6 +13,8 @@ type Summary = {
   height: number;
   entities: number;
   follow?: { x: number; y: number };
+  models?: number;
+  textures?: number;
 };
 
 const summary = async (page: Page): Promise<Summary> => JSON.parse((await page.locator(".gs-player").getAttribute("data-state")) ?? "null");
@@ -110,6 +112,7 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Pantry Run",
     "Pebble Pop",
     "Rime Road",
+    "Rustvault",
     "Saltmarsh Patience",
     "Scuttle Cove",
     "Stoneloft",
@@ -595,7 +598,7 @@ test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counte
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(35);
+  await expect(page.locator("#games button")).toHaveCount(36);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -639,6 +642,7 @@ for (const id of [
   "pantry-run",
   "pebble-pop",
   "rime-road",
+  "rustvault",
   "saltmarsh-patience",
   "scuttle-cove",
   "stoneloft",
@@ -657,7 +661,6 @@ for (const id of [
         "fernwick-glasshouse",
         "hearthfrost",
         "kiln-hollow",
-        "larkspur-rally",
         "letter-loom",
         "ninefold",
         "rime-road",
@@ -681,9 +684,12 @@ for (const id of [
   });
 }
 
-test("Larkspur Rally: solid shapes under a light, seen from behind a car that drives and turns", async ({ page }) => {
+test("Larkspur Rally: models of solid parts and pictures on the road, seen from behind a car that drives and turns", async ({ page }) => {
   await open(page, "larkspur-rally", "Larkspur Rally");
   const before = await summary(page);
+  // Every buggy, tree, bale and post is a model; the road, the fields and the line carry pictures cut from the sheet.
+  await expect.poll(async () => (await summary(page)).models ?? 0).toBeGreaterThan(40);
+  await expect.poll(async () => (await summary(page)).textures ?? 0).toBeGreaterThan(3);
   await page.keyboard.down("ArrowRight");
   // Nothing moves until the count is over; then the car drives by itself and turns while the key is held.
   await expect.poll(async () => Number((await summary(page)).vars.step), { timeout: 15000 }).toBeGreaterThan(70);

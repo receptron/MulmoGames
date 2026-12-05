@@ -51,6 +51,7 @@ import { flyAndShoot } from "./bots-stormglass-run.ts";
 import { walkMaze } from "./bots-yewgate.ts";
 import { racePrizes } from "./bots-scuttle-cove.ts";
 import { fernwick, keepShop } from "./bots-fernwick-glasshouse.ts";
+import { clearVault } from "./bots-rustvault.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -58,7 +59,7 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("thirty-five games share one engine", () =>
+  test("thirty-six games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "backroom-blackjack",
       "backroom-poker",
@@ -88,6 +89,7 @@ describe("every bundled game", () => {
       "pantry-run",
       "pebble-pop",
       "rime-road",
+      "rustvault",
       "saltmarsh-patience",
       "scuttle-cove",
       "stoneloft",
@@ -143,6 +145,8 @@ describe("every bundled game", () => {
     // The drops on their way are in the state, each with the tick it is due: the bot presses its lane's key on that tick.
     "dripstone-chimes": (g, start) => playMarks(g, start, { mark: "drop", lane: "lane", due: "hit", clock: "t", keys: (g.data as { keys: string[] }).keys }),
     // What may land on what is learnt by dropping cards; the deals bundled are ones this search wins quickly.
+    // Walked through its own eyes: the bot finds its way by the map, turns to what it sees and fires.
+    rustvault: (g, start) => clearVault(g, start, { hero: "hero", angle: "a", foe: "foe", pickup: "pickup", exit: "lift", door: "door", fire: "fire" }),
     "saltmarsh-patience": (g, start) =>
       playPatience(g, start, { card: "card", pile: "pile", order: "n", face: "value", slot: "slot", alike: "kind", home: "home", grip: 0.6 }),
     // The floor is dug from the seed and lies under fog: the bot explores it, and reads only what the lamp has shown.

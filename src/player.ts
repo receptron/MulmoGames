@@ -503,6 +503,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       // The seed a play dealt anew began from: with it and the inputs, a check can run the same play without the page.
       ...(session.seed !== undefined ? { seed: session.seed } : {}),
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
+      // How many entities are drawn as models, and how many pictures are laid on shapes: what a check of the page can count.
+      ...(game.assets?.models ? { models: renderer.modelsDrawn, textures: renderer.texturesCut } : {}),
       // Where what can be picked up is on the page, so that a script driving the page can drag it whatever the camera.
       ...(game.controls.drop
         ? {
@@ -571,6 +573,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     return stick.held.length > 0 ? [...stick.held] : stick.tapped ? [stick.tapped] : [];
   };
   const holding = new Set<string>();
+  // Looking round (`controls.look`): how far the player has turned since the last tick, in radians, and the button
+  // the mouse's own holds while the game has the mouse.
+  const looks = game.controls.look !== undefined;
+  const trigger = typeof game.controls.look === "object" ? game.controls.look.button : undefined;
+  let turned = 0;
   let running = false;
   let ticker = 0;
   /** When the next tick is due, and when the one being sent was, by the page's clock (performance.now), in milliseconds. */
@@ -584,6 +591,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       stick.tapped = null;
     }
     holding.clear();
+    turned = 0;
+    // The mouse goes back to the page: there is a result to read, or another game to choose.
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
   };
   const startClock = () => {
     if (!clock || running || session.state.outcome) return;
@@ -613,8 +623,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           ...(game.controls.buttons ? { buttons: Object.fromEntries([...holding].map((name) => [name, true])) } : {}),
           // Rounded, so that a recorded play is short and the same on every screen.
           ...(aims ? { pointer: aim ? fine(aimed()!) : null, pointerDown: down !== null } : {}),
+          ...(looks ? { look: Math.round(Math.max(-3, Math.min(3, turned)) * 4096) / 4096 } : {}),
         });
         tickDue = null;
+        turned = 0;
         for (const stick of sticks.values()) stick.tapped = null;
       }
       if (session.state.outcome) stopClock();
@@ -828,7 +840,46 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   /** A place in the units of `pos`, rounded so that a recorded play is short and the same on every screen. */
   const fine = (point: Cell): Cell => ({ x: Math.round(point.x * 64) / 64, y: Math.round(point.y * 64) / 64 });
   let holdTimer = 0;
+  // Looking round: radians turned for each pixel the mouse, or a finger, moves sideways.
+  const LOOK_MOUSE = 0.0026;
+  const LOOK_TOUCH = 0.007;
+  let lookFrom: { id: number; x: number } | null = null;
+  const lookDown = (event: PointerEvent): void => {
+    if (session.state.outcome) return;
+    startClock();
+    if (event.pointerType !== "mouse") {
+      // A finger on the picture turns by being dragged.
+      lookFrom = { id: event.pointerId, x: event.clientX };
+      // Kept even when the finger leaves the picture; a pointer the browser no longer knows is simply not kept.
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        /* nothing to keep */
+      }
+    } else if (document.pointerLockElement !== canvas) {
+      // The first click gives the mouse to the game; Escape takes it back.
+      void Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
+    } else if (event.button === 0 && trigger !== undefined && !holding.has(trigger)) {
+      holding.add(trigger);
+      send({ type: "input.button", name: trigger });
+    }
+    canvas.focus();
+  };
+  const lookUp = (event: PointerEvent): void => {
+    if (lookFrom?.id === event.pointerId) lookFrom = null;
+    if (event.pointerType === "mouse" && event.button === 0 && trigger !== undefined && holding.delete(trigger)) {
+      if (game.controls.buttons?.[trigger]?.release) send({ type: "input.release", name: trigger });
+    }
+  };
+  const lookMove = (event: PointerEvent): void => {
+    if (document.pointerLockElement === canvas) turned += event.movementX * LOOK_MOUSE;
+    else if (lookFrom?.id === event.pointerId) {
+      turned += (event.clientX - lookFrom.x) * LOOK_TOUCH;
+      lookFrom.x = event.clientX;
+    }
+  };
   canvas.onpointerdown = (event) => {
+    if (looks) return lookDown(event);
     // Only the main button clicks and drags; the right one is a hold (see oncontextmenu).
     if (event.button !== 0) return;
     const cell = renderer.cellAt(event.clientX, event.clientY);
@@ -865,6 +916,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
   };
   canvas.onpointermove = (event) => {
+    if (looks) return lookMove(event);
     if (aims) aim = { x: event.clientX, y: event.clientY };
     if (!down) return;
     // A hold is a pointer that stays where it went down.
@@ -908,6 +960,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!down) aim = null;
   };
   canvas.onpointerup = (event) => {
+    if (looks) return lookUp(event);
     clearTimeout(holdTimer);
     if (!down) return;
     const dx = event.clientX - down.x;
