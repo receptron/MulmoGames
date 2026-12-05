@@ -1,0 +1,194 @@
+# MulmoGames
+
+Browser games that an AI writes — in **MulmoGameScript**, a JSON language made for that purpose — and
+the engine that checks, play-tests and plays them.
+
+```
+request ─► LLM ─► game (MulmoGameScript JSON) ─► check + headless playtest ─► play in the browser
+                                                                        └─► share ─► URL
+other creators ─► LLM ─► level (JSON, data only) ─► check ─► added to the shared game
+```
+
+This repository holds the language, the engine (TypeScript, three.js), a playground, and twenty-five
+original games with 195 levels that exist to prove one engine plays them all — with no line of
+game-specific code in it.
+
+**Status: an early prototype.** The format is `mulmogamescript/0` and will change. Nothing is
+published to npm, and the sharing service described below is not built yet.
+
+## Why this exists
+
+### An AI can already write a game. That is not the problem.
+
+Ask a current model for a game and it will hand you a few hundred lines of JavaScript that mostly
+run. The trouble starts the moment you want to do anything with that game beyond looking at it once
+on your own machine:
+
+- **You cannot safely run a stranger's game.** Generated JavaScript is a program with the full power
+  of the page it runs in. A place where people share AI-made games would be a place where people
+  run each other's arbitrary code.
+- **Nobody knows whether it works.** A program that starts is not a game that can be won. Models
+  routinely produce levels that are impossible, rules that deadlock, and loops that freeze the tab —
+  and neither the model nor the person who asked finds out without playing through by hand.
+- **The model gets no useful answer back.** When generated code fails, the feedback is a stack trace
+  from somewhere inside it. There is nothing that says _what_ in the design is wrong, in terms the
+  model can act on.
+- **Nothing can be built on top of it.** Every generated game is a one-off with its own structure.
+  You cannot add a level without reading its code, verify a high score without trusting the
+  browser that reported it, or undo a move unless that particular game happened to implement undo.
+
+These are not failures of the model. They follow from the choice of output: general-purpose code
+written for a person to read and maintain. An AI does not need that.
+
+### So the script is the product
+
+MulmoGameScript is the answer to one question: _what should an AI write, if the result has to be
+checked, play-tested, shared and extended by people who never see it?_
+
+A game is a JSON document of **data and declarative rules** — `on` an event, `when` a condition
+holds, `do` these actions. There is no embedded JavaScript and there never will be. A rule can only
+call what the engine has registered. Everything else follows from that one decision:
+
+| Because a game is…                 | …the engine can                                                                                           |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| data, not code                     | run a game written by anyone, in anyone's browser, without trusting its author                            |
+| bounded (a work budget per input)  | stop a runaway script and report it instead of hanging the player's tab                                   |
+| deterministic and headless         | play it without a screen: a solver or a bot **wins every level before it ships**                          |
+| plain JSON state                   | give every game undo, restart, replay and snapshots for free                                              |
+| checked against a schema and names | tell the model exactly where it went wrong — a path, what was found, what is allowed — so it fixes itself |
+| split into game and level          | accept new levels from strangers: a level is a map and starting values, and **cannot add behaviour**      |
+| replayable from its inputs         | verify a score by replaying the inputs, instead of believing the number a browser sent                    |
+
+The language is judged by one measure: how often a model gets a game right on the first try, and
+how precisely the checker tells it what to mend when it does not. Humans are not expected to write
+it. They ask for a game.
+
+### Where it is going
+
+MulmoGameScript belongs to a family of script languages with the same premise — the script is the
+product, the author is an LLM, the runtime plays it faithfully: MulmoScript (presentations and
+video), [JingleScript](https://github.com/receptron/jinglescript) (music and sound effects),
+[AvatarScript](https://github.com/receptron/avatarscript) (characters), ShapeScript (3D models).
+
+The plan (in [PLAN.md](PLAN.md)) is that:
+
+- a game is **created by asking for it** inside MulmoClaude or MulmoTerminal, through one tool;
+- a shared game has **a URL, and players need only a browser**;
+- **every game is a small platform**: other people ask their AI for new levels of a game they like,
+  and those levels are safe to accept because they are data;
+- **every game is a small social place**: players compete on score and speed, per game and per
+  level, with results the server can verify.
+
+None of that is possible with generated JavaScript. All of it becomes ordinary engineering once the
+game is a document the engine understands.
+
+### Why twenty-five games
+
+A language like this is only convincing if it is general. It would be easy to build an engine with
+a "box-pushing mode" and a "falling-blocks mode" and call the configuration a script. The games in
+this repository are the evidence that this is not what happened: they cover turn-based puzzles,
+real-time action, physics, cards, a story, an RPG and a 3D racer, and **the engine contains no code
+for any of them**. When a game needed something new, the engine gained a general action or function
+— or the game expressed it in its own rules.
+
+## What a game looks like
+
+The whole behaviour of Lantern Keeper, a box-pushing puzzle, is a handful of rules like these:
+
+```json
+{
+  "rules": [
+    { "on": "input.move", "do": [{ "grid.step": { "entity": "'keeper'", "dir": "event.dir", "push": 1 } }] },
+    { "on": "grid.moved", "when": "is(event.entity, 'keeper')", "do": [{ "set": { "moves": "moves + 1" } }, { "sound": "step" }] }
+  ],
+  "outcomes": [{ "result": "win", "when": "count('lantern', !on(it, 'pedestal')) == 0", "message": "Every lantern is lit." }],
+  "levelChecks": [{ "check": "count('keeper') == 1", "message": "A level needs exactly one keeper (k or K)." }]
+}
+```
+
+and a level is a map in the game's legend:
+
+```json
+{
+  "format": "mulmogamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "First Light",
+  "map": ["#######", "#.....#", "#.k.o_#", "#.....#", "#######"]
+}
+```
+
+Expressions (`count('lantern', !on(it, 'pedestal')) == 0`) are a small language with no assignment,
+no loops and no access to the host. A game also declares its own interface — where each read-out and
+button sits, its font, colours and button shapes — so games do not all look alike.
+
+The full reference, written for a model to read, is [docs/AUTHORING.md](docs/AUTHORING.md); the JSON
+Schemas are [docs/game.schema.json](docs/game.schema.json) and
+[docs/level.schema.json](docs/level.schema.json). All three are generated from the engine's own
+schema and registry, so they cannot drift from it.
+
+## How it is built
+
+Three layers, with the trust boundary between the second and the third:
+
+1. **Components** — plain data on entities (`pos`, `solid`, `pushable`, anything a game invents).
+2. **Kits** — trusted engine code that registers actions and functions: the core, `grid`,
+   `platform` and `physics`. A new genre is a new kit.
+3. **Rules** — MulmoGameScript: untrusted, written by an AI, able to call only what a kit registered.
+
+`dispatch(game, state, input)` is a pure function: the same game, level and inputs give the same
+state on every machine. There is no `Math.random`, no clock and no DOM anywhere in the simulation;
+randomness comes from a seeded generator kept in the state, and real time arrives as fixed ticks.
+The renderer (three.js) is a function of state and holds no game logic, which is why 3D is a camera
+and some shapes rather than a second engine.
+
+## The games
+
+All are original takes on a genre, with their own names, art and levels. Every bundled level is won
+headlessly in the test suite — by a generic solver, or by a bot for its genre — before it is allowed
+in.
+
+| Kind                       | Games                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| Turn-based puzzles         | Lantern Keeper, Pebble Pop, Mosaic Drop, Harbour Fresco, Millrace, Grove Doubles |
+| Logic and words            | Ninefold, Bramble Patch, Letter Loom, Ivory Pairs                                |
+| Falling pieces             | Stoneloft, Orchard Tumble                                                        |
+| Real-time action on a grid | Ivy Trail, Pantry Run, Moth Watch, Glowroot                                      |
+| Physics                    | Glassworks, Juniper Hop, Frost Bowl, Thistle Drift                               |
+| Cards                      | Backroom Blackjack, Backroom Draw Poker                                          |
+| Story and role-playing     | Foghorn Night (an interactive story, told in Japanese), The Dawn Bell            |
+| Three dimensions           | Larkspur Rally                                                                   |
+
+## Try it
+
+Node ≥ 22.18 and yarn 1. TypeScript runs directly; there is no build step for the library.
+
+```sh
+yarn install
+yarn dev                 # the playground: every game under games/ is picked up
+```
+
+```sh
+yarn test                # all tests, including winning every level headlessly
+yarn e2e                 # Playwright plays each game in Chromium (yarn playwright install chromium once)
+yarn run check           # everything CI runs: format, lint, typecheck, tests, browser tests
+yarn docs                # regenerate docs/ from the schema and the registry
+yarn eval --dir games    # judge games on disk: do they load, start, and play without a failing rule?
+```
+
+`yarn eval --generate` asks Claude to write games from the prompts in `eval/prompts.json`, judges
+them and lets the model mend what the checker reports. It calls the Claude API and costs money.
+
+## Where things are
+
+```
+src/            the engine: schema, expressions, registry, kits, solver, renderer, browser shell
+games/<id>/     game.json, levels/*.json, assets/
+playground/     the page that plays them
+docs/           the authoring guide and JSON Schemas (generated)
+tests/, e2e/    unit tests, level-solving tests, genre bots, browser tests
+PLAN.md         the brief: principles, milestones, open questions, progress
+```
+
+## Licence
+
+MIT.
