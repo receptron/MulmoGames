@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Cold Frame",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".726.....", "6352.1..4", "1.4.57.32", "45.92.1..", "2.94.37.6", "..6.8..4.", "72..49368", "5.8.629.7", "9..1.8425", "         ", "         "],
   "vars": {
     "bw": 3,

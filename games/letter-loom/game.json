@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "letter-loom",
   "title": "Letter Loom",
   "description": "A word is woven into the loom. Guess it: each guess shows which letters sit in the right place and which belong elsewhere.",

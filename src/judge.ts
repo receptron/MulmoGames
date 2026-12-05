@@ -5,7 +5,7 @@
 import { dispatch, loadGame, loadLevel, startLevel } from "./engine.ts";
 import type { Game } from "./schema.ts";
 import { inputsFor, solve } from "./solve.ts";
-import { GameScriptError, type GameEvent, type GameState } from "./types.ts";
+import { MulmoGameScriptError, type GameEvent, type GameState } from "./types.ts";
 
 export type Verdict = {
   /** The game document is valid and every name in it is known. */
@@ -23,7 +23,7 @@ export type Verdict = {
 };
 
 const told = (error: unknown, where: string): string[] => {
-  if (error instanceof GameScriptError)
+  if (error instanceof MulmoGameScriptError)
     return error.problems.length > 0 ? error.problems.map((p) => `${where}${p.path || "(document)"}: ${p.message}`) : [`${where}${error.message}`];
   return [`${where}${error instanceof Error ? error.message : String(error)}`];
 };

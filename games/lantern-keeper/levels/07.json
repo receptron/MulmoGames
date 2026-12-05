@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "lantern-keeper",
   "title": "Three Corners",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["########", "#_.....#", "#.#.ok.#", "#.o.o#_#", "#.#..._#", "########"]
 }

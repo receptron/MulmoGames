@@ -4,7 +4,7 @@ import {
   panelsOf,
   buttonsOf,
   dispatch,
-  GameScriptError,
+  MulmoGameScriptError,
   hudValues,
   inputsFor,
   loadGame,
@@ -379,7 +379,7 @@ describe("sprites", () => {
     try {
       loadGame(doc);
     } catch (error) {
-      return (error as GameScriptError).problems;
+      return (error as MulmoGameScriptError).problems;
     }
     return [];
   };
@@ -665,7 +665,7 @@ describe("six games written as scripts alone", () => {
   test("ivy-trail: the vine steps on its own timer, cannot turn straight back, and grows by one for each drop", () => {
     const g = game("ivy-trail");
     const lv = loadLevel(g, {
-      format: "gamescript-level/0",
+      format: "mulmogamescript-level/0",
       game: "ivy-trail",
       title: "t",
       map: ["#######", "#h.o..#", "#.....#", "#######"],
@@ -706,7 +706,8 @@ describe("six games written as scripts alone", () => {
       at: [x, 0],
       with: { kind, turns, ...(source ? { source: true } : {}) },
     });
-    const make = (...things: unknown[]) => startLevel(g, loadLevel(g, { format: "gamescript-level/0", game: "millrace", title: "t", map: ["..."], things }));
+    const make = (...things: unknown[]) =>
+      startLevel(g, loadLevel(g, { format: "mulmogamescript-level/0", game: "millrace", title: "t", map: ["..."], things }));
     const wet = (s: GameState) => s.entities.map((e) => e.c.wet);
     // spring (end, open right) – straight lying across – end open left
     const joined = make(pipe(0, "end", 1, true), pipe(1, "straight", 1), pipe(2, "end", 3));
@@ -730,7 +731,7 @@ describe("six games written as scripts alone", () => {
     const g = game("orchard-tumble");
     // The second strawberry falls onto three, which lets the grapes above drop beside three more.
     const map = ["......", "......", "......", "......", "g.....", "s.....", "s.....", "sggg.."];
-    const lv = loadLevel(g, { format: "gamescript-level/0", game: "orchard-tumble", title: "t", map, vars: { need: 2 } });
+    const lv = loadLevel(g, { format: "mulmogamescript-level/0", game: "orchard-tumble", title: "t", map, vars: { need: 2 } });
     let state = startLevel(g, lv);
     // Put a strawberry pair where the test needs it, whatever was dealt.
     state = {
@@ -766,7 +767,7 @@ describe("six games written as scripts alone", () => {
 
 describe("pantry-run (a maze with hunters, in the script alone)", () => {
   const g = game("pantry-run");
-  const make = (map: string[]) => startLevel(g, loadLevel(g, { format: "gamescript-level/0", game: "pantry-run", title: "t", map }));
+  const make = (map: string[]) => startLevel(g, loadLevel(g, { format: "mulmogamescript-level/0", game: "pantry-run", title: "t", map }));
   const tick = (state: GameState, dir: string | null, n = 1) => {
     for (let i = 0; i < n; i++) state = dispatch(g, state, { type: "tick", dir }).state;
     return state;
@@ -1116,7 +1117,7 @@ describe("the checker", () => {
     try {
       loadGame(doc);
     } catch (error) {
-      return (error as GameScriptError).problems;
+      return (error as MulmoGameScriptError).problems;
     }
     return [];
   };

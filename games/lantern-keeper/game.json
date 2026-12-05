@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "lantern-keeper",
   "title": "Lantern Keeper",
   "description": "Push every lantern onto a pedestal to light the hall.",

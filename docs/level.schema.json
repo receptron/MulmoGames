@@ -7,7 +7,7 @@
     },
     "format": {
       "type": "string",
-      "const": "gamescript-level/0"
+      "const": "mulmogamescript-level/0"
     },
     "game": {
       "type": "string"
@@ -1330,5 +1330,5 @@
       ]
     }
   },
-  "title": "A level of a GameScript game"
+  "title": "A level of a MulmoGameScript game"
 }

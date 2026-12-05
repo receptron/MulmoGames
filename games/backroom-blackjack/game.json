@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "backroom-blackjack",
   "title": "Backroom Blackjack",
   "description": "Twenty-one against the house, with a deck kept as a list in the state. No kit at all: cards, chips and the dealer's play are the script.",

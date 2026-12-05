@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "orchard-tumble",
   "title": "Orchard Tumble",
   "description": "Fruit falls two at a time. Four or more of a kind that touch are picked; what was resting on them tumbles down and may be picked in turn. A chain of picks is what counts.",

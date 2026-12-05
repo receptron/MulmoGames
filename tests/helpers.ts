@@ -20,4 +20,4 @@ export const levels = (g: Game): Level[] =>
     .sort()
     .map((name) => loadLevel(g, read(join(root, g.id, "levels", name))));
 export const level = (g: Game, map: string[], vars?: Record<string, number>): Level =>
-  loadLevel(g, { format: "gamescript-level/0", game: g.id, title: "test", map, ...(vars ? { vars } : {}) });
+  loadLevel(g, { format: "mulmogamescript-level/0", game: g.id, title: "test", map, ...(vars ? { vars } : {}) });

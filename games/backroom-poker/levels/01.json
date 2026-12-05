@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "backroom-poker",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "title": "A Friendly Game",
   "board": {
     "width": 10,

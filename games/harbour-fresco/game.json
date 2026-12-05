@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "harbour-fresco",
   "title": "Harbour Fresco",
   "description": "A painting of the harbour, cut into squares and shuffled. Slide the pieces through the one gap until the picture is whole.",

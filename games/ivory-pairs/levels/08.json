@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ivory-pairs",
   "title": "Hourglass",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "board": {
     "width": 11,
     "height": 10

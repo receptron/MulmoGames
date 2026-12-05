@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Kitchen Plot",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".67.42195", "4.9.5..7.", "..8197364", ".2..184..", "...96528.", "..1.2..5.", "69..31748", ".74.8..23", "8.2...5..", "         ", "         "],
   "vars": {
     "bw": 3,

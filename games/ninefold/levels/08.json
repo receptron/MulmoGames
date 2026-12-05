@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Walled Garden",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".6.7814..", ".413.6875", "7.8..9..3", "27.65.1..", "5..23.9.8", "6.....75.", "8..4..39.", "..796..8.", "1.2..3.4.", "         ", "         "],
   "vars": {
     "bw": 3,

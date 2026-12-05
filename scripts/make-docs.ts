@@ -153,7 +153,7 @@ const INPUTS: [string, string, string][] = [
 
 /** A whole game, small enough to read at once. It is loaded and solved before the guide is written. */
 const EXAMPLE_GAME = {
-  format: "gamescript/0",
+  format: "mulmogamescript/0",
   id: "gem-walk",
   title: "Gem Walk",
   howToPlay: "Walk with the arrows. Take every gem. Crates can be pushed.",
@@ -191,7 +191,7 @@ const EXAMPLE_GAME = {
   sounds: { take: { tone: { freq: 880, ms: 80, wave: "triangle" } } },
 };
 const EXAMPLE_LEVEL = {
-  format: "gamescript-level/0",
+  format: "mulmogamescript-level/0",
   game: "gem-walk",
   title: "The First Room",
   map: ["#######", "#@.o.*#", "#..#..#", "#*....#", "#######"],
@@ -212,9 +212,9 @@ function headerOf(file: string): string {
 function shapeOf(schema: unknown, depth = 0): string {
   const s = schema as Record<string, unknown>;
   if (!s || typeof s !== "object") return "any";
-  if (s.gamescript === "expr") return "expr";
-  if (s.gamescript === "template") return "text with {expr}";
-  if (s.gamescript === "actions") return "[actions]";
+  if (s.mulmogamescript === "expr") return "expr";
+  if (s.mulmogamescript === "template") return "text with {expr}";
+  if (s.mulmogamescript === "actions") return "[actions]";
   if (s.const !== undefined) return JSON.stringify(s.const);
   if (Array.isArray(s.enum)) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
   if (Array.isArray(s.anyOf)) return s.anyOf.map((v) => shapeOf(v, depth + 1)).join(" | ");
@@ -232,9 +232,9 @@ function shapeOf(schema: unknown, depth = 0): string {
 
 /** JSON Schema of a zod schema; wherever an action goes, it points at the one definition of an action. */
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
-  const MARK = "x-gamescript-action";
-  const EXPR = "x-gamescript-expr";
-  const SHORT = "x-gamescript-text";
+  const MARK = "x-mulmogamescript-action";
+  const EXPR = "x-mulmogamescript-expr";
+  const SHORT = "x-mulmogamescript-text";
   const anExpr = { description: "An expression, as a string. A plain number or true/false is read as that value.", type: ["string", "number", "boolean"] };
   const made = z.toJSONSchema(schema, {
     unrepresentable: "any",
@@ -271,13 +271,13 @@ function marked(schema: z.ZodType): unknown {
     override: (context) => {
       const meta = context.jsonSchema as Record<string, unknown>;
       const def = (context.zodSchema as unknown as { _zod: { def: { type: string; element?: unknown; checks?: unknown[] } } })._zod.def;
-      if (def.type === "array" && def.element === actionSchema) meta.gamescript = "actions";
-      else if (marks.has(context.zodSchema)) meta.gamescript = marks.get(context.zodSchema);
+      if (def.type === "array" && def.element === actionSchema) meta.mulmogamescript = "actions";
+      else if (marks.has(context.zodSchema)) meta.mulmogamescript = marks.get(context.zodSchema);
       // An expression and a template are strings with a check of their own; which is which is told by trying them.
       else if (def.type === "string" && def.checks?.length) {
         const text = context.zodSchema as unknown as z.ZodType;
-        if (!text.safeParse("1 +").success) meta.gamescript = "expr";
-        else if (!text.safeParse("{1 +}").success) meta.gamescript = "template";
+        if (!text.safeParse("1 +").success) meta.mulmogamescript = "expr";
+        else if (!text.safeParse("{1 +}").success) meta.mulmogamescript = "template";
       }
     },
   });
@@ -304,7 +304,7 @@ function guide(): string {
   const add = (...text: string[]) => lines.push(...text);
 
   add(
-    "# Writing a game in GameScript",
+    "# Writing a game in MulmoGameScript",
     "",
     "<!-- Written by scripts/make-docs.ts (`yarn docs`). Do not edit: change the script or the code it reads. -->",
     "",
@@ -318,7 +318,7 @@ function guide(): string {
     "",
     "| Field | What it is |",
     "| --- | --- |",
-    '| `format`, `id`, `title`, `howToPlay` | `"gamescript/0"`, a name in `kebab-case`, and words for the player. |',
+    '| `format`, `id`, `title`, `howToPlay` | `"mulmogamescript/0"`, a name in `kebab-case`, and words for the player. |',
     '| `kits` | The kits the game uses: `"grid"` (cells, pushing, falling), `"platform"` (a grid seen from the side), `"physics"` (bodies that move freely). `[]` is the core alone — enough for cards, stories and anything the script moves by its own arithmetic. |',
     "| `controls` | Which inputs exist: `dpad`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |",
     '| `clock` | `{ "ticksPerSecond": 30 }` makes the game real-time: a `tick` event at that rate, carrying what is held. |',
@@ -509,8 +509,8 @@ export function build(): Record<string, string> {
     return JSON.stringify({ ...out, title, $defs: { ...(out.$defs as object | undefined), action } }, null, 2) + "\n";
   };
   return {
-    "docs/game.schema.json": withActions(gameSchema, "A GameScript game"),
-    "docs/level.schema.json": withActions(levelSchema, "A level of a GameScript game"),
+    "docs/game.schema.json": withActions(gameSchema, "A MulmoGameScript game"),
+    "docs/level.schema.json": withActions(levelSchema, "A level of a MulmoGameScript game"),
     "docs/AUTHORING.md": guide() + "\n",
   };
 }

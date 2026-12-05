@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "larkspur-rally",
   "title": "Larkspur Rally",
   "description": "Three laps round farm lanes in a small buggy, seen from behind the wheel. The first game in three dimensions: cars, trees and bales are solid shapes under a light, and the camera chases the car and turns with it. The driving itself is the script's own arithmetic — a heading, a speed, and rectangles of road.",

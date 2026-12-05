@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { createEntity, select } from "../core.ts";
 import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, queryIndex, type Ctx } from "../registry.ts";
-import { cellsOf, covers, GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
+import { cellsOf, covers, MulmoGameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
 
 beginKit("grid");
 defineEvents(
@@ -29,7 +29,7 @@ const dirName = z.enum(["up", "down", "left", "right"]);
 
 function asDir(value: unknown): Cell {
   const dir = typeof value === "string" ? DIRS[value] : undefined;
-  if (!dir) throw new GameScriptError(`expected a direction ('up', 'down', 'left' or 'right'), got ${JSON.stringify(value)}`);
+  if (!dir) throw new MulmoGameScriptError(`expected a direction ('up', 'down', 'left' or 'right'), got ${JSON.stringify(value)}`);
   return dir;
 }
 
@@ -39,7 +39,7 @@ function asCell(value: unknown): Cell {
     if (pos) return pos;
   }
   if (isCell(value)) return value;
-  throw new GameScriptError(`expected a cell or an entity on the grid, got ${JSON.stringify(value)}`);
+  throw new MulmoGameScriptError(`expected a cell or an entity on the grid, got ${JSON.stringify(value)}`);
 }
 
 const key = (cell: Cell) => cell.x * 1000 + cell.y;
@@ -113,18 +113,18 @@ defineFunction("neighbor", (_ctx, [cell, dir]) => {
   return { x: from.x + d.x, y: from.y + d.y };
 });
 defineFunction("cell", (_ctx, [x, y]) => {
-  if (typeof x !== "number" || typeof y !== "number") throw new GameScriptError(`cell(x, y) needs two numbers, got ${JSON.stringify([x, y])}`);
+  if (typeof x !== "number" || typeof y !== "number") throw new MulmoGameScriptError(`cell(x, y) needs two numbers, got ${JSON.stringify([x, y])}`);
   return { x, y };
 });
 defineFunction("inBounds", (ctx, [cell]) => inBounds(ctx.state, asCell(cell)));
 defineFunction("connected", (ctx, [start, comp]) => {
   if (typeof comp !== "string")
-    throw new GameScriptError("connected(start, component) needs the component name in quotes, e.g. connected(event.cell, 'color')");
+    throw new MulmoGameScriptError("connected(start, component) needs the component name in quotes, e.g. connected(event.cell, 'color')");
   const from = isEntity(start) ? start : entitiesAt(ctx.state, asCell(start)).find((e) => e.c[comp] !== undefined);
   return from ? floodFrom(from, comp, cellIndex(ctx.state.entities)) : [];
 });
 defineFunction("groups", (ctx, [what, comp, min]) => {
-  if (typeof comp !== "string") throw new GameScriptError("groups(what, component, minSize) needs the component name in quotes");
+  if (typeof comp !== "string") throw new MulmoGameScriptError("groups(what, component, minSize) needs the component name in quotes");
   const candidates = select(ctx, what).filter((e) => posOf(e) !== undefined);
   const index = cellIndex(candidates);
   const seen = new Set<number>();
@@ -145,7 +145,7 @@ defineFunction("groups", (ctx, [what, comp, min]) => {
 function step(ctx: Ctx, entity: Entity, dir: string, push: number): void {
   const d = asDir(dir);
   const from = posOf(entity);
-  if (!from) throw new GameScriptError(`grid.step: the ${entity.type} is not on the grid (it has no 'pos')`);
+  if (!from) throw new MulmoGameScriptError(`grid.step: the ${entity.type} is not on the grid (it has no 'pos')`);
   const moving = [entity];
   const taken = new Set([entity.id]);
   let free = true;
@@ -322,7 +322,7 @@ defineAction(
     const shape = evalExpr(ctx, params.shape, scope);
     const at = asCell(evalExpr(ctx, params.at, scope));
     if (!Array.isArray(shape) || shape.some((row) => typeof row !== "string"))
-      throw new GameScriptError(`'grid.stamp.shape' must be rows of text, e.g. ["##.", ".##"]; got ${JSON.stringify(shape)}`);
+      throw new MulmoGameScriptError(`'grid.stamp.shape' must be rows of text, e.g. ["##.", ".##"]; got ${JSON.stringify(shape)}`);
     const overrides: Record<string, unknown> = {};
     for (const [name, src] of Object.entries(params.with ?? {})) overrides[name] = evalExpr(ctx, src, scope);
     (shape as string[]).forEach((row, dy) =>

@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "pebble-pop",
   "title": "Pebble Pop",
   "description": "Clear clusters of matching pebbles from a beach that is different every time. Bigger clusters score far more — a game to play again for a better score, not a row of levels to get through.",

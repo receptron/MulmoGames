@@ -6,7 +6,7 @@ import {
   buttonsOf,
   cameraOf,
   dispatch,
-  GameScriptError,
+  MulmoGameScriptError,
   hudValues,
   inputsFor,
   loadGame,
@@ -22,7 +22,7 @@ import {
 } from "../src/index.ts";
 
 const base = {
-  format: "gamescript/0",
+  format: "mulmogamescript/0",
   id: "probe",
   title: "Probe",
   kits: ["grid"],
@@ -38,7 +38,7 @@ const base = {
 };
 const make = (extra: Record<string, unknown>): Game => loadGame({ ...base, ...extra });
 const begin = (game: Game, map: string[] = ["d.d", "..."]): GameState =>
-  startLevel(game, loadLevel(game, { format: "gamescript-level/0", game: "probe", title: "t", map }));
+  startLevel(game, loadLevel(game, { format: "mulmogamescript-level/0", game: "probe", title: "t", map }));
 /** The value of an expression, worked out by a rule on `start`. */
 const value = (src: string, extra: Record<string, unknown> = {}): unknown => {
   const game = make({ ...extra, rules: [{ on: "start", do: [{ set: { out: src } }] }] });
@@ -49,7 +49,7 @@ const problems = (extra: Record<string, unknown>): string[] => {
     make(extra);
     return [];
   } catch (error) {
-    return (error as GameScriptError).problems.map((p) => `${p.path}: ${p.message}`);
+    return (error as MulmoGameScriptError).problems.map((p) => `${p.path}: ${p.message}`);
   }
 };
 
@@ -518,7 +518,7 @@ describe("records, functions of each item, and lists kept in the state", () => {
   test("a level can give a list to start from, and a seed from the shell deals differently", () => {
     const game = make({ state: { out: 0, text: "", deck: [] }, rules: [{ on: "start", do: [{ set: { deck: "shuffle(deck)" } }] }] });
     const level = loadLevel(game, {
-      format: "gamescript-level/0",
+      format: "mulmogamescript-level/0",
       game: "probe",
       title: "t",
       board: { width: 3, height: 2 },
@@ -566,11 +566,11 @@ describe("a level without a map", () => {
     const game = make({});
     const state = startLevel(
       game,
-      loadLevel(game, { format: "gamescript-level/0", game: "probe", title: "t", board: { width: 5, height: 3 }, things: [{ type: "dot", at: [4, 2] }] }),
+      loadLevel(game, { format: "mulmogamescript-level/0", game: "probe", title: "t", board: { width: 5, height: 3 }, things: [{ type: "dot", at: [4, 2] }] }),
     );
     expect([state.width, state.height, state.entities.length]).toEqual([5, 3, 1]);
     expect(() =>
-      loadLevel(game, { format: "gamescript-level/0", game: "probe", title: "t", board: { width: 2, height: 2 }, things: [{ type: "dot", at: [4, 2] }] }),
+      loadLevel(game, { format: "mulmogamescript-level/0", game: "probe", title: "t", board: { width: 2, height: 2 }, things: [{ type: "dot", at: [4, 2] }] }),
     ).toThrow(/outside the map/);
   });
 

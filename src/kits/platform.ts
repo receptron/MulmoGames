@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { select } from "../core.ts";
 import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
-import { GameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
+import { MulmoGameScriptError, isCell, isEntity, posOf, type Cell, type Entity, type GameState } from "../types.ts";
 import { DIRS } from "./grid.ts";
 
 beginKit("platform");
@@ -50,12 +50,12 @@ function movesFrom(t: Terrain, cell: Cell): string[] {
 
 function gridEntity(value: unknown, what: string): Entity & { c: { pos: Cell } } {
   if (isEntity(value) && posOf(value)) return value as Entity & { c: { pos: Cell } };
-  throw new GameScriptError(`${what} needs an entity on the grid, got ${JSON.stringify(value) ?? "nothing"}`);
+  throw new MulmoGameScriptError(`${what} needs an entity on the grid, got ${JSON.stringify(value) ?? "nothing"}`);
 }
 
 function dirOf(value: unknown): string {
   if (typeof value === "string" && DIRS[value]) return value;
-  throw new GameScriptError(`expected a direction ('up', 'down', 'left' or 'right'), got ${JSON.stringify(value)}`);
+  throw new MulmoGameScriptError(`expected a direction ('up', 'down', 'left' or 'right'), got ${JSON.stringify(value)}`);
 }
 
 defineFunction("supported", (ctx, [entity]) => {

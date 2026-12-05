@@ -25,7 +25,7 @@
 import { z } from "zod";
 import { select } from "../core.ts";
 import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
-import { GameScriptError, isCell, isEntity, posOf, type Cell, type Entity } from "../types.ts";
+import { MulmoGameScriptError, isCell, isEntity, posOf, type Cell, type Entity } from "../types.ts";
 
 beginKit("physics");
 defineEvents("physics.hit", "physics.contact");
@@ -132,7 +132,7 @@ function sideOf(a: Box, b: Box, wasA: Box, wasB: Box): Side {
 }
 
 defineFunction("vec", (_ctx, [x, y]) => {
-  if (typeof x !== "number" || typeof y !== "number") throw new GameScriptError(`vec(x, y) needs two numbers, got ${JSON.stringify([x, y])}`);
+  if (typeof x !== "number" || typeof y !== "number") throw new MulmoGameScriptError(`vec(x, y) needs two numbers, got ${JSON.stringify([x, y])}`);
   return { x, y };
 });
 
@@ -147,8 +147,8 @@ defineFunction("touching", (ctx, [entity, what, slack]) => {
 defineAction("physics.step", z.object({ gravity: expr.optional() }).strict(), (ctx, params, scope) => {
   const gravity = params.gravity === undefined ? 0 : evalExpr(ctx, params.gravity, scope);
   if (typeof gravity !== "number")
-    throw new GameScriptError(`'physics.step.gravity' must be a number of cells per second per second, got ${JSON.stringify(gravity)}`);
-  if (!ctx.game.clock) throw new GameScriptError("'physics.step' needs the game to have a clock: one step is one tick of it");
+    throw new MulmoGameScriptError(`'physics.step.gravity' must be a number of cells per second per second, got ${JSON.stringify(gravity)}`);
+  if (!ctx.game.clock) throw new MulmoGameScriptError("'physics.step' needs the game to have a clock: one step is one tick of it");
   const dt = 1 / ctx.game.clock.ticksPerSecond;
   const world = worldOf(ctx);
   const bodies = ctx.state.entities.filter((e) => specOf(e) && posOf(e) && specOf(e)!.kinematic !== true);

@@ -1,20 +1,20 @@
-# GameScript — Plan
+# MulmoGameScript — Plan
 
-This file is the brief for building GameScript. Read it top to bottom before writing code. What
+This file is the brief for building MulmoGameScript. Read it top to bottom before writing code. What
 is genuinely undecided is listed under [Open questions](#open-questions) — ask the user about
 those instead of guessing. Keep the [Progress](#progress) section up to date.
 
 ## What it is
 
-GameScript is a **script language for games that an AI writes**, and an engine that plays it in
+MulmoGameScript is a **script language for games that an AI writes**, and an engine that plays it in
 the browser. It belongs to the same family as MulmoScript, JingleScript, ShapeScript,
 AvatarScript and YomiScript: the script is the product, the author is an LLM, and the runtime
 exists to play the script faithfully.
 
 ```
-request ─► LLM ─► game (GameScript JSON) ─► check + headless playtest ─► play in a card
+request ─► LLM ─► game (MulmoGameScript JSON) ─► check + headless playtest ─► play in a card
                                                                      └─► share ─► URL
-other creators ─► LLM ─► level (GameScript level JSON) ─► check ─► added to the shared game
+other creators ─► LLM ─► level (MulmoGameScript level JSON) ─► check ─► added to the shared game
 players (browser only) ─► URL ─► play ─► scores and times ─► leaderboards
 ```
 
@@ -33,11 +33,11 @@ players (browser only) ─► URL ─► play ─► scores and times ─► lea
 
 ### Who it is for
 
-| Role          | Needs                        | Does                                              |
-| ------------- | ---------------------------- | ------------------------------------------------- |
-| Game creator  | MulmoClaude or MulmoTerminal | Asks for a game; the AI writes GameScript; shares |
-| Level creator | MulmoClaude or MulmoTerminal | Asks for a level of an existing shared game       |
-| Player        | A browser and a URL          | Plays, appears on leaderboards                    |
+| Role          | Needs                        | Does                                                   |
+| ------------- | ---------------------------- | ------------------------------------------------------ |
+| Game creator  | MulmoClaude or MulmoTerminal | Asks for a game; the AI writes MulmoGameScript; shares |
+| Level creator | MulmoClaude or MulmoTerminal | Asks for a level of an existing shared game            |
+| Player        | A browser and a URL          | Plays, appears on leaderboards                         |
 
 ### Roadmap of genres
 
@@ -60,7 +60,7 @@ well-known game is a reference for a mechanic, not something to copy.
    - **Kits** are engine code (TypeScript, trusted, shipped by us): they define the components,
      actions, functions and events of one domain — grid movement today; physics, dialogue and
      3D later. New genres are new kits.
-   - **Rules** are GameScript (untrusted, written by an AI): `on` an event, `when` a condition
+   - **Rules** are MulmoGameScript (untrusted, written by an AI): `on` an event, `when` a condition
      holds, `do` actions. Rules can only call what the kits registered.
 3. **Game and level are separate documents.** A game declares archetypes, rules and a legend; a
    level is a map in that legend plus starting values. A level cannot add rules, so accepting
@@ -77,13 +77,13 @@ well-known game is a reference for a mechanic, not something to copy.
 8. **Errors are written for an LLM to act on**: the path in the document, what was found, what
    is allowed.
 
-## The format (`gamescript/0`)
+## The format (`mulmogamescript/0`)
 
 A prototype format, expected to change until the first LLM evaluation. One JSON document:
 
 | Key           | What it holds                                                            |
 | ------------- | ------------------------------------------------------------------------ |
-| `format`      | `"gamescript/0"`                                                         |
+| `format`      | `"mulmogamescript/0"`                                                    |
 | `id`,`title`  | A slug and a display name; `description`, `howToPlay` are optional text  |
 | `kits`        | Kits the game uses, e.g. `["grid"]`                                      |
 | `controls`    | Inputs the game listens to: `dpad`, `pointer`, `drag`, `undo`, `restart` |
@@ -112,7 +112,7 @@ comparison, `&&` `||` `!`, `?:`, and calls to registered functions — `count`, 
 `groups`, `neighbor`. A predicate argument sees each candidate as `it`:
 `count('lantern', !on(it, 'pedestal')) == 0`.
 
-**Levels** (`gamescript-level/0`) name their game and carry either a `map` (rows of legend
+**Levels** (`mulmogamescript-level/0`) name their game and carry either a `map` (rows of legend
 characters) or a `generate` block (size, symbols, seed), plus optional `vars` that override
 starting state (a score goal, for instance).
 
@@ -217,7 +217,7 @@ at share time or in the browser — decided per type when each is integrated.
   chain reactions animate from first state to last only (open question 6); sounds are plain
   tones, not JingleScript (M5).
 - 2026-12-03 — CI (GitHub Actions), determinism and browser tests, lint. Published as
-  `receptron/gamescript`.
+  `receptron/MulmoGames`.
 - 2026-12-03 — **Real time (the first part of M6).** `clock: { ticksPerSecond }` makes a game
   real-time: the shell sends `tick` at a fixed rate with the held direction in `event.dir`, so
   the input log still replays the play exactly. `controls.buttons` adds named buttons
@@ -225,7 +225,7 @@ at share time or in the browser — decided per type when each is integrated.
   side — `platform.move`, `platform.fall`, and the functions `supported`, `canMove`, `pathDir`,
   driven by the components `solid`, `climbable`, `hangable`, `standable`. Shapes `ladder` and
   `bar`. Fourth game, `glowroot` (run, climb, dig, be hunted; 4 levels), written entirely in
-  GameScript: digging, pits that grow back, the hunters and the exit are rules, not engine code.
+  MulmoGameScript: digging, pits that grow back, the hunters and the exit are rules, not engine code.
   The solver gained `prefer` (explore states with more progress first) and `blur` (treat
   countdowns as equal), because a real-time game has far too many states to list; a solution it
   returns is still a real winning input sequence, replayed by the tests.

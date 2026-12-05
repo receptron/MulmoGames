@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "pantry-run",
   "title": "Flour Sacks",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [
     "#############",
     "#o....#....o#",

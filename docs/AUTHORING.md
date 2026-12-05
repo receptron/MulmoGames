@@ -1,4 +1,4 @@
-# Writing a game in GameScript
+# Writing a game in MulmoGameScript
 
 <!-- Written by scripts/make-docs.ts (`yarn docs`). Do not edit: change the script or the code it reads. -->
 
@@ -12,7 +12,7 @@ every field.
 
 | Field | What it is |
 | --- | --- |
-| `format`, `id`, `title`, `howToPlay` | `"gamescript/0"`, a name in `kebab-case`, and words for the player. |
+| `format`, `id`, `title`, `howToPlay` | `"mulmogamescript/0"`, a name in `kebab-case`, and words for the player. |
 | `kits` | The kits the game uses: `"grid"` (cells, pushing, falling), `"platform"` (a grid seen from the side), `"physics"` (bodies that move freely). `[]` is the core alone — enough for cards, stories and anything the script moves by its own arithmetic. |
 | `controls` | Which inputs exist: `dpad`, `pointer`, `drag`, `drop`, `typing`, `aim`, `buttons`, `undo`, `restart`. |
 | `clock` | `{ "ticksPerSecond": 30 }` makes the game real-time: a `tick` event at that rate, carrying what is held. |
@@ -33,7 +33,7 @@ This one is loaded and solved each time this guide is written, so it is known to
 
 ```json
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "gem-walk",
   "title": "Gem Walk",
   "howToPlay": "Walk with the arrows. Take every gem. Crates can be pushed.",
@@ -181,7 +181,7 @@ A level for it:
 
 ```json
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "gem-walk",
   "title": "The First Room",
   "map": [

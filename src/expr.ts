@@ -1,4 +1,4 @@
-// The expression language of GameScript: literals, names, member access, arithmetic, comparison,
+// The expression language of MulmoGameScript: literals, names, member access, arithmetic, comparison,
 // logic, ?:, lists ([1, 2, 3]), records ({ x: 1, y: 2 }), calls, and — as an argument of a call —
 // a function of each item (c => c.value > 3, (total, c) => total + c). No assignment, no loops, no
 // access to the host. Parsed once, then cached.

@@ -271,7 +271,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   for (const box of [stage, edges.top, edges.bottom, ...places]) measured.observe(box);
   const buttonNodes = new Map<string, HTMLButtonElement>();
   // What a player ended with at best, kept by the browser for each level: never part of the state.
-  const bestKey = () => `gamescript.best.${game.id}.${levels[index]!.title}`;
+  const bestKey = () => `mulmogamescript.best.${game.id}.${levels[index]!.title}`;
   const best = (): number | null => {
     if (game.best === undefined) return null;
     try {
@@ -563,7 +563,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (input.type === "input.restart" && game.random === "fresh") return load(index);
     const before = session.state;
     const result = session.send(input);
-    if (result.error) console.error(`GameScript: ${result.error}`);
+    if (result.error) console.error(`MulmoGameScript: ${result.error}`);
     notify(result.toasts);
     for (const pop of result.pops) renderer.pop(pop);
     if (result.shake > 0) renderer.shake(result.shake);

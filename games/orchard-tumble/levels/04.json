@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "orchard-tumble",
   "title": "Own Harvest",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["......", "......", "......", "......", "......", "......", "......", "......", "......", "......", "......", "......"],
   "vars": {
     "kinds": 3,

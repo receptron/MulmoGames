@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "ninefold",
   "title": "Ninefold",
   "description": "Fill the garden beds so that every row, every column and every bed holds each number once.",

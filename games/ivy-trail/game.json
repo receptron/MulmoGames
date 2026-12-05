@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "ivy-trail",
   "title": "Ivy Trail",
   "description": "Steer the growing tip of an ivy vine to the dewdrops. Each drop makes the vine longer; never run into a wall or into the vine itself.",

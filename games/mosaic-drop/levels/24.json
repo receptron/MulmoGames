@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "mosaic-drop",
   "title": "Sun Terrace",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["########", "#......#", "#..a...#", "#.d##..#", "#.c#..d#", "#ba.c.b#", "########"]
 }

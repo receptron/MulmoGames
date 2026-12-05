@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "millrace",
   "title": "Reservoir",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", "......."],
   "things": [
     {

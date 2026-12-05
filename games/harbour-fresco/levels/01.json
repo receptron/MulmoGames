@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "harbour-fresco",
   "title": "Nine Squares",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["37.", "461", "258"]
 }

@@ -1,4 +1,4 @@
-// The shape of a game document (gamescript/0) and of a level document (gamescript-level/0).
+// The shape of a game document (mulmogamescript/0) and of a level document (mulmogamescript-level/0).
 import { z } from "zod";
 import { actionList, eventName, expr, template } from "./registry.ts";
 
@@ -226,7 +226,7 @@ const soundSchema = z.union([z.object({ tone }).strict(), z.object({ notes: z.ar
 export const gameSchema = z
   .object({
     $schema: z.string().optional(),
-    format: z.literal("gamescript/0"),
+    format: z.literal("mulmogamescript/0"),
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "an id is lowercase words joined by dashes"),
     title: z.string().min(1),
     description: z.string().optional(),
@@ -403,7 +403,7 @@ const thing = z
 export const levelSchema = z
   .object({
     $schema: z.string().optional(),
-    format: z.literal("gamescript-level/0"),
+    format: z.literal("mulmogamescript-level/0"),
     game: z.string(),
     title: z.string().min(1),
     author: z.string().optional(),

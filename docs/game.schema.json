@@ -7,7 +7,7 @@
     },
     "format": {
       "type": "string",
-      "const": "gamescript/0"
+      "const": "mulmogamescript/0"
     },
     "id": {
       "type": "string",
@@ -2843,5 +2843,5 @@
       ]
     }
   },
-  "title": "A GameScript game"
+  "title": "A MulmoGameScript game"
 }

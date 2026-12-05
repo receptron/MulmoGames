@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "dawn-bell",
   "title": "The Silent Valley",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "start": "village",
   "maps": {
     "village": {

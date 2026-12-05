@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "harbour-fresco",
   "title": "Lighthouse",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["mfeb", "agjc", "in.d", "kloh"]
 }

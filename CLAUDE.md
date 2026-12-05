@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-GameScript is a script language for games that an **AI writes**, and a browser engine that plays
+MulmoGameScript is a script language for games that an **AI writes**, and a browser engine that plays
 it. **PLAN.md is the brief** — read it first: it holds the design principles, the format, the
 milestones (M0 done; M1–M8 ahead), the open questions (ask the user about those, don't guess) and
 a Progress section to keep up to date. Sister projects with the same conventions live beside this
@@ -25,7 +25,8 @@ TypeScript runs directly — there is no build step for the library.
 - `yarn format` / `yarn format:check` — prettier (160 columns)
 - `yarn e2e` — Playwright plays each game in Chromium against the built playground
   (`yarn playwright install chromium` once); `yarn playwright test -g "Pebble Pop"` for one
-- `yarn check` — everything CI runs, in CI's order. Run it before committing.
+- `yarn run check` — everything CI runs, in CI's order. Run it before committing. (Plain `yarn check` is yarn's own
+  command, which only verifies `node_modules`.)
 - `yarn docs` — rewrites `docs/` (JSON Schemas and `AUTHORING.md`) from the schema and the registry; run it after
   changing either, and describe a new function or action in `scripts/make-docs.ts` — `tests/docs.test.ts` fails otherwise
 - `yarn eval --dir games` — judges games on disk (`src/judge.ts`: loads, starts, plays without a failing rule);
@@ -47,7 +48,7 @@ Three layers, with the **trust boundary between the second and third**:
    `src/kits/physics.ts` for bodies that move freely: boxes, mass, gravity, platforms). A new genre is a new kit, registered through
    `defineAction` / `defineFunction` / `defineLazyFunction` in `src/registry.ts` and imported for
    its side effect in `src/engine.ts`.
-3. **Rules** — GameScript JSON (`games/<id>/game.json`), untrusted: `{ on, let?, when?, do }`.
+3. **Rules** — MulmoGameScript JSON (`games/<id>/game.json`), untrusted: `{ on, let?, when?, do }`.
    A rule can only call what a kit registered. There is no embedded JavaScript and there must
    never be.
 

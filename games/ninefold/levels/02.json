@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Window Box",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".......3.", "...38.9.6", "3761952..", "149...85.", "2.7.18493", "5.3.74612", ".1.75934.", "734.2..69", ".9.436721", "         ", "         "],
   "vars": {
     "bw": 3,

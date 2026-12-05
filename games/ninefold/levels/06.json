@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Salad Rows",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["...5.76..", "795846.1.", "....9...5", "2869..3.1", "51.3.27.6", "43.....28", ".4.7351..", "9.21....4", "1534.98.7", "         ", "         "],
   "vars": {
     "bw": 3,
