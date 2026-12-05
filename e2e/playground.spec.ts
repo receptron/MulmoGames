@@ -650,25 +650,23 @@ for (const id of [
   test(`${id}: every level opens from the level picker`, async ({ page }) => {
     await page.goto(`/#${id}`);
     await page.reload();
-    // A game with pictures must load each of its sheets in the built playground; three games draw shapes and text only.
+    // A game with pictures must load each of its sheets in the built playground; these draw shapes and text only.
     if (
       ![
-        "ninefold",
-        "letter-loom",
-        "larkspur-rally",
-        "hearthfrost",
         "dripstone-chimes",
+        "fernwick-glasshouse",
+        "hearthfrost",
         "kiln-hollow",
+        "larkspur-rally",
+        "letter-loom",
+        "ninefold",
         "rime-road",
-        "stormglass-run",
-        "yewgate",
         "scuttle-cove",
+        "stormglass-run",
+        "thimble-sampler",
+        "yewgate",
       ].includes(id)
     )
-      if (!["ninefold", "letter-loom", "larkspur-rally", "hearthfrost", "dripstone-chimes", "kiln-hollow", "rime-road", "thimble-sampler"].includes(id))
-        await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
-      else await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);
-    if (!["ninefold", "letter-loom", "larkspur-rally", "hearthfrost", "dripstone-chimes", "kiln-hollow", "rime-road", "fernwick-glasshouse"].includes(id))
       await expect(page.locator(".gs-player"), `${id}: its sprite sheets`).toHaveAttribute("data-state", /"sheets":\["[^\]]+\]/);
     else await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);
     const count = await page.locator(".gs-levels option").count();
