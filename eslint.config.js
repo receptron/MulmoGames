@@ -29,7 +29,7 @@ export default [
     // its own. Randomness comes from the seeded generator in the state (randomInt in types.ts).
     // The renderer and the browser shell are presentation and may use the clock.
     files: ["src/**/*.ts"],
-    ignores: ["src/render/**", "src/player.ts"],
+    ignores: ["src/render/**", "src/player.ts", "src/audio.ts", "src/audio-worker.ts"],
     rules: {
       "no-restricted-properties": [
         "error",

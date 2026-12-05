@@ -790,152 +790,191 @@
   "music": "mood",
   "sounds": {
     "sea": {
-      "notes": [
-        {
-          "freq": 420,
-          "ms": 1900,
-          "wave": "noise",
-          "slideTo": 1100,
-          "gain": 0.5
-        },
-        {
-          "freq": 1100,
-          "ms": 2000,
-          "wave": "noise",
-          "slideTo": 380,
-          "gain": 0.5
-        },
-        {
-          "rest": 300
-        }
-      ]
+      "sfx": "ocean",
+      "variant": "gentle",
+      "len": 14,
+      "gain": 0.7
     },
     "drone": {
-      "notes": [
-        {
-          "freq": 65,
-          "ms": 1900,
-          "wave": "sine",
-          "gain": 0.9
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 60,
+        "length": {
+          "beats": 8
         },
-        {
-          "freq": 62,
-          "ms": 1900,
-          "wave": "sine",
-          "gain": 0.9
+        "master": {
+          "fadeOut": 0
         },
-        {
-          "freq": 65,
-          "ms": 1900,
-          "wave": "sine",
-          "gain": 0.9
-        },
-        {
-          "freq": 73,
-          "ms": 1900,
-          "wave": "sine",
-          "gain": 0.9
-        }
-      ]
+        "tracks": [
+          {
+            "instrument": "wind",
+            "gain": -4,
+            "notes": [
+              {
+                "at": 0,
+                "variant": "howl",
+                "len": 8
+              }
+            ]
+          },
+          {
+            "instrument": "organ",
+            "gain": -9,
+            "notes": [
+              {
+                "at": 0,
+                "pitch": "C2",
+                "len": 4
+              },
+              {
+                "at": 4,
+                "pitch": "D2",
+                "len": 2
+              },
+              {
+                "at": 6,
+                "pitch": "C2",
+                "len": 2
+              }
+            ]
+          }
+        ]
+      },
+      "gain": 0.8
     },
     "calm": {
-      "notes": [
-        {
-          "freq": 294,
-          "ms": 700,
-          "wave": "triangle",
-          "gain": 0.5
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 86,
+        "length": {
+          "beats": 12
         },
-        {
-          "freq": 370,
-          "ms": 700,
-          "wave": "triangle",
-          "gain": 0.5
+        "master": {
+          "reverb": "room",
+          "fadeOut": 0
         },
-        {
-          "freq": 440,
-          "ms": 700,
-          "wave": "triangle",
-          "gain": 0.5
-        },
-        {
-          "freq": 587,
-          "ms": 1400,
-          "wave": "triangle",
-          "gain": 0.5
-        },
-        {
-          "rest": 500
-        },
-        {
-          "freq": 494,
-          "ms": 700,
-          "wave": "triangle",
-          "gain": 0.5
-        },
-        {
-          "freq": 440,
-          "ms": 700,
-          "wave": "triangle",
-          "gain": 0.5
-        },
-        {
-          "freq": 370,
-          "ms": 1600,
-          "wave": "triangle",
-          "gain": 0.5
-        },
-        {
-          "rest": 900
-        }
-      ]
+        "tracks": [
+          {
+            "instrument": "ocean",
+            "gain": -10,
+            "notes": [
+              {
+                "at": 0,
+                "variant": "gentle",
+                "len": 8
+              }
+            ]
+          },
+          {
+            "instrument": "vibraphone",
+            "notes": [
+              {
+                "at": 0,
+                "pitch": "D4"
+              },
+              {
+                "at": 1,
+                "pitch": "F#4"
+              },
+              {
+                "at": 2,
+                "pitch": "A4"
+              },
+              {
+                "at": 3,
+                "pitch": "D5",
+                "vel": 0.9
+              },
+              {
+                "at": 6,
+                "pitch": "B4"
+              },
+              {
+                "at": 7,
+                "pitch": "A4"
+              },
+              {
+                "at": 8,
+                "pitch": "F#4",
+                "vel": 0.7
+              }
+            ]
+          }
+        ]
+      },
+      "gain": 0.7
     },
     "horn": {
-      "notes": [
-        {
-          "freq": 110,
-          "ms": 900,
-          "wave": "sawtooth",
-          "slideTo": 104
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 60,
+        "length": {
+          "seconds": 5
         },
-        {
-          "rest": 150
+        "master": {
+          "reverb": "hall"
         },
-        {
-          "freq": 110,
-          "ms": 1300,
-          "wave": "sawtooth",
-          "slideTo": 98
-        }
-      ]
+        "tracks": [
+          {
+            "instrument": "foghorn",
+            "notes": [
+              {
+                "at": {
+                  "seconds": 0
+                },
+                "variant": "deep",
+                "pitch": "A1",
+                "len": 1.1
+              },
+              {
+                "at": {
+                  "seconds": 1.4
+                },
+                "variant": "deep",
+                "pitch": "A1",
+                "len": 2.2
+              }
+            ]
+          }
+        ]
+      }
     },
     "knock": {
-      "notes": [
-        {
-          "freq": 170,
-          "ms": 70,
-          "wave": "square",
-          "slideTo": 90
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 60,
+        "length": {
+          "seconds": 1.4
         },
-        {
-          "rest": 130
+        "master": {
+          "reverb": "room"
         },
-        {
-          "freq": 170,
-          "ms": 70,
-          "wave": "square",
-          "slideTo": 90
-        },
-        {
-          "rest": 130
-        },
-        {
-          "freq": 170,
-          "ms": 70,
-          "wave": "square",
-          "slideTo": 90
-        }
-      ]
+        "tracks": [
+          {
+            "instrument": "knock",
+            "notes": [
+              {
+                "at": {
+                  "seconds": 0
+                },
+                "variant": "door"
+              },
+              {
+                "at": {
+                  "seconds": 0.24
+                },
+                "variant": "door"
+              },
+              {
+                "at": {
+                  "seconds": 0.48
+                },
+                "variant": "door"
+              }
+            ]
+          }
+        ]
+      }
     },
     "static": {
       "tone": {

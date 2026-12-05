@@ -122,6 +122,13 @@ Consequences that span files:
 - **A level without a map** is `board: { width, height }` (a card table, a story's page). A game with
   `random: "fresh"` gets its seed from the shell on every play (`Session.seed`, `replay(…, seed)`); tests and
   the solver use the level's fixed default.
+- **Sounds are four things**: a `tone`, `notes`, and two that JingleScript makes (the `jinglescript` package): `sfx` (one
+  instrument or effect sounded once) and `jingle` (a whole score; what to loop as `music`). `src/sound.ts` turns each into
+  a score and checks it when the game is loaded — only what is synthesized, bounded in length and number — and renders
+  nothing; `src/audio.ts` (browser only, like `src/player.ts`) makes the audio once in a worker (`src/audio-worker.ts`) and
+  plays it. `{ "sound": { name, pitch?, gain? } }` plays any sound higher or louder: `dispatch` returns `tuned` beside
+  `sounds` (names as ever), each by its place there. Never draw `random` for a sound's pitch: that changes the state. The
+  page writes how many are ready to `data-audio`; no test can say what they sound like.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.

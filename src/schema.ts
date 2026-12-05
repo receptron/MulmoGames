@@ -368,8 +368,34 @@ const tone = z
   .strict();
 /** One note of a tune: a tone, or a silence of `rest` milliseconds. */
 const note = z.union([tone, z.object({ rest: z.number().min(10).max(4000) }).strict()]);
-/** A sound is one tone, or a tune of notes played one after another. */
-const soundSchema = z.union([z.object({ tone }).strict(), z.object({ notes: z.array(note).min(1).max(64) }).strict()]);
+const loudness = z.number().min(0.05).max(2);
+/**
+ * A sound is one tone, or a tune of notes played one after another — or, for instruments and effects worth hearing,
+ * something of JingleScript's (the `jinglescript` package, rendered in the browser, never in the simulation):
+ * - `sfx`: one of its instruments or effects sounded once — `{ "sfx": "explosion", "variant": "large" }`,
+ *   `{ "sfx": "marimba", "pitch": "C5" }`, `{ "sfx": "rain", "len": 6 }`. `len` is how long it sounds, in seconds
+ *   (left out, two); `reverb` the room it sounds in.
+ * - `jingle`: a whole JingleScript score (`format: "jinglescript/1"`): chords, several instruments, a tune to loop
+ *   as `music`.
+ * `gain` makes either louder or softer beside the game's other sounds. Both are checked when the game is loaded, and
+ * only what is synthesized is taken: nothing is fetched to play a game.
+ */
+const soundSchema = z.union([
+  z.object({ tone }).strict(),
+  z.object({ notes: z.array(note).min(1).max(64) }).strict(),
+  z
+    .object({
+      sfx: z.string(),
+      variant: z.string().optional(),
+      pitch: z.string().optional(),
+      len: z.number().min(0.05).max(30).optional(),
+      reverb: z.enum(["none", "room", "hall"]).optional(),
+      gain: loudness.optional(),
+    })
+    .strict(),
+  z.object({ jingle: z.record(z.string(), z.unknown()), gain: loudness.optional() }).strict(),
+]);
+export type Sound = z.infer<typeof soundSchema>;
 
 const ground = z.object({ sheet: z.string(), frame: z.number().int().min(0), cells: z.number().min(0.25).max(16).optional() }).strict();
 const ceiling = z.object({ height: z.number().min(0.5).max(16), color: hex.optional(), texture: texture.optional() }).strict();
