@@ -84,13 +84,10 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "pantry-run/4": "84d3d46531549ff5",
       "pebble-pop/1": "2d8ced36d9367f74",
       "pebble-pop/4": "0b282753ecb9d343",
-<<<<<<< HEAD
-      "saltmarsh-patience/1": "7c106c49728a7d7f",
-      "saltmarsh-patience/4": "35959278f56da03c",
-=======
       "rime-road/1": "ecbca5af4f00a6d3",
       "rime-road/4": "004e7cd74cf266f1",
->>>>>>> worktree-agent-a1a895281eaa436d3
+      "saltmarsh-patience/1": "7c106c49728a7d7f",
+      "saltmarsh-patience/4": "35959278f56da03c",
       "stoneloft/1": "17f9fd7f4a5df4f2",
       "stoneloft/4": "c39404a5d6fa25f5",
       "thistle-drift/1": "12141b7498533c2d",

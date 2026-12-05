@@ -53,7 +53,7 @@ const select = (x: number, y: number) => ({ type: "input.select", cell: { x, y }
 const drag = (x: number, y: number, dir: string) => ({ type: "input.drag", cell: { x, y }, dir });
 
 describe("every bundled game", () => {
-  test("twenty-five games share one engine", () =>
+  test("thirty games share one engine", () =>
     expect(gameIds.sort()).toEqual([
       "backroom-blackjack",
       "backroom-poker",
@@ -81,8 +81,8 @@ describe("every bundled game", () => {
       "orchard-tumble",
       "pantry-run",
       "pebble-pop",
-      "saltmarsh-patience",
       "rime-road",
+      "saltmarsh-patience",
       "stoneloft",
       "thistle-drift",
     ]));
