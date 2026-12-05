@@ -157,7 +157,7 @@ const FAR = 64;
  * out), whichever is nearer. The answer is { hit, x, y, distance }: the entity met or null, where the line ended (in
  * the units of `pos`), and how far that is.
  */
-defineFunction("ray", (ctx, [from, angle, reach, what]) => {
+defineFunction("ray", (ctx, [from, angle, reach, what, through]) => {
   const self = isEntity(from) ? from : null;
   const start = self ? posOf(self) : isCell(from) ? from : undefined;
   if (!start || typeof angle !== "number" || !Number.isFinite(angle) || typeof reach !== "number" || !(reach >= 0))
@@ -167,10 +167,15 @@ defineFunction("ray", (ctx, [from, angle, reach, what]) => {
   const origin = self && specOf(self) ? { x: boxOf(self).x + boxOf(self).w / 2, y: boxOf(self).y + boxOf(self).h / 2 } : { x: start.x + 0.5, y: start.y + 0.5 };
   const dir = { x: sine(angle + Math.PI / 2), y: sine(angle) };
   let best: { entity: Entity | null; t: number } = { entity: null, t: most };
+  // `through`: things the line passes as if they were not there, solid or a body — glass for a look, a fence for a shot.
+  const passed =
+    through === undefined || through === null
+      ? null
+      : new Set((Array.isArray(through) ? through : [through]).flatMap((some) => select(ctx, some)).map((e) => e.id));
   // Bodies: where the line enters each one's box.
   const bodies = what === undefined || what === null ? ctx.state.entities : select(ctx, what);
   for (const body of bodies) {
-    if (body.id === self?.id || !specOf(body) || !posOf(body)) continue;
+    if (body.id === self?.id || passed?.has(body.id) || !specOf(body) || !posOf(body)) continue;
     const box = boxOf(body);
     let [enter, leave] = [0, best.t];
     for (const axis of ["x", "y"] as const) {
@@ -197,9 +202,9 @@ defineFunction("ray", (ctx, [from, angle, reach, what]) => {
   const across = { x: dir.x === 0 ? Infinity : Math.abs(1 / dir.x), y: dir.y === 0 ? Infinity : Math.abs(1 / dir.y) };
   let t = 0;
   for (let crossed = 0; crossed <= 2 * FAR + 2 && t < best.t; crossed++) {
-    const inside = solid.get(key(cell.x, cell.y));
-    if (inside && crossed > 0) {
-      best = { entity: inside[0]!, t };
+    const inside = crossed > 0 ? solid.get(key(cell.x, cell.y))?.find((e) => !passed?.has(e.id)) : undefined;
+    if (inside) {
+      best = { entity: inside, t };
       break;
     }
     const axis = next.x <= next.y ? "x" : "y";

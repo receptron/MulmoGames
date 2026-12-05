@@ -260,9 +260,18 @@ export function checkNames(game: Game): Problem[] {
       path: "controls.drop.on",
       message: `unknown archetype '${game.controls.drop.on}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`,
     });
+  if (typeof game.controls.look === "object" && game.controls.look.when !== undefined) checkExpr(game.controls.look.when, "controls.look.when", []);
   if (game.controls.drop?.when !== undefined) checkExpr(game.controls.drop.when, "controls.drop.when", ["it"]);
   if (game.controls.drop?.with !== undefined) checkExpr(game.controls.drop.with, "controls.drop.with", ["it"]);
   if (game.music !== undefined) checkExpr(game.music, "music", []);
+  // A model's part may be there only `when` something holds of the entity shown.
+  type Part = { when?: string | undefined; parts?: Part[] };
+  const partsChecked = (parts: Part[], path: string): void =>
+    parts.forEach((part, i) => {
+      if (part.when !== undefined) checkExpr(part.when, `${path}.${i}.when`, ["it"]);
+      if (part.parts) partsChecked(part.parts, `${path}.${i}.parts`);
+    });
+  for (const [name, model] of Object.entries(game.assets?.models ?? {})) partsChecked(model.parts as Part[], `assets.models.${name}.parts`);
   for (const [name, archetype] of Object.entries(game.archetypes)) {
     const view = archetype.view;
     if (view.text) checkExpr(view.text.value, `archetypes.${name}.view.text.value`, ["it"]);

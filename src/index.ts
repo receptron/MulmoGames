@@ -4,6 +4,8 @@ export {
   bestOf,
   loadGame,
   buttonsOf,
+  lookingOf,
+  sceneOf,
   padsOf,
   cameraOf,
   carriedOf,

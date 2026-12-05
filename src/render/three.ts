@@ -3,7 +3,7 @@
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
-import { SOLIDS, type Game, type ModelPart, type SolidPart, type Texture } from "../schema.ts";
+import { SOLIDS, type Game, type ModelPart, type Scene, type SolidPart, type Texture } from "../schema.ts";
 import { posOf, type Cell, type GameState, type Pop } from "../types.ts";
 
 type Visual = {
@@ -151,7 +151,7 @@ export class GridRenderer {
   /** Whether the camera sees depth: only then is a model drawn, and fog, and a ceiling. */
   private readonly deep: boolean;
   /** What is far away fades into this, while the camera chases. */
-  private readonly fog: THREE.Fog | null;
+  private fog: THREE.Fog | null = null;
   /** The roof over a world seen from inside: taken away while it is looked at from above. */
   private ceiling: THREE.Mesh | null = null;
   /** How fast the camera comes round to a new heading: a turn of a car is seen being taken, eyes turn at once. */
@@ -169,6 +169,7 @@ export class GridRenderer {
   private zoom = 1;
   private zoomTo = 1;
   private shaking = { strength: 0, left: 0 };
+  private place: Scene | undefined;
   private readonly materials = new Map<string, THREE.MeshBasicMaterial>();
   /** The same colours for solid shapes, which the lights fall on. */
   private readonly lit = new Map<string, THREE.MeshLambertMaterial>();
@@ -226,12 +227,10 @@ export class GridRenderer {
     // Eyes stand close to walls: they see nearer than a camera that hangs back.
     this.behind = this.chase ? new THREE.PerspectiveCamera(chase?.fov ?? CHASE_FOV, 1, this.chase.level ? 0.03 : 0.2, 600) : null;
     this.turning = this.chase?.level && game.clock ? 30 : 7;
-    const fog = this.chase ? game.theme?.fog : undefined;
-    this.fog = fog ? new THREE.Fog(fog.color, fog.near, fog.far) : null;
+    this.dress();
     this.chasing = this.chase !== null;
     this.flat = this.tilt > 0 ? new THREE.PerspectiveCamera(FOV, 1, 1, 400) : new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     this.flat.position.z = 50;
-    if (game.theme?.sky) this.scene.background = new THREE.Color(game.theme.sky);
     // Light for the solid shapes: most of it from everywhere, the rest from high on one side, so that faces differ.
     const sun = new THREE.DirectionalLight("#ffffff", 1.9);
     sun.position.set(-0.5, -0.8, 1.6);
@@ -323,12 +322,14 @@ export class GridRenderer {
   }
 
   /** A model as meshes: its parts where they belong, and those that move by themselves named for `tick`. */
-  private build(name: string, tint: string, opacity: number): { group: THREE.Group; parts: Moving[]; top: number } {
+  private build(name: string, tint: string, opacity: number, hidden: string[] = []): { group: THREE.Group; parts: Moving[]; top: number } {
     const moving: Moving[] = [];
     let top = 0;
     /** Lays parts into `into`; `lifted` is how high that space already stands, for knowing how tall the whole is. */
-    const lay = (parts: ModelPart[], into: THREE.Object3D, lifted: number): void => {
-      for (const part of parts) {
+    const lay = (parts: ModelPart[], into: THREE.Object3D, lifted: number, path = ""): void => {
+      for (const [i, part] of parts.entries()) {
+        // Not there now: its `when` does not hold.
+        if (hidden.includes(`${path}${i}`)) continue;
         const at = part.at ?? [0, 0, 0];
         // Hung from where it turns about, so that turning there carries the part round.
         const pivot = part.pivot ?? at;
@@ -337,7 +338,7 @@ export class GridRenderer {
         let placed: THREE.Object3D;
         if ("parts" in part) {
           placed = new THREE.Group();
-          lay(part.parts, placed, lifted + at[2]);
+          lay(part.parts, placed, lifted + at[2], `${path}${i}.`);
         } else {
           placed = new THREE.Mesh(
             PART[part.shape],
@@ -483,9 +484,35 @@ export class GridRenderer {
     return new THREE.Vector3(cell.x + 0.5, this.height - cell.y - 0.5, layer * this.step + (this.tilt > 0 || this.chase ? height : Math.min(height, 9) * 0.09));
   }
 
+  /** The game's theme with what this place says of itself laid over it; a `null` there takes the theme's away. */
+  private get theme(): NonNullable<Game["theme"]> {
+    const own = Object.entries(this.place ?? {});
+    const gone = new Set(own.filter(([, value]) => value === null).map(([key]) => key));
+    const kept = Object.entries(this.game.theme ?? {}).filter(([key]) => !gone.has(key));
+    return Object.fromEntries([...kept, ...own.filter(([, value]) => value !== null && value !== undefined)]);
+  }
+
+  /** The sky and the mist of the place. */
+  private dress(): void {
+    const { fog, sky } = this.theme;
+    this.fog = this.chase && fog ? new THREE.Fog(fog.color, fog.near, fog.far) : null;
+    this.scene.background = sky ? new THREE.Color(sky) : null;
+  }
+
+  /** The looks of the place being shown, where they are not the theme's (a level's `scene`); nothing for the theme alone. */
+  setScene(place: Scene | undefined): void {
+    if (JSON.stringify(place) === JSON.stringify(this.place)) return;
+    this.place = place;
+    this.dress();
+    if (this.shown) {
+      this.buildBoard();
+      this.aim();
+    }
+  }
+
   private buildBoard(): void {
     this.board.clear();
-    const theme = this.game.theme ?? {};
+    const theme = this.theme;
     const beyond = this.chase ? BEYOND : 0.5;
     const [across, down] = [this.width + beyond, this.height + beyond];
     // A picture of the ground repeats from the map's own corner, so that its joints fall on the joints of the cells.
@@ -637,7 +664,7 @@ export class GridRenderer {
         const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!, opacity);
         if (view.model !== undefined && this.deep) {
           // Built of parts, in the model's own measures: the shape's size says nothing about it.
-          const built = this.build(view.model, view.color, opacity);
+          const built = this.build(view.model, view.color, opacity, view.hidden);
           visual.body.add(built.group);
           visual.parts = built.parts;
           visual.over.top = built.top;

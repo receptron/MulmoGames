@@ -38,9 +38,16 @@ function close(): void {
   history.replaceState(null, "", location.pathname);
 }
 
+// `?seed=…` in the address deals the first play of the game opened with the page from that seed (a game with
+// `random: "fresh"`): a deal to hand to someone, and what a test of such a game starts from.
+const seedAsked = /^-?\d+$/.test(new URLSearchParams(location.search).get("seed") ?? "") ? Number(new URLSearchParams(location.search).get("seed")) : undefined;
+let seedUsed = false;
+
 function open(entry: Entry): void {
   player?.dispose();
-  player = mountGame(stage, entry.game, entry.levels, 0, (src) => assetUrls[entry.folder + src], { onExit: close });
+  const seed = seedUsed ? undefined : seedAsked;
+  seedUsed = true;
+  player = mountGame(stage, entry.game, entry.levels, 0, (src) => assetUrls[entry.folder + src], { onExit: close, ...(seed === undefined ? {} : { seed }) });
   document.body.classList.add("playing");
   script.textContent = JSON.stringify(entry.doc, null, 2);
   [...nav.children].forEach((button, i) => button.classList.toggle("active", entries[i] === entry));

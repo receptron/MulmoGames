@@ -2,7 +2,20 @@
 // `event.look`, bodies that walk and slide with no gravity, `ray` for shots and for sight, models and pictures as data —
 // and the game on top of it is the script's own arithmetic. These tests play it through `dispatch` alone.
 import { describe, expect, test } from "vitest";
-import { dispatch, loadGame, loadLevel, resolveView, startLevel, type DispatchResult, type Entity, type GameEvent, type GameState } from "../src/index.ts";
+import {
+  dispatch,
+  hudValues,
+  loadGame,
+  loadLevel,
+  lookingOf,
+  resolveView,
+  sceneOf,
+  startLevel,
+  type DispatchResult,
+  type Entity,
+  type GameEvent,
+  type GameState,
+} from "../src/index.ts";
 import { game, gameDoc } from "./helpers.ts";
 
 const g = game("rustvault");
@@ -282,13 +295,16 @@ describe("rustvault: the end, and the same play twice", () => {
 describe("rustvault: what is drawn is data", () => {
   test("the hero shows what it holds, and that it fires; a machine its own model, white for a moment when hit", () => {
     let state = vault(["########", "#P...3.#", "########"]);
-    expect(resolveView(g, state, hero(state)).model).toBe("rivet");
+    // The flash is a part of the gun's own model, there only while it fires: not there now.
+    expect(resolveView(g, state, hero(state))).toMatchObject({ model: "heldRivet", hidden: ["0.5"] });
     expect(resolveView(g, state, of(state, "foe")[0]!).model).toBe("anvil");
+    expect(resolveView(g, state, of(state, "foe")[0]!).hidden, "a model with no conditions hides nothing").toBeUndefined();
     state = run(state, 1, firing());
-    expect(resolveView(g, state, hero(state)).model).toBe("rivetFire");
+    expect(resolveView(g, state, hero(state)).model).toBe("heldRivet");
+    expect(resolveView(g, state, hero(state)).hidden, "firing: every part is there").toBeUndefined();
     expect(resolveView(g, state, of(state, "foe")[0]!).color).toBe("#ffffff");
     state = run(state, 4);
-    expect(resolveView(g, state, hero(state)).model).toBe("rivet");
+    expect(resolveView(g, state, hero(state)).hidden).toEqual(["0.5"]);
     expect(resolveView(g, state, of(state, "foe")[0]!).color).not.toBe("#ffffff");
     // On the map it is a pointer.
     const mapped = send(state, { type: "input.button", name: "map" }).state;
@@ -374,7 +390,7 @@ describe("what the reviews of the first version found", () => {
     // The game's own models use both: what is held sways as one group, and eyes and fire glow.
     const models = JSON.stringify(gameDoc("rustvault").assets);
     expect(models).toContain('"glow":true');
-    expect((gameDoc("rustvault") as any).assets.models.rivet.parts[0].parts.length).toBeGreaterThan(3);
+    expect((gameDoc("rustvault") as any).assets.models.heldRivet.parts[0].parts.length).toBeGreaterThan(3);
   });
 
   test("a group is checked like the rest: its pictures, its depth, how many solids in all, one way of moving", () => {
@@ -389,5 +405,107 @@ describe("what the reviews of the first version found", () => {
     const both = { parts: [{ parts: [solid], swing: { axis: "x", degrees: 5, seconds: 1 }, spin: { axis: "z", seconds: 1 } }] };
     expect(problemsOf(doc((d) => (d.assets.models.ticker = both))).length).toBeGreaterThan(0);
     expect(problemsOf(doc((d) => (d.assets.models.ticker = { parts: [{ ...solid, glow: false }] }))).length).toBeGreaterThan(0);
+  });
+});
+
+describe("what a wider look at the language asked for", () => {
+  const doc = (change: (document: Record<string, any>) => void): Record<string, any> => {
+    const document = structuredClone(gameDoc("rustvault")) as Record<string, any>;
+    change(document);
+    return document;
+  };
+  const problemsOf = (load: () => unknown): string => {
+    try {
+      load();
+      return "";
+    } catch (error) {
+      return ((error as { problems?: { path: string; message: string }[] }).problems ?? []).map((p) => `${p.path}: ${p.message}`).join("\n");
+    }
+  };
+
+  test("glass stops feet and shots, and eyes see through it", () => {
+    // A ticker behind a pane: it sees the hero and wakes, where one behind a wall sleeps on.
+    const behind = (char: string) => run(vault(["#########", `#P..${char}..1#`, "#########"]), 6);
+    expect(of(behind("w"), "foe")[0]!.c.awake).toBe(true);
+    expect(of(behind("#"), "foe")[0]!.c.awake).toBe(false);
+    // The shot stops at the glass all the same.
+    const shot = run(vault(["#########", "#P..w..1#", "#########"]), 1, firing());
+    expect(of(shot, "foe")[0]!.c.hp).toBe(3);
+    expect(at(of(shot, "spark")[0]!).x).toBeLessThan(4);
+    // And nobody walks through it.
+    expect(at(hero(run(vault(["#########", "#P..w...#", "#########"]), 90, tick(["up"])))).x).toBeLessThan(3.6);
+  });
+
+  test("ray passes the solid things it is told to and no others", () => {
+    // Read through a read-out: how far a line from the hero goes, east.
+    const far = (through: string, row = "#P w c  ##", what = "'foe'"): number => {
+      const game = loadGame(doc((d) => d.hud.push({ label: "Far", value: `ray(me(), 0, 20, ${what}, ${through}).distance` })));
+      const state = startLevel(
+        game,
+        loadLevel(game, { format: "mulmogamescript-level/0", game: game.id, title: "t", map: ["##########", row, "##########", "#X#"] }),
+      );
+      return Number(hudValues(game, state).find((item) => item.label === "Far")!.value);
+    };
+    expect(far("null"), "glass is solid: the line ends there").toBeCloseTo(1.5);
+    expect(far("'pane'"), "through glass, as far as the crate").toBeCloseTo(3.5, 1);
+    expect(far("['pane', 'crate']"), "through both, to the wall").toBeCloseTo(6.5);
+    // A body is passed the same way: every body stops the line, but for the ones named.
+    expect(far("null", "#P  1   ##", "null")).toBeLessThan(3);
+    expect(far("'foe'", "#P  1   ##", "null"), "past the ticker, to the wall").toBeCloseTo(6.5);
+  });
+
+  test("nobody looks round while the game says so: the map is open", () => {
+    let state = vault(["####", "#P.#", "####"]);
+    expect(lookingOf(g, state)).toBe(true);
+    state = send(state, { type: "input.button", name: "map" }).state;
+    expect(lookingOf(g, state)).toBe(false);
+    expect(hero(run(state, 1, tick([], { look: 0.5 }))).c.a, "a look sent all the same turns nothing").toBe(0);
+    expect(problemsOf(() => loadGame(doc((d) => (d.controls.look.second = "nothing"))))).toContain("controls.look.second: unknown button");
+    expect(problemsOf(() => loadGame(doc((d) => (d.controls.look.when = "mapOpne"))))).toContain("controls.look.when");
+  });
+
+  test("each tool in the hand is its own model with its flash, and not the one lying on the floor", () => {
+    for (const [gun, model] of [
+      ["rivet", "heldRivet"],
+      ["scatter", "heldScatter"],
+      ["arc", "heldArc"],
+    ] as const) {
+      const quiet = vault(["####", "#P.#", "####"], { gun, shells: 9, cells: 9 });
+      const shown = resolveView(g, quiet, hero(quiet));
+      expect(shown.model).toBe(model);
+      expect(shown.hidden?.length, `${gun}: the flash is a part of it, not there until it fires`).toBe(1);
+      const fired = run(quiet, 1, firing());
+      expect(resolveView(g, fired, hero(fired)).hidden, `${gun}: and there while it does`).toBeUndefined();
+    }
+  });
+
+  test("a part's condition is checked when the game is loaded", () => {
+    expect(problemsOf(() => loadGame(doc((d) => (d.assets.models.heldRivet.parts[0].parts[5].when = "flsh > 0"))))).toContain(
+      "assets.models.heldRivet.parts.0.parts.5.when",
+    );
+    const game = loadGame(doc((d) => (d.assets.models.heldRivet.parts[0].when = "it.a > 1")));
+    const state = startLevel(game, loadLevel(game, { format: "mulmogamescript-level/0", game: game.id, title: "t", map: ["####", "#P #", "####", "#X#"] }));
+    expect(resolveView(game, state, hero(state)).hidden, "a group that is not there takes its parts with it, unasked").toEqual(["0"]);
+  });
+
+  test("a level says what its own place looks like, over the game's theme", () => {
+    const level = (more: Record<string, unknown>) => ({
+      format: "mulmogamescript-level/0",
+      game: g.id,
+      title: "t",
+      map: ["####", "#P #", "####", "#X#"],
+      ...more,
+    });
+    const dark = loadLevel(g, level({ scene: { sky: "#000000", fog: { color: "#000000", near: 1, far: 9 }, ceiling: null } }));
+    expect(sceneOf(dark, startLevel(g, dark))).toEqual({ sky: "#000000", fog: { color: "#000000", near: 1, far: 9 }, ceiling: null });
+    const plain = loadLevel(g, level({}));
+    expect(sceneOf(plain, startLevel(g, plain))).toBeUndefined();
+    expect(problemsOf(() => loadLevel(g, level({ scene: { ground: { sheet: "nowhere", frame: 0 } } })))).toContain(
+      "scene.ground.sheet: unknown sheet 'nowhere'",
+    );
+    expect(problemsOf(() => loadLevel(g, level({ scene: { fog: { color: "#000000", near: 9, far: 3 } } })))).toContain("scene.fog.far");
+    expect(problemsOf(() => loadLevel(g, level({ scene: { rules: [] } })))).not.toBe("");
+    // The game's own levels use it, and it changes nothing of the play: a scene is not in the state.
+    expect(JSON.stringify(startLevel(g, dark))).toBe(JSON.stringify(startLevel(g, plain)));
   });
 });

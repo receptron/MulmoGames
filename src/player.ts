@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, musicOf, padsOf, panelsOf, type HudItem, type Place } from "./engine.ts";
+import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, padsOf, panelsOf, sceneOf, type HudItem, type Place } from "./engine.ts";
 import type { Frame } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level, Note, Tone } from "./schema.ts";
@@ -103,8 +103,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 export type Player = { session: () => Session; dispose: () => void };
 
-/** `onExit`: the host has somewhere to go back to (a list of games); the shell then shows a way back. */
-export type PlayerOptions = { onExit?: () => void };
+/**
+ * `onExit`: the host has somewhere to go back to (a list of games); the shell then shows a way back.
+ * `seed`: the seed of the first play of a game with `random: 'fresh'`, in place of one picked by chance — a deal
+ * handed to someone else, or one a test must know. Plays after the first are dealt by chance as ever.
+ */
+export type PlayerOptions = { onExit?: () => void; seed?: number };
 
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
 export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0, assetUrl?: AssetUrl, options: PlayerOptions = {}): Player {
@@ -194,8 +198,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
   let index = startAt;
   // A game with `random: 'fresh'` is dealt anew on every play; the seed stays with the session for a replay.
-  const begin = (level: Level) =>
-    game.random === "fresh" && level.seed === undefined ? new Session(game, level, Math.floor(Math.random() * 0x100000000) | 0) : new Session(game, level);
+  let given = options.seed;
+  const begin = (level: Level) => {
+    if (game.random !== "fresh" || level.seed !== undefined) return new Session(game, level);
+    const seed = given ?? Math.floor(Math.random() * 0x100000000);
+    return new Session(game, level, seed | 0);
+  };
   let session = begin(levels[index]!);
 
   // Entities that jumped during the input being shown; told to the renderer once.
@@ -484,7 +492,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
 
   const refresh = (instant = false) => {
+    // What this level, and the map of it now walked, look like where that is not the game's theme.
+    renderer.setScene(sceneOf(levels[index]!, session.state));
     show(session.state, instant);
+    // The game says nobody looks round now (a map is open): the mouse goes back to the page, to point with.
+    if (looks && document.pointerLockElement === canvas && !looking()) document.exitPointerLock();
     // A summary of the state on the element, so an automated check can read it without reaching into the page's scripts.
     const { vars, outcome: result, width, height, entities } = session.state;
     const followed = game.camera ? entities.find((e) => e.type === game.camera!.follow) : undefined;
@@ -576,7 +588,20 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Looking round (`controls.look`): how far the player has turned since the last tick, in radians, and the button
   // the mouse's own holds while the game has the mouse.
   const looks = game.controls.look !== undefined;
-  const trigger = typeof game.controls.look === "object" ? game.controls.look.button : undefined;
+  /** Whether the player looks round right now: not while the game's `look.when` fails (a map is open). */
+  const looking = (): boolean => looks && lookingOf(game, session.state);
+  /** The buttons the mouse's own hold while the game has the mouse: its main one, and its other (right) one. */
+  const triggers = new Map<number, string>();
+  if (typeof game.controls.look === "object") {
+    if (game.controls.look.button !== undefined) triggers.set(0, game.controls.look.button);
+    if (game.controls.look.second !== undefined) triggers.set(2, game.controls.look.second);
+  }
+  /** Those of them the mouse holds now. */
+  const squeezed = new Set<string>();
+  const unsqueeze = (name: string): void => {
+    if (!squeezed.delete(name) || !holding.delete(name)) return;
+    if (game.controls.buttons?.[name]?.release) send({ type: "input.release", name });
+  };
   let turned = 0;
   let running = false;
   let ticker = 0;
@@ -862,34 +887,44 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     } else if (document.pointerLockElement !== canvas) {
       // The first click gives the mouse to the game; Escape takes it back.
       void Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
-    } else if (event.button === 0 && trigger !== undefined && !holding.has(trigger)) {
-      holding.add(trigger);
-      send({ type: "input.button", name: trigger });
-    }
+    } else squeeze(event);
     canvas.focus();
+  };
+  // Which of the mouse's buttons are down, read from the event itself: a second button pressed while the first is
+  // held comes as a move and not as a press, and the one let go first as a move too.
+  const squeeze = (event: PointerEvent): void => {
+    if (event.pointerType !== "mouse") return;
+    for (const [button, name] of triggers) {
+      const isDown = (event.buttons & (button === 0 ? 1 : 2)) !== 0;
+      if (!isDown) unsqueeze(name);
+      else if (!holding.has(name)) {
+        holding.add(name);
+        squeezed.add(name);
+        send({ type: "input.button", name });
+      }
+    }
   };
   const lookUp = (event: PointerEvent): void => {
     if (lookFrom?.id === event.pointerId) lookFrom = null;
-    if (event.pointerType === "mouse" && event.button === 0 && trigger !== undefined && holding.delete(trigger)) {
-      if (game.controls.buttons?.[trigger]?.release) send({ type: "input.release", name: trigger });
-    }
+    if (document.pointerLockElement === canvas || squeezed.size > 0) squeeze(event);
   };
   // The mouse taken back (Escape, another window) lets go of the trigger too: the button may be let go where the
   // picture no longer hears of it, and a gun must not go on firing by itself.
   const lockLost = (): void => {
-    if (document.pointerLockElement === canvas || trigger === undefined || !holding.delete(trigger)) return;
-    if (game.controls.buttons?.[trigger]?.release) send({ type: "input.release", name: trigger });
+    if (document.pointerLockElement !== canvas) for (const name of [...squeezed]) unsqueeze(name);
   };
   if (looks) document.addEventListener("pointerlockchange", lockLost);
   const lookMove = (event: PointerEvent): void => {
-    if (document.pointerLockElement === canvas) turned += event.movementX * LOOK_MOUSE;
-    else if (lookFrom?.id === event.pointerId) {
+    if (document.pointerLockElement === canvas) {
+      turned += event.movementX * LOOK_MOUSE;
+      squeeze(event);
+    } else if (lookFrom?.id === event.pointerId) {
       turned += (event.clientX - lookFrom.x) * LOOK_TOUCH;
       lookFrom.x = event.clientX;
     }
   };
   canvas.onpointerdown = (event) => {
-    if (looks) return lookDown(event);
+    if (looking()) return lookDown(event);
     // Only the main button clicks and drags; the right one is a hold (see oncontextmenu).
     if (event.button !== 0) return;
     const cell = renderer.cellAt(event.clientX, event.clientY);
@@ -926,7 +961,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
   };
   canvas.onpointermove = (event) => {
-    if (looks) return lookMove(event);
+    if (looking() || lookFrom) return lookMove(event);
     if (aims) aim = { x: event.clientX, y: event.clientY };
     if (!down) return;
     // A hold is a pointer that stays where it went down.
@@ -962,6 +997,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // A right click is the mouse's long press.
   canvas.oncontextmenu = (event) => {
     event.preventDefault();
+    if (looking()) return;
     const { pointer } = game.controls;
     const cell = renderer.cellAt(event.clientX, event.clientY);
     if (typeof pointer === "object" && pointer.hold && cell && holds(cell, pointer.on)) send({ type: "input.hold", cell });
@@ -970,7 +1006,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!down) aim = null;
   };
   canvas.onpointerup = (event) => {
-    if (looks) return lookUp(event);
+    if (looking() || lookFrom || squeezed.size > 0) return lookUp(event);
     clearTimeout(holdTimer);
     if (!down) return;
     const dx = event.clientX - down.x;
@@ -1005,6 +1041,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
 
   load(index);
+  // The play just laid out is the first: the next one is dealt by chance.
+  given = undefined;
   return {
     session: () => session,
     dispose: () => {

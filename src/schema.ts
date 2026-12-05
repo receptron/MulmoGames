@@ -54,7 +54,9 @@ const oneMotion = { message: "a part takes 'swing' or 'spin', not both" };
  * of the part. A cylinder and a cone stand along z until `turn` (degrees about x, then y, then z) lays them down: a
  * wheel is a cylinder turned 90 about x. `color` is a colour, or 'tint' for the colour of the view that shows the
  * model — one model, cars of several paints. `glow: true` shows the colour (or the picture) as it is, whatever light
- * falls on it and however dark the place: an eye, a lamp, the flash of a shot.
+ * falls on it and however dark the place: an eye, a lamp, the flash of a shot. `when` is a condition on the entity shown
+ * (`it`) and the state: the part is there only while it holds — the flash while the gun fires, a door's leaf while shut
+ * — so one model serves every state of a thing. On a group it is the whole group.
  * `swing` rocks the part to and fro about `pivot` (a place in the same space; left out, the part's middle): `degrees`
  * each way, once every `seconds`, `phase` (0 to 1) setting it against the others — the two legs of a walker half a
  * swing apart. `spin` turns it round and round, once every `seconds`. Both are the renderer's own clock, like the
@@ -68,6 +70,7 @@ const solidPart = z
     color: z.union([hex, z.literal("tint")]),
     texture: texture.optional(),
     glow: z.literal(true).optional(),
+    when: expr.optional(),
     turn: turn.optional(),
     pivot: triple.optional(),
     swing: swing.optional(),
@@ -90,12 +93,14 @@ export type PartGroup = {
   pivot?: [number, number, number] | undefined;
   swing?: z.infer<typeof swing> | undefined;
   spin?: z.infer<typeof spin> | undefined;
+  when?: string | undefined;
 };
 export type ModelPart = SolidPart | PartGroup;
 const partGroup: z.ZodType<PartGroup> = z.lazy(() =>
   z
     .object({
       parts: z.array(modelPart).min(1).max(64),
+      when: expr.optional(),
       at: triple.optional(),
       turn: turn.optional(),
       pivot: triple.optional(),
@@ -271,9 +276,12 @@ const controls = z
      * player turned since the last one — radians, clockwise as a map is seen, like a view's `angle` (0 when not at
      * all). A click on the picture gives the mouse to the game until Escape, and its movement sideways turns; a finger
      * dragged across the picture turns too. `button` names one of `buttons` that the mouse's own button holds down
-     * while the game has the mouse: the trigger.
+     * while the game has the mouse: the trigger. `second` names the one its other (right) button holds.
+     * `when` is a condition on the state: while it does not hold nobody looks round — the mouse goes back to the page,
+     * `event.look` is 0, and a click or a drag on the picture is whatever `pointer`, `drag` and `drop` make of it: a
+     * map to point at, a satchel to choose from.
      */
-    look: z.union([z.literal(true), z.object({ button: z.string().optional() }).strict()]).optional(),
+    look: z.union([z.literal(true), z.object({ button: z.string().optional(), second: z.string().optional(), when: expr.optional() }).strict()]).optional(),
     /**
      * Dragging from a cell sends input.drag { cell, dir }. With `path` it sends instead
      * input.path { cells }: every cell the pointer crossed, in order, from the one it went down on.
@@ -362,6 +370,26 @@ const tone = z
 const note = z.union([tone, z.object({ rest: z.number().min(10).max(4000) }).strict()]);
 /** A sound is one tone, or a tune of notes played one after another. */
 const soundSchema = z.union([z.object({ tone }).strict(), z.object({ notes: z.array(note).min(1).max(64) }).strict()]);
+
+const ground = z.object({ sheet: z.string(), frame: z.number().int().min(0), cells: z.number().min(0.25).max(16).optional() }).strict();
+const ceiling = z.object({ height: z.number().min(0.5).max(16), color: hex.optional(), texture: texture.optional() }).strict();
+const fog = z.object({ color: hex, near: z.number().min(0).max(200), far: z.number().min(1).max(600) }).strict();
+/**
+ * What a place looks like, where it is not what the game's `theme` says: a level's own sky, ground, roof and mist — a
+ * cellar after a yard, night after day. Each is as in `theme`; `null` takes away what the theme has (no roof out of
+ * doors, no mist). Only looks: a level still cannot add behaviour. In a level of several `maps` each map may have its
+ * own, on top of the level's.
+ */
+const scene = z
+  .object({
+    sky: hex.optional(),
+    board: hex.optional(),
+    ground: ground.nullable().optional(),
+    ceiling: ceiling.nullable().optional(),
+    fog: fog.nullable().optional(),
+  })
+  .strict();
+export type Scene = z.infer<typeof scene>;
 
 export const gameSchema = z
   .object({
@@ -554,18 +582,9 @@ export const gameSchema = z
          * picture, there only while the camera chases — a map seen from above has none. `fog`: what is far away fades
          * into `color`, beginning `near` cells off and gone by `far`: dusk, mist, the dark of a cellar.
          */
-        ground: z
-          .object({ sheet: z.string(), frame: z.number().int().min(0), cells: z.number().min(0.25).max(16).optional() })
-          .strict()
-          .optional(),
-        ceiling: z
-          .object({ height: z.number().min(0.5).max(16), color: hex.optional(), texture: texture.optional() })
-          .strict()
-          .optional(),
-        fog: z
-          .object({ color: hex, near: z.number().min(0).max(200), far: z.number().min(1).max(600) })
-          .strict()
-          .optional(),
+        ground: ground.optional(),
+        ceiling: ceiling.optional(),
+        fog: fog.optional(),
         /**
          * How the interface round the picture looks, so that a card table does not read like a racing game:
          * `font` is the lettering of everything written; `text` its colour; `accent` the colour of labels and of what is
@@ -618,7 +637,8 @@ export const levelSchema = z
     /** Entities placed on top of the map, with values of their own: a villager and what they say, a door and where it leads. */
     things: z.array(thing).optional(),
     /** Several named maps instead of one; play begins on `start`. The `travel` action moves between them. */
-    maps: z.record(z.string(), z.object({ map: z.array(z.string()).min(1), things: z.array(thing).optional() }).strict()).optional(),
+    maps: z.record(z.string(), z.object({ map: z.array(z.string()).min(1), things: z.array(thing).optional(), scene: scene.optional() }).strict()).optional(),
+    scene: scene.optional(),
     start: z.string().optional(),
     /** A board filled at random (from `seed`, or from the seed of the play) with the given legend characters. */
     generate: z

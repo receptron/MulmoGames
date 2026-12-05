@@ -39,7 +39,7 @@ HAND = -0.045  # a little to the right of the middle
 SWAY = {"pivot": [0, HAND / 2, 0.45], "swing": {"axis": "x", "degrees": 2.2, "seconds": 0.62, "when": "moving"}}
 
 
-def held(parts):
+def held(parts, flash=()):
     """What the hero holds: every part sways as one while walking, and a dot far ahead marks where it points.
 
     The parts are written at a comfortable size an arm's length away, then drawn smaller and nearer by the same
@@ -53,11 +53,13 @@ def held(parts):
         return {**p, "at": [round(v, 4) for v in at], "size": [round(v * near, 4) for v in p["size"]]}
 
     dot = part("sphere", [0.6, 0, EYE], [0.006, 0.006, 0.006], "#f4f1e8")
-    return {"parts": [group([bring(p) for p in parts], **SWAY), dot]}
+    # The flash of a shot is part of the same model, there only while the gun fires.
+    fired = [group([bring(p) for p in flash], when="flash > 0")] if flash else []
+    return {"parts": [group([bring(p) for p in parts] + fired, **SWAY), dot]}
 
 
-def rivet(fire):
-    back = -0.014 if fire else 0
+def rivet():
+    back = 0
     z = EYE - 0.058
     parts = [
         part("box", [0.165 + back, HAND, z + 0.006], [0.15, 0.02, 0.024], STEEL),
@@ -66,16 +68,15 @@ def rivet(fire):
         part("cylinder", [0.11 + back, HAND, z - 0.03], [0.034, 0.034, 0.02], BRASS),
         part("box", [0.082 + back, HAND, z - 0.03], [0.04, 0.034, 0.06], GLOVE, turn=[0, -14, 0]),
     ]
-    if fire:
-        parts += [
-            part("sphere", [0.262, HAND, z + 0.006], [0.05, 0.05, 0.05], "#ffe08a"),
-            part("cone", [0.3, HAND, z + 0.006], [0.03, 0.03, 0.07], "#ffb347", turn=[0, 90, 0]),
-        ]
-    return held(parts)
+    flash = [
+        part("sphere", [0.262, HAND, z + 0.006], [0.05, 0.05, 0.05], "#ffe08a"),
+        part("cone", [0.3, HAND, z + 0.006], [0.03, 0.03, 0.07], "#ffb347", turn=[0, 90, 0]),
+    ]
+    return held(parts, flash)
 
 
-def scatter(fire):
-    back = -0.03 if fire else 0
+def scatter():
+    back = 0
     z = EYE - 0.062
     parts = [
         part("cylinder", [0.19 + back, HAND - 0.013, z + 0.004], [0.022, 0.022, 0.2], STEEL, turn=[0, 90, 0]),
@@ -84,15 +85,14 @@ def scatter(fire):
         part("box", [0.075 + back, HAND, z - 0.022], [0.07, 0.036, 0.05], "#8a5a30", turn=[0, -18, 0]),
         part("box", [0.15 + back, HAND, z - 0.03], [0.06, 0.04, 0.03], GLOVE),
     ]
-    if fire:
-        parts += [
-            part("sphere", [0.3, HAND, z + 0.004], [0.085, 0.085, 0.075], "#ffe08a"),
-            part("cone", [0.35, HAND, z + 0.004], [0.06, 0.06, 0.1], "#ff9a3c", turn=[0, 90, 0]),
-        ]
-    return held(parts)
+    flash = [
+        part("sphere", [0.3, HAND, z + 0.004], [0.085, 0.085, 0.075], "#ffe08a"),
+        part("cone", [0.35, HAND, z + 0.004], [0.06, 0.06, 0.1], "#ff9a3c", turn=[0, 90, 0]),
+    ]
+    return held(parts, flash)
 
 
-def arc(fire):
+def arc():
     z = EYE - 0.058
     parts = [
         part("box", [0.12, HAND, z - 0.004], [0.11, 0.034, 0.044], "#2f5d63"),
@@ -100,10 +100,12 @@ def arc(fire):
         part("cylinder", [0.185, HAND, z + 0.004], [0.012, 0.012, 0.09], BRASS, turn=[0, 90, 0]),
     ]
     parts += [part("cylinder", [0.165 + i * 0.022, HAND, z + 0.004], [0.036, 0.036, 0.008], "#c97a3a", turn=[0, 90, 0]) for i in range(3)]
-    parts.append(part("sphere", [0.238, HAND, z + 0.004], [0.03, 0.03, 0.03] if not fire else [0.05, 0.05, 0.05], "#7df3ff"))
-    if fire:
-        parts.append(part("box", [1.4, HAND * 0.5, z + 0.03], [2.2, 0.008, 0.008], "#b8fbff", turn=[0, 0, 1.4]))
-    return held(parts)
+    parts.append(part("sphere", [0.238, HAND, z + 0.004], [0.03, 0.03, 0.03], "#7df3ff"))
+    flash = [
+        part("sphere", [0.238, HAND, z + 0.004], [0.05, 0.05, 0.05], "#7df3ff"),
+        part("box", [1.4, HAND * 0.5, z + 0.03], [2.2, 0.008, 0.008], "#b8fbff", turn=[0, 0, 1.4]),
+    ]
+    return held(parts, flash)
 
 
 def legs(xs, y, z, length, color, seconds, degrees=26):
@@ -290,12 +292,10 @@ PICKUPS = {
 }
 
 MODELS = {
-    "rivet": rivet(False),
-    "rivetFire": rivet(True),
-    "scatter": scatter(False),
-    "scatterFire": scatter(True),
-    "arc": arc(False),
-    "arcFire": arc(True),
+    # In the hand: names of their own, apart from the same tools lying on the floor to be found.
+    "heldRivet": rivet(),
+    "heldScatter": scatter(),
+    "heldArc": arc(),
     # On the map from above: a pointer, high enough to be seen over the walls.
     "pointer": {"parts": [part("cone", [0.05, 0, 1.6], [0.8, 0.8, 1.3], "#7dff9a", turn=[0, 90, 0])]},
     "ticker": ticker(),
@@ -359,6 +359,8 @@ archetypes = {
         "components": {"solid": True, "skin": "brick"},
         "view": {"shape": "box", "color": SKINS["brick"][0], "size": 1, "height": 1.25, "layer": 1, "texture": tex(0), "states": wall_states},
     },
+    # Glass: it stops feet and shots, and eyes see through it — a machine behind it wakes at the sight of the hero.
+    "pane": {"components": {"solid": True}, "view": {"shape": "box", "color": "#9fd8e0", "size": 1, "width": 1, "height": 1.25, "layer": 1, "opacity": "mapOpen ? 0.6 : 0.26"}},
     "crate": {"components": {"solid": True}, "view": {"shape": "box", "color": "#9a6b3c", "size": 0.94, "height": 0.9, "layer": 1, "texture": tex(8)}},
     "barrel": {"components": {"solid": True, "fuse": 0}, "view": {"shape": "cylinder", "color": "#7a4a2c", "size": 0.6, "height": 0.72, "layer": 1, "model": "barrel"}},
     "door": {
@@ -391,13 +393,10 @@ archetypes = {
             "size": 0.6,
             "layer": 5,
             "angle": "it.a",
-            "model": "rivet",
+            "model": "heldRivet",
             "states": [
-                {"when": "flash > 0", "model": "rivetFire"},
-                {"when": "gun == 'scatter'", "model": "scatter"},
-                {"when": "gun == 'scatter' && flash > 0", "model": "scatterFire"},
-                {"when": "gun == 'arc'", "model": "arc"},
-                {"when": "gun == 'arc' && flash > 0", "model": "arcFire"},
+                {"when": "gun == 'scatter'", "model": "heldScatter"},
+                {"when": "gun == 'arc'", "model": "heldArc"},
                 {"when": "mapOpen", "model": "pointer"},
             ],
         },
@@ -490,6 +489,7 @@ legend = {
     "&": wall("pipes"),
     "g": wall("glaze"),
     "c": "crate",
+    "w": "pane",
     "o": "barrel",
     "D": "door",
     "B": {"type": "door", "with": {"lock": "brass"}},
@@ -792,7 +792,8 @@ game = {
     },
     "controls": {
         "dpad": True,
-        "look": {"button": "fire"},
+        # The mouse turns and its buttons fire and change tool — except over the map, where it is the page's again.
+        "look": {"button": "fire", "second": "swap", "when": "!mapOpen"},
         "restart": True,
         "tools": "top-right",
         "buttons": {
@@ -809,7 +810,7 @@ game = {
         "bearing": {"args": ["a", "b"], "value": "atan2(b.pos.y - a.pos.y, b.pos.x - a.pos.x)"},
         "spot": {"args": ["e"], "value": "cell(round(e.pos.x), round(e.pos.y))"},
         # Whether a line from one to the hero meets nothing on the way.
-        "sees": {"args": ["f", "g"], "value": "is(ray(f, bearing(f, g), gap(f, g) + 1, 'hero').hit, 'hero')"},
+        "sees": {"args": ["f", "g"], "value": "is(ray(f, bearing(f, g), gap(f, g) + 1, 'hero', 'pane').hit, 'hero')"},
         "ammo": {"args": [], "value": "gun == 'scatter' ? shells : gun == 'arc' ? cells : -1"},
     },
     "procedures": procedures,
@@ -901,6 +902,14 @@ print(f"{OUT}: {len(MODELS)} models, {sum(len(m['parts']) for m in MODELS.values
 # Drawn here with '.' for bare floor, which a level document writes as a space. Each is won by the bot in
 # tests/bots-rustvault.ts before it is kept (tests/games.test.ts).
 
+# A place's own looks, where they are not the game's: the boilers glow, the gallery is cold, the deep vault is darker
+# and floored with flagstones.
+SCENES = {
+    "Boiler Row": {"sky": "#1a0d08", "fog": {"color": "#1a0d08", "near": 3, "far": 15}},
+    "Coil Gallery": {"sky": "#07141a", "fog": {"color": "#07141a", "near": 4, "far": 19}, "ceiling": {"height": 1.25, "color": "#1c2a30", "texture": tex(11)}},
+    "The Deep Vault": {"sky": "#050608", "fog": {"color": "#050608", "near": 2, "far": 12}, "ground": {"sheet": "textures", "frame": 14, "cells": 1}},
+}
+
 LEVELS = [
     (
         "Loading Dock",
@@ -946,9 +955,9 @@ LEVELS = [
         0,
         [
             "===========================",
-            "=.....=.........=....t....=",
+            "=.....w.........=....t....=",
             "=P....D....c....D..3......=",
-            "=..+..=...1..1..=.........=",
+            "=..+..w...1..1..=.........=",
             "===D===.........====..=====",
             "=.....=...cc....=.........=",
             "=..2..=.........=...o.o...=",
@@ -1003,7 +1012,7 @@ LEVELS = [
     ),
 ]
 
-WALLS = set("#%=&g")
+WALLS = set("#%=&gw")
 for n, (title, face, rows) in enumerate(LEVELS, 1):
     wide = max(len(row) for row in rows)
     rows = [row.ljust(wide) for row in rows]
@@ -1025,6 +1034,7 @@ for n, (title, face, rows) in enumerate(LEVELS, 1):
         "author": "MulmoGameScript",
         "map": [row.replace(".", " ").rstrip() for row in rows],
         "vars": {"face": face},
+        **({"scene": SCENES[title]} if title in SCENES else {}),
     }
     path = OUT.parent / "levels" / f"{n:02d}.json"
     path.parent.mkdir(exist_ok=True)

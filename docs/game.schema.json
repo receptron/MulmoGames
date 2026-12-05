@@ -274,6 +274,17 @@
               "properties": {
                 "button": {
                   "type": "string"
+                },
+                "second": {
+                  "type": "string"
+                },
+                "when": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
                 }
               },
               "additionalProperties": false
@@ -2252,6 +2263,14 @@
               "type": "boolean",
               "const": true
             },
+            "when": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
             "turn": {
               "type": "array",
               "prefixItems": [
@@ -2388,6 +2407,14 @@
               "items": {
                 "$ref": "#/$defs/__schema0"
               }
+            },
+            "when": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             },
             "at": {
               "type": "array",

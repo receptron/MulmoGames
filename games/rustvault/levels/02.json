@@ -21,5 +21,13 @@
   ],
   "vars": {
     "face": 0
+  },
+  "scene": {
+    "sky": "#1a0d08",
+    "fog": {
+      "color": "#1a0d08",
+      "near": 3,
+      "far": 15
+    }
   }
 }
