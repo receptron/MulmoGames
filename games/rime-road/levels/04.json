@@ -1,0 +1,47 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rime-road",
+  "title": "Two Gates",
+  "author": "MulmoGameScript",
+  "map": ["G.......G", "=.......=", "=.^...^.=", "===...===", "..=...=..", "..=...=..", ".==...==.", ".=..^..=.", ".=.....=.", ".===.===.", "...=K=..."],
+  "vars": {
+    "coal": 120,
+    "tough": 1.6,
+    "warmth": 12,
+    "waves": [
+      {
+        "gap": 8,
+        "troop": [["rime", 20]]
+      },
+      {
+        "gap": 6,
+        "troop": [["sleet", 20]]
+      },
+      {
+        "gap": 7,
+        "troop": [
+          ["hail", 8],
+          ["rime", 16]
+        ]
+      },
+      {
+        "gap": 5,
+        "troop": [["rime", 36]]
+      },
+      {
+        "gap": 6,
+        "troop": [
+          ["hail", 10],
+          ["sleet", 20]
+        ]
+      },
+      {
+        "gap": 6,
+        "troop": [
+          ["berg", 2],
+          ["rime", 30]
+        ]
+      }
+    ]
+  }
+}

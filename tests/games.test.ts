@@ -38,6 +38,7 @@ import {
   turnAndShoot,
   turnPipes,
 } from "./bots.ts";
+import { holdThePath } from "./bots-rime-road.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -73,6 +74,7 @@ describe("every bundled game", () => {
       "orchard-tumble",
       "pantry-run",
       "pebble-pop",
+      "rime-road",
       "stoneloft",
       "thistle-drift",
     ]));
@@ -117,6 +119,19 @@ describe("every bundled game", () => {
         moving: "moving",
         pull: 5,
         worth: (state) => parseInt(hudValues(g, state).find((item) => item.label === "Score")!.value, 10),
+      }),
+    // A brazier, a vent, a sling and a brazier, again and again, each where it reaches the most road; the bot reads prices and reach from play.
+    "rime-road": (g, start) =>
+      holdThePath(g, start, {
+        path: "road",
+        foe: "chill",
+        ward: "ward",
+        reach: "reach",
+        coin: "Coal",
+        plan: ["brazier", "vent", "sling", "brazier"],
+        raise: "raise",
+        raises: 2,
+        call: "send",
       }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };

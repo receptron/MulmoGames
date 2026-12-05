@@ -1,0 +1,43 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "rime-road",
+  "title": "Pinewatch",
+  "author": "MulmoGameScript",
+  "map": ["..^.G....", ".^..=..^.", ".====....", ".=....^..", ".=======.", ".......=.", ".^.....=.", ".=======.", ".=....^..", ".=====K..", "........."],
+  "vars": {
+    "coal": 70,
+    "tough": 1.5,
+    "warmth": 10,
+    "waves": [
+      {
+        "gap": 10,
+        "troop": [["rime", 14]]
+      },
+      {
+        "gap": 8,
+        "troop": [["sleet", 14]]
+      },
+      {
+        "gap": 8,
+        "troop": [
+          ["rime", 18],
+          ["hail", 3]
+        ]
+      },
+      {
+        "gap": 7,
+        "troop": [
+          ["sleet", 12],
+          ["rime", 16]
+        ]
+      },
+      {
+        "gap": 7,
+        "troop": [
+          ["hail", 6],
+          ["rime", 22]
+        ]
+      }
+    ]
+  }
+}
