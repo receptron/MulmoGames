@@ -52,6 +52,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "grove-doubles/4": "e8c7d082881f8379",
       "harbour-fresco/1": "d764f184cc91cd3f",
       "harbour-fresco/4": "eaddd97e0fac87c5",
+      "hearthfrost/1": "3f83ffe8849b0a3e",
+      "hearthfrost/4": "07163910d02de56b",
       "ivory-pairs/1": "a28e1ded28106a82",
       "ivory-pairs/4": "2666a07c1d2fa401",
       "ivy-trail/1": "5bbc669abb186ca9",

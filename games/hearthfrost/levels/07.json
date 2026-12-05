@@ -1,0 +1,11 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "hearthfrost",
+  "title": "Chapel Lancets",
+  "author": "MulmoGameScript",
+  "map": ["..#..#..", "........", "..xo.xo.", "..ox.ox.", "........", "..#..#.."],
+  "vars": {
+    "depth": 2,
+    "keen": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "hearthfrost",
+  "title": "Parlour Window",
+  "author": "MulmoGameScript",
+  "map": ["......", "......", "..xo..", "..ox..", "......", "......"],
+  "vars": {
+    "depth": 2,
+    "keen": 0
+  }
+}

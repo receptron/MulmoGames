@@ -41,6 +41,7 @@ import {
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
+import { outplay } from "./bots-hearthfrost.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -60,6 +61,7 @@ describe("every bundled game", () => {
       "glowroot",
       "grove-doubles",
       "harbour-fresco",
+      "hearthfrost",
       "ivory-pairs",
       "ivy-trail",
       "juniper-hop",
@@ -118,6 +120,8 @@ describe("every bundled game", () => {
         pull: 5,
         worth: (state) => parseInt(hudValues(g, state).find((item) => item.label === "Score")!.value, 10),
       }),
+    // The Frost's thinking is in the script and draws no number: the whole game is a tree of the player's own taps.
+    hearthfrost: (g, start) => outplay(g, start, { mine: "Embers", theirs: "Frost" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 
