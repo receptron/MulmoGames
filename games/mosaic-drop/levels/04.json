@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "mosaic-drop",
   "title": "Three Pillars",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["#########", "#.a.b.c.#", "#.b.c.a.#", "#.#.#.#.#", "#.......#", "#########"]
 }

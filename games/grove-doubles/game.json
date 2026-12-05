@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "grove-doubles",
   "title": "Grove Doubles",
   "description": "Slide every stone across the grove at once. Two stones of the same number become one of double. No levels and no end: how far can you grow it?",

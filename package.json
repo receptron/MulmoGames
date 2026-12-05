@@ -1,5 +1,5 @@
 {
-  "name": "gamescript",
+  "name": "mulmogamescript",
   "version": "0.1.0",
   "description": "A script language for games that an AI writes, and a browser engine that plays it.",
   "license": "MIT",

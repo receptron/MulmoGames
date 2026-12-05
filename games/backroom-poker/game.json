@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "backroom-poker",
   "title": "Backroom Draw Poker",
   "description": "Five-card draw against one rival. Reading a hand — pairs, straights, flushes, and which of two is the better — is a dozen small functions of the script.",

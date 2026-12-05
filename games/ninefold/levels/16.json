@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Great Park",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".........", "...9...2.", "2.57...91", "..6...73.", ".7.8.39..", "..9.....6", "1...8....", "5.34.....", "...2..64.", "         ", "         "],
   "vars": {
     "bw": 3,

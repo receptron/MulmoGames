@@ -1,9 +1,9 @@
 // What kits register, and what rules may therefore use: actions and functions. This is the trust
-// boundary — a GameScript document can only call what is registered here.
+// boundary — a MulmoGameScript document can only call what is registered here.
 import { z } from "zod";
 import { evaluate, ExprError, MAX_TEXT, parse, walk, type Host, type Node } from "./expr.ts";
 import type { Game } from "./schema.ts";
-import { cloneState, GameScriptError, type Entity, type GameEvent, type GameState, type Pop } from "./types.ts";
+import { cloneState, MulmoGameScriptError, type Entity, type GameEvent, type GameState, type Pop } from "./types.ts";
 
 export type Scope = Record<string, unknown>;
 export type Action = Record<string, unknown>;
@@ -158,7 +158,7 @@ export function fill(ctx: Ctx, text: string, scope: Scope): string {
     const value = evalExpr(ctx, src, scope);
     return value === null || value === undefined ? "" : String(value);
   });
-  if (filled.length > MAX_TEXT) throw new GameScriptError(`a text of ${filled.length} characters; the most is ${MAX_TEXT}`);
+  if (filled.length > MAX_TEXT) throw new MulmoGameScriptError(`a text of ${filled.length} characters; the most is ${MAX_TEXT}`);
   return filled;
 }
 
@@ -200,7 +200,7 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
       // The game's own tables (foes, prices): read-only, declared under `data`.
       if (name === "data") return ctx.game.data ?? {};
       const names = [...Object.keys(scope), ...Object.keys(ctx.state.vars)].join(", ");
-      throw new GameScriptError(`unknown name '${name}' — names available here: ${names || "none"}. Write text in quotes, e.g. 'left'.`);
+      throw new MulmoGameScriptError(`unknown name '${name}' — names available here: ${names || "none"}. Write text in quotes, e.g. 'left'.`);
     },
     call(fn, args) {
       const def = functions.get(fn);
@@ -208,11 +208,13 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
       if (own) {
         // A function of the script sees its arguments, the state and `data` — nothing of its caller.
         if (args.length !== own.args.length)
-          throw new GameScriptError(`${fn}(${own.args.join(", ")}) takes ${own.args.length} argument${own.args.length === 1 ? "" : "s"}, got ${args.length}`);
-        if (ctx.depth >= MAX_DEPTH) throw new GameScriptError(`'${fn}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
+          throw new MulmoGameScriptError(
+            `${fn}(${own.args.join(", ")}) takes ${own.args.length} argument${own.args.length === 1 ? "" : "s"}, got ${args.length}`,
+          );
+        if (ctx.depth >= MAX_DEPTH) throw new MulmoGameScriptError(`'${fn}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
         // Depth alone does not bound the work (f(n-1) + f(n-1)); every call is paid for from the same budget as actions.
         if (--ctx.budget < 0)
-          throw new GameScriptError(`this input ran more than the allowed amount of work; '${fn}' is probably calling itself far too often`);
+          throw new MulmoGameScriptError(`this input ran more than the allowed amount of work; '${fn}' is probably calling itself far too often`);
         const inner = Object.fromEntries(own.args.map((name, i) => [name, evaluate(args[i]!, host)]));
         ctx.depth++;
         try {
@@ -221,7 +223,7 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
           ctx.depth--;
         }
       }
-      if (!def) throw new GameScriptError(`unknown function '${fn}'`);
+      if (!def) throw new MulmoGameScriptError(`unknown function '${fn}'`);
       return def.lazy
         ? def.run(ctx, args, scope)
         : def.run(
@@ -233,7 +235,7 @@ export function evalNode(ctx: Ctx, node: Node, scope: Scope): unknown {
   try {
     return evaluate(node, host);
   } catch (error) {
-    if (error instanceof ExprError) throw new GameScriptError(error.message);
+    if (error instanceof ExprError) throw new MulmoGameScriptError(error.message);
     throw error;
   }
 }
@@ -243,7 +245,7 @@ export function evalExpr(ctx: Ctx, src: string, scope: Scope): unknown {
   try {
     return evalNode(ctx, parse(src), scope);
   } catch (error) {
-    if (error instanceof GameScriptError && !error.message.includes(' — in "')) throw new GameScriptError(`${error.message} — in "${src}"`);
+    if (error instanceof MulmoGameScriptError && !error.message.includes(' — in "')) throw new MulmoGameScriptError(`${error.message} — in "${src}"`);
     throw error;
   } finally {
     // The outermost expression is done: whatever runs next may change the entities.
@@ -257,7 +259,9 @@ export function runActions(ctx: Ctx, list: Action[], given: Scope): void {
   for (const action of list) {
     if (ctx.request || ctx.flow) return;
     if (--ctx.budget < 0)
-      throw new GameScriptError("this input ran more than the allowed number of actions; a rule is probably emitting an event that triggers itself forever");
+      throw new MulmoGameScriptError(
+        "this input ran more than the allowed number of actions; a rule is probably emitting an event that triggers itself forever",
+      );
     const name = Object.keys(action)[0]!;
     actions.get(name)!.run(ctx, action[name] as never, scope);
   }

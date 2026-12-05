@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "thistle-drift",
   "title": "Thistle Drift",
   "description": "A seed-pod glider turning in a night meadow while gloom gathers round it. Nothing here stands on a cell: headings are angles, the glider and its sparks move by sines and cosines, and every picture is turned, faded and measured by an expression of its own entity.",

@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ivory-pairs",
   "title": "Low Table",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "board": {
     "width": 7,
     "height": 6

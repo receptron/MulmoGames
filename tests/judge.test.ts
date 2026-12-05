@@ -5,7 +5,7 @@ import { candidateIn, summary, type Result } from "../scripts/eval.ts";
 import { gameDoc, gameIds, levelDocs } from "./helpers.ts";
 
 const walk = {
-  format: "gamescript/0",
+  format: "mulmogamescript/0",
   id: "walk",
   title: "Walk",
   kits: ["grid"],
@@ -19,7 +19,7 @@ const walk = {
   rules: [{ on: "input.move", do: [{ "grid.step": { entity: "'hero'", dir: "event.dir" } }, { set: { steps: "steps + 1" } }] }],
   outcomes: [{ result: "win", when: "any('hero', h => on(h, 'door'))", message: "Out." }],
 };
-const room = { format: "gamescript-level/0", game: "walk", title: "Room", map: ["@..", "..D"] };
+const room = { format: "mulmogamescript-level/0", game: "walk", title: "Room", map: ["@..", "..D"] };
 
 describe("judging a game", () => {
   test("one that loads, plays and can be won passes", () => {

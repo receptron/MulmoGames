@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "moth-watch",
   "title": "Moth Watch",
   "description": "Moths drift down toward the lamp in ranks. Flick sparks up at them from behind the paper shades before they reach the lamp room.",

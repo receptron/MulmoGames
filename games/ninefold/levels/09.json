@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Rose Walk",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["93.21.64.", ".275.9...", "...6..259", "4987..1.2", ".1...6..3", ".7....49.", ".493.582.", "8.1..2...", ".5....97.", "         ", "         "],
   "vars": {
     "bw": 3,

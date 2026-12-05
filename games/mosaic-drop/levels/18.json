@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "mosaic-drop",
   "title": "Twin Ledges",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["#########", "#.......#", "#b.....c#", "##...#.b#", "#......a#", "#a.b.c###", "#########"]
 }

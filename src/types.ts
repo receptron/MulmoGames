@@ -54,11 +54,11 @@ export type GameEvent = { type: string; [key: string]: unknown };
 /** A problem in a document, written for an LLM to act on. */
 export type Problem = { path: string; message: string };
 
-export class GameScriptError extends Error {
+export class MulmoGameScriptError extends Error {
   problems: Problem[];
   constructor(message: string, problems: Problem[] = []) {
     super(problems.length > 0 ? `${message}\n${problems.map((p) => `  ${p.path || "(document)"}: ${p.message}`).join("\n")}` : message);
-    this.name = "GameScriptError";
+    this.name = "MulmoGameScriptError";
     this.problems = problems;
   }
 }

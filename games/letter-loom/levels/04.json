@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "letter-loom",
   "title": "Shuttle",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [" _____ ", " _____ ", " _____ ", " _____ ", " _____ ", " _____ ", "       ", "abcdefg", "hijklmn", "opqrstu", "vwxyz<>"],
   "vars": {
     "answer": "candy"

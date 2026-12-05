@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "mosaic-drop",
   "title": "Mosaic Drop",
   "description": "Slide glazed tiles sideways. Tiles fall, and matching tiles that touch vanish. Clear them all.",

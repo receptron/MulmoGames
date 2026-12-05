@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "mosaic-drop",
   "title": "Narrow Stair",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["########", "#a.d...#", "####.dc#", "####.ba#", "#d.cb###", "########"]
 }

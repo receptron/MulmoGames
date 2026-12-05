@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ivy-trail",
   "title": "Downpour",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [
     "#############",
     "#...........#",

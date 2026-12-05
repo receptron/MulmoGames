@@ -1,4 +1,4 @@
-// Measures how well a model writes GameScript: how often its first attempt at a game passes, and how many
+// Measures how well a model writes MulmoGameScript: how often its first attempt at a game passes, and how many
 // rounds of being shown its own problems it needs otherwise. The language is tuned against these numbers.
 //
 //   yarn eval --dir games                 judge games already on disk (<dir>/<id>/game.json + levels/*.json)
@@ -7,7 +7,7 @@
 //
 // --generate calls the Claude API and costs money. It needs credentials the SDK can find
 // (`ant auth login`, or ANTHROPIC_API_KEY — in the shell or in a `.env` file here). The model is
-// GAMESCRIPT_EVAL_MODEL, or the default below.
+// MULMOGAMESCRIPT_EVAL_MODEL, or the default below.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 if (existsSync(join(ROOT, ".env"))) process.loadEnvFile(join(ROOT, ".env"));
 // An empty key would hide a sign-in the SDK could have found by itself.
 if (process.env.ANTHROPIC_API_KEY === "") delete process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.GAMESCRIPT_EVAL_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.MULMOGAMESCRIPT_EVAL_MODEL ?? "claude-opus-5-5";
 
 type Task = { id: string; prompt: string };
 type Candidate = { game: unknown; levels: unknown[] };
@@ -66,7 +66,7 @@ export function candidateIn(text: string): Candidate | string {
 
 const SYSTEM = (guide: string) =>
   [
-    "You write games in GameScript, a JSON format played by a fixed engine. The guide below is the whole language: use only what it lists.",
+    "You write games in MulmoGameScript, a JSON format played by a fixed engine. The guide below is the whole language: use only what it lists.",
     'Answer with a single JSON object and nothing else: { "game": <the game document>, "levels": [ <level documents> ] }.',
     "Write an original game of the kind asked for, with its own name; one or two small levels that can be won. Use shapes and colours, no `assets`.",
     "",

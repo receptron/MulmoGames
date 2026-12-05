@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "mosaic-drop",
   "title": "Stacked",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["#########", "#..c.c..#", "#..a.b..#", "#.#b.a#.#", "#########"]
 }

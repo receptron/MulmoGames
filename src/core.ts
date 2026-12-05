@@ -22,7 +22,7 @@ import {
   type Ctx,
   type Scope,
 } from "./registry.ts";
-import { cloneEntities, GameScriptError, isCell, isEntity, randomInt, type Cell, type Entity, type GameState } from "./types.ts";
+import { cloneEntities, MulmoGameScriptError, isCell, isEntity, randomInt, type Cell, type Entity, type GameState } from "./types.ts";
 import type { Game } from "./schema.ts";
 
 beginKit("core");
@@ -34,9 +34,9 @@ defineEvents("map.entered");
 
 export function createEntity(game: Game, state: GameState, type: string, pos: Cell | undefined, overrides: Record<string, unknown> = {}): Entity {
   const archetype = game.archetypes[type];
-  if (!archetype) throw new GameScriptError(`unknown archetype '${type}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`);
+  if (!archetype) throw new MulmoGameScriptError(`unknown archetype '${type}' — archetypes: ${Object.keys(game.archetypes).join(", ")}`);
   if (state.entities.length >= MAX_ENTITIES)
-    throw new GameScriptError(`more than ${MAX_ENTITIES} entities on the map; a rule is probably spawning without end, or the map is too crowded`);
+    throw new MulmoGameScriptError(`more than ${MAX_ENTITIES} entities on the map; a rule is probably spawning without end, or the map is too crowded`);
   const c: Record<string, unknown> = { ...JSON.parse(JSON.stringify(archetype.components ?? {})), ...overrides };
   // A place may carry a height (`z`), which a leaning camera shows; anything else about it is left behind.
   if (pos) {
@@ -52,7 +52,8 @@ export function createEntity(game: Game, state: GameState, type: string, pos: Ce
 export function select(ctx: Ctx, value: unknown): Entity[] {
   if (typeof value === "string") {
     if (value === "*") return ctx.state.entities;
-    if (!ctx.game.archetypes[value]) throw new GameScriptError(`unknown archetype '${value}' — archetypes: ${Object.keys(ctx.game.archetypes).join(", ")}`);
+    if (!ctx.game.archetypes[value])
+      throw new MulmoGameScriptError(`unknown archetype '${value}' — archetypes: ${Object.keys(ctx.game.archetypes).join(", ")}`);
     // Asked once, the list is gone through; asked again within one expression, it is sorted by archetype once.
     const index = queryIndex(ctx);
     if (++index.asked.type < 2 || ctx.evaluating === 0) return ctx.state.entities.filter((e) => e.type === value);
@@ -69,7 +70,7 @@ export function select(ctx: Ctx, value: unknown): Entity[] {
   if (Array.isArray(value)) return value.filter(isEntity);
   if (isEntity(value)) return [value];
   if (value === null || value === undefined) return [];
-  throw new GameScriptError(`expected an archetype name in quotes, an entity or a list of entities, got ${JSON.stringify(value)}`);
+  throw new MulmoGameScriptError(`expected an archetype name in quotes, an entity or a list of entities, got ${JSON.stringify(value)}`);
 }
 
 /** The longest list an expression may build: a script cannot ask for more work than this at once. */
@@ -83,7 +84,7 @@ export function items(ctx: Ctx, value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
   if (typeof value === "string" || isEntity(value)) return select(ctx, value);
   if (value === null || value === undefined) return [];
-  throw new GameScriptError(`expected an archetype name in quotes or a list, got ${JSON.stringify(value)}`);
+  throw new MulmoGameScriptError(`expected an archetype name in quotes or a list, got ${JSON.stringify(value)}`);
 }
 
 /**
@@ -94,14 +95,14 @@ export function items(ctx: Ctx, value: unknown): unknown[] {
 function forItem(ctx: Ctx, node: Node, scope: Scope, name: string, ...values: unknown[]): unknown {
   if (node.k !== "fn") return evalNode(ctx, node, { ...scope, it: values[0] });
   if (node.params.length > values.length)
-    throw new GameScriptError(
+    throw new MulmoGameScriptError(
       `${name} gives its function ${values.length} value${values.length === 1 ? "" : "s"}; '${node.params.join(", ")} => …' asks for more`,
     );
   return evalNode(ctx, node.body, { ...scope, ...Object.fromEntries(node.params.map((param, i) => [param, values[i]])) });
 }
 
 function matching(ctx: Ctx, args: Node[], scope: Scope, name: string): unknown[] {
-  if (args.length < 1 || args.length > 2) throw new GameScriptError(`${name}(what, condition?) takes one or two arguments`);
+  if (args.length < 1 || args.length > 2) throw new MulmoGameScriptError(`${name}(what, condition?) takes one or two arguments`);
   const list = items(ctx, evalNode(ctx, args[0]!, scope));
   const pred = args[1];
   return pred ? list.filter((it) => truthy(forItem(ctx, pred, scope, name, it))) : list;
@@ -110,12 +111,12 @@ function matching(ctx: Ctx, args: Node[], scope: Scope, name: string): unknown[]
 /** The value of `args[1]` for every item of `args[0]`. */
 function valuesOf(ctx: Ctx, args: Node[], scope: Scope, name: string): { item: unknown; value: unknown }[] {
   if (args.length !== 2)
-    throw new GameScriptError(`${name}(what, value) takes two arguments; the second is worked out for each item, as 'it' or as a function (c => c.value)`);
+    throw new MulmoGameScriptError(`${name}(what, value) takes two arguments; the second is worked out for each item, as 'it' or as a function (c => c.value)`);
   return items(ctx, evalNode(ctx, args[0]!, scope)).map((it) => ({ item: it, value: forItem(ctx, args[1]!, scope, name, it) }));
 }
 
 function numberOf(value: unknown, name: string): number {
-  if (typeof value !== "number") throw new GameScriptError(`${name} needs a number for every item, got ${JSON.stringify(value)}`);
+  if (typeof value !== "number") throw new MulmoGameScriptError(`${name} needs a number for every item, got ${JSON.stringify(value)}`);
   return value;
 }
 
@@ -131,7 +132,7 @@ defineLazyFunction("count", (ctx, args, scope) => matching(ctx, args, scope, "co
 defineLazyFunction("any", (ctx, args, scope) => matching(ctx, args, scope, "any").length > 0);
 defineLazyFunction("filter", (ctx, args, scope) => matching(ctx, args, scope, "filter"));
 defineLazyFunction("all", (ctx, args, scope) => {
-  if (args.length !== 2) throw new GameScriptError("all(what, condition) takes two arguments");
+  if (args.length !== 2) throw new MulmoGameScriptError("all(what, condition) takes two arguments");
   return matching(ctx, args, scope, "all").length === items(ctx, evalNode(ctx, args[0]!, scope)).length;
 });
 
@@ -165,20 +166,21 @@ defineLazyFunction(
 defineLazyFunction("fold", (ctx, args, scope) => {
   const step = args[2];
   if (args.length !== 3 || step?.k !== "fn" || step.params.length !== 2)
-    throw new GameScriptError("fold(list, start, (total, item) => …) takes a list, a starting value and a function of two names");
+    throw new MulmoGameScriptError("fold(list, start, (total, item) => …) takes a list, a starting value and a function of two names");
   return items(ctx, evalNode(ctx, args[0]!, scope)).reduce((total, item) => forItem(ctx, step, scope, "fold", total, item), evalNode(ctx, args[1]!, scope));
 });
 /** range(n) is 0 … n-1; range(a, b) is a … b-1. */
 defineFunction("range", (_ctx, [a, b]) => {
   const [from, to] = b === undefined ? [0, a] : [a, b];
-  if (typeof from !== "number" || typeof to !== "number") throw new GameScriptError(`range(n) or range(from, to) needs numbers, got ${JSON.stringify([a, b])}`);
+  if (typeof from !== "number" || typeof to !== "number")
+    throw new MulmoGameScriptError(`range(n) or range(from, to) needs numbers, got ${JSON.stringify([a, b])}`);
   const length = Math.max(0, Math.ceil(to - from));
-  if (length > MAX_LIST) throw new GameScriptError(`range would make ${length} numbers; the most is ${MAX_LIST}`);
+  if (length > MAX_LIST) throw new MulmoGameScriptError(`range would make ${length} numbers; the most is ${MAX_LIST}`);
   return Array.from({ length }, (_unused, i) => from + i);
 });
 // Text. chars('crane') is its letters as a list; join puts a list back together.
 const textOf = (value: unknown, name: string): string => {
-  if (typeof value !== "string") throw new GameScriptError(`${name} needs text, got ${JSON.stringify(value)}`);
+  if (typeof value !== "string") throw new MulmoGameScriptError(`${name} needs text, got ${JSON.stringify(value)}`);
   return value;
 };
 defineFunction("chars", (_ctx, [text]) => [...textOf(text, "chars(text)")]);
@@ -189,7 +191,7 @@ defineFunction("join", (ctx, [list, between]) => {
   const text = items(ctx, list)
     .map((v) => (v === null || v === undefined ? "" : String(v)))
     .join(typeof between === "string" ? between : "");
-  if (text.length > MAX_TEXT) throw new GameScriptError(`join would make a text of ${text.length} characters; the most is ${MAX_TEXT}`);
+  if (text.length > MAX_TEXT) throw new MulmoGameScriptError(`join would make a text of ${text.length} characters; the most is ${MAX_TEXT}`);
   return text;
 });
 /** number('7') is 7; null for text that is not a number. */
@@ -207,7 +209,7 @@ defineFunction("reverse", (ctx, [list]) => [...items(ctx, list)].reverse());
 defineFunction("last", (ctx, [list]) => items(ctx, list).at(-1) ?? null);
 defineFunction("concat", (ctx, lists) => {
   const out = lists.flatMap((list) => items(ctx, list));
-  if (out.length > MAX_LIST) throw new GameScriptError(`concat would make a list of ${out.length}; the most is ${MAX_LIST}`);
+  if (out.length > MAX_LIST) throw new MulmoGameScriptError(`concat would make a list of ${out.length}; the most is ${MAX_LIST}`);
   return out;
 });
 defineFunction("contains", (ctx, [list, value]) =>
@@ -226,14 +228,14 @@ defineFunction("shuffle", (ctx, [list]) => {
 defineFunction("put", (ctx, [list, index, value]) => {
   const out = [...items(ctx, list)];
   if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= out.length)
-    throw new GameScriptError(`put(list, index, value): ${JSON.stringify(index)} is not a place in a list of ${out.length}`);
+    throw new MulmoGameScriptError(`put(list, index, value): ${JSON.stringify(index)} is not a place in a list of ${out.length}`);
   out[index] = value;
   return out;
 });
 /** push(list, value): the list with the value added at its end. */
 defineFunction("push", (ctx, [list, value]) => {
   const out = [...items(ctx, list), value];
-  if (out.length > MAX_LIST) throw new GameScriptError(`push would make a list of ${out.length}; the most is ${MAX_LIST}`);
+  if (out.length > MAX_LIST) throw new MulmoGameScriptError(`push would make a list of ${out.length}; the most is ${MAX_LIST}`);
   return out;
 });
 /** removeAt(list, index): the list without the item at that place. */
@@ -245,7 +247,7 @@ defineFunction("indexOf", (ctx, [list, value]) =>
 // Records: { x: 1, y: 2 }. keys and values list what one holds; merge(a, b) is a with b's fields over it.
 const recordOf = (value: unknown, name: string): Record<string, unknown> => {
   if (typeof value !== "object" || value === null || Array.isArray(value) || isEntity(value))
-    throw new GameScriptError(`${name} needs a record like { x: 1 }, got ${JSON.stringify(value)}`);
+    throw new MulmoGameScriptError(`${name} needs a record like { x: 1 }, got ${JSON.stringify(value)}`);
   return value as Record<string, unknown>;
 };
 defineFunction("keys", (_ctx, [record]) => Object.keys(recordOf(record, "keys(record)")));
@@ -269,7 +271,7 @@ defineFunction("random", (ctx, [n]) => randomInt(ctx.state, typeof n === "number
 defineFunction("alive", (ctx, [entity]) => isEntity(entity) && ctx.state.entities.some((e) => e.id === entity.id));
 /** maxOf(what, 'component'): the largest value of a numeric component among the entities named; null when there are none. */
 defineFunction("maxOf", (ctx, [what, comp]) => {
-  if (typeof comp !== "string") throw new GameScriptError("maxOf(what, component) needs the component name in quotes, e.g. maxOf('stone', 'value')");
+  if (typeof comp !== "string") throw new MulmoGameScriptError("maxOf(what, component) needs the component name in quotes, e.g. maxOf('stone', 'value')");
   const values = select(ctx, what)
     .map((e) => e.c[comp])
     .filter((v): v is number => typeof v === "number");
@@ -290,7 +292,7 @@ defineFunction("sign", (_ctx, [n]) => Math.sign(n as number));
 // from one JavaScript engine to the next, and the same inputs must give the same state everywhere; these do not.
 const PI = 3.141592653589793;
 const numeric = (value: unknown, name: string): number => {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new GameScriptError(`${name} needs a number, got ${JSON.stringify(value)}`);
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new MulmoGameScriptError(`${name} needs a number, got ${JSON.stringify(value)}`);
   return value;
 };
 /** sin and cos of a small angle (at most an eighth of a turn), by their series. */
@@ -340,7 +342,8 @@ defineFunction("hypot", (_ctx, [x, y]) => Math.sqrt(numeric(x, "hypot(x, y)") **
 defineFunction("pow", (_ctx, [x, n]) => {
   const base = numeric(x, "pow(x, n)");
   const times = numeric(n, "pow(x, n)");
-  if (!Number.isInteger(times) || Math.abs(times) > 1024) throw new GameScriptError(`pow(x, n) needs a whole number from -1024 to 1024 for n, got ${times}`);
+  if (!Number.isInteger(times) || Math.abs(times) > 1024)
+    throw new MulmoGameScriptError(`pow(x, n) needs a whole number from -1024 to 1024 for n, got ${times}`);
   let out = 1;
   for (let i = 0; i < Math.abs(times); i++) out *= base;
   return times < 0 ? 1 / out : out;
@@ -350,7 +353,7 @@ defineFunction("clamp", (_ctx, [n, low, high]) => Math.max(low as number, Math.m
 defineAction("set", z.record(z.string(), expr), (ctx, params, scope) => {
   for (const [name, src] of Object.entries(params)) {
     if (!Object.hasOwn(ctx.state.vars, name))
-      throw new GameScriptError(`'set' names '${name}', which is not declared in state — declared: ${Object.keys(ctx.state.vars).join(", ") || "none"}`);
+      throw new MulmoGameScriptError(`'set' names '${name}', which is not declared in state — declared: ${Object.keys(ctx.state.vars).join(", ") || "none"}`);
     ctx.state.vars[name] = evalExpr(ctx, src, scope);
   }
 });
@@ -381,7 +384,7 @@ defineAction("destroy", expr, (ctx, params, scope) => {
 defineAction("spawn", z.object({ type: z.string(), at: expr, with: z.record(z.string(), expr).optional() }).strict(), (ctx, params, scope) => {
   const at = evalExpr(ctx, params.at, scope);
   const cell = isEntity(at) ? at.c.pos : at;
-  if (!isCell(cell)) throw new GameScriptError(`'spawn.at' must be a cell or an entity, got ${JSON.stringify(at)}`);
+  if (!isCell(cell)) throw new MulmoGameScriptError(`'spawn.at' must be a cell or an entity, got ${JSON.stringify(at)}`);
   const overrides: Record<string, unknown> = {};
   for (const [name, src] of Object.entries(params.with ?? {})) overrides[name] = evalExpr(ctx, src, scope);
   createEntity(ctx.game, ctx.state, params.type, cell, overrides);
@@ -427,14 +430,14 @@ defineAction("call", z.union([z.string(), z.object({ name: z.string(), with: z.r
   const name = typeof params === "string" ? params : params.name;
   const procedure = ctx.game.procedures?.[name];
   if (!procedure)
-    throw new GameScriptError(`unknown procedure '${name}' — procedures: ${Object.keys(ctx.game.procedures ?? {}).join(", ") || "none declared"}`);
+    throw new MulmoGameScriptError(`unknown procedure '${name}' — procedures: ${Object.keys(ctx.game.procedures ?? {}).join(", ") || "none declared"}`);
   const given = typeof params === "string" ? {} : (params.with ?? {});
   const inner: Scope = {};
   for (const arg of procedure.args) {
-    if (!Object.hasOwn(given, arg)) throw new GameScriptError(`'call' of '${name}' leaves out '${arg}' — it takes: ${procedure.args.join(", ")}`);
+    if (!Object.hasOwn(given, arg)) throw new MulmoGameScriptError(`'call' of '${name}' leaves out '${arg}' — it takes: ${procedure.args.join(", ")}`);
     inner[arg] = evalExpr(ctx, given[arg]!, scope);
   }
-  if (ctx.depth >= MAX_DEPTH) throw new GameScriptError(`'${name}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
+  if (ctx.depth >= MAX_DEPTH) throw new MulmoGameScriptError(`'${name}' calls itself, or others that call it, more than ${MAX_DEPTH} deep`);
   ctx.depth++;
   try {
     runActions(ctx, procedure.do, inner);
@@ -480,7 +483,7 @@ defineAction(
   (ctx, params, scope) => {
     const at = evalExpr(ctx, params.at, scope);
     const cell = isEntity(at) ? at.c.pos : at;
-    if (!isCell(cell)) throw new GameScriptError(`'pop.at' must be a cell or an entity, got ${JSON.stringify(at)}`);
+    if (!isCell(cell)) throw new MulmoGameScriptError(`'pop.at' must be a cell or an entity, got ${JSON.stringify(at)}`);
     const text = fill(ctx, params.text, scope).slice(0, 24);
     if (text !== "" && ctx.pops.length < 16) ctx.pops.push({ x: cell.x, y: cell.y, text, color: params.color ?? "#ffffff" });
   },
@@ -501,15 +504,15 @@ defineAction(
     .strict()
     .refine((p) => (p.ticks === undefined) !== (p.seconds === undefined), { message: "'after' takes exactly one of 'ticks' and 'seconds'" }),
   (ctx, params, scope) => {
-    if (!ctx.game.clock) throw new GameScriptError("'after' needs a game with a clock: time passes in ticks");
+    if (!ctx.game.clock) throw new MulmoGameScriptError("'after' needs a game with a clock: time passes in ticks");
     const amount = evalExpr(ctx, (params.ticks ?? params.seconds)!, scope);
     if (typeof amount !== "number" || !Number.isFinite(amount))
-      throw new GameScriptError(`'after' needs a number of ticks or seconds, got ${JSON.stringify(amount)}`);
+      throw new MulmoGameScriptError(`'after' needs a number of ticks or seconds, got ${JSON.stringify(amount)}`);
     const ticks = Math.max(1, Math.round(params.seconds === undefined ? amount : amount * ctx.game.clock.ticksPerSecond));
     const event: Record<string, unknown> = {};
     for (const [name, src] of Object.entries(params.with ?? {})) event[name] = evalExpr(ctx, src, scope);
     const timers = (ctx.state.timers ??= []);
-    if (timers.length >= 256) throw new GameScriptError("more than 256 timers are waiting; a rule is probably starting one every tick");
+    if (timers.length >= 256) throw new MulmoGameScriptError("more than 256 timers are waiting; a rule is probably starting one every tick");
     // What the event carries is copied as it is now; an entity in it is found again by its id when the timer runs out.
     const carried = params.with ? { with: JSON.parse(JSON.stringify(event)) as Record<string, unknown> } : {};
     timers.push({ event: params.emit, left: ticks, ...(params.repeat ? { every: ticks } : {}), ...carried });
@@ -523,7 +526,7 @@ defineAction("cancel", z.string(), (ctx, params) => {
 
 defineAction("sound", z.string(), (ctx, params) => {
   if (!ctx.game.sounds?.[params])
-    throw new GameScriptError(`unknown sound '${params}' — sounds: ${Object.keys(ctx.game.sounds ?? {}).join(", ") || "none declared"}`);
+    throw new MulmoGameScriptError(`unknown sound '${params}' — sounds: ${Object.keys(ctx.game.sounds ?? {}).join(", ") || "none declared"}`);
   ctx.sounds.push(params);
 });
 
@@ -536,9 +539,9 @@ function faceOf(ctx: Ctx, face: z.infer<typeof portrait> | undefined, scope: Sco
   const frame = evalExpr(ctx, face.frame, scope);
   if (frame === null || frame === undefined) return {};
   if (typeof frame !== "number" || !Number.isInteger(frame) || frame < 0)
-    throw new GameScriptError(`'portrait.frame' must be a frame number or null, got ${JSON.stringify(frame)}`);
+    throw new MulmoGameScriptError(`'portrait.frame' must be a frame number or null, got ${JSON.stringify(frame)}`);
   if (!ctx.game.assets?.sheets[face.sheet])
-    throw new GameScriptError(
+    throw new MulmoGameScriptError(
       `'portrait.sheet' names '${face.sheet}' — sheets in assets: ${Object.keys(ctx.game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
     );
   return { portrait: { sheet: face.sheet, frame } };
@@ -589,7 +592,7 @@ defineAction(
           return { label: fill(ctx, asked.label, inner), event: asked.emit, ...carried(ctx, asked.with, inner) };
         });
     if (choices.length < 1 || choices.length > MAX_CHOICES)
-      throw new GameScriptError(`'ask' needs between 1 and ${MAX_CHOICES} choices; the list gave ${choices.length}`);
+      throw new MulmoGameScriptError(`'ask' needs between 1 and ${MAX_CHOICES} choices; the list gave ${choices.length}`);
     ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, params.text, scope), ...faceOf(ctx, params.portrait, scope), choices });
   },
   { binds: (params) => (typeof params.choices === "object" && !Array.isArray(params.choices) ? [String((params.choices as { as?: string }).as ?? "it")] : []) },
@@ -600,9 +603,9 @@ defineAction("travel", z.object({ to: expr, at: expr }).strict(), (ctx, params, 
   const state = ctx.state;
   const to = evalExpr(ctx, params.to, scope);
   const at = evalExpr(ctx, params.at, scope);
-  if (!isCell(at)) throw new GameScriptError(`'travel.at' must be a cell, e.g. cell(3, 4); got ${JSON.stringify(at)}`);
+  if (!isCell(at)) throw new MulmoGameScriptError(`'travel.at' must be a cell, e.g. cell(3, 4); got ${JSON.stringify(at)}`);
   if (typeof to !== "string" || (to !== state.map && !state.stash[to])) {
-    throw new GameScriptError(
+    throw new MulmoGameScriptError(
       `'travel.to' names the map ${JSON.stringify(to)}, which this level does not have — maps: ${[state.map, ...Object.keys(state.stash)].join(", ")}`,
     );
   }
@@ -618,7 +621,7 @@ defineAction("travel", z.object({ to: expr, at: expr }).strict(), (ctx, params, 
     state.map = to;
   }
   if (at.x < 0 || at.y < 0 || at.x >= state.width || at.y >= state.height)
-    throw new GameScriptError(`'travel.at' ${at.x},${at.y} is outside the map '${to}' (${state.width} × ${state.height})`);
+    throw new MulmoGameScriptError(`'travel.at' ${at.x},${at.y} is outside the map '${to}' (${state.width} × ${state.height})`);
   for (const entity of travellers) {
     entity.c.pos = { x: at.x, y: at.y };
     ctx.warped.push(entity.id);

@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "glowroot",
   "title": "Three Floors",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [".......^......", ".......^......", ".*.....^...*.b", "###H######H###", "...H..*...H...", "##H####--###H#", "s.H...*.....H*", "=============="]
 }

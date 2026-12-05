@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "mosaic-drop",
   "title": "Tile Rack",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["#########", "#.......#", "#abc....#", "####....#", "#a....cb#", "#########"]
 }

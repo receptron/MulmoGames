@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "ivory-pairs",
   "title": "Ivory Pairs",
   "description": "Mahjong tiles lie stacked in layers, each layer laid half a tile across the one below so that a tile rests on four. Take them away two at a time, matching tile to tile, until none are left.",

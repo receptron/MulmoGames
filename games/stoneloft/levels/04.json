@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "stoneloft",
   "title": "High Loft",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": [
     "..........",
     "..........",

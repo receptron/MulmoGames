@@ -10,7 +10,7 @@ import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type View } from "./schema.ts";
-import { cloneState, extent, GameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Pop, type Problem } from "./types.ts";
+import { cloneState, extent, MulmoGameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Pop, type Problem } from "./types.ts";
 
 /** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
 const MAX_STATE = 4_000_000;
@@ -25,12 +25,12 @@ function problemsOf(error: z.ZodError): Problem[] {
   return error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
 }
 
-/** Checks a game document and returns it typed. Throws a GameScriptError listing every problem. */
+/** Checks a game document and returns it typed. Throws a MulmoGameScriptError listing every problem. */
 export function loadGame(doc: unknown): Game {
   // The script's own functions are named before parsing, so that calls to them are not taken for mistakes.
   const declared = typeof doc === "object" && doc !== null ? (doc as { functions?: unknown }).functions : undefined;
   const parsed = withScripted(typeof declared === "object" && declared !== null ? Object.keys(declared) : [], () => gameSchema.safeParse(doc));
-  if (!parsed.success) throw new GameScriptError("The game document is not valid GameScript.", problemsOf(parsed.error));
+  if (!parsed.success) throw new MulmoGameScriptError("The game document is not valid MulmoGameScript.", problemsOf(parsed.error));
   const game = parsed.data;
   const problems: Problem[] = [];
   const types = Object.keys(game.archetypes);
@@ -66,14 +66,14 @@ export function loadGame(doc: unknown): Game {
   if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
   // The checker reads the actions' schemas again, which must know the script's own functions as the parse did.
   problems.push(...withScripted(Object.keys(game.functions ?? {}), () => checkNames(game)));
-  if (problems.length > 0) throw new GameScriptError("The game document is not valid GameScript.", problems);
+  if (problems.length > 0) throw new MulmoGameScriptError("The game document is not valid MulmoGameScript.", problems);
   return game;
 }
 
 /** Checks a level document against its game. */
 export function loadLevel(game: Game, doc: unknown): Level {
   const parsed = levelSchema.safeParse(doc);
-  if (!parsed.success) throw new GameScriptError("The level document is not valid.", problemsOf(parsed.error));
+  if (!parsed.success) throw new MulmoGameScriptError("The level document is not valid.", problemsOf(parsed.error));
   const level = parsed.data;
   const problems: Problem[] = [];
   if (level.game !== game.id) problems.push({ path: "game", message: `this level is for '${level.game}', not '${game.id}'` });
@@ -115,7 +115,7 @@ export function loadLevel(game: Game, doc: unknown): Level {
         message: `'${name}' is not declared in the game's state — declared: ${Object.keys(game.state).join(", ") || "none"}`,
       });
   }
-  if (problems.length > 0) throw new GameScriptError("The level document is not valid.", problems);
+  if (problems.length > 0) throw new MulmoGameScriptError("The level document is not valid.", problems);
   return level;
 }
 
@@ -246,7 +246,7 @@ export function startLevel(game: Game, level: Level, options: { seed?: number } 
   ctx.queue.push({ type: "start" });
   drain(ctx);
   const failed = (game.levelChecks ?? []).filter((c) => !truthy(evalExpr(ctx, c.check, {}))).map((c, i) => ({ path: `levelChecks.${i}`, message: c.message }));
-  if (failed.length > 0) throw new GameScriptError(`The level "${level.title}" does not satisfy the game's level checks.`, failed);
+  if (failed.length > 0) throw new MulmoGameScriptError(`The level "${level.title}" does not satisfy the game's level checks.`, failed);
   settleOutcome(ctx);
   return state;
 }
@@ -301,7 +301,7 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     if (ctx.request) return { ...idle(state), sounds: ctx.sounds, request: ctx.request };
     settleOutcome(ctx);
   } catch (error) {
-    if (error instanceof GameScriptError) return { ...idle(state), error: error.message };
+    if (error instanceof MulmoGameScriptError) return { ...idle(state), error: error.message };
     throw error;
   }
   return finish(ctx, state);

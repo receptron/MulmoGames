@@ -1,5 +1,5 @@
 {
-  "format": "gamescript/0",
+  "format": "mulmogamescript/0",
   "id": "bramble-patch",
   "title": "Bramble Patch",
   "description": "Brambles hide under the lawn. Dig up every square that has none; a number tells how many of the squares around it hide one.",

@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "ninefold",
   "title": "Night Garden",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["..43.16..", "....2.8..", "..9.5...2", ".3.5..76.", ".........", "9..81..5.", "..62..198", ".43.....7", "..8......", "         ", "         "],
   "vars": {
     "bw": 3,

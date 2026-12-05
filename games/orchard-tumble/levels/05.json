@@ -1,8 +1,8 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "orchard-tumble",
   "title": "Brim",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["......", "......", "......", "......", ".....o", ".....g", ".....s", ".....s", ".....s", "....og", "n...og", "nn..og"],
   "vars": {
     "kinds": 4,

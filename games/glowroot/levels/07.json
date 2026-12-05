@@ -1,7 +1,7 @@
 {
-  "format": "gamescript-level/0",
+  "format": "mulmogamescript-level/0",
   "game": "glowroot",
   "title": "Twin Beetles",
-  "author": "GameScript",
+  "author": "MulmoGameScript",
   "map": ["......^......", "......^......", "b.*...^...*.b", "##H#######H##", "..H..*.*..H..", "s.H.#####.H..", "============="]
 }
