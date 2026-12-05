@@ -590,8 +590,6 @@ test("on a phone the page is the list of games, then one game with a way back", 
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
   await expect(page.locator("#games button")).toHaveCount(29);
-  await expect(page.locator("#games button")).toHaveCount(29);
-  await expect(page.locator("#games button")).toHaveCount(29);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
