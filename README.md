@@ -11,8 +11,8 @@ request ─► LLM ─► game (MulmoGameScript JSON) ─► check + headless pl
 other creators ─► LLM ─► level (JSON, data only) ─► check ─► added to the shared game
 ```
 
-This repository holds the language, the engine (TypeScript, three.js), a playground, and thirty-five
-original games with 265 levels that exist to prove one engine plays them all — with no line of
+This repository holds the language, the engine (TypeScript, three.js), a playground, and thirty-six
+original games with 270 levels that exist to prove one engine plays them all — with no line of
 game-specific code in it.
 
 **Status: an early prototype.** The format is `mulmogamescript/0` and will change. The sample games are
@@ -85,14 +85,15 @@ The plan (in [PLAN.md](PLAN.md)) is that:
 None of that is possible with generated JavaScript. All of it becomes ordinary engineering once the
 game is a document the engine understands.
 
-### Why thirty-five games
+### Why thirty-six games
 
 A language like this is only convincing if it is general. It would be easy to build an engine with
 a "box-pushing mode" and a "falling-blocks mode" and call the configuration a script. The games in
 this repository are the evidence that this is not what happened: they cover turn-based puzzles,
 real-time action, physics, cards, a story, an RPG, a board game whose opponent thinks in the script, a
-dungeon the script digs afresh each play, tower defence, a rhythm game, a game for two on one screen, and two
-games in 3D, and **the engine contains no code
+dungeon the script digs afresh each play, tower defence, a rhythm game, a game for two on one screen, and three
+games in 3D — one of them a shooter walked through its own eyes, its models and textures declared in the script —
+and **the engine contains no code
 for any of them**. When a game needed something new, the engine gained a general action or function
 — or the game expressed it in its own rules.
 
@@ -164,9 +165,11 @@ in.
 | Strategy and management    | Rime Road (tower defence), Fernwick Glasshouse (running a small glasshouse)                                                              |
 | Story and role-playing     | Foghorn Night (an interactive story, told in Japanese), The Dawn Bell, Kiln Hollow (a dungeon dug anew each play)                        |
 | Music                      | Dripstone Chimes (a rhythm game)                                                                                                         |
-| Three dimensions           | Larkspur Rally, Yewgate (a maze seen from inside)                                                                                        |
+| Three dimensions           | Larkspur Rally (models and textures), Yewgate (a maze seen from inside), Rustvault (a first-person shooter)                              |
 
-The ten newest are drawn with plain shapes for now; the others have painted art.
+Larkspur Rally and Rustvault are drawn with models built of solid parts and with textures, both declared in the
+script (`assets.models`, a view's `texture`); the textures are made by `scripts/make-textures.py`. Ten of the newer
+games are drawn with plain shapes for now; the others have painted art.
 
 ## Try it
 

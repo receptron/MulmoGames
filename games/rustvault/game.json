@@ -1,0 +1,3011 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "rustvault",
+  "title": "Rustvault",
+  "description": "A foundry gone to rust, walked through your own eyes with a rivet gun in hand: clockwork tickers, ember-throwing stokers and hammer-fisted anvils between you and the lift. The first game with models built of parts and pictures on its walls; the looking, the walking, the shots and the machines' wits are all the script's own arithmetic on a clock.",
+  "howToPlay": "Find the lift. W A S D (or the arrows up and down) walk and step aside; the mouse turns you once you click the picture (Escape lets it go), and so do Left and Right, or Q and E. Click or Space fires; F changes what you hold once you have found more; M shows the map. On a phone: the cross walks, a finger dragged over the picture turns. Doors open as you come near; a door with a brass or teal band wants the card of that colour. Barrels go up when shot — stand back.",
+  "kits": ["grid", "physics"],
+  "clock": {
+    "ticksPerSecond": 30
+  },
+  "camera": {
+    "follow": "hero",
+    "chase": {
+      "angle": "it.a",
+      "distance": 0,
+      "height": 0.62,
+      "level": true,
+      "when": "!mapOpen",
+      "fov": 66
+    }
+  },
+  "assets": {
+    "sheets": {
+      "textures": {
+        "src": "assets/textures.png",
+        "cell": 256
+      }
+    },
+    "models": {
+      "rivet": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0.1575, -0.0225, 0.594],
+                "size": [0.075, 0.01, 0.012],
+                "color": "#8b939c"
+              },
+              {
+                "shape": "box",
+                "at": [0.1275, -0.0225, 0.589],
+                "size": [0.035, 0.015, 0.023],
+                "color": "#2a2d33"
+              },
+              {
+                "shape": "box",
+                "at": [0.135, -0.0225, 0.602],
+                "size": [0.006, 0.004, 0.006],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.13, -0.0225, 0.576],
+                "size": [0.017, 0.017, 0.01],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "box",
+                "at": [0.116, -0.0225, 0.576],
+                "size": [0.02, 0.017, 0.03],
+                "color": "#6a4a32",
+                "turn": [0, -14, 0]
+              }
+            ],
+            "pivot": [0, -0.0225, 0.45],
+            "swing": {
+              "axis": "x",
+              "degrees": 2.2,
+              "seconds": 0.62,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "sphere",
+            "at": [0.6, 0, 0.62],
+            "size": [0.006, 0.006, 0.006],
+            "color": "#f4f1e8",
+            "glow": true
+          }
+        ]
+      },
+      "rivetFire": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0.1505, -0.0225, 0.594],
+                "size": [0.075, 0.01, 0.012],
+                "color": "#8b939c"
+              },
+              {
+                "shape": "box",
+                "at": [0.1205, -0.0225, 0.589],
+                "size": [0.035, 0.015, 0.023],
+                "color": "#2a2d33"
+              },
+              {
+                "shape": "box",
+                "at": [0.128, -0.0225, 0.602],
+                "size": [0.006, 0.004, 0.006],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.123, -0.0225, 0.576],
+                "size": [0.017, 0.017, 0.01],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "box",
+                "at": [0.109, -0.0225, 0.576],
+                "size": [0.02, 0.017, 0.03],
+                "color": "#6a4a32",
+                "turn": [0, -14, 0]
+              },
+              {
+                "shape": "sphere",
+                "at": [0.206, -0.0225, 0.594],
+                "size": [0.025, 0.025, 0.025],
+                "color": "#ffe08a",
+                "glow": true
+              },
+              {
+                "shape": "cone",
+                "at": [0.225, -0.0225, 0.594],
+                "size": [0.015, 0.015, 0.035],
+                "color": "#ffb347",
+                "glow": true,
+                "turn": [0, 90, 0]
+              }
+            ],
+            "pivot": [0, -0.0225, 0.45],
+            "swing": {
+              "axis": "x",
+              "degrees": 2.2,
+              "seconds": 0.62,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "sphere",
+            "at": [0.6, 0, 0.62],
+            "size": [0.006, 0.006, 0.006],
+            "color": "#f4f1e8",
+            "glow": true
+          }
+        ]
+      },
+      "scatter": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "cylinder",
+                "at": [0.1, 0.02, 0.36],
+                "size": [0.04, 0.04, 0.4],
+                "color": "#8b939c",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.1, -0.02, 0.36],
+                "size": [0.04, 0.04, 0.4],
+                "color": "#8b939c",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "box",
+                "at": [-0.12, 0, 0.35],
+                "size": [0.16, 0.08, 0.07],
+                "color": "#2a2d33"
+              },
+              {
+                "shape": "box",
+                "at": [-0.24, 0, 0.32],
+                "size": [0.14, 0.06, 0.1],
+                "color": "#8a5a30",
+                "turn": [0, -18, 0]
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 2.4
+            }
+          }
+        ]
+      },
+      "scatterFire": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "cylinder",
+                "at": [0.155, -0.029, 0.591],
+                "size": [0.011, 0.011, 0.1],
+                "color": "#8b939c",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.155, -0.016, 0.591],
+                "size": [0.011, 0.011, 0.1],
+                "color": "#8b939c",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "box",
+                "at": [0.12, -0.0225, 0.586],
+                "size": [0.05, 0.025, 0.02],
+                "color": "#2a2d33"
+              },
+              {
+                "shape": "box",
+                "at": [0.0975, -0.0225, 0.578],
+                "size": [0.035, 0.018, 0.025],
+                "color": "#8a5a30",
+                "turn": [0, -18, 0]
+              },
+              {
+                "shape": "box",
+                "at": [0.135, -0.0225, 0.574],
+                "size": [0.03, 0.02, 0.015],
+                "color": "#6a4a32"
+              },
+              {
+                "shape": "sphere",
+                "at": [0.225, -0.0225, 0.591],
+                "size": [0.0425, 0.0425, 0.0375],
+                "color": "#ffe08a",
+                "glow": true
+              },
+              {
+                "shape": "cone",
+                "at": [0.25, -0.0225, 0.591],
+                "size": [0.03, 0.03, 0.05],
+                "color": "#ff9a3c",
+                "glow": true,
+                "turn": [0, 90, 0]
+              }
+            ],
+            "pivot": [0, -0.0225, 0.45],
+            "swing": {
+              "axis": "x",
+              "degrees": 2.2,
+              "seconds": 0.62,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "sphere",
+            "at": [0.6, 0, 0.62],
+            "size": [0.006, 0.006, 0.006],
+            "color": "#f4f1e8",
+            "glow": true
+          }
+        ]
+      },
+      "arc": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [-0.08, 0, 0.35],
+                "size": [0.22, 0.07, 0.09],
+                "color": "#2f5d63"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.1, 0, 0.36],
+                "size": [0.024, 0.024, 0.2],
+                "color": "#c9a24a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.06, 0, 0.36],
+                "size": [0.08, 0.08, 0.014],
+                "color": "#c97a3a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.11, 0, 0.36],
+                "size": [0.08, 0.08, 0.014],
+                "color": "#c97a3a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.16, 0, 0.36],
+                "size": [0.08, 0.08, 0.014],
+                "color": "#c97a3a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "sphere",
+                "at": [0.22, 0, 0.36],
+                "size": [0.07, 0.07, 0.07],
+                "color": "#7df3ff",
+                "glow": true
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 2.4
+            }
+          }
+        ]
+      },
+      "arcFire": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0.135, -0.0225, 0.589],
+                "size": [0.055, 0.017, 0.022],
+                "color": "#2f5d63"
+              },
+              {
+                "shape": "box",
+                "at": [0.115, -0.0225, 0.576],
+                "size": [0.02, 0.017, 0.03],
+                "color": "#6a4a32",
+                "turn": [0, -14, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.1675, -0.0225, 0.593],
+                "size": [0.006, 0.006, 0.045],
+                "color": "#c9a24a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.1575, -0.0225, 0.593],
+                "size": [0.018, 0.018, 0.004],
+                "color": "#c97a3a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.1685, -0.0225, 0.593],
+                "size": [0.018, 0.018, 0.004],
+                "color": "#c97a3a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.1795, -0.0225, 0.593],
+                "size": [0.018, 0.018, 0.004],
+                "color": "#c97a3a",
+                "turn": [0, 90, 0]
+              },
+              {
+                "shape": "sphere",
+                "at": [0.194, -0.0225, 0.593],
+                "size": [0.025, 0.025, 0.025],
+                "color": "#7df3ff",
+                "glow": true
+              },
+              {
+                "shape": "box",
+                "at": [0.775, -0.0112, 0.606],
+                "size": [1.1, 0.004, 0.004],
+                "color": "#b8fbff",
+                "glow": true,
+                "turn": [0, 0, 1.4]
+              }
+            ],
+            "pivot": [0, -0.0225, 0.45],
+            "swing": {
+              "axis": "x",
+              "degrees": 2.2,
+              "seconds": 0.62,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "sphere",
+            "at": [0.6, 0, 0.62],
+            "size": [0.006, 0.006, 0.006],
+            "color": "#f4f1e8",
+            "glow": true
+          }
+        ]
+      },
+      "pointer": {
+        "parts": [
+          {
+            "shape": "cone",
+            "at": [0.05, 0, 1.6],
+            "size": [0.8, 0.8, 1.3],
+            "color": "#7dff9a",
+            "glow": true,
+            "turn": [0, 90, 0]
+          }
+        ]
+      },
+      "ticker": {
+        "parts": [
+          {
+            "shape": "sphere",
+            "at": [0, 0, 0.2],
+            "size": [0.46, 0.38, 0.24],
+            "color": "tint"
+          },
+          {
+            "shape": "sphere",
+            "at": [0.22, 0, 0.23],
+            "size": [0.2, 0.22, 0.18],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "sphere",
+            "at": [0.31, 0.055, 0.26],
+            "size": [0.05, 0.05, 0.05],
+            "color": "#ff5a4a",
+            "glow": true
+          },
+          {
+            "shape": "sphere",
+            "at": [0.31, -0.055, 0.26],
+            "size": [0.05, 0.05, 0.05],
+            "color": "#ff5a4a",
+            "glow": true
+          },
+          {
+            "shape": "cone",
+            "at": [0.32, 0.05, 0.16],
+            "size": [0.03, 0.03, 0.09],
+            "color": "#d9dde2",
+            "turn": [0, 110, 0]
+          },
+          {
+            "shape": "cone",
+            "at": [0.32, -0.05, 0.16],
+            "size": [0.03, 0.03, 0.09],
+            "color": "#d9dde2",
+            "turn": [0, 110, 0]
+          },
+          {
+            "shape": "cylinder",
+            "at": [-0.1, 0, 0.36],
+            "size": [0.03, 0.03, 0.1],
+            "color": "#c9a24a"
+          },
+          {
+            "shape": "box",
+            "at": [-0.1, 0, 0.45],
+            "size": [0.02, 0.16, 0.08],
+            "color": "#c9a24a",
+            "spin": {
+              "axis": "z",
+              "seconds": 1.1
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0.13, 0.25, 0.1],
+            "size": [0.035, 0.2, 0.035],
+            "color": "#3b3f46",
+            "pivot": [0.13, 0.15, 0.1],
+            "swing": {
+              "axis": "z",
+              "degrees": 26,
+              "seconds": 0.28,
+              "phase": 0.0,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0.13, -0.25, 0.1],
+            "size": [0.035, 0.2, 0.035],
+            "color": "#3b3f46",
+            "pivot": [0.13, -0.15, 0.1],
+            "swing": {
+              "axis": "z",
+              "degrees": 26,
+              "seconds": 0.28,
+              "phase": 0.5,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0, 0.25, 0.1],
+            "size": [0.035, 0.2, 0.035],
+            "color": "#3b3f46",
+            "pivot": [0, 0.15, 0.1],
+            "swing": {
+              "axis": "z",
+              "degrees": 26,
+              "seconds": 0.28,
+              "phase": 0.5,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0, -0.25, 0.1],
+            "size": [0.035, 0.2, 0.035],
+            "color": "#3b3f46",
+            "pivot": [0, -0.15, 0.1],
+            "swing": {
+              "axis": "z",
+              "degrees": 26,
+              "seconds": 0.28,
+              "phase": 1.0,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [-0.13, 0.25, 0.1],
+            "size": [0.035, 0.2, 0.035],
+            "color": "#3b3f46",
+            "pivot": [-0.13, 0.15, 0.1],
+            "swing": {
+              "axis": "z",
+              "degrees": 26,
+              "seconds": 0.28,
+              "phase": 0.0,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [-0.13, -0.25, 0.1],
+            "size": [0.035, 0.2, 0.035],
+            "color": "#3b3f46",
+            "pivot": [-0.13, -0.15, 0.1],
+            "swing": {
+              "axis": "z",
+              "degrees": 26,
+              "seconds": 0.28,
+              "phase": 0.5,
+              "when": "moving"
+            }
+          }
+        ]
+      },
+      "stoker": {
+        "parts": [
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.52],
+            "size": [0.5, 0.5, 0.62],
+            "color": "tint"
+          },
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.28],
+            "size": [0.54, 0.54, 0.06],
+            "color": "#c9a24a"
+          },
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.76],
+            "size": [0.54, 0.54, 0.06],
+            "color": "#c9a24a"
+          },
+          {
+            "shape": "sphere",
+            "at": [0, 0, 0.84],
+            "size": [0.48, 0.48, 0.2],
+            "color": "tint"
+          },
+          {
+            "shape": "cylinder",
+            "at": [-0.13, 0, 1.02],
+            "size": [0.12, 0.12, 0.3],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "cylinder",
+            "at": [-0.13, 0, 1.18],
+            "size": [0.16, 0.16, 0.04],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "box",
+            "at": [0.24, 0, 0.5],
+            "size": [0.08, 0.3, 0.26],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "box",
+            "at": [0.283, 0, 0.5],
+            "size": [0.012, 0.22, 0.17],
+            "color": "#ff8a2a",
+            "glow": true
+          },
+          {
+            "shape": "box",
+            "at": [0.29, 0, 0.5],
+            "size": [0.012, 0.24, 0.02],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "sphere",
+            "at": [0.2, 0.1, 0.8],
+            "size": [0.07, 0.07, 0.07],
+            "color": "#ffd76a",
+            "glow": true
+          },
+          {
+            "shape": "sphere",
+            "at": [0.2, -0.1, 0.8],
+            "size": [0.07, 0.07, 0.07],
+            "color": "#ffd76a",
+            "glow": true
+          },
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0.14, 0, 0],
+                "size": [0.34, 0.07, 0.07],
+                "color": "#8b939c"
+              },
+              {
+                "shape": "box",
+                "at": [0.33, 0, 0],
+                "size": [0.1, 0.12, 0.12],
+                "color": "#2a2d33"
+              }
+            ],
+            "at": [0, 0.31, 0.5],
+            "swing": {
+              "axis": "y",
+              "degrees": 14,
+              "seconds": 1.3,
+              "phase": 0
+            }
+          },
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0.14, 0, 0],
+                "size": [0.34, 0.07, 0.07],
+                "color": "#8b939c"
+              },
+              {
+                "shape": "box",
+                "at": [0.33, 0, 0],
+                "size": [0.1, 0.12, 0.12],
+                "color": "#2a2d33"
+              }
+            ],
+            "at": [0, -0.31, 0.5],
+            "swing": {
+              "axis": "y",
+              "degrees": 14,
+              "seconds": 1.3,
+              "phase": 0.5
+            }
+          },
+          {
+            "shape": "cylinder",
+            "at": [0.08, 0.2, 0.13],
+            "size": [0.26, 0.26, 0.07],
+            "color": "#23262b",
+            "turn": [90, 0, 0]
+          },
+          {
+            "shape": "box",
+            "at": [0.08, 0.24, 0.13],
+            "size": [0.208, 0.012, 0.03],
+            "color": "#8b939c",
+            "spin": {
+              "axis": "y",
+              "seconds": 0.7,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "cylinder",
+            "at": [0.08, -0.2, 0.13],
+            "size": [0.26, 0.26, 0.07],
+            "color": "#23262b",
+            "turn": [90, 0, 0]
+          },
+          {
+            "shape": "box",
+            "at": [0.08, -0.24, 0.13],
+            "size": [0.208, 0.012, 0.03],
+            "color": "#8b939c",
+            "spin": {
+              "axis": "y",
+              "seconds": 0.7,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "sphere",
+            "at": [-0.2, 0, 0.07],
+            "size": [0.14, 0.14, 0.14],
+            "color": "#23262b"
+          }
+        ]
+      },
+      "anvil": {
+        "parts": [
+          {
+            "shape": "box",
+            "at": [0, 0.19, 0.25],
+            "size": [0.22, 0.24, 0.5],
+            "color": "#2a2d33",
+            "pivot": [0, 0.19, 0.5],
+            "swing": {
+              "axis": "y",
+              "degrees": 20,
+              "seconds": 0.9,
+              "phase": 0,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0, -0.19, 0.25],
+            "size": [0.22, 0.24, 0.5],
+            "color": "#2a2d33",
+            "pivot": [0, -0.19, 0.5],
+            "swing": {
+              "axis": "y",
+              "degrees": 20,
+              "seconds": 0.9,
+              "phase": 0.5,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0.03, 0.19, 0.03],
+            "size": [0.32, 0.24, 0.06],
+            "color": "#4a4f57"
+          },
+          {
+            "shape": "box",
+            "at": [0.03, -0.19, 0.03],
+            "size": [0.32, 0.24, 0.06],
+            "color": "#4a4f57"
+          },
+          {
+            "shape": "box",
+            "at": [0, 0, 0.78],
+            "size": [0.4, 0.6, 0.52],
+            "color": "tint",
+            "texture": {
+              "sheet": "textures",
+              "frame": 13
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0.2, 0, 0.8],
+            "size": [0.03, 0.3, 0.22],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "cylinder",
+            "at": [0.215, 0, 0.8],
+            "size": [0.14, 0.14, 0.02],
+            "color": "#ffb347",
+            "glow": true,
+            "turn": [0, 90, 0]
+          },
+          {
+            "shape": "box",
+            "at": [0.03, 0, 1.13],
+            "size": [0.26, 0.3, 0.2],
+            "color": "#4a4f57"
+          },
+          {
+            "shape": "box",
+            "at": [0.165, 0, 1.14],
+            "size": [0.02, 0.24, 0.06],
+            "color": "#ff3b30",
+            "glow": true
+          },
+          {
+            "shape": "cylinder",
+            "at": [-0.14, 0.2, 1.1],
+            "size": [0.1, 0.1, 0.34],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "cylinder",
+            "at": [-0.14, -0.2, 1.1],
+            "size": [0.1, 0.1, 0.34],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "sphere",
+            "at": [0.02, 0.42, 0.97],
+            "size": [0.24, 0.24, 0.24],
+            "color": "#c9a24a"
+          },
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0, 0, -0.25],
+                "size": [0.14, 0.14, 0.46],
+                "color": "tint"
+              },
+              {
+                "shape": "box",
+                "at": [0.04, 0, -0.53],
+                "size": [0.3, 0.2, 0.2],
+                "color": "#4a4f57"
+              }
+            ],
+            "at": [0.02, 0.42, 0.95],
+            "swing": {
+              "axis": "y",
+              "degrees": 24,
+              "seconds": 0.9,
+              "phase": 0.5,
+              "when": "moving"
+            }
+          },
+          {
+            "shape": "sphere",
+            "at": [0.02, -0.42, 0.97],
+            "size": [0.24, 0.24, 0.24],
+            "color": "#c9a24a"
+          },
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0, 0, -0.25],
+                "size": [0.14, 0.14, 0.46],
+                "color": "tint"
+              },
+              {
+                "shape": "box",
+                "at": [0.04, 0, -0.53],
+                "size": [0.3, 0.2, 0.2],
+                "color": "#4a4f57"
+              }
+            ],
+            "at": [0.02, -0.42, 0.95],
+            "swing": {
+              "axis": "y",
+              "degrees": 24,
+              "seconds": 0.9,
+              "phase": 0,
+              "when": "moving"
+            }
+          }
+        ]
+      },
+      "wreck": {
+        "parts": [
+          {
+            "shape": "sphere",
+            "at": [0, 0, 0.07],
+            "size": [0.5, 0.42, 0.14],
+            "color": "tint"
+          },
+          {
+            "shape": "box",
+            "at": [0.2, 0.14, 0.04],
+            "size": [0.24, 0.07, 0.07],
+            "color": "#2a2d33",
+            "turn": [0, 0, 35]
+          },
+          {
+            "shape": "box",
+            "at": [-0.18, -0.16, 0.04],
+            "size": [0.22, 0.07, 0.07],
+            "color": "#2a2d33",
+            "turn": [0, 0, -50]
+          },
+          {
+            "shape": "cylinder",
+            "at": [-0.12, 0.2, 0.04],
+            "size": [0.16, 0.16, 0.06],
+            "color": "#c9a24a"
+          },
+          {
+            "shape": "box",
+            "at": [0.1, -0.2, 0.03],
+            "size": [0.1, 0.1, 0.05],
+            "color": "#8b939c",
+            "turn": [0, 0, 20]
+          }
+        ]
+      },
+      "barrel": {
+        "parts": [
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.36],
+            "size": [0.58, 0.58, 0.72],
+            "color": "#7a4a2c",
+            "texture": {
+              "sheet": "textures",
+              "frame": 13,
+              "repeat": [2, 1]
+            }
+          },
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.2],
+            "size": [0.62, 0.62, 0.05],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.52],
+            "size": [0.62, 0.62, 0.05],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 0.36],
+            "size": [0.6, 0.6, 0.14],
+            "color": "#f2b632",
+            "texture": {
+              "sheet": "textures",
+              "frame": 9,
+              "repeat": [6, 1]
+            }
+          },
+          {
+            "shape": "cylinder",
+            "at": [0.12, 0.08, 0.735],
+            "size": [0.1, 0.1, 0.03],
+            "color": "#8b939c"
+          }
+        ]
+      },
+      "lift": {
+        "parts": [
+          {
+            "shape": "box",
+            "at": [0, 0, 0.02],
+            "size": [0.96, 0.96, 0.04],
+            "color": "#f2b632",
+            "texture": {
+              "sheet": "textures",
+              "frame": 9
+            }
+          },
+          {
+            "shape": "box",
+            "at": [0.44, 0.44, 0.6],
+            "size": [0.06, 0.06, 1.2],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "box",
+            "at": [0.44, -0.44, 0.6],
+            "size": [0.06, 0.06, 1.2],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "box",
+            "at": [-0.44, 0.44, 0.6],
+            "size": [0.06, 0.06, 1.2],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "box",
+            "at": [-0.44, -0.44, 0.6],
+            "size": [0.06, 0.06, 1.2],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "sphere",
+            "at": [0, 0, 1.08],
+            "size": [0.16, 0.16, 0.16],
+            "color": "#7dff9a",
+            "glow": true,
+            "pivot": [0, 0, 1.3],
+            "swing": {
+              "axis": "x",
+              "degrees": 10,
+              "seconds": 2.4
+            }
+          },
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 1.2],
+            "size": [0.03, 0.03, 0.12],
+            "color": "#2a2d33"
+          }
+        ]
+      },
+      "lamp": {
+        "parts": [
+          {
+            "shape": "cylinder",
+            "at": [0, 0, 1.2],
+            "size": [0.04, 0.04, 0.1],
+            "color": "#2a2d33"
+          },
+          {
+            "shape": "cone",
+            "at": [0, 0, 1.11],
+            "size": [0.34, 0.34, 0.12],
+            "color": "#3b3f46"
+          },
+          {
+            "shape": "sphere",
+            "at": [0, 0, 1.05],
+            "size": [0.14, 0.14, 0.1],
+            "color": "#ffe9b0",
+            "glow": true
+          }
+        ]
+      },
+      "ember": {
+        "parts": [
+          {
+            "shape": "sphere",
+            "at": [0, 0, 0.5],
+            "size": [0.2, 0.2, 0.2],
+            "color": "#ff8a2a",
+            "glow": true
+          },
+          {
+            "shape": "sphere",
+            "at": [0, 0, 0.5],
+            "size": [0.12, 0.12, 0.12],
+            "color": "#ffe08a",
+            "glow": true,
+            "spin": {
+              "axis": "z",
+              "seconds": 0.3
+            }
+          },
+          {
+            "shape": "box",
+            "at": [-0.14, 0, 0.5],
+            "size": [0.2, 0.05, 0.05],
+            "color": "#ff5a2a",
+            "glow": true
+          }
+        ]
+      },
+      "medkit": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0, 0, 0.32],
+                "size": [0.28, 0.14, 0.22],
+                "color": "#f4f1e8",
+                "glow": true
+              },
+              {
+                "shape": "box",
+                "at": [0, 0.072, 0.32],
+                "size": [0.16, 0.006, 0.05],
+                "color": "#e5484d"
+              },
+              {
+                "shape": "box",
+                "at": [0, 0.072, 0.32],
+                "size": [0.05, 0.006, 0.16],
+                "color": "#e5484d"
+              },
+              {
+                "shape": "box",
+                "at": [0, -0.072, 0.32],
+                "size": [0.16, 0.006, 0.05],
+                "color": "#e5484d"
+              },
+              {
+                "shape": "box",
+                "at": [0, -0.072, 0.32],
+                "size": [0.05, 0.006, 0.16],
+                "color": "#e5484d"
+              },
+              {
+                "shape": "box",
+                "at": [0, 0, 0.445],
+                "size": [0.1, 0.03, 0.03],
+                "color": "#2a2d33"
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 3.2
+            }
+          }
+        ]
+      },
+      "plate": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0, 0, 0.34],
+                "size": [0.3, 0.1, 0.3],
+                "color": "#5b7fa6"
+              },
+              {
+                "shape": "box",
+                "at": [0, 0, 0.5],
+                "size": [0.4, 0.12, 0.06],
+                "color": "#44617f"
+              },
+              {
+                "shape": "box",
+                "at": [0, 0.055, 0.34],
+                "size": [0.16, 0.01, 0.16],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "box",
+                "at": [0, -0.055, 0.34],
+                "size": [0.16, 0.01, 0.16],
+                "color": "#c9a24a"
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 3.2
+            }
+          }
+        ]
+      },
+      "shells": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0, 0, 0.26],
+                "size": [0.26, 0.16, 0.12],
+                "color": "#8a5a30"
+              },
+              {
+                "shape": "cylinder",
+                "at": [-0.08, 0, 0.36],
+                "size": [0.06, 0.06, 0.1],
+                "color": "#d9433f"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.0, 0, 0.36],
+                "size": [0.06, 0.06, 0.1],
+                "color": "#d9433f"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.08, 0, 0.36],
+                "size": [0.06, 0.06, 0.1],
+                "color": "#d9433f"
+              },
+              {
+                "shape": "cylinder",
+                "at": [-0.08, 0, 0.42],
+                "size": [0.062, 0.062, 0.02],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.0, 0, 0.42],
+                "size": [0.062, 0.062, 0.02],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0.08, 0, 0.42],
+                "size": [0.062, 0.062, 0.02],
+                "color": "#c9a24a"
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 3.2
+            }
+          }
+        ]
+      },
+      "cells": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "cylinder",
+                "at": [0, 0, 0.34],
+                "size": [0.14, 0.14, 0.28],
+                "color": "#35c2c9"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0, 0, 0.49],
+                "size": [0.15, 0.15, 0.03],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0, 0, 0.19],
+                "size": [0.15, 0.15, 0.03],
+                "color": "#c9a24a"
+              },
+              {
+                "shape": "cylinder",
+                "at": [0, 0, 0.52],
+                "size": [0.05, 0.05, 0.04],
+                "color": "#8b939c"
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 3.2
+            }
+          }
+        ]
+      },
+      "card": {
+        "parts": [
+          {
+            "parts": [
+              {
+                "shape": "box",
+                "at": [0, 0, 0.36],
+                "size": [0.26, 0.02, 0.17],
+                "color": "tint"
+              },
+              {
+                "shape": "box",
+                "at": [-0.06, 0, 0.36],
+                "size": [0.05, 0.026, 0.05],
+                "color": "#2a2d33"
+              },
+              {
+                "shape": "box",
+                "at": [0.05, 0, 0.4],
+                "size": [0.1, 0.026, 0.014],
+                "color": "#f4f1e8",
+                "glow": true
+              },
+              {
+                "shape": "box",
+                "at": [0.05, 0, 0.36],
+                "size": [0.1, 0.026, 0.014],
+                "color": "#f4f1e8",
+                "glow": true
+              }
+            ],
+            "spin": {
+              "axis": "z",
+              "seconds": 1.8
+            }
+          }
+        ]
+      }
+    }
+  },
+  "data": {
+    "speed": 3.4,
+    "turn": 0.075,
+    "far": 15,
+    "sight": 10,
+    "heard": 7,
+    "grab": 0.6,
+    "door": 1.7,
+    "blast": 2.1,
+    "ember": 5.5,
+    "foes": {
+      "ticker": {
+        "hp": 3,
+        "speed": 3.0,
+        "reach": 0.95,
+        "bite": 6,
+        "cool": 26,
+        "w": 0.5,
+        "name": "ticker"
+      },
+      "stoker": {
+        "hp": 6,
+        "speed": 1.7,
+        "reach": 8,
+        "bite": 10,
+        "cool": 66,
+        "w": 0.6,
+        "name": "stoker"
+      },
+      "anvil": {
+        "hp": 18,
+        "speed": 1.35,
+        "reach": 1.2,
+        "bite": 22,
+        "cool": 42,
+        "w": 0.8,
+        "name": "anvil"
+      }
+    },
+    "guns": {
+      "rivet": {
+        "name": "Rivet gun",
+        "dmg": 2,
+        "pellets": 1,
+        "spread": 0.012,
+        "cool": 9,
+        "ammo": "",
+        "reach": 24,
+        "sound": "rivet",
+        "kick": 0
+      },
+      "scatter": {
+        "name": "Scatter",
+        "dmg": 1,
+        "pellets": 7,
+        "spread": 0.2,
+        "cool": 24,
+        "ammo": "shells",
+        "reach": 12,
+        "sound": "scatter",
+        "kick": 0.25
+      },
+      "arc": {
+        "name": "Arc coil",
+        "dmg": 1,
+        "pellets": 1,
+        "spread": 0.04,
+        "cool": 3,
+        "ammo": "cells",
+        "reach": 18,
+        "sound": "arc",
+        "kick": 0
+      }
+    },
+    "step": {
+      "up": [0, -1],
+      "down": [0, 1],
+      "left": [-1, 0],
+      "right": [1, 0]
+    },
+    "found": {
+      "medkit": "Patched up.",
+      "plate": "Boiler plate, strapped on.",
+      "shells": "Eight shells.",
+      "cells": "Forty cells.",
+      "scatter": "A scatter gun! F changes what you hold.",
+      "arc": "The arc coil! F changes what you hold.",
+      "brass": "The brass card.",
+      "teal": "The teal card."
+    }
+  },
+  "controls": {
+    "dpad": true,
+    "look": {
+      "button": "fire"
+    },
+    "restart": true,
+    "tools": "top-right",
+    "buttons": {
+      "fire": {
+        "label": "Fire",
+        "keys": [" "],
+        "place": "bottom-right",
+        "size": "large",
+        "shape": "circle",
+        "color": "#c8423f"
+      },
+      "left": {
+        "label": "⟲",
+        "keys": ["ArrowLeft", "q"],
+        "place": "bottom-right",
+        "size": "medium",
+        "shape": "circle"
+      },
+      "right": {
+        "label": "⟳",
+        "keys": ["ArrowRight", "e"],
+        "place": "bottom-right",
+        "size": "medium",
+        "shape": "circle"
+      },
+      "swap": {
+        "label": "{data.guns[gun].name}",
+        "keys": ["f"],
+        "when": "size(owned) > 1",
+        "place": "right",
+        "size": "small"
+      },
+      "map": {
+        "label": "{mapOpen ? 'Back' : 'Map'}",
+        "keys": ["m"],
+        "place": "top-left",
+        "size": "small"
+      }
+    }
+  },
+  "functions": {
+    "me": {
+      "args": [],
+      "value": "first(entities('hero'))"
+    },
+    "gap": {
+      "args": ["a", "b"],
+      "value": "hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)"
+    },
+    "bearing": {
+      "args": ["a", "b"],
+      "value": "atan2(b.pos.y - a.pos.y, b.pos.x - a.pos.x)"
+    },
+    "spot": {
+      "args": ["e"],
+      "value": "cell(round(e.pos.x), round(e.pos.y))"
+    },
+    "sees": {
+      "args": ["f", "g"],
+      "value": "is(ray(f, bearing(f, g), gap(f, g) + 1, 'hero').hit, 'hero')"
+    },
+    "ammo": {
+      "args": [],
+      "value": "gun == 'scatter' ? shells : gun == 'arc' ? cells : -1"
+    }
+  },
+  "procedures": {
+    "wound": {
+      "args": ["n"],
+      "do": [
+        {
+          "let": {
+            "soak": "min(plate, floor(n / 2))"
+          }
+        },
+        {
+          "set": {
+            "plate": "plate - soak",
+            "hp": "max(0, hp - (n - soak))"
+          }
+        },
+        {
+          "shake": 0.4
+        },
+        {
+          "sound": "hurt"
+        }
+      ]
+    },
+    "strike": {
+      "args": ["f", "dmg"],
+      "do": [
+        {
+          "if": {
+            "when": "f.hp <= dmg",
+            "then": [
+              {
+                "spawn": {
+                  "type": "wreck",
+                  "at": "{ x: f.pos.x, y: f.pos.y }",
+                  "with": {
+                    "kind": "f.kind",
+                    "a": "f.a"
+                  }
+                }
+              },
+              {
+                "destroy": "f"
+              },
+              {
+                "set": {
+                  "felled": "felled + 1"
+                }
+              },
+              {
+                "sound": "fall"
+              }
+            ],
+            "else": [
+              {
+                "update": {
+                  "entity": "f",
+                  "set": {
+                    "hp": "it.hp - dmg",
+                    "awake": "true",
+                    "hit": "step"
+                  }
+                }
+              },
+              {
+                "sound": "clang"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "burst": {
+      "args": ["o"],
+      "do": [
+        {
+          "let": {
+            "where": "{ x: o.pos.x, y: o.pos.y }"
+          }
+        },
+        {
+          "destroy": "o"
+        },
+        {
+          "spawn": {
+            "type": "blast",
+            "at": "{ x: where.x, y: where.y, z: 0.1 }",
+            "with": {
+              "born": "step"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "filter('foe', f => hypot(f.pos.x - where.x, f.pos.y - where.y) < data.blast)",
+            "as": "near",
+            "do": [
+              {
+                "call": {
+                  "name": "strike",
+                  "with": {
+                    "f": "near",
+                    "dmg": "9"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('barrel', b => b.fuse == 0 && hypot(b.pos.x - where.x, b.pos.y - where.y) < data.blast)",
+            "set": {
+              "fuse": "5"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "hypot(me().pos.x - where.x, me().pos.y - where.y) < data.blast",
+            "then": [
+              {
+                "call": {
+                  "name": "wound",
+                  "with": {
+                    "n": "28"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "shake": 0.7
+        },
+        {
+          "sound": "boom"
+        }
+      ]
+    },
+    "shoot": {
+      "args": ["g"],
+      "do": [
+        {
+          "let": {
+            "w": "data.guns[gun]"
+          }
+        },
+        {
+          "if": {
+            "when": "w.ammo != '' && ammo() <= 0",
+            "then": [
+              {
+                "set": {
+                  "gun": "'rivet'",
+                  "cool": "8"
+                }
+              },
+              {
+                "sound": "dry"
+              },
+              {
+                "toast": "Empty. Back to the rivet gun."
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "shells": "gun == 'scatter' ? shells - 1 : shells",
+            "cells": "gun == 'arc' ? cells - 1 : cells",
+            "cool": "w.cool",
+            "flash": "3"
+          }
+        },
+        {
+          "each": {
+            "in": "range(w.pellets)",
+            "as": "i",
+            "do": [
+              {
+                "let": {
+                  "r": "ray(me(), me().a + (random(2001) - 1000) / 1000 * w.spread, w.reach, 'foe')"
+                }
+              },
+              {
+                "spawn": {
+                  "type": "spark",
+                  "at": "{ x: r.x, y: r.y, z: 0.5 }",
+                  "with": {
+                    "born": "step",
+                    "hot": "r.hit != null && is(r.hit, 'foe')"
+                  }
+                }
+              },
+              {
+                "if": {
+                  "when": "r.hit != null && is(r.hit, 'foe')",
+                  "then": [
+                    {
+                      "call": {
+                        "name": "strike",
+                        "with": {
+                          "f": "r.hit",
+                          "dmg": "w.dmg"
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "when": "r.hit != null && is(r.hit, 'barrel')",
+                        "then": [
+                          {
+                            "call": {
+                              "name": "burst",
+                              "with": {
+                                "o": "r.hit"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('foe', f => !f.awake && gap(f, me()) < data.heard)",
+            "set": {
+              "awake": "true"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "w.kick > 0",
+            "then": [
+              {
+                "shake": 0.2
+              }
+            ]
+          }
+        },
+        {
+          "sound": {
+            "name": "w.sound"
+          }
+        }
+      ]
+    },
+    "take": {
+      "args": ["p"],
+      "do": [
+        {
+          "let": {
+            "k": "p.kind"
+          }
+        },
+        {
+          "if": {
+            "when": "(k == 'medkit' && hp >= 100) || (k == 'plate' && plate >= 100)",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "hp": "k == 'medkit' ? min(100, hp + 30) : hp",
+            "plate": "k == 'plate' ? min(100, plate + 50) : plate",
+            "shells": "k == 'shells' || k == 'scatter' ? shells + 8 : shells",
+            "cells": "k == 'cells' || k == 'arc' ? cells + 40 : cells",
+            "owned": "(k == 'scatter' || k == 'arc') && !contains(owned, k) ? push(owned, k) : owned",
+            "gun": "k == 'scatter' || k == 'arc' ? k : gun",
+            "brass": "brass || k == 'brass'",
+            "teal": "teal || k == 'teal'"
+          }
+        },
+        {
+          "toast": "{data.found[k]}"
+        },
+        {
+          "sound": "pick"
+        },
+        {
+          "destroy": "p"
+        }
+      ]
+    },
+    "think": {
+      "args": ["f", "g"],
+      "do": [
+        {
+          "let": {
+            "d": "gap(f, g)",
+            "b": "bearing(f, g)",
+            "k": "data.foes[f.kind]",
+            "mine": "(step + f.n) % 4 == 0"
+          }
+        },
+        {
+          "if": {
+            "when": "!f.awake",
+            "then": [
+              {
+                "if": {
+                  "when": "mine && d < data.sight && sees(f, g)",
+                  "then": [
+                    {
+                      "update": {
+                        "entity": "f",
+                        "set": {
+                          "awake": "true",
+                          "a": "b"
+                        }
+                      }
+                    },
+                    {
+                      "sound": "wake"
+                    }
+                  ]
+                }
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "clear": "sees(f, g)"
+          }
+        },
+        {
+          "if": {
+            "when": "!clear && mine",
+            "then": [
+              {
+                "update": {
+                  "entity": "f",
+                  "set": {
+                    "way": "wayTo(spot(f), spot(g), 40)"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "h": "clear || f.way == null ? b : atan2(round(f.pos.y) + data.step[f.way][1] - f.pos.y, round(f.pos.x) + data.step[f.way][0] - f.pos.x)",
+            "near": "f.kind == 'stoker' ? clear && d < 4.5 : d < k.reach * 0.8"
+          }
+        },
+        {
+          "update": {
+            "entity": "f",
+            "set": {
+              "a": "h",
+              "cool": "max(0, it.cool - 1)",
+              "vel": "near ? vec(0, 0) : vec(cos(h) * k.speed, sin(h) * k.speed)"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "f.cool == 0 && clear && d < k.reach",
+            "then": [
+              {
+                "update": {
+                  "entity": "f",
+                  "set": {
+                    "cool": "k.cool"
+                  }
+                }
+              },
+              {
+                "if": {
+                  "when": "f.kind == 'stoker'",
+                  "then": [
+                    {
+                      "spawn": {
+                        "type": "ember",
+                        "at": "{ x: f.pos.x + cos(b) * 0.45, y: f.pos.y + sin(b) * 0.45 }",
+                        "with": {
+                          "born": "step",
+                          "a": "b",
+                          "vel": "vec(cos(b) * data.ember, sin(b) * data.ember)"
+                        }
+                      }
+                    },
+                    {
+                      "sound": "throw"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "call": {
+                        "name": "wound",
+                        "with": {
+                          "n": "k.bite"
+                        }
+                      }
+                    },
+                    {
+                      "sound": "bite"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "state": {
+    "step": 0,
+    "face": 0,
+    "hp": 100,
+    "plate": 0,
+    "shells": 0,
+    "cells": 0,
+    "gun": "rivet",
+    "owned": ["rivet"],
+    "cool": 0,
+    "flash": 0,
+    "brass": false,
+    "teal": false,
+    "felled": 0,
+    "foes": 0,
+    "said": -99,
+    "done": false,
+    "mapOpen": false
+  },
+  "archetypes": {
+    "wall": {
+      "components": {
+        "solid": true,
+        "skin": "brick"
+      },
+      "view": {
+        "shape": "box",
+        "color": "#8a4a36",
+        "size": 1,
+        "height": 1.25,
+        "layer": 1,
+        "texture": {
+          "sheet": "textures",
+          "frame": 0
+        },
+        "states": [
+          {
+            "when": "it.skin == 'plate'",
+            "color": "#5d6670",
+            "texture": {
+              "sheet": "textures",
+              "frame": 1
+            }
+          },
+          {
+            "when": "it.skin == 'stone'",
+            "color": "#77736a",
+            "texture": {
+              "sheet": "textures",
+              "frame": 2
+            }
+          },
+          {
+            "when": "it.skin == 'pipes'",
+            "color": "#4c5560",
+            "texture": {
+              "sheet": "textures",
+              "frame": 10
+            }
+          },
+          {
+            "when": "it.skin == 'glaze'",
+            "color": "#5e6a52",
+            "texture": {
+              "sheet": "textures",
+              "frame": 12
+            }
+          }
+        ]
+      }
+    },
+    "crate": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "box",
+        "color": "#9a6b3c",
+        "size": 0.94,
+        "height": 0.9,
+        "layer": 1,
+        "texture": {
+          "sheet": "textures",
+          "frame": 8
+        }
+      }
+    },
+    "barrel": {
+      "components": {
+        "solid": true,
+        "fuse": 0
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#7a4a2c",
+        "size": 0.6,
+        "height": 0.72,
+        "layer": 1,
+        "model": "barrel"
+      }
+    },
+    "door": {
+      "components": {
+        "solid": true,
+        "lock": "",
+        "open": 0,
+        "turn": 0
+      },
+      "view": {
+        "shape": "box",
+        "color": "#6c7580",
+        "size": 1,
+        "width": 0.34,
+        "height": 1.25,
+        "layer": 1,
+        "angle": "it.turn * pi() / 2",
+        "texture": {
+          "sheet": "textures",
+          "frame": 5
+        },
+        "states": [
+          {
+            "when": "it.lock == 'brass'",
+            "color": "#b8923a",
+            "texture": {
+              "sheet": "textures",
+              "frame": 6
+            }
+          },
+          {
+            "when": "it.lock == 'teal'",
+            "color": "#2f9aa0",
+            "texture": {
+              "sheet": "textures",
+              "frame": 7
+            }
+          },
+          {
+            "when": "it.open > 0.2",
+            "height": 0.95
+          },
+          {
+            "when": "it.open > 0.4",
+            "height": 0.65
+          },
+          {
+            "when": "it.open > 0.6",
+            "height": 0.35
+          },
+          {
+            "when": "it.open > 0.8",
+            "height": 0.12
+          },
+          {
+            "when": "it.open >= 1",
+            "height": 0.03
+          }
+        ]
+      }
+    },
+    "hero": {
+      "components": {
+        "a": 0,
+        "body": {
+          "w": 0.5,
+          "h": 0.5,
+          "middle": true,
+          "mass": 1
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#7dff9a",
+        "size": 0.6,
+        "layer": 5,
+        "angle": "it.a",
+        "model": "rivet",
+        "states": [
+          {
+            "when": "flash > 0",
+            "model": "rivetFire"
+          },
+          {
+            "when": "gun == 'scatter'",
+            "model": "scatter"
+          },
+          {
+            "when": "gun == 'scatter' && flash > 0",
+            "model": "scatterFire"
+          },
+          {
+            "when": "gun == 'arc'",
+            "model": "arc"
+          },
+          {
+            "when": "gun == 'arc' && flash > 0",
+            "model": "arcFire"
+          },
+          {
+            "when": "mapOpen",
+            "model": "pointer"
+          }
+        ]
+      }
+    },
+    "foe": {
+      "components": {
+        "kind": "ticker",
+        "hp": 1,
+        "most": 1,
+        "awake": false,
+        "a": 0,
+        "cool": 0,
+        "n": 0,
+        "hit": -9,
+        "way": null,
+        "body": {
+          "w": 0.5,
+          "h": 0.5,
+          "middle": true,
+          "mass": 1
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "sphere",
+        "color": "#b8862e",
+        "size": 0.5,
+        "height": 0.4,
+        "layer": 3,
+        "angle": "it.a",
+        "model": "ticker",
+        "bar": {
+          "value": "it.hp",
+          "max": "it.most",
+          "color": "#ff6b5a",
+          "when": "it.hp < it.most && it.kind != 'ticker'"
+        },
+        "states": [
+          {
+            "when": "it.kind == 'stoker'",
+            "model": "stoker",
+            "color": "#55606b"
+          },
+          {
+            "when": "it.kind == 'anvil'",
+            "model": "anvil",
+            "color": "#6b4a3a"
+          },
+          {
+            "when": "step - it.hit < 3",
+            "color": "#ffffff"
+          }
+        ]
+      }
+    },
+    "wreck": {
+      "components": {
+        "kind": "ticker",
+        "a": 0
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#6e5524",
+        "size": 0.5,
+        "layer": 0,
+        "angle": "it.a",
+        "model": "wreck",
+        "scale": "it.kind == 'anvil' ? 1.7 : it.kind == 'stoker' ? 1.25 : 1",
+        "states": [
+          {
+            "when": "it.kind == 'stoker'",
+            "color": "#3c444c"
+          },
+          {
+            "when": "it.kind == 'anvil'",
+            "color": "#4d362b"
+          }
+        ]
+      }
+    },
+    "ember": {
+      "components": {
+        "born": 0,
+        "a": 0,
+        "body": {
+          "w": 0.2,
+          "h": 0.2,
+          "middle": true
+        },
+        "vel": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "view": {
+        "shape": "sphere",
+        "color": "#ff8a2a",
+        "size": 0.2,
+        "layer": 4,
+        "angle": "it.a",
+        "model": "ember"
+      }
+    },
+    "pickup": {
+      "components": {
+        "kind": "medkit"
+      },
+      "view": {
+        "shape": "diamond",
+        "color": {
+          "by": "kind",
+          "map": {
+            "medkit": "#f4f1e8",
+            "plate": "#5b7fa6",
+            "shells": "#d9433f",
+            "cells": "#35c2c9",
+            "scatter": "#8b939c",
+            "arc": "#2f5d63",
+            "brass": "#f2b632",
+            "teal": "#35c2c9"
+          }
+        },
+        "size": 0.5,
+        "layer": 2,
+        "model": "medkit",
+        "states": [
+          {
+            "when": "it.kind == 'plate'",
+            "model": "plate"
+          },
+          {
+            "when": "it.kind == 'shells'",
+            "model": "shells"
+          },
+          {
+            "when": "it.kind == 'cells'",
+            "model": "cells"
+          },
+          {
+            "when": "it.kind == 'scatter'",
+            "model": "scatter"
+          },
+          {
+            "when": "it.kind == 'arc'",
+            "model": "arc"
+          },
+          {
+            "when": "it.kind == 'brass' || it.kind == 'teal'",
+            "model": "card"
+          }
+        ]
+      }
+    },
+    "lift": {
+      "view": {
+        "shape": "square",
+        "color": "#f2b632",
+        "size": 0.96,
+        "layer": 0,
+        "texture": {
+          "sheet": "textures",
+          "frame": 9
+        },
+        "model": "lift"
+      }
+    },
+    "lamp": {
+      "view": {
+        "shape": "ring",
+        "color": "#ffe9b0",
+        "size": 0.3,
+        "layer": 6,
+        "model": "lamp",
+        "opacity": "mapOpen ? 0 : 1"
+      }
+    },
+    "spark": {
+      "components": {
+        "born": 0,
+        "hot": false
+      },
+      "view": {
+        "shape": "sphere",
+        "color": "#d9dde2",
+        "size": 0.09,
+        "height": 0.09,
+        "layer": 4,
+        "scale": "1 + (step - it.born) * 0.35",
+        "opacity": "1 - (step - it.born) * 0.2",
+        "states": [
+          {
+            "when": "it.hot",
+            "color": "#ffb347"
+          }
+        ]
+      }
+    },
+    "blast": {
+      "components": {
+        "born": 0
+      },
+      "view": {
+        "shape": "sphere",
+        "color": "#ffb347",
+        "size": 1.2,
+        "height": 1.2,
+        "layer": 4,
+        "scale": "0.5 + (step - it.born) * 0.32",
+        "opacity": "0.9 - (step - it.born) * 0.11"
+      }
+    }
+  },
+  "legend": {
+    "#": "wall",
+    "%": {
+      "type": "wall",
+      "with": {
+        "skin": "plate"
+      }
+    },
+    "=": {
+      "type": "wall",
+      "with": {
+        "skin": "stone"
+      }
+    },
+    "&": {
+      "type": "wall",
+      "with": {
+        "skin": "pipes"
+      }
+    },
+    "g": {
+      "type": "wall",
+      "with": {
+        "skin": "glaze"
+      }
+    },
+    "c": "crate",
+    "o": "barrel",
+    "D": "door",
+    "B": {
+      "type": "door",
+      "with": {
+        "lock": "brass"
+      }
+    },
+    "T": {
+      "type": "door",
+      "with": {
+        "lock": "teal"
+      }
+    },
+    "b": {
+      "type": "pickup",
+      "with": {
+        "kind": "brass"
+      }
+    },
+    "t": {
+      "type": "pickup",
+      "with": {
+        "kind": "teal"
+      }
+    },
+    "+": {
+      "type": "pickup",
+      "with": {
+        "kind": "medkit"
+      }
+    },
+    "a": {
+      "type": "pickup",
+      "with": {
+        "kind": "plate"
+      }
+    },
+    "s": {
+      "type": "pickup",
+      "with": {
+        "kind": "shells"
+      }
+    },
+    "e": {
+      "type": "pickup",
+      "with": {
+        "kind": "cells"
+      }
+    },
+    "S": {
+      "type": "pickup",
+      "with": {
+        "kind": "scatter"
+      }
+    },
+    "A": {
+      "type": "pickup",
+      "with": {
+        "kind": "arc"
+      }
+    },
+    "1": {
+      "type": "foe",
+      "with": {
+        "kind": "ticker"
+      }
+    },
+    "2": {
+      "type": "foe",
+      "with": {
+        "kind": "stoker"
+      }
+    },
+    "3": {
+      "type": "foe",
+      "with": {
+        "kind": "anvil"
+      }
+    },
+    "P": "hero",
+    "X": "lift",
+    "*": "lamp"
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "update": {
+            "entity": "'hero'",
+            "set": {
+              "a": "face * pi() / 2"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "'foe'",
+            "set": {
+              "hp": "data.foes[it.kind].hp",
+              "most": "data.foes[it.kind].hp",
+              "n": "random(4)",
+              "a": "random(8) * pi() / 4",
+              "body": "{ w: data.foes[it.kind].w, h: data.foes[it.kind].w, middle: true, mass: it.kind == 'anvil' ? 4 : 1 }"
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "'door'",
+            "set": {
+              "turn": "size(at(cell(it.pos.x - 1, it.pos.y), 'wall')) > 0 ? 0 : 1"
+            }
+          }
+        },
+        {
+          "set": {
+            "foes": "count('foe')"
+          }
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "let": {
+        "g": "me()",
+        "held": "event.held != null ? event.held : event.dir != null ? [event.dir] : []"
+      },
+      "do": [
+        {
+          "set": {
+            "step": "step + 1",
+            "cool": "max(0, cool - 1)",
+            "flash": "max(0, flash - 1)"
+          }
+        },
+        {
+          "update": {
+            "entity": "g",
+            "set": {
+              "a": "it.a + event.look + (((event.buttons != null && event.buttons.right == true) ? 1 : 0) - ((event.buttons != null && event.buttons.left == true) ? 1 : 0)) * data.turn"
+            }
+          }
+        },
+        {
+          "let": {
+            "fwd": "(contains(held, 'up') ? 1 : 0) - (contains(held, 'down') ? 1 : 0)",
+            "side": "(contains(held, 'right') ? 1 : 0) - (contains(held, 'left') ? 1 : 0)"
+          }
+        },
+        {
+          "let": {
+            "pace": "data.speed * (fwd != 0 && side != 0 ? 0.7071 : 1)"
+          }
+        },
+        {
+          "update": {
+            "entity": "g",
+            "set": {
+              "vel": "vec((cos(it.a) * fwd - sin(it.a) * side) * pace, (sin(it.a) * fwd + cos(it.a) * side) * pace)"
+            }
+          }
+        },
+        {
+          "each": {
+            "in": "filter('foe', f => gap(f, g) < data.far)",
+            "as": "f",
+            "do": [
+              {
+                "call": {
+                  "name": "think",
+                  "with": {
+                    "f": "f",
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('foe', f => gap(f, g) >= data.far)",
+            "set": {
+              "vel": "vec(0, 0)"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "cool == 0 && !mapOpen && (event.buttons != null && event.buttons.fire == true)",
+            "then": [
+              {
+                "call": {
+                  "name": "shoot",
+                  "with": {
+                    "g": "g"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('barrel', b => b.fuse == 1)",
+            "as": "lit",
+            "do": [
+              {
+                "call": {
+                  "name": "burst",
+                  "with": {
+                    "o": "lit"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('barrel', b => b.fuse > 1)",
+            "set": {
+              "fuse": "it.fuse - 1"
+            }
+          }
+        },
+        {
+          "physics.step": {}
+        },
+        {
+          "each": {
+            "in": "filter('pickup', p => gap(p, me()) < data.grab)",
+            "as": "p",
+            "do": [
+              {
+                "call": {
+                  "name": "take",
+                  "with": {
+                    "p": "p"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "filter('door', d => d.open == 0 && gap(d, me()) < data.door)",
+            "as": "d",
+            "do": [
+              {
+                "if": {
+                  "when": "d.lock == '' || (d.lock == 'brass' && brass) || (d.lock == 'teal' && teal)",
+                  "then": [
+                    {
+                      "update": {
+                        "entity": "d",
+                        "set": {
+                          "open": "0.05"
+                        }
+                      }
+                    },
+                    {
+                      "sound": "door"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": {
+                        "when": "step - said > 75",
+                        "then": [
+                          {
+                            "set": {
+                              "said": "step"
+                            }
+                          },
+                          {
+                            "toast": "This door wants the {d.lock} card."
+                          },
+                          {
+                            "sound": "dry"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('door', d => d.open > 0 && d.open < 1)",
+            "set": {
+              "open": "min(1, it.open + 0.09)",
+              "solid": "it.open + 0.09 < 0.75"
+            }
+          }
+        },
+        {
+          "destroy": "filter('spark', s => step - s.born >= 5)"
+        },
+        {
+          "destroy": "filter('blast', s => step - s.born >= 8)"
+        },
+        {
+          "destroy": "filter('ember', e => step - e.born > 160)"
+        },
+        {
+          "if": {
+            "when": "any('lift', l => gap(l, me()) < 0.6)",
+            "then": [
+              {
+                "set": {
+                  "done": "true"
+                }
+              },
+              {
+                "sound": "out"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "physics.hit",
+      "when": "is(event.entity, 'ember')",
+      "do": [
+        {
+          "spawn": {
+            "type": "spark",
+            "at": "{ x: event.entity.pos.x, y: event.entity.pos.y, z: 0.5 }",
+            "with": {
+              "born": "step",
+              "hot": "true"
+            }
+          }
+        },
+        {
+          "destroy": "event.entity"
+        }
+      ]
+    },
+    {
+      "on": "physics.contact",
+      "when": "is(event.entity, 'ember') && is(event.other, 'hero')",
+      "do": [
+        {
+          "destroy": "event.entity"
+        },
+        {
+          "call": {
+            "name": "wound",
+            "with": {
+              "n": "data.foes.stoker.bite"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'fire' && cool == 0 && !mapOpen",
+      "do": [
+        {
+          "call": {
+            "name": "shoot",
+            "with": {
+              "g": "me()"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'swap' && size(owned) > 1",
+      "do": [
+        {
+          "set": {
+            "gun": "owned[(indexOf(owned, gun) + 1) % size(owned)]",
+            "cool": "max(cool, 6)"
+          }
+        },
+        {
+          "sound": "swap"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'map'",
+      "do": [
+        {
+          "set": {
+            "mapOpen": "!mapOpen"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "done",
+      "message": "The lift takes you up, with {hp} health left and {felled} of {foes} machines stopped."
+    },
+    {
+      "result": "lose",
+      "when": "hp <= 0",
+      "message": "The vault keeps you. {felled} of {foes} machines stopped."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('hero') == 1",
+      "message": "A level needs exactly one hero (P)."
+    },
+    {
+      "check": "count('lift') >= 1",
+      "message": "A level needs a lift to leave by (X)."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Health",
+      "value": "hp",
+      "bar": {
+        "max": "100",
+        "color": "#e5484d"
+      },
+      "place": "bottom-left",
+      "size": "large"
+    },
+    {
+      "label": "Plate",
+      "value": "plate",
+      "when": "plate > 0",
+      "place": "bottom-left",
+      "size": "medium",
+      "color": "#8fb4dc"
+    },
+    {
+      "label": "Holding",
+      "value": "data.guns[gun].name + (ammo() < 0 ? '' : ' × ' + ammo())",
+      "place": "bottom-left",
+      "size": "medium",
+      "color": "#ffd166"
+    },
+    {
+      "label": "Cards",
+      "value": "(brass ? 'Brass ' : '') + (teal ? 'Teal' : '')",
+      "when": "brass || teal",
+      "place": "top",
+      "size": "medium",
+      "color": "#ffd166"
+    },
+    {
+      "label": "Machines",
+      "value": "count('foe')",
+      "place": "top",
+      "size": "small"
+    }
+  ],
+  "sounds": {
+    "rivet": {
+      "tone": {
+        "freq": 520,
+        "ms": 70,
+        "wave": "square",
+        "slideTo": 140,
+        "gain": 0.3
+      }
+    },
+    "scatter": {
+      "tone": {
+        "freq": 900,
+        "ms": 190,
+        "wave": "noise",
+        "slideTo": 200,
+        "gain": 0.7
+      }
+    },
+    "arc": {
+      "tone": {
+        "freq": 1700,
+        "ms": 45,
+        "wave": "sawtooth",
+        "slideTo": 900,
+        "gain": 0.16
+      }
+    },
+    "dry": {
+      "tone": {
+        "freq": 180,
+        "ms": 40,
+        "wave": "square",
+        "gain": 0.2
+      }
+    },
+    "clang": {
+      "tone": {
+        "freq": 1250,
+        "ms": 60,
+        "wave": "triangle",
+        "slideTo": 700,
+        "gain": 0.3
+      }
+    },
+    "fall": {
+      "notes": [
+        {
+          "freq": 300,
+          "ms": 70,
+          "wave": "sawtooth",
+          "slideTo": 120,
+          "gain": 0.4
+        },
+        {
+          "freq": 110,
+          "ms": 140,
+          "wave": "noise",
+          "gain": 0.3
+        }
+      ]
+    },
+    "hurt": {
+      "tone": {
+        "freq": 220,
+        "ms": 200,
+        "wave": "sawtooth",
+        "slideTo": 70,
+        "gain": 0.6
+      }
+    },
+    "bite": {
+      "tone": {
+        "freq": 700,
+        "ms": 60,
+        "wave": "square",
+        "slideTo": 300,
+        "gain": 0.3
+      }
+    },
+    "throw": {
+      "tone": {
+        "freq": 400,
+        "ms": 160,
+        "wave": "noise",
+        "slideTo": 1400,
+        "gain": 0.3
+      }
+    },
+    "wake": {
+      "notes": [
+        {
+          "freq": 90,
+          "ms": 90,
+          "wave": "sawtooth",
+          "gain": 0.3
+        },
+        {
+          "freq": 130,
+          "ms": 120,
+          "wave": "sawtooth",
+          "gain": 0.3
+        }
+      ]
+    },
+    "door": {
+      "tone": {
+        "freq": 260,
+        "ms": 320,
+        "wave": "noise",
+        "slideTo": 90,
+        "gain": 0.3
+      }
+    },
+    "pick": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 60,
+          "wave": "triangle"
+        },
+        {
+          "freq": 990,
+          "ms": 110,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "swap": {
+      "tone": {
+        "freq": 480,
+        "ms": 50,
+        "wave": "triangle",
+        "gain": 0.3
+      }
+    },
+    "boom": {
+      "notes": [
+        {
+          "freq": 160,
+          "ms": 220,
+          "wave": "noise",
+          "slideTo": 60,
+          "gain": 1
+        },
+        {
+          "freq": 70,
+          "ms": 260,
+          "wave": "sawtooth",
+          "slideTo": 40,
+          "gain": 0.6
+        }
+      ]
+    },
+    "out": {
+      "notes": [
+        {
+          "freq": 392,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 523,
+          "ms": 110,
+          "wave": "triangle"
+        },
+        {
+          "freq": 784,
+          "ms": 260,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "hum": {
+      "notes": [
+        {
+          "freq": 55,
+          "ms": 1800,
+          "wave": "triangle",
+          "gain": 0.2
+        },
+        {
+          "freq": 52,
+          "ms": 1800,
+          "wave": "triangle",
+          "gain": 0.2
+        },
+        {
+          "freq": 58,
+          "ms": 1800,
+          "wave": "triangle",
+          "gain": 0.2
+        },
+        {
+          "freq": 49,
+          "ms": 1800,
+          "wave": "triangle",
+          "gain": 0.2
+        }
+      ]
+    }
+  },
+  "music": "done || hp <= 0 ? null : 'hum'",
+  "theme": {
+    "background": "#0c0d10",
+    "sky": "#0b0c10",
+    "board": "#2b2e36",
+    "cell": "#2b2e36",
+    "ground": {
+      "sheet": "textures",
+      "frame": 3,
+      "cells": 1
+    },
+    "ceiling": {
+      "height": 1.25,
+      "color": "#24272e",
+      "texture": {
+        "sheet": "textures",
+        "frame": 4
+      }
+    },
+    "fog": {
+      "color": "#0b0c10",
+      "near": 3,
+      "far": 17
+    },
+    "font": "condensed",
+    "text": "#e8e3d6",
+    "accent": "#ffb347",
+    "button": "#2a2d33",
+    "buttonText": "#f4f1e8",
+    "readout": "plate"
+  }
+}

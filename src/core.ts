@@ -307,7 +307,8 @@ function cosSmall(x: number): number {
     (x2 / 2) * (1 - (x2 / 12) * (1 - (x2 / 30) * (1 - (x2 / 56) * (1 - (x2 / 90) * (1 - (x2 / 132) * (1 - (x2 / 182) * (1 - (x2 / 240) * (1 - x2 / 306))))))))
   );
 }
-function sine(x: number): number {
+/** The sine of an angle in radians, the same on every machine. For kits that work with directions. */
+export function sine(x: number): number {
   const quarter = Math.round(x / (PI / 2));
   const rest = x - quarter * (PI / 2);
   const turn = ((quarter % 4) + 4) % 4;

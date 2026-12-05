@@ -3,7 +3,7 @@
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
-import { SOLIDS, type Game } from "../schema.ts";
+import { SOLIDS, type Game, type ModelPart, type SolidPart, type Texture } from "../schema.ts";
 import { posOf, type Cell, type GameState, type Pop } from "../types.ts";
 
 type Visual = {
@@ -30,8 +30,14 @@ type Visual = {
   over?: { group: THREE.Group; top: number };
   /** Standing up under a camera that goes round it: turned to face the camera on every frame. */
   faces: boolean;
+  /** The parts of its model that rock or turn by the renderer's clock. */
+  parts?: Moving[];
+  /** When it was last seen going somewhere, in seconds: legs walk and wheels turn for a moment after. */
+  movedAt: number;
 };
-type Sheet = { texture: THREE.Texture; columns: number; rows: number };
+/** A part of a model that moves by itself: the node turned, about which axis, and how. */
+type Moving = { node: THREE.Object3D; axis: "x" | "y" | "z"; swing?: { radians: number; phase: number }; seconds: number; moving: boolean };
+type Sheet = { texture: THREE.Texture; columns: number; rows: number; cell: [number, number] };
 
 /** Where a game's pictures are: turns a sheet's `src` into something an image can load, or nothing. */
 export type AssetUrl = (src: string) => string | undefined;
@@ -97,11 +103,23 @@ const GEOMETRY: Record<ResolvedView["shape"], THREE.BufferGeometry> = {
   ladder,
   bar,
   // The solid shapes stand on the ground: a unit across, a unit high, their foot at height 0.
-  box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5),
-  sphere: new THREE.SphereGeometry(0.5, 32, 20).translate(0, 0, 0.5),
+  // Turned so that a picture laid on them stands upright on every side.
+  box: new THREE.BoxGeometry(1, 1, 1).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+  sphere: new THREE.SphereGeometry(0.5, 32, 20).rotateX(Math.PI / 2).translate(0, 0, 0.5),
   cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 32).rotateX(Math.PI / 2).translate(0, 0, 0.5),
   cone: new THREE.ConeGeometry(0.5, 1, 32).rotateX(Math.PI / 2).translate(0, 0, 0.5),
 };
+
+/** The same solid shapes about their own middle, for the parts of a model: each is placed by where its middle is. */
+const PART: Record<SolidPart["shape"], THREE.BufferGeometry> = {
+  box: new THREE.BoxGeometry(1, 1, 1).rotateX(Math.PI / 2),
+  sphere: new THREE.SphereGeometry(0.5, 24, 16).rotateX(Math.PI / 2),
+  cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateX(Math.PI / 2),
+  cone: new THREE.ConeGeometry(0.5, 1, 24).rotateX(Math.PI / 2),
+};
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+/** For how long after it last moved a model's legs still walk, in seconds: a pause between two steps is not a halt. */
+const STILL_AFTER = 0.18;
 
 /** How wide a tilted camera sees, top to bottom, in degrees. */
 const FOV = 35;
@@ -130,6 +148,14 @@ export class GridRenderer {
   private readonly tilt: number;
   /** Set for a camera that stays behind what it follows: how far back and how high, in cells. */
   private readonly chase: { distance: number; height: number; level: boolean } | null;
+  /** Whether the camera sees depth: only then is a model drawn, and fog, and a ceiling. */
+  private readonly deep: boolean;
+  /** What is far away fades into this, while the camera chases. */
+  private readonly fog: THREE.Fog | null;
+  /** The roof over a world seen from inside: taken away while it is looked at from above. */
+  private ceiling: THREE.Mesh | null = null;
+  /** How fast the camera comes round to a new heading: a turn of a car is seen being taken, eyes turn at once. */
+  private readonly turning: number;
   /** The way a chasing camera looks, and the way it is turning to look: radians, clockwise as a map is seen. */
   private heading = 0;
   private headingTo = 0;
@@ -146,6 +172,9 @@ export class GridRenderer {
   private readonly materials = new Map<string, THREE.MeshBasicMaterial>();
   /** The same colours for solid shapes, which the lights fall on. */
   private readonly lit = new Map<string, THREE.MeshLambertMaterial>();
+  /** One cell of a sheet as a picture of its own, which can repeat; and the materials that show it. */
+  private readonly tiles = new Map<string, THREE.Texture>();
+  private readonly textured = new Map<string, THREE.Material>();
   private readonly visuals = new Map<number, Visual>();
   private readonly board = new THREE.Group();
   private readonly observer: ResizeObserver;
@@ -192,9 +221,13 @@ export class GridRenderer {
     this.tilt = ((game.camera?.tilt ?? 0) * Math.PI) / 180;
     const chase = game.camera?.follow ? game.camera.chase : undefined;
     this.chase = chase ? { distance: chase.distance ?? 3, height: chase.height ?? 1.4, level: chase.level === true } : null;
-    this.step = this.tilt > 0 || this.chase ? 0.02 : 1;
+    this.deep = this.tilt > 0 || this.chase !== null;
+    this.step = this.deep ? 0.02 : 1;
     // Eyes stand close to walls: they see nearer than a camera that hangs back.
-    this.behind = this.chase ? new THREE.PerspectiveCamera(CHASE_FOV, 1, this.chase.level ? 0.05 : 0.2, 600) : null;
+    this.behind = this.chase ? new THREE.PerspectiveCamera(chase?.fov ?? CHASE_FOV, 1, this.chase.level ? 0.03 : 0.2, 600) : null;
+    this.turning = this.chase?.level && game.clock ? 30 : 7;
+    const fog = this.chase ? game.theme?.fog : undefined;
+    this.fog = fog ? new THREE.Fog(fog.color, fog.near, fog.far) : null;
     this.chasing = this.chase !== null;
     this.flat = this.tilt > 0 ? new THREE.PerspectiveCamera(FOV, 1, 1, 400) : new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     this.flat.position.z = 50;
@@ -238,6 +271,102 @@ export class GridRenderer {
     return material;
   }
 
+  /**
+   * One cell of a sheet as a picture that repeats: `across` and `up` times over what it is laid on, starting
+   * `shift` of a picture in. Nothing while the sheet is not there.
+   */
+  private tile(texture: Texture, across = 1, up = 1, shift: [number, number] = [0, 0]): THREE.Texture | undefined {
+    const sheet = this.sheets.get(texture.sheet);
+    if (!sheet || texture.frame >= sheet.columns * sheet.rows) return undefined;
+    const base = `${texture.sheet}#${texture.frame}`;
+    let cut = this.tiles.get(base);
+    if (!cut) {
+      // Cut out of the sheet, since a picture can only repeat whole.
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = sheet.cell;
+      const [x, y] = [(texture.frame % sheet.columns) * sheet.cell[0], Math.floor(texture.frame / sheet.columns) * sheet.cell[1]];
+      canvas.getContext("2d")!.drawImage(sheet.texture.image as CanvasImageSource, x, y, sheet.cell[0], sheet.cell[1], 0, 0, sheet.cell[0], sheet.cell[1]);
+      cut = new THREE.CanvasTexture(canvas);
+      cut.colorSpace = THREE.SRGBColorSpace;
+      cut.wrapS = cut.wrapT = THREE.RepeatWrapping;
+      cut.magFilter = sheet.texture.magFilter;
+      cut.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this.tiles.set(base, cut);
+    }
+    const [u, v] = [(texture.repeat?.[0] ?? 1) * across, (texture.repeat?.[1] ?? 1) * up];
+    if (u === 1 && v === 1 && shift[0] === 0 && shift[1] === 0) return cut;
+    const key = `${base}*${u}x${v}+${shift[0]},${shift[1]}`;
+    let repeated = this.tiles.get(key);
+    if (!repeated) {
+      repeated = cut.clone();
+      repeated.repeat.set(u, v);
+      repeated.offset.set(shift[0], shift[1]);
+      repeated.needsUpdate = true;
+      this.tiles.set(key, repeated);
+    }
+    return repeated;
+  }
+
+  /** What a shape is drawn with: its picture when it has one that has loaded, its colour otherwise. */
+  /** `glow`: shown as it is whatever light falls on it, as a flat shape always is. */
+  private surface(shape: string, color: string, opacity: number, texture?: Texture, across = 1, up = 1, glow = false): THREE.Material {
+    const lit = SOLIDS.includes(shape) && !glow;
+    const map = texture && (shape === "square" || SOLIDS.includes(shape)) ? this.tile(texture, across, up) : undefined;
+    if (!map) return lit ? this.paint(shape, color, opacity) : this.material(color, opacity);
+    const key = `${map.uuid}@${opacity}${lit ? "lit" : ""}`;
+    let material = this.textured.get(key);
+    if (!material) {
+      const look = opacity === 1 ? { map } : { map, opacity, transparent: true, depthWrite: false };
+      this.textured.set(key, (material = lit ? new THREE.MeshLambertMaterial(look) : new THREE.MeshBasicMaterial(look)));
+    }
+    return material;
+  }
+
+  /** A model as meshes: its parts where they belong, and those that move by themselves named for `tick`. */
+  private build(name: string, tint: string, opacity: number): { group: THREE.Group; parts: Moving[]; top: number } {
+    const moving: Moving[] = [];
+    let top = 0;
+    /** Lays parts into `into`; `lifted` is how high that space already stands, for knowing how tall the whole is. */
+    const lay = (parts: ModelPart[], into: THREE.Object3D, lifted: number): void => {
+      for (const part of parts) {
+        const at = part.at ?? [0, 0, 0];
+        // Hung from where it turns about, so that turning there carries the part round.
+        const pivot = part.pivot ?? at;
+        const node = new THREE.Group();
+        node.position.set(...pivot);
+        let placed: THREE.Object3D;
+        if ("parts" in part) {
+          placed = new THREE.Group();
+          lay(part.parts, placed, lifted + at[2]);
+        } else {
+          placed = new THREE.Mesh(
+            PART[part.shape],
+            this.surface(part.shape, part.color === "tint" ? tint : part.color, opacity, part.texture, 1, 1, part.glow),
+          );
+          placed.scale.set(...part.size);
+          top = Math.max(top, lifted + at[2] + part.size[2] / 2);
+        }
+        if (part.turn) placed.rotation.set(radians(part.turn[0]), radians(part.turn[1]), radians(part.turn[2]));
+        placed.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
+        node.add(placed);
+        into.add(node);
+        const { swing, spin } = part;
+        if (swing)
+          moving.push({
+            node,
+            axis: swing.axis,
+            swing: { radians: radians(swing.degrees), phase: swing.phase ?? 0 },
+            seconds: swing.seconds,
+            moving: swing.when === "moving",
+          });
+        else if (spin) moving.push({ node, axis: spin.axis, seconds: spin.seconds, moving: spin.when === "moving" });
+      }
+    };
+    const group = new THREE.Group();
+    lay(this.game.assets?.models?.[name]?.parts ?? [], group, 0);
+    return { group, parts: moving, top };
+  }
+
   private loadSheet(name: string, url: string, [cellW, cellH]: [number, number], pixelated: boolean): void {
     new THREE.TextureLoader().load(url, (texture) => {
       if (this.disposed) return texture.dispose();
@@ -255,10 +384,18 @@ export class GridRenderer {
         texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       }
       texture.colorSpace = THREE.SRGBColorSpace;
-      this.sheets.set(name, { texture, columns: Math.max(1, Math.floor(image.width / cellW)), rows: Math.max(1, Math.floor(image.height / cellH)) });
+      this.sheets.set(name, {
+        texture,
+        columns: Math.max(1, Math.floor(image.width / cellW)),
+        rows: Math.max(1, Math.floor(image.height / cellH)),
+        cell: [cellW, cellH],
+      });
       // Redraw what is on screen, now with pictures.
       for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
-      if (this.shown) this.setState(this.shown);
+      if (this.shown) {
+        this.buildBoard();
+        this.setState(this.shown);
+      }
       this.onSheet?.();
     });
   }
@@ -349,11 +486,34 @@ export class GridRenderer {
   private buildBoard(): void {
     this.board.clear();
     const theme = this.game.theme ?? {};
-    const back = new THREE.Mesh(BOARD, this.material(theme.board ?? "#1f2335"));
     const beyond = this.chase ? BEYOND : 0.5;
-    back.scale.set(this.width + beyond, this.height + beyond, 1);
+    const [across, down] = [this.width + beyond, this.height + beyond];
+    // A picture of the ground repeats from the map's own corner, so that its joints fall on the joints of the cells.
+    const every = theme.ground?.cells ?? 1;
+    const from = (size: number, reach: number) => (((size - reach) / 2 / every) % 1) + 1;
+    const laid =
+      this.deep && theme.ground ? this.tile(theme.ground, across / every, down / every, [from(this.width, across), from(this.height, down)]) : undefined;
+    const back = new THREE.Mesh(laid ? GEOMETRY.square : BOARD, laid ? new THREE.MeshBasicMaterial({ map: laid }) : this.material(theme.board ?? "#1f2335"));
+    back.scale.set(across, down, 1);
     back.position.set(this.width / 2, this.height / 2, -2 * this.step);
     this.board.add(back);
+    this.ceiling = null;
+    if (this.chase && theme.ceiling) {
+      // A roof over the whole map and a little beyond, seen from below.
+      const reach = 8;
+      const picture = theme.ceiling.texture && this.tile(theme.ceiling.texture, this.width + reach, this.height + reach);
+      const roof = new THREE.Mesh(
+        GEOMETRY.square,
+        picture
+          ? new THREE.MeshBasicMaterial({ map: picture, side: THREE.BackSide })
+          : new THREE.MeshBasicMaterial({ color: theme.ceiling.color ?? "#20222c", side: THREE.BackSide }),
+      );
+      roof.scale.set(this.width + reach, this.height + reach, 1);
+      roof.position.set(this.width / 2, this.height / 2, theme.ceiling.height);
+      roof.visible = this.chasing;
+      this.board.add(roof);
+      this.ceiling = roof;
+    }
     // A scrolling map is covered by its own tiles; cell backgrounds would only double the meshes. Chased, the ground is one field.
     if (this.game.camera?.view || this.chase) return;
     for (let x = 0; x < this.width; x++) {
@@ -443,6 +603,7 @@ export class GridRenderer {
           glides: false,
           pace: 0,
           faces: false,
+          movedAt: -1,
         };
         visual.group.position.copy(target);
         this.scene.add(visual.group);
@@ -462,6 +623,7 @@ export class GridRenderer {
         delete visual.sprite;
         delete visual.bar;
         delete visual.over;
+        delete visual.parts;
         visual.faces = false;
         // An entity of several cells is drawn over all of them; its place is its top-left cell, and it turns about its middle.
         const wide = view.cells?.w ?? 1;
@@ -473,19 +635,26 @@ export class GridRenderer {
         visual.group.add(over);
         visual.over = { group: over, top: view.height + (view.inner?.height ?? 0) };
         const picture = view.sprite && this.picture(view.sprite.sheet, view.sprite.frames[0]!, opacity);
-        if (view.sprite && picture) {
+        if (view.model !== undefined && this.deep) {
+          // Built of parts, in the model's own measures: the shape's size says nothing about it.
+          const built = this.build(view.model, view.color, opacity);
+          visual.body.add(built.group);
+          visual.parts = built.parts;
+          visual.over.top = built.top;
+        } else if (view.sprite && picture) {
           const mesh = new THREE.Mesh(GEOMETRY.square, picture);
           // A picture is as wide as `size` and as tall as `width` says: a tile taller than it is wide.
           stretch(mesh, view.size, view.width);
           visual.body.add(mesh);
           visual.sprite = { mesh, play: view.sprite };
         } else {
-          const body = new THREE.Mesh(GEOMETRY[view.shape], this.paint(view.shape, view.color, opacity));
+          // A picture on it repeats for every cell it covers; up a wall it is laid once.
+          const body = new THREE.Mesh(GEOMETRY[view.shape], this.surface(view.shape, view.color, opacity, view.texture, wide, view.height > 0 ? 1 : tall));
           stretch(body, view.size, view.width, view.height);
           visual.body.add(body);
           if (view.inner) {
             // On top of what it belongs to: a cabin on a car, a crown on a trunk.
-            const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.paint(view.inner.shape, view.inner.color, opacity));
+            const inner = new THREE.Mesh(GEOMETRY[view.inner.shape], this.surface(view.inner.shape, view.inner.color, opacity, view.inner.texture));
             inner.scale.set(view.inner.size, view.inner.width, view.inner.height || 1);
             inner.position.setZ(view.height + 0.1 * this.step);
             visual.body.add(inner);
@@ -537,7 +706,8 @@ export class GridRenderer {
     }
     for (const [id, visual] of this.visuals) {
       if (alive.has(id)) continue;
-      if (instant) {
+      // What had already faded from sight is simply gone: a flash would bring it back for a moment.
+      if (instant || (visual.opacity <= 0.05 && !visual.dying)) {
         this.scene.remove(visual.group);
         this.visuals.delete(id);
       } else this.vanish(visual);
@@ -552,7 +722,7 @@ export class GridRenderer {
     visual.target = visual.group.position.clone();
     // It flashes white as it goes: a shape as itself, a picture as its own outline.
     if (visual.sprite) visual.sprite.mesh.material = this.flash(visual.sprite.mesh.material as THREE.MeshBasicMaterial);
-    else visual.body.children.forEach((child) => ((child as THREE.Mesh).material = FLASH));
+    else visual.body.traverse((child) => child instanceof THREE.Mesh && (child.material = FLASH));
   }
 
   /** The entities being dragged, and how far from their places they are drawn, in cells (y down). */
@@ -660,6 +830,16 @@ export class GridRenderer {
         if (visual.walkFrom < 0) visual.walkFrom = seconds;
         visual.walkedAt = seconds;
       } else if (!walks) visual.group.position.lerp(visual.target, ease);
+      if (away > 0.002) visual.movedAt = seconds;
+      if (visual.parts) {
+        const going = seconds - visual.movedAt < STILL_AFTER;
+        for (const part of visual.parts) {
+          // At rest, what only moves with its entity hangs straight (a leg) or stays as it stopped (a wheel).
+          const turns = (seconds / part.seconds) * Math.PI * 2;
+          if (part.swing) part.node.rotation[part.axis] = part.moving && !going ? 0 : part.swing.radians * Math.sin(turns + part.swing.phase * Math.PI * 2);
+          else if (!part.moving || going) part.node.rotation[part.axis] = turns % (Math.PI * 2);
+        }
+      }
       if (visual.walkFrom >= 0 && seconds - visual.walkedAt > WALK_GRACE) visual.walkFrom = -1;
       if (this.carried?.ids.includes(id))
         visual.group.position.set(visual.target.x + this.carried.dx, visual.target.y - this.carried.dy, visual.target.z + this.step);
@@ -669,6 +849,8 @@ export class GridRenderer {
       }
       // The camera looks along the heading, so what faces it looks back along it.
       if (visual.faces) visual.body.rotation.z = -this.heading - Math.PI / 2;
+      // What the camera's eyes belong to turns with them, so that what it holds stays where it is held.
+      else if (id === this.followId && this.chasing && this.chase?.level) visual.body.rotation.z = -this.heading;
       visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
       visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
     }
@@ -693,7 +875,7 @@ export class GridRenderer {
     if (this.heading !== this.headingTo) {
       // Round the short way, and a little behind the turn, so that a corner is seen being taken.
       const turn = Math.atan2(Math.sin(this.headingTo - this.heading), Math.cos(this.headingTo - this.heading));
-      this.heading = Math.abs(turn) < 0.0005 ? this.headingTo : this.heading + turn * (1 - Math.exp(-dt * 7));
+      this.heading = Math.abs(turn) < 0.0005 ? this.headingTo : this.heading + turn * (1 - Math.exp(-dt * this.turning));
     }
     if (this.shaking.left > 0) this.shaking.left = Math.max(0, this.shaking.left - dt);
     this.aim();
@@ -710,11 +892,16 @@ export class GridRenderer {
     const chase = this.chasing ? this.chase : null;
     let x = chase && at ? at.x : along(at?.x ?? this.width / 2, this.half.x / this.zoom, this.width);
     let y = chase && at ? at.y : along(at?.y ?? this.height / 2, this.half.y / this.zoom, this.height);
+    // Through its own eyes a shake turns the head and does not move it: the eyes stay in the body, out of the walls,
+    // and what the hands hold stays in them.
+    const eyes = chase?.level === true;
+    const jolt = { x: 0, y: 0 };
     if (this.shaking.left > 0) {
       // Thrown about less and less until it is still. Only the picture: nothing here reaches the state.
       const reach = SHAKE_CELLS * this.shaking.strength * (this.shaking.left / SHAKE_SECONDS);
-      x += (Math.random() * 2 - 1) * reach;
-      y += (Math.random() * 2 - 1) * reach;
+      jolt.x = (Math.random() * 2 - 1) * reach;
+      jolt.y = (Math.random() * 2 - 1) * reach;
+      if (!eyes) [x, y] = [x + jolt.x, y + jolt.y];
     }
     if (chase) {
       // Behind what it follows and above the ground, looking past it the way it is heading.
@@ -726,7 +913,7 @@ export class GridRenderer {
       if (chase.level) {
         // Its own eyes: where it stands (or a little behind), looking level the way it faces.
         this.camera.position.set(x - fx * chase.distance, y - fy * chase.distance, up + chase.height);
-        this.camera.lookAt(x + fx, y + fy, up + chase.height);
+        this.camera.lookAt(x + fx - fy * jolt.x * 0.5, y + fy + fx * jolt.x * 0.5, up + chase.height + jolt.y * 0.5);
       } else {
         this.camera.position.set(x - fx * back, y - fy * back, up + chase.height / this.zoom);
         this.camera.lookAt(x + fx * back * 1.5, y + fy * back * 1.5, up + 0.2);
@@ -742,6 +929,9 @@ export class GridRenderer {
     }
     // What is drawn standing up to face a chasing camera lies down again under one that looks from above.
     for (const visual of this.visuals.values()) if (visual.faces) visual.body.rotation.x = chase ? Math.PI / 2 : 0;
+    // Mist and a roof belong to the world seen from inside; from above they would hide it.
+    this.scene.fog = chase ? this.fog : null;
+    if (this.ceiling) this.ceiling.visible = chase !== null;
     this.camera.updateMatrixWorld();
   }
 
@@ -806,6 +996,14 @@ export class GridRenderer {
     return { x: rect.left + ((seen.x + 1) / 2) * rect.width, y: rect.top + ((1 - seen.y) / 2) * rect.height };
   }
 
+  /** How many entities are drawn as models now, and how many pictures have been cut from sheets to lay on shapes. */
+  get modelsDrawn(): number {
+    return [...this.visuals.values()].filter((visual) => visual.parts !== undefined && !visual.dying).length;
+  }
+  get texturesCut(): number {
+    return this.tiles.size;
+  }
+
   /** The sheets whose pictures are being drawn, by name. */
   get loadedSheets(): string[] {
     return [...this.sheets.keys()].sort();
@@ -840,6 +1038,8 @@ export class GridRenderer {
     this.materials.forEach((m) => m.dispose());
     this.lit.forEach((m) => m.dispose());
     this.flashes.forEach((m) => m.dispose());
+    this.textured.forEach((m) => m.dispose());
+    this.tiles.forEach((t) => t.dispose());
     this.written.forEach((w) => {
       w.material.map?.dispose();
       w.material.dispose();

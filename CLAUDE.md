@@ -54,7 +54,7 @@ Three layers, with the **trust boundary between the second and third**:
 
 Consequences that span files:
 
-- **No game-specific code in `src/`.** The thirty-five games exist to prove one engine plays them all.
+- **No game-specific code in `src/`.** The thirty-six games exist to prove one engine plays them all.
   If a game needs something new, add a general action or function to a kit — or express it in the
   script — never a special case.
 - **The simulation is deterministic and headless.** `dispatch(game, state, input)` in
@@ -98,7 +98,7 @@ Consequences that span files:
   highest of (localStorage); `generate` without a `seed` deals from the play's seed (Pebble Pop). `pop` shows words at a
   cell for a moment and leaves `dispatch` like a sound (`pops`), never state.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
-  `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the ten newest games; the older ones are in `tests/games.test.ts`,
+  `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in
   `tests/games.test.ts`, to the title list, the level loop and (if it has no sheet) the shapes-only list in
   `e2e/playground.spec.ts`, and its count; two fingerprints in `tests/determinism.test.ts`.
@@ -156,6 +156,20 @@ Consequences that span files:
   `states`); `bar` is a gauge over it. `camera` takes `zoom` (an expression) and `tilt` (a perspective camera; `pos.z`
   is height). `shake` is an action whose strength leaves `dispatch` like a sound. Under a tilted camera a cell is not
   where a flat board has it: browser tests read `drops` (page pixels of draggable entities) from `data-state`.
+- **Models and textures are data in the script** (Rustvault, Larkspur Rally). `assets.models` holds things built of solid
+  parts (`{ shape, at, size, color | 'tint', texture?, turn?, pivot?, swing?, spin? }`; x forward, y left, z up, in cells);
+  a view's `model` draws one where the camera sees depth, and keeps its `shape` for a map seen from above. `texture:
+{ sheet, frame, repeat? }` lays a cell of a sheet on a `square` or a solid shape — cut out of the sheet into a picture
+  of its own, since only a whole picture repeats. `theme.ground`, `theme.ceiling`, `theme.fog` dress a chased world.
+  `swing` and `spin` run on the renderer's clock like sprite frames: never state. The followed entity's own model turns
+  with a `level` camera exactly, so parts just ahead of the eyes are what it holds. Textures are made by
+  `python3 scripts/make-textures.py` (arithmetic on noise that wraps: every one repeats without a seam);
+  `games/rustvault/game.json` and its levels are written by `python3 scripts/make-rustvault.py` (then `yarn format`),
+  because its models are long and share much — the JSON is still the game, and plays without the script.
+- **A world walked through its own eyes** (Rustvault): `controls.look` puts `event.look` in each tick (radians turned by a
+  mouse the page has locked, or a finger dragged; `look.button` is the trigger the mouse's button holds); the physics kit
+  with no gravity and bodies with `middle: true` walks and slides along walls; `ray(from, angle, reach, what?)` is a shot
+  and a line of sight. An entity already faded to nothing is not flashed when it goes (sparks, blasts).
 - **Three dimensions are a camera and shapes, not a second engine.** `box`, `sphere`, `cylinder`, `cone` are solid
   (`SOLIDS` in `src/schema.ts`): lit, standing on the ground, with `height` and `width`; `inner` sits on top.
   `camera.chase` (with `follow`) stands behind an entity and looks along an expression of it (`cameraOf(...).heading`);

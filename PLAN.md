@@ -478,6 +478,18 @@ at share time or in the browser — decided per type when each is integrated.
   - Fingerprints of ivory-pairs, ninefold and pebble-pop changed, on purpose.
   - Not done: the request to bring in the levels of an existing open-source game under its name (see open
     question 5: shipped games stay original takes; more levels come from a generator checked by the solver).
+- 2026-12-05 — **Models, textures and a shooter: thirty-six games** (270 levels).
+  - Engine, all general: `assets.models` (things built of solid parts, with parts that swing or spin on the renderer's
+    clock) and a view's `model`; `texture` on a `square`, a solid shape, an `inner` and a model's part; `theme.ground`,
+    `theme.ceiling`, `theme.fog`; `camera.chase.fov`; `controls.look` (`event.look`: pointer lock, or a finger dragged);
+    in the physics kit `ray` (a shot, a line of sight) and bodies with `middle: true` (a world seen from above).
+  - _Rustvault_ (a first-person shooter, five levels): looking, walking, hit-scan shots, three tools, key cards and
+    doors, barrels that go up in chains, and three kinds of machine that wake on sight or on a shot heard and find
+    their way with `wayTo` — all in the script. Won by a bot that finds its way by the map and turns at inhuman speed:
+    how hard it is for a person is not tested.
+  - _Larkspur Rally_ now has models (buggies with turning wheels, trees, bales, flag posts), a textured road and
+    fields, and haze. Its rules are untouched; its fingerprints did not change.
+  - Textures are made by `scripts/make-textures.py`, not painted: tileable by construction.
 - 2026-12-04 — **Ten more games, thirty-five in all** (265 levels), each made to prove something the first
   twenty-five did not. Drawn with shapes for now; painted art is still to do.
   - _Hearthfrost_ (a board game against the Frost): the opponent's look-ahead, up to three moves, is functions in

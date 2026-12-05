@@ -3,6 +3,8 @@
 //
 //   body  { w, h }            its box, a cell by a cell unless given; it sits on the bottom of its
 //                             cell, centred, where a standing sprite is drawn
+//         { middle: true }    its box sits in the middle of its cell instead: a world seen from above,
+//                             where no side is down
 //         { mass }            bodies that both have a mass push each other apart and share speed
 //         { bounce }          how much speed it keeps when it hits something (0 none, 1 all)
 //         { gravity }         how strongly the world's gravity pulls it (1 by default, 0 floats)
@@ -23,7 +25,7 @@
 // `physics.step`, usually on `tick`. One step is one tick of the game's clock, cut into as many
 // smaller steps as it takes for nothing to move more than a part of a cell at a time.
 import { z } from "zod";
-import { select } from "../core.ts";
+import { select, sine } from "../core.ts";
 import { beat, beginKit, defineAction, defineEvents, defineFunction, emit, evalExpr, expr, type Ctx } from "../registry.ts";
 import { MulmoGameScriptError, isCell, isEntity, posOf, type Cell, type Entity } from "../types.ts";
 
@@ -55,7 +57,7 @@ const velOf = (entity: Entity): Cell => (isCell(entity.c.vel) ? { x: entity.c.ve
 function boxAt(entity: Entity, pos: Cell): Box {
   const spec = specOf(entity);
   const [w, h] = [num(spec, "w", 1), num(spec, "h", 1)];
-  return { x: pos.x + (1 - w) / 2, y: pos.y + 1 - h, w, h };
+  return { x: pos.x + (1 - w) / 2, y: pos.y + (spec?.middle === true ? (1 - h) / 2 : 1 - h), w, h };
 }
 const boxOf = (entity: Entity): Box => boxAt(entity, posOf(entity)!);
 const overlap = (a: Box, b: Box, by = EDGE) => a.x + a.w > b.x + by && b.x + b.w > a.x + by && a.y + a.h > b.y + by && b.y + b.h > a.y + by;
@@ -142,6 +144,71 @@ defineFunction("touching", (ctx, [entity, what, slack]) => {
   const box = boxOf(entity);
   const by = typeof slack === "number" ? slack : 0.15;
   return select(ctx, what).filter((other) => posOf(other) !== undefined && other.id !== entity.id && overlap(box, boxOf(other), by));
+});
+
+/** No ray is followed further than this many cells. */
+const FAR = 64;
+
+/**
+ * ray(from, angle, reach, what?): what a straight line meets first — a shot, or a look to see whether something is in
+ * view. It sets out from `from` (an entity, from the middle of its box and never meeting itself; or a place in the
+ * units of `pos`) the way `angle` points (radians, like a view's `angle`: 0 is right, a quarter turn is down) and goes
+ * at most `reach` cells. It stops at the first `solid` thing or the first body among `what` (every body when left
+ * out), whichever is nearer. The answer is { hit, x, y, distance }: the entity met or null, where the line ended (in
+ * the units of `pos`), and how far that is.
+ */
+defineFunction("ray", (ctx, [from, angle, reach, what]) => {
+  const self = isEntity(from) ? from : null;
+  const start = self ? posOf(self) : isCell(from) ? from : undefined;
+  if (!start || typeof angle !== "number" || !Number.isFinite(angle) || typeof reach !== "number" || !(reach >= 0))
+    throw new MulmoGameScriptError(`ray(from, angle, reach) needs an entity or a place, an angle and a distance, got ${JSON.stringify([from, angle, reach])}`);
+  const most = Math.min(reach, FAR);
+  // In the space of boxes, where a cell reaches from its number to the next: the middle of cell 3 is 3.5.
+  const origin = self && specOf(self) ? { x: boxOf(self).x + boxOf(self).w / 2, y: boxOf(self).y + boxOf(self).h / 2 } : { x: start.x + 0.5, y: start.y + 0.5 };
+  const dir = { x: sine(angle + Math.PI / 2), y: sine(angle) };
+  let best: { entity: Entity | null; t: number } = { entity: null, t: most };
+  // Bodies: where the line enters each one's box.
+  const bodies = what === undefined || what === null ? ctx.state.entities : select(ctx, what);
+  for (const body of bodies) {
+    if (body.id === self?.id || !specOf(body) || !posOf(body)) continue;
+    const box = boxOf(body);
+    let [enter, leave] = [0, best.t];
+    for (const axis of ["x", "y"] as const) {
+      const [low, high] = axis === "x" ? [box.x, box.x + box.w] : [box.y, box.y + box.h];
+      if (dir[axis] === 0) {
+        if (origin[axis] < low || origin[axis] > high) enter = Infinity;
+        continue;
+      }
+      const [a, b] = [(low - origin[axis]) / dir[axis], (high - origin[axis]) / dir[axis]];
+      enter = Math.max(enter, Math.min(a, b));
+      leave = Math.min(leave, Math.max(a, b));
+    }
+    if (enter <= leave && enter < best.t) best = { entity: body, t: enter };
+  }
+  // Solid things: cell after cell along the line, as far as the nearest body found.
+  const solid = worldOf(ctx).solid;
+  const cell = { x: Math.floor(origin.x), y: Math.floor(origin.y) };
+  const step = { x: dir.x > 0 ? 1 : -1, y: dir.y > 0 ? 1 : -1 };
+  // How far along the line the next wall of cells is crossed, in x and in y.
+  const next = {
+    x: dir.x === 0 ? Infinity : ((dir.x > 0 ? cell.x + 1 : cell.x) - origin.x) / dir.x,
+    y: dir.y === 0 ? Infinity : ((dir.y > 0 ? cell.y + 1 : cell.y) - origin.y) / dir.y,
+  };
+  const across = { x: dir.x === 0 ? Infinity : Math.abs(1 / dir.x), y: dir.y === 0 ? Infinity : Math.abs(1 / dir.y) };
+  let t = 0;
+  for (let crossed = 0; crossed <= 2 * FAR + 2 && t < best.t; crossed++) {
+    const inside = solid.get(key(cell.x, cell.y));
+    if (inside && crossed > 0) {
+      best = { entity: inside[0]!, t };
+      break;
+    }
+    const axis = next.x <= next.y ? "x" : "y";
+    t = next[axis];
+    next[axis] += across[axis];
+    cell[axis] += step[axis];
+  }
+  const end = Math.max(0, Math.min(best.t, most));
+  return { hit: best.entity, x: fine(origin.x + dir.x * end - 0.5), y: fine(origin.y + dir.y * end - 0.5), distance: fine(end) };
 });
 
 defineAction("physics.step", z.object({ gravity: expr.optional() }).strict(), (ctx, params, scope) => {
