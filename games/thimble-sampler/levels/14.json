@@ -1,0 +1,6 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Snail",
+  "map": [".....nnnnn..", "....nn...nn.", "y.y.n..nn.nn", ".y.nn.n.n..n", ".y.nn.nnn.nn", ".y..nn...nn.", ".yy..nnnnn..", ".yyyyyyyyyyy", "..yyyyyyyyy."]
+}

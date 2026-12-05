@@ -127,6 +127,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   if (theme.button) root.style.setProperty("--gs-button", theme.button);
   if (theme.buttonText) root.style.setProperty("--gs-button-text", theme.buttonText);
   root.classList.add(`gs-buttons-${theme.buttonShape ?? "rounded"}`, `gs-readout-${theme.readout ?? "pill"}`);
+  if (theme.result === "strip") root.classList.add("gs-result-strip");
   const header = el("div", "gs-header");
   const title = el("div", "gs-title", game.title);
   const picker = el("select", "gs-levels");
@@ -271,7 +272,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const taken = (name: Place, side: "width" | "height") => (filled(name) ? Math.ceil(placed.get(name)!.hud.parentElement!.getBoundingClientRect()[side]) : 0);
     const edge = (side: "top" | "bottom") =>
       PLACES.some((name) => name.startsWith(side) && filled(name)) ? Math.ceil(edges[side].getBoundingClientRect().height) : 0;
-    const [top, bottom] = [edge("top"), edge("bottom")];
+    // The end of a play told in a strip (theme.result) is not laid over the picture: the board is drawn above it.
+    const strip = theme.result === "strip" && overlay.classList.contains("gs-show") ? Math.ceil(overlay.getBoundingClientRect().height) : 0;
+    const [top, bottom] = [edge("top"), Math.max(edge("bottom"), strip)];
     const [left, right] = [taken("left", "width"), taken("right", "width")];
     const inset = `${top} ${right} ${bottom} ${left}`;
     if (inset === room) return;
@@ -284,7 +287,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // The rows wrap when the screen narrows or a phone is turned, and are then a different height: the board's room is
   // measured again whenever they or the stage change size, not only when the state does.
   const measured = new ResizeObserver(() => layout());
-  for (const box of [stage, edges.top, edges.bottom, ...places]) measured.observe(box);
+  for (const box of [stage, edges.top, edges.bottom, overlay, ...places]) measured.observe(box);
   const buttonNodes = new Map<string, HTMLButtonElement>();
   /** The box of each named pad: its cross, and the one button that may sit in the middle of it. */
   const stickNodes = new Map<string, HTMLElement>();
@@ -509,6 +512,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (beaten) show(session.state, instant);
       overlay.append(
         el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : outcome.result === "end" ? "Game over" : "Try again"),
+        // Which level it was, where there are several: the name of a puzzle's picture is part of having solved it.
+        ...(outcome.result === "win" && levels.length > 1 ? [el("div", "gs-level-name", levels[index]!.title)] : []),
         el("div", "gs-message", outcome.message),
       );
       const kept = best();
@@ -858,7 +863,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const at = renderer.pointAt(event.clientX, event.clientY);
       renderer.carry({ ids: down.carried, dx: at.x - down.from.x, dy: at.y - down.from.y });
     }
+    const crossed = down.path.length;
     extend(down.path, renderer.cellAt(event.clientX, event.clientY));
+    // A path is only acted on when the pointer is let go: until then the cells it has crossed are marked.
+    const { drag } = game.controls;
+    if (drag?.path && down.path.length > crossed && down.cell && holds(down.cell, drag.on)) renderer.trace(down.path);
   };
   /**
    * Adds the cells from the end of a path to `cell`, one step at a time: the pointer is only seen
@@ -896,6 +905,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const { cell, path, held: wasHeld, from, carried } = down;
     down = null;
     renderer.carry(null);
+    renderer.trace(null);
     if (carried !== null && Math.hypot(dx, dy) >= 12) {
       startClock();
       return void send({ type: "input.drop", from: fine(from), to: fine(renderer.pointAt(event.clientX, event.clientY)) });

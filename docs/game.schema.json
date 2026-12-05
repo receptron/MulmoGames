@@ -1792,6 +1792,13 @@
             "plate",
             "plain"
           ]
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "strip"
+          ]
         }
       },
       "additionalProperties": false
@@ -2808,6 +2815,53 @@
           },
           "required": [
             "grid.stamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "grid.grow": {
+              "type": "object",
+              "properties": {
+                "left": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "right": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "top": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "bottom": {
+                  "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "grid.grow"
           ],
           "additionalProperties": false
         },

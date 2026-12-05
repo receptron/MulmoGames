@@ -94,6 +94,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "stoneloft/4": "c39404a5d6fa25f5",
       "stormglass-run/1": "f6fbc831ef03ad7a",
       "stormglass-run/4": "d8d52bb8be266535",
+      "thimble-sampler/1": "d610aaa64b48a2a0",
+      "thimble-sampler/4": "f8bfecdf99ee4c52",
       "thistle-drift/1": "12141b7498533c2d",
       "thistle-drift/4": "b8ced297d35e9767",
       "yewgate/1": "ad7262af1abd506b",

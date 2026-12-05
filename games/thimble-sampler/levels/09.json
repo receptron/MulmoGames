@@ -1,0 +1,6 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Teapot",
+  "map": ["....kk....", "...bbbb...", "..bbbbbb.b", "bbbbbbbbbb", "b.bbbbbbb.", "b.bbbbbb..", ".bbbbbbb..", "..bbbbbb.."]
+}

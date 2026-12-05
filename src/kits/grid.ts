@@ -334,6 +334,39 @@ defineAction(
   },
 );
 
+/** The most cells a map may be across or down, as a level's own `board` and `generate` have it. */
+const MAX_SPAN = 40;
+
+// Adds empty columns and rows at the sides of the map — a margin for what the script draws beside the board (the
+// clues of a puzzle, a row of keys). Everything on the map keeps its place in the picture: it moves along with it.
+const span = expr.optional();
+defineAction("grid.grow", z.object({ left: span, right: span, top: span, bottom: span }).strict(), (ctx, params, scope) => {
+  const by = (side: "left" | "right" | "top" | "bottom"): number => {
+    const src = params[side];
+    const value = src === undefined ? 0 : evalExpr(ctx, src, scope);
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
+      throw new MulmoGameScriptError(`'grid.grow.${side}' must be a whole number of cells, 0 or more; got ${JSON.stringify(value)}`);
+    return value;
+  };
+  const [left, right, top, bottom] = [by("left"), by("right"), by("top"), by("bottom")];
+  const [width, height] = [ctx.state.width + left + right, ctx.state.height + top + bottom];
+  if (width > MAX_SPAN || height > MAX_SPAN)
+    throw new MulmoGameScriptError(`'grid.grow' would make the map ${width} × ${height}; the most is ${MAX_SPAN} × ${MAX_SPAN}`);
+  if (width === ctx.state.width && height === ctx.state.height) return;
+  ctx.state.width = width;
+  ctx.state.height = height;
+  if (left > 0 || top > 0) {
+    for (const e of ctx.state.entities) {
+      const pos = posOf(e);
+      if (!pos) continue;
+      e.c.pos = { ...pos, x: pos.x + left, y: pos.y + top };
+      // It has not moved in the picture: nothing should be seen to glide.
+      ctx.warped.push(e.id);
+    }
+  }
+  beat(ctx);
+});
+
 // Removes every row that is full of one archetype from side to side, and lowers what was above it.
 defineAction("grid.clearLines", z.object({ type: z.string() }).strict(), (ctx, params) => {
   const { width } = ctx.state;

@@ -42,6 +42,7 @@ import { playMarks } from "./bots-dripstone-chimes.ts";
 import { playPatience } from "./bots-saltmarsh-patience.ts";
 import { delve, kilnHollow } from "./bots-kiln-hollow.ts";
 import { holdThePath } from "./bots-rime-road.ts";
+import { stitchByNumbers, thimbleSampler } from "./bots-thimble-sampler.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -89,6 +90,7 @@ describe("every bundled game", () => {
       "scuttle-cove",
       "stoneloft",
       "stormglass-run",
+      "thimble-sampler",
       "thistle-drift",
       "yewgate",
     ]));
@@ -163,6 +165,8 @@ describe("every bundled game", () => {
     // The rival's steps are drawn from the state's seed, so each thing the bot could do now can be tried exactly before it is done.
     "scuttle-cove": (g, start) =>
       racePrizes(g, start, { pad: "one", burst: "dash1", racer: "crab", side: "side", mine: 1, prize: "pearl", score: "Coral", theirs: "Rival" }),
+    // The picture is hidden: the bot reads the numbers drawn beside the grid, solves them, and fills the answer in.
+    "thimble-sampler": (g, start) => stitchByNumbers(g, start, thimbleSampler),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

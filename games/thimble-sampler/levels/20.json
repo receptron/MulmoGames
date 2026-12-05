@@ -1,0 +1,25 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "thimble-sampler",
+  "title": "Owl",
+  "map": [
+    "..nn.......nn..",
+    "..nnn.....nnn..",
+    "..nnnnnnnnnnn..",
+    ".nnnnnnnnnnnnn.",
+    ".nn...nnn...nn.",
+    ".n..y..n..y..n.",
+    ".n..y..n..y..n.",
+    ".nn...nyn...nn.",
+    ".nnnnnyyynnnnn.",
+    ".nnnnnnynnnnnn.",
+    ".nn.nnnnnnn.nn.",
+    ".nn..nnnnn..nn.",
+    "..nn.nnnnn.nn..",
+    "...nnnnnnnnn...",
+    "....yy...yy...."
+  ],
+  "vars": {
+    "paper": "k"
+  }
+}

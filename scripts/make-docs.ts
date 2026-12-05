@@ -126,6 +126,8 @@ export const ACTIONS: Record<string, string> = {
   "grid.turn": "Turns a group a quarter about its middle.",
   "grid.stamp": 'Makes one entity for every mark in rows of text such as ["##.", ".##"].',
   "grid.clearLines": "Removes every full row of an archetype and lowers what was above.",
+  "grid.grow":
+    "Adds empty columns and rows at the sides of the map (`left`, `right`, `top`, `bottom`: whole numbers; 40 × 40 at most): a margin for what the script draws beside the board. Everything on the map moves along.",
   "grid.slide": "Slides everything named as far as it goes; with `merge`, equal ones that meet join.",
   "platform.move": "Moves an entity a step in a world seen from the side: walking, climbing, hanging.",
   "platform.fall": "Lets an entity with nothing under it fall one cell.",
@@ -479,7 +481,8 @@ function guide(): string {
     "  `large` `circle` at `bottom-right` or `bottom-left`.",
     "- `theme` sets the look of the whole game: `font` (`system`, `serif`, `mono`, `rounded`, `slab`, `condensed`), `text`,",
     "  `accent` (labels), `button` and `buttonText` (colours), `buttonShape`, and `readout` (`pill`, `plate`, `plain` — plain is",
-    "  bare text with a shadow, for over a world).",
+    '  bare text with a shadow, for over a world). `result: "strip"` announces the end of a play in a strip along the bottom and',
+    "  leaves the picture in view, where the finished board is the reward; otherwise it is laid over the whole picture.",
     "",
     "```json",
     '"hud": [{ "label": "Score", "value": "score", "place": "top", "size": "large", "color": "#fff1b8" }],',

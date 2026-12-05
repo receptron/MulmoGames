@@ -1438,3 +1438,54 @@ describe("pads for several players at once", () => {
     expect(controls({ pads: { left: { place: "top", keys: "numpad" } }, buttons: undefined })[0]).toContain("controls.pads.left.keys");
   });
 });
+
+describe("a margin beside the board", () => {
+  const grown = (grow: Record<string, unknown>, map: string[] = ["d.d", "..#"]) =>
+    begin(make({ rules: [{ on: "start", do: [{ "grid.grow": grow }, { set: { out: "mapWidth() * 100 + mapHeight()" } }] }] }), map);
+
+  test("grid.grow adds empty columns and rows at the sides, and everything on the map moves along with it", () => {
+    const state = grown({ left: "1 + 1", top: 1, right: 3 });
+    expect([state.width, state.height, state.vars.out]).toEqual([8, 3, 803]);
+    expect(state.entities.map((e) => [e.type, posOf(e)])).toEqual([
+      ["dot", { x: 2, y: 1 }],
+      ["dot", { x: 4, y: 1 }],
+      ["wall", { x: 4, y: 2 }],
+    ]);
+    // Rows below and columns to the right move nothing.
+    const below = grown({ bottom: 2 });
+    expect([below.width, below.height]).toEqual([3, 4]);
+    expect(posOf(below.entities[0]!)).toEqual({ x: 0, y: 0 });
+    // What the margin is for: the script draws there, between cells if it likes, and the grid's functions see the new size.
+    const game = make({
+      rules: [
+        {
+          on: "start",
+          do: [
+            { "grid.grow": { left: 2 } },
+            { spawn: { type: "dot", at: "{ x: 0.5, y: 0 }", with: { n: "7" } } },
+            { set: { out: "inBounds(cell(4, 1)) ? 1 : 0" } },
+          ],
+        },
+      ],
+    });
+    const drawn = begin(game);
+    expect(drawn.vars.out).toBe(1);
+    expect(posOf(drawn.entities.at(-1)!)).toEqual({ x: 0.5, y: 0 });
+  });
+
+  test("a margin is a whole number of cells, and the map stays within what a level may be", () => {
+    const refused = (grow: Record<string, unknown>) => {
+      try {
+        grown(grow);
+        return "";
+      } catch (error) {
+        return (error as MulmoGameScriptError).message;
+      }
+    };
+    expect(refused({ left: "0.5" })).toMatch(/'grid.grow.left' must be a whole number of cells, 0 or more; got 0.5/);
+    expect(refused({ top: "0 - 1" })).toMatch(/'grid.grow.top' must be a whole number/);
+    expect(refused({ right: 38 })).toMatch(/would make the map 41 × 2; the most is 40 × 40/);
+    expect(grown({ right: 37 }).width).toBe(40);
+    expect(problems({ rules: [{ on: "start", do: [{ "grid.grow": { up: 1 } }] }] }).join()).toMatch(/grid.grow/);
+  });
+});
