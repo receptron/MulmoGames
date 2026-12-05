@@ -349,15 +349,16 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
     if (chosen) ctx.queue.push({ ...chosen.with, type: chosen.event });
     else if (message.event) ctx.queue.push({ type: message.event });
   } else if (input.type === "input.button" || input.type === "input.release") {
-    // A button that is not there now cannot be pressed.
+    // A button that is not there now cannot be pressed, and neither can one that is shown but not enabled.
     const button = game.controls.buttons?.[String(input.name)];
     if (button?.when !== undefined && !truthy(evalExpr(viewCtx(game, state), button.when, {}))) return false;
     if (button?.pad !== undefined && !padsOf(game, state).includes(button.pad)) return false;
+    if (button?.enabled !== undefined && !truthy(evalExpr(viewCtx(game, state), button.enabled, {}))) return false;
     ctx.queue.push(input);
   } else if (input.type === "input.pick") {
     // An item of a panel: the event it raises is the panel's, with what this item carries.
     const item = panelsOf(game, state).find((panel) => panel.name === input.panel)?.items[Number(input.index)];
-    if (!item) return false;
+    if (!item || item.disabled) return false;
     // What it carries was worked out on the state given; an entity among it must be the one in the state being changed.
     ctx.queue.push({ ...(rebind(item.with, ctx.state) as Record<string, unknown>), type: item.event });
   } else {
@@ -636,9 +637,18 @@ export function padsOf(game: Game, state: GameState): string[] {
     .map(([name]) => name);
 }
 
-export type ShownButton = { name: string; label: string; keys: string[]; release: boolean; place?: Place; size?: "small" | "medium" | "large" };
+export type ShownButton = {
+  name: string;
+  label: string;
+  keys: string[];
+  release: boolean;
+  /** There while its `enabled` does not hold: drawn dimmed, and a press does nothing. */
+  disabled?: true;
+  place?: Place;
+  size?: "small" | "medium" | "large";
+};
 
-/** The game's buttons that are there now (`when`), with their labels filled in. */
+/** The game's buttons that are there now (`when`), with their labels filled in and whether each can be pressed (`enabled`). */
 export function buttonsOf(game: Game, state: GameState): ShownButton[] {
   const ctx = viewCtx(game, state);
   const there = game.controls.pads ? padsOf(game, state) : [];
@@ -652,6 +662,7 @@ export function buttonsOf(game: Game, state: GameState): ShownButton[] {
         label: fill(ctx, button.label, {}),
         keys: button.keys ?? [],
         release: button.release === true,
+        ...(button.enabled === undefined || truthy(evalExpr(ctx, button.enabled, {})) ? {} : { disabled: true as const }),
         ...(button.place ? { place: button.place } : {}),
         ...(button.size ? { size: button.size } : {}),
       }))
@@ -675,7 +686,15 @@ export function carriedOf(game: Game, state: GameState, id: number): number[] {
   return [id, ...new Set(ids.filter((other) => other !== id && there.has(other)))];
 }
 
-export type ShownPanel = { name: string; title: string; place?: Place; items: { label: string; event: string; with: Record<string, unknown> }[] };
+export type ShownPanel = {
+  name: string;
+  title: string;
+  place?: Place;
+  /** There when the items are laid one under another, each a full line. */
+  layout?: "list";
+  /** `disabled` marks an item that is listed but cannot be picked now (its `enabled` does not hold). */
+  items: { label: string; event: string; with: Record<string, unknown>; disabled?: true }[];
+};
 
 /** The panels that are there now, each with its items as they are in this state. None while a message is showing. */
 export function panelsOf(game: Game, state: GameState): ShownPanel[] {
@@ -687,13 +706,15 @@ export function panelsOf(game: Game, state: GameState): ShownPanel[] {
       name,
       title: panel.title === undefined ? "" : fill(ctx, panel.title, {}),
       ...(panel.place ? { place: panel.place } : {}),
+      ...(panel.layout === "list" ? { layout: "list" as const } : {}),
       items: items(ctx, evalExpr(ctx, panel.items.in, {}))
         .slice(0, MAX_PANEL_ITEMS)
         .map((item) => {
           const scope = { [panel.items.as ?? "it"]: item };
           const carried: Record<string, unknown> = {};
           for (const [key, src] of Object.entries(panel.items.with ?? {})) carried[key] = evalExpr(ctx, src, scope);
-          return { label: fill(ctx, panel.items.label, scope), event: panel.items.emit, with: carried };
+          const enabled = panel.items.enabled === undefined || truthy(evalExpr(ctx, panel.items.enabled, scope));
+          return { label: fill(ctx, panel.items.label, scope), event: panel.items.emit, with: carried, ...(enabled ? {} : { disabled: true as const }) };
         }),
     }));
 }

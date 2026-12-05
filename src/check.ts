@@ -233,6 +233,7 @@ export function checkNames(game: Game): Problem[] {
   for (const [name, button] of Object.entries(game.controls.buttons ?? {})) {
     checkTemplate(button.label, `controls.buttons.${name}.label`, []);
     if (button.when !== undefined) checkExpr(button.when, `controls.buttons.${name}.when`, []);
+    if (button.enabled !== undefined) checkExpr(button.enabled, `controls.buttons.${name}.enabled`, []);
   }
   for (const [name, panel] of Object.entries(game.panels ?? {})) {
     const at = `panels.${name}`;
@@ -241,6 +242,7 @@ export function checkNames(game: Game): Problem[] {
     if (panel.when !== undefined) checkExpr(panel.when, `${at}.when`, []);
     checkExpr(panel.items.in, `${at}.items.in`, []);
     checkTemplate(panel.items.label, `${at}.items.label`, item);
+    if (panel.items.enabled !== undefined) checkExpr(panel.items.enabled, `${at}.items.enabled`, item);
     for (const [key, src] of Object.entries(panel.items.with ?? {})) checkExpr(src, `${at}.items.with.${key}`, item);
     raised.push({ name: panel.items.emit, path: `${at}.items.emit` });
   }

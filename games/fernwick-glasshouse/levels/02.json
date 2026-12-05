@@ -1,0 +1,22 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "fernwick-glasshouse",
+  "author": "MulmoGameScript",
+  "title": "Market Week",
+  "board": {
+    "width": 6,
+    "height": 3
+  },
+  "vars": {
+    "coins": 20,
+    "goal": 320,
+    "lastDay": 14,
+    "rent": 2,
+    "crops": [0, 1, 2],
+    "base": {
+      "beds": 3,
+      "shed": 8
+    },
+    "brief": "The landlord takes 2 coins every morning; a till that cannot pay closes the glasshouse. Lantern peppers are slow but sell well. 320 coins in fourteen days: three beds alone will not do it."
+  }
+}

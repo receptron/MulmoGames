@@ -50,6 +50,7 @@ import { outplay } from "./bots-hearthfrost.ts";
 import { flyAndShoot } from "./bots-stormglass-run.ts";
 import { walkMaze } from "./bots-yewgate.ts";
 import { racePrizes } from "./bots-scuttle-cove.ts";
+import { fernwick, keepShop } from "./bots-fernwick-glasshouse.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -64,6 +65,7 @@ describe("every bundled game", () => {
       "bramble-patch",
       "dawn-bell",
       "dripstone-chimes",
+      "fernwick-glasshouse",
       "foghorn-night",
       "frost-bowl",
       "glassworks",
@@ -167,6 +169,8 @@ describe("every bundled game", () => {
       racePrizes(g, start, { pad: "one", burst: "dash1", racer: "crab", side: "side", mine: 1, prize: "pearl", score: "Coral", theirs: "Rival" }),
     // The picture is hidden: the bot reads the numbers drawn beside the grid, solves them, and fills the answer in.
     "thimble-sampler": (g, start) => stitchByNumbers(g, start, thimbleSampler),
+    // A season is played through by one plan after another — what to plant, what to build first — until one of them wins.
+    "fernwick-glasshouse": (g, start) => keepShop(g, start, fernwick),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

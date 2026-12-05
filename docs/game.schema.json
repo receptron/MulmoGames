@@ -388,6 +388,14 @@
                   "boolean"
                 ]
               },
+              "enabled": {
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
               "release": {
                 "type": "boolean",
                 "const": true
@@ -1536,6 +1544,13 @@
               "bottom-right"
             ]
           },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "row",
+              "list"
+            ]
+          },
           "items": {
             "type": "object",
             "properties": {
@@ -1553,6 +1568,14 @@
               },
               "label": {
                 "type": "string"
+              },
+              "enabled": {
+                "description": "An expression, as a string. A plain number or true/false is read as that value.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               },
               "emit": {
                 "type": "string",

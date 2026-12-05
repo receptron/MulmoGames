@@ -233,6 +233,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     for (const [name, node] of buttonNodes) {
       const button = there.get(name);
       node.hidden = !button;
+      node.disabled = button?.disabled === true;
       if (button) node.textContent = touch || !button.keys?.[0] ? button.label : `${button.label} (${keyName(button.keys[0])})`;
     }
     // A player's pad is there while its `when` holds.
@@ -240,11 +241,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     for (const [name, node] of stickNodes) node.hidden = !padsThere.includes(name);
     const shownPanels = panelsOf(game, state);
     const panelBox = (panel: (typeof shownPanels)[number]) => {
-      const box = el("div", "gs-panel");
+      const box = el("div", panel.layout === "list" ? "gs-panel gs-panel-list" : "gs-panel");
       box.dataset.panel = panel.name;
       if (panel.title) box.append(el("span", "gs-panel-title", panel.title));
       panel.items.forEach((item, index) => {
         const node = el("button", "gs-button gs-panel-item", item.label);
+        node.disabled = item.disabled === true;
         node.onclick = () => {
           startClock();
           send({ type: "input.pick", panel: panel.name, index });
@@ -254,7 +256,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       return box;
     };
     panels.replaceChildren(...shownPanels.filter((panel) => !panel.place).map(panelBox));
-    for (const [name, parts] of placed) parts.panels.replaceChildren(...shownPanels.filter((panel) => panel.place === name).map(panelBox));
+    for (const [name, parts] of placed) {
+      const here = shownPanels.filter((panel) => panel.place === name);
+      parts.panels.replaceChildren(...here.map(panelBox));
+      // A list wants the width of the screen: its place then takes a row of its own.
+      parts.panels.parentElement!.classList.toggle(
+        "gs-place-wide",
+        here.some((panel) => panel.layout === "list"),
+      );
+    }
     layout();
   };
   /**
