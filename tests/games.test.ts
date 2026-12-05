@@ -41,6 +41,7 @@ import {
 import { playMarks } from "./bots-dripstone-chimes.ts";
 import { playPatience } from "./bots-saltmarsh-patience.ts";
 import { delve, kilnHollow } from "./bots-kiln-hollow.ts";
+import { holdThePath } from "./bots-rime-road.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -81,6 +82,7 @@ describe("every bundled game", () => {
       "pantry-run",
       "pebble-pop",
       "saltmarsh-patience",
+      "rime-road",
       "stoneloft",
       "thistle-drift",
     ]));
@@ -135,6 +137,19 @@ describe("every bundled game", () => {
       playPatience(g, start, { card: "card", pile: "pile", order: "n", face: "value", slot: "slot", alike: "kind", home: "home", grip: 0.6 }),
     // The floor is dug from the seed and lies under fog: the bot explores it, and reads only what the lamp has shown.
     "kiln-hollow": (g, start) => delve(g, start, kilnHollow),
+    // A brazier, a vent, a sling and a brazier, again and again, each where it reaches the most road; the bot reads prices and reach from play.
+    "rime-road": (g, start) =>
+      holdThePath(g, start, {
+        path: "road",
+        foe: "chill",
+        ward: "ward",
+        reach: "reach",
+        coin: "Coal",
+        plan: ["brazier", "vent", "sling", "brazier"],
+        raise: "raise",
+        raises: 2,
+        call: "send",
+      }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 
