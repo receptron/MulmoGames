@@ -11,8 +11,8 @@ request ─► LLM ─► game (MulmoGameScript JSON) ─► check + headless pl
 other creators ─► LLM ─► level (JSON, data only) ─► check ─► added to the shared game
 ```
 
-This repository holds the language, the engine (TypeScript, three.js), a playground, and twenty-five
-original games with 195 levels that exist to prove one engine plays them all — with no line of
+This repository holds the language, the engine (TypeScript, three.js), a playground, and thirty-five
+original games with 265 levels that exist to prove one engine plays them all — with no line of
 game-specific code in it.
 
 **Status: an early prototype.** The format is `mulmogamescript/0` and will change. The sample games are
@@ -85,12 +85,14 @@ The plan (in [PLAN.md](PLAN.md)) is that:
 None of that is possible with generated JavaScript. All of it becomes ordinary engineering once the
 game is a document the engine understands.
 
-### Why twenty-five games
+### Why thirty-five games
 
 A language like this is only convincing if it is general. It would be easy to build an engine with
 a "box-pushing mode" and a "falling-blocks mode" and call the configuration a script. The games in
 this repository are the evidence that this is not what happened: they cover turn-based puzzles,
-real-time action, physics, cards, a story, an RPG and a 3D racer, and **the engine contains no code
+real-time action, physics, cards, a story, an RPG, a board game whose opponent thinks in the script, a
+dungeon the script digs afresh each play, tower defence, a rhythm game, a game for two on one screen, and two
+games in 3D, and **the engine contains no code
 for any of them**. When a game needed something new, the engine gained a general action or function
 — or the game expressed it in its own rules.
 
@@ -150,16 +152,21 @@ All are original takes on a genre, with their own names, art and levels. Every b
 headlessly in the test suite — by a generic solver, or by a bot for its genre — before it is allowed
 in.
 
-| Kind                       | Games                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| Turn-based puzzles         | Lantern Keeper, Pebble Pop, Mosaic Drop, Harbour Fresco, Millrace, Grove Doubles |
-| Logic and words            | Ninefold, Bramble Patch, Letter Loom, Ivory Pairs                                |
-| Falling pieces             | Stoneloft, Orchard Tumble                                                        |
-| Real-time action on a grid | Ivy Trail, Pantry Run, Moth Watch, Glowroot                                      |
-| Physics                    | Glassworks, Juniper Hop, Frost Bowl, Thistle Drift                               |
-| Cards                      | Backroom Blackjack, Backroom Draw Poker                                          |
-| Story and role-playing     | Foghorn Night (an interactive story, told in Japanese), The Dawn Bell            |
-| Three dimensions           | Larkspur Rally                                                                   |
+| Kind                       | Games                                                                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn-based puzzles         | Lantern Keeper, Pebble Pop, Mosaic Drop, Harbour Fresco, Millrace, Grove Doubles                                                         |
+| Logic and words            | Ninefold, Bramble Patch, Letter Loom, Ivory Pairs, Thimble Sampler (picture logic)                                                       |
+| Falling pieces             | Stoneloft, Orchard Tumble                                                                                                                |
+| Real-time action on a grid | Ivy Trail, Pantry Run, Moth Watch, Glowroot                                                                                              |
+| Physics and free movement  | Glassworks, Juniper Hop, Frost Bowl, Thistle Drift, Stormglass Run (a scrolling shooter)                                                 |
+| Cards                      | Backroom Blackjack, Backroom Draw Poker, Saltmarsh Patience                                                                              |
+| Against an opponent        | Hearthfrost (a board game; the opponent's look-ahead is in the script), Scuttle Cove (two players on one screen, or one against a rival) |
+| Strategy and management    | Rime Road (tower defence), Fernwick Glasshouse (running a small glasshouse)                                                              |
+| Story and role-playing     | Foghorn Night (an interactive story, told in Japanese), The Dawn Bell, Kiln Hollow (a dungeon dug anew each play)                        |
+| Music                      | Dripstone Chimes (a rhythm game)                                                                                                         |
+| Three dimensions           | Larkspur Rally, Yewgate (a maze seen from inside)                                                                                        |
+
+The ten newest are drawn with plain shapes for now; the others have painted art.
 
 ## Try it
 

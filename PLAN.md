@@ -478,3 +478,26 @@ at share time or in the browser — decided per type when each is integrated.
   - Fingerprints of ivory-pairs, ninefold and pebble-pop changed, on purpose.
   - Not done: the request to bring in the levels of an existing open-source game under its name (see open
     question 5: shipped games stay original takes; more levels come from a generator checked by the solver).
+- 2026-12-04 — **Ten more games, thirty-five in all** (265 levels), each made to prove something the first
+  twenty-five did not. Drawn with shapes for now; painted art is still to do.
+  - _Hearthfrost_ (a board game against the Frost): the opponent's look-ahead, up to three moves, is functions in
+    the script. No engine change.
+  - _Kiln Hollow_ (a dungeon crawl): floors dug by the script from the play's seed, fog of war, an inventory panel;
+    `wayTo` in the grid kit finds a creature's way. Only each level's default floor is proven winnable.
+  - _Rime Road_ (tower defence): dozens of creatures on a clock, paths traced from the map, building by spending,
+    waves on timers. No engine change.
+  - _Saltmarsh Patience_: dragging a card and a run of cards (`controls.drop` with `when` and `with`). Only each
+    level's default deal is proven winnable.
+  - _Dripstone Chimes_ (rhythm): one list in `data` drives both the tune and the marks; the shell's clock follows the
+    page's time and tick sounds are scheduled on the audio clock. Nobody has listened to it yet.
+  - _Yewgate_ (a maze seen from inside): `camera.chase` with `level`, `distance: 0`, and `when` for the map from above.
+  - _Stormglass Run_ (a scrolling shooter): a camera following an entity the script moves; about 290 entities in a
+    tick of under a millisecond; `event.held` for diagonals.
+  - _Fernwick Glasshouse_ (management): an interface of panels made from the state; `enabled` on buttons and panel
+    items; `layout: "list"`.
+  - _Scuttle Cove_ (two players on one screen): `controls.pads`, `event.dirs.<name>`, two pads held by two fingers,
+    `turned` read-outs; alone it is played against a rival in the script.
+  - _Thimble Sampler_ (picture logic): a level is only the picture; the clues are counted by the script
+    (`grid.grow` makes the margin); `vetLevel` proves a level has exactly one solution — what a level-submission
+    service would call.
+  - Not done: a game needing bodies that turn (pinball, toppling stacks) and online multiplayer.
