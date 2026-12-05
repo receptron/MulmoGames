@@ -336,6 +336,11 @@ body.playing {
   cursor: pointer;
   touch-action: manipulation;
 }
+/* Shown but not to be pressed now: what cannot be afforded yet keeps its place and its price. */
+.gs-player .gs-button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
 .gs-button:active {
   border-color: #7aa2f7;
   background: rgba(122, 162, 247, 0.25);
@@ -582,6 +587,39 @@ body.playing {
   margin-right: auto;
 }
 
+/* A panel laid out as a list: one item under another, each a full line with room for a price and a few words. */
+.gs-panel.gs-panel-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+.gs-panel-list .gs-panel-title {
+  margin-right: 0;
+}
+.gs-panel-list .gs-panel-item {
+  min-height: 48px;
+  text-align: left;
+  line-height: 1.25;
+}
+/* The place that holds a list takes a row of its own, as wide as the screen but no wider than is easy to read. */
+.gs-edge .gs-place.gs-place-wide {
+  flex-basis: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+.gs-place-wide .gs-panel {
+  justify-content: flex-start;
+}
+.gs-place-wide .gs-place-panels {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
 /* A face beside the words of a message. */
 .gs-said {
   display: flex;
@@ -629,7 +667,12 @@ body.playing {
 }
 .gs-edge .gs-place {
   flex: 1 1 0;
+  /* As wide as what it holds, so that places go to a new row before they squeeze — but never wider than the screen:
+     a place with many buttons then wraps them instead of running off the side. */
   min-width: max-content;
+  min-width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .gs-edge-bottom .gs-place {
   flex-direction: column-reverse;

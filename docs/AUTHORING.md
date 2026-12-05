@@ -276,9 +276,21 @@ turned by). The simulation stays what it was: `pos` on the map, a heading the sc
 
 ## Buttons
 
-`controls.buttons` is `{ name: { label, keys?, when?, release?, place?, size?, color?, shape? } }`. A button is always drawn on screen; `keys`
+`controls.buttons` is `{ name: { label, keys?, when?, enabled?, release?, place?, size?, color?, shape? } }`. A button is always drawn on screen; `keys`
 (`["z", " "]`) adds keyboard keys for it. `when` shows it only while a condition holds; `release: true` also
-sends `input.release` when it is let go.
+sends `input.release` when it is let go. `enabled` keeps a button where it is but dimmed, and a press does nothing, while its
+condition does not hold: what the player cannot afford yet is shown with its price (`when` is for what does not belong now at all).
+
+## Panels
+
+`panels` is `{ name: { title?, when?, place?, layout?, items: { in, as?, label, enabled?, emit, with? } } }`: a list of buttons made from a list
+in the state or in `data` — a shop, a satchel, a choice of stakes. `label` is a template of the item; picking one raises `emit`
+with the fields of `with`. `enabled` (an expression of the item) lists an item dimmed that cannot be picked now.
+`layout: "list"` puts one item under another, each a full line (a shop with prices, under a thumb); left out, they stand in a row:
+
+```json
+"panels": { "shop": { "title": "Shop", "place": "bottom", "layout": "list", "items": { "in": "data.goods", "as": "g", "label": "{g.name} {g.cost}", "enabled": "coins >= g.cost", "emit": "buy", "with": { "id": "g.id" } } } }
+```
 
 ## Where the interface goes, and how it looks
 

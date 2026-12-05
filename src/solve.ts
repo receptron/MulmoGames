@@ -27,12 +27,16 @@ export function inputsFor(game: Game, state: GameState): GameEvent[] {
   const { dpad, pointer, drag } = game.controls;
   if (game.clock) for (const dir of dpad ? [null, ...DIRECTIONS] : [null]) out.push({ type: "tick", dir });
   else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
-  // Only the buttons and the panel items that are there now.
+  // Only the buttons and the panel items that are there now and can be pressed.
   for (const button of buttonsOf(game, state)) {
+    if (button.disabled) continue;
     out.push({ type: "input.button", name: button.name });
     if (button.release) out.push({ type: "input.release", name: button.name });
   }
-  for (const panel of panelsOf(game, state)) panel.items.forEach((_item, index) => out.push({ type: "input.pick", panel: panel.name, index }));
+  for (const panel of panelsOf(game, state))
+    panel.items.forEach((item, index) => {
+      if (!item.disabled) out.push({ type: "input.pick", panel: panel.name, index });
+    });
   for (const key of typedKeys(game.controls.typing)) out.push({ type: "input.key", key });
   if (pointer) for (const cell of cellsOf(state, pointer === true ? undefined : pointer.on)) out.push({ type: "input.select", cell });
   if (typeof pointer === "object" && pointer.hold) for (const cell of cellsOf(state, pointer.on)) out.push({ type: "input.hold", cell });

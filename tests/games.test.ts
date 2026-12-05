@@ -46,6 +46,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
 import { outplay } from "./bots-hearthfrost.ts";
+import { fernwick, keepShop } from "./bots-fernwick-glasshouse.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -60,6 +61,7 @@ describe("every bundled game", () => {
       "bramble-patch",
       "dawn-bell",
       "dripstone-chimes",
+      "fernwick-glasshouse",
       "foghorn-night",
       "frost-bowl",
       "glassworks",
@@ -150,6 +152,8 @@ describe("every bundled game", () => {
         raises: 2,
         call: "send",
       }),
+    // A season is played through by one plan after another — what to plant, what to build first — until one of them wins.
+    "fernwick-glasshouse": (g, start) => keepShop(g, start, fernwick),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

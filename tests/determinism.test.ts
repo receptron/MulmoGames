@@ -42,6 +42,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "dawn-bell/4": "650e5fe4e58dee4d",
       "dripstone-chimes/1": "f53bd836697ce43d",
       "dripstone-chimes/4": "b00c143e0a2ae00d",
+      "fernwick-glasshouse/1": "03319b17054a63d9",
+      "fernwick-glasshouse/4": "5f64dcffac1ef844",
       "foghorn-night/1": "552fe94487419838",
       "foghorn-night/4": "552fe94487419838",
       "frost-bowl/1": "001e746d90c52dc2",

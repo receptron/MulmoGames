@@ -875,7 +875,7 @@ describe("the interface a script declares", () => {
         { label: "Out", value: "out", place: "top", size: "large", color: "#ffee00" },
         { label: "Plain", value: "out" },
       ],
-      panels: { shop: { place: "right", items: { in: "[1]", as: "g", label: "{g}", emit: "buy" } } },
+      panels: { shop: { place: "right", layout: "list", items: { in: "[1]", as: "g", label: "{g}", emit: "buy" } } },
       theme: { font: "serif", accent: "#00aa88", button: "#223344", buttonText: "#ffffff", buttonShape: "pill", readout: "plate" },
       rules: [
         { on: "input.button", do: [] },
@@ -891,7 +891,7 @@ describe("the interface a script declares", () => {
       { name: "go", label: "Go", keys: [], release: false, place: "bottom-left", size: "large" },
       { name: "wait", label: "Wait", keys: [], release: false },
     ]);
-    expect(panelsOf(game, state)[0]).toMatchObject({ name: "shop", place: "right" });
+    expect(panelsOf(game, state)[0]).toMatchObject({ name: "shop", place: "right", layout: "list" });
     expect(game.theme).toMatchObject({ font: "serif", buttonShape: "pill", readout: "plate" });
     // A place, a size or a look that does not exist is refused with the ones that do.
     expect(problems({ hud: [{ label: "Out", value: "out", place: "middle" }] }).join()).toContain("top-left");
@@ -969,6 +969,49 @@ describe("the interface a script declares", () => {
     expect(panelsOf(game, bought), "gone once its `when` fails").toEqual([]);
     expect(dispatch(game, bought, { type: "input.pick", panel: "shop", index: 0 }).changed).toBe(false);
     expect(dispatch(game, state, { type: "input.pick", panel: "shop", index: 7 }).changed).toBe(false);
+  });
+
+  test("a button or a panel item that is not `enabled` is still shown, cannot be pressed, and is not an input the solver lists", () => {
+    const game = make({
+      controls: { buttons: { hire: { label: "Hire {out + 2}", enabled: "out >= 2" }, earn: { label: "Earn" } } },
+      data: shown.data,
+      panels: { shop: { items: { in: "data.goods", as: "g", label: "{g.name} {g.cost}", enabled: "out >= g.cost", emit: "buy", with: { cost: "g.cost" } } } },
+      rules: [
+        { on: "input.button", do: [{ set: { out: "event.name == 'earn' ? out + 3 : out - 2", text: "event.name" } }] },
+        { on: "buy", do: [{ set: { out: "out - event.cost" } }] },
+      ],
+    });
+    const poor = begin(game);
+    // Both are there, with their prices; what cannot be paid for says so.
+    expect(buttonsOf(game, poor)).toEqual([
+      { name: "hire", label: "Hire 2", keys: [], release: false, disabled: true },
+      { name: "earn", label: "Earn", keys: [], release: false },
+    ]);
+    expect(panelsOf(game, poor)[0]!.items).toEqual([
+      { label: "Rope 3", event: "buy", with: { cost: 3 }, disabled: true },
+      { label: "Lamp 5", event: "buy", with: { cost: 5 }, disabled: true },
+    ]);
+    expect(dispatch(game, poor, { type: "input.button", name: "hire" }).changed).toBe(false);
+    expect(dispatch(game, poor, { type: "input.pick", panel: "shop", index: 0 }).changed).toBe(false);
+    expect(inputsFor(game, poor)).toEqual([{ type: "input.button", name: "earn" }]);
+    // Three coins buy the rope or the hire, not the lamp.
+    const paid = dispatch(game, poor, { type: "input.button", name: "earn" }).state;
+    expect(buttonsOf(game, paid)[0]).toEqual({ name: "hire", label: "Hire 5", keys: [], release: false });
+    expect(panelsOf(game, paid)[0]!.items.map((item) => item.disabled ?? false)).toEqual([false, true]);
+    expect(inputsFor(game, paid)).toEqual([
+      { type: "input.button", name: "hire" },
+      { type: "input.button", name: "earn" },
+      { type: "input.pick", panel: "shop", index: 0 },
+    ]);
+    expect(dispatch(game, paid, { type: "input.pick", panel: "shop", index: 0 }).state.vars.out).toBe(0);
+    expect(dispatch(game, paid, { type: "input.pick", panel: "shop", index: 1 }).changed).toBe(false);
+    // The names in `enabled` are checked when the game is loaded, like any other expression.
+    expect(problems({ controls: { buttons: { go: { label: "Go", enabled: "nothing > 1" } } }, rules: [{ on: "input.button", do: [] }] }).join()).toMatch(
+      /controls\.buttons\.go\.enabled/,
+    );
+    expect(
+      problems({ panels: { shop: { items: { in: "[1]", as: "g", label: "{g}", enabled: "h > 1", emit: "buy" } } }, rules: [{ on: "buy", do: [] }] }).join(),
+    ).toMatch(/panels\.shop\.items\.enabled/);
   });
 
   test("a drop carries two places that need not be whole cells", () => {

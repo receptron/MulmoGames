@@ -1,0 +1,24 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "fernwick-glasshouse",
+  "author": "MulmoGameScript",
+  "title": "Saffron Autumn",
+  "board": {
+    "width": 6,
+    "height": 3
+  },
+  "vars": {
+    "coins": 30,
+    "debt": 260,
+    "rate": 4,
+    "rent": 4,
+    "lastDay": 20,
+    "crops": [0, 1, 2, 3],
+    "base": {
+      "beds": 3,
+      "shed": 8,
+      "almanac": 1
+    },
+    "brief": "Rent of 4 a day and a loan of 260 that grows 4% each morning. But the old almanac came with the lease: the market list shows tomorrow's prices. Clear the loan in twenty days."
+  }
+}

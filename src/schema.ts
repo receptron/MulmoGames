@@ -199,6 +199,8 @@ const controls = z
      * a button to press.
      * `label` may hold {expressions}. With `when`, the button is there only while it holds, and a press at another
      * time does nothing. With `release`, letting go sends input.release { name } (a throw charged while held).
+     * With `enabled`, the button stays where it is but is drawn dimmed and cannot be pressed while the condition does
+     * not hold: something the player cannot afford yet, shown with its price rather than taken away.
      */
     buttons: z
       .record(
@@ -208,6 +210,7 @@ const controls = z
             label: template,
             keys: z.array(z.string()).min(1).optional(),
             when: expr.optional(),
+            enabled: expr.optional(),
             release: z.literal(true).optional(),
             place: place.optional(),
             size: prominence.optional(),
@@ -348,7 +351,8 @@ export const gameSchema = z
     /**
      * Lists on the screen, beside the board and not on it, so they stay put when a map scrolls: an
      * inventory, a hand, a choice of stakes. Each item is a button; pressing one sends input.pick
-     * { panel, index }, which raises the item's event with what it carries.
+     * { panel, index }, which raises the item's event with what it carries. With `enabled` (an expression of
+     * the item), an item for which it does not hold is still listed, dimmed, and cannot be picked.
      */
     panels: z
       .record(
@@ -359,7 +363,21 @@ export const gameSchema = z
             when: expr.optional(),
             /** Over the picture at that edge or corner, instead of in the bar below it. */
             place: place.optional(),
-            items: z.object({ in: expr, as: name.optional(), label: template, emit: eventName, with: z.record(z.string(), expr).optional() }).strict(),
+            /**
+             * `list`: one item under another, each as wide as the panel — a shop whose entries carry a price and a few
+             * words, for a thumb. Left out, the items stand side by side in a row that wraps.
+             */
+            layout: z.enum(["row", "list"]).optional(),
+            items: z
+              .object({
+                in: expr,
+                as: name.optional(),
+                label: template,
+                enabled: expr.optional(),
+                emit: eventName,
+                with: z.record(z.string(), expr).optional(),
+              })
+              .strict(),
           })
           .strict(),
       )
