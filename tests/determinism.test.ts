@@ -94,6 +94,8 @@ test("fixed inputs reach a fixed state, bit for bit", () => {
       "stormglass-run/4": "d8d52bb8be266535",
       "thistle-drift/1": "12141b7498533c2d",
       "thistle-drift/4": "b8ced297d35e9767",
+      "yewgate/1": "ad7262af1abd506b",
+      "yewgate/4": "5106f323035902bf",
     }
   `);
 });

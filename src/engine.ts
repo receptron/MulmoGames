@@ -452,14 +452,16 @@ const numberOr = (value: unknown, otherwise: number, least: number, most: number
 /**
  * How the camera looks at this state: `zoom` worked out, from a quarter to four times; and, for a camera
  * that chases, the way it looks (`heading`, in radians) — absent while there is nothing to follow.
+ * `above: true` while a chasing camera's `when` does not hold: the map is then seen from above.
  */
-export function cameraOf(game: Game, state: GameState): { zoom: number; heading?: number } {
+export function cameraOf(game: Game, state: GameState): { zoom: number; heading?: number; above?: true } {
   const { zoom, chase, follow } = game.camera ?? {};
   const ctx = viewCtx(game, state);
   const followed = chase && follow ? state.entities.find((entity) => entity.type === follow) : undefined;
   return {
     zoom: zoom === undefined ? 1 : numberOr(evalExpr(ctx, zoom, {}), 1, 0.25, 4),
     ...(chase && followed ? { heading: numberOr(evalExpr(ctx, chase.angle, { it: followed }), 0, -1e6, 1e6) } : {}),
+    ...(chase?.when !== undefined && !truthy(evalExpr(ctx, chase.when, {})) ? { above: true as const } : {}),
   };
 }
 

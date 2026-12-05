@@ -1,0 +1,845 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "yewgate",
+  "title": "Yewgate",
+  "description": "A yew maze at dusk, walked from inside: pick the moonflowers, find brass keys for the iron gates, and leave through the moonlit gap.",
+  "howToPlay": "You stand inside the maze. Left and Right turn you a quarter; Up steps forward, Down steps back. Pick every moonflower, then walk into the moonbeam. A brass key opens one iron gate: walk into it. Walk into a lever to pull it: raised trellises drop and dropped ones rise. Where a peacock paces, it takes a step each time you turn or step — never share its square. Map (M) shows from above where you have been.",
+  "kits": ["grid"],
+  "controls": {
+    "dpad": true,
+    "undo": true,
+    "restart": true,
+    "tools": "bottom-right",
+    "buttons": {
+      "map": {
+        "label": "{mapOpen ? 'Walk' : 'Map'}",
+        "keys": ["m"],
+        "place": "bottom-left",
+        "size": "large",
+        "shape": "circle",
+        "color": "#e8d9a8"
+      }
+    }
+  },
+  "state": {
+    "face": 3,
+    "keys": 0,
+    "flowers": 0,
+    "steps": 0,
+    "mapOpen": false,
+    "caught": false
+  },
+  "data": {
+    "dirs": ["right", "down", "left", "up"],
+    "compass": ["East", "South", "West", "North"],
+    "arrows": ["▶", "▼", "◀", "▲"],
+    "back": {
+      "right": "left",
+      "left": "right",
+      "up": "down",
+      "down": "up"
+    }
+  },
+  "archetypes": {
+    "path": {
+      "components": {
+        "seen": false,
+        "trod": false
+      },
+      "view": {
+        "shape": "square",
+        "color": "#8d8468",
+        "size": 1,
+        "layer": 0,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "states": [
+          {
+            "when": "(it.pos.x + it.pos.y) % 2 == 1",
+            "color": "#7f775d"
+          },
+          {
+            "when": "mapOpen && it.trod",
+            "color": "#d9c98f"
+          }
+        ]
+      }
+    },
+    "hedge": {
+      "components": {
+        "solid": true,
+        "seen": false
+      },
+      "view": {
+        "shape": "box",
+        "color": "#8a8676",
+        "size": 1.06,
+        "height": 0.1,
+        "layer": 1,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "inner": {
+          "shape": "box",
+          "color": "#2f7048",
+          "size": 1,
+          "width": 1,
+          "height": 0.86
+        }
+      }
+    },
+    "walker": {
+      "components": {
+        "facing": 3
+      },
+      "view": {
+        "shape": "circle",
+        "color": "#fff3d0",
+        "size": 0.8,
+        "layer": 4,
+        "text": {
+          "value": "mapOpen ? data.arrows[it.facing] : ''",
+          "color": "#3a2d18",
+          "size": 0.5
+        },
+        "opacity": "mapOpen ? 1 : 0"
+      }
+    },
+    "key": {
+      "components": {
+        "seen": false
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#6f6a5c",
+        "size": 0.16,
+        "height": 0.34,
+        "layer": 2,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "inner": {
+          "shape": "box",
+          "color": "#f2b632",
+          "size": 0.34,
+          "width": 0.14,
+          "height": 0.2
+        }
+      }
+    },
+    "flower": {
+      "components": {
+        "seen": false
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#4f9a56",
+        "size": 0.08,
+        "height": 0.4,
+        "layer": 2,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "inner": {
+          "shape": "sphere",
+          "color": "#eaf2ff",
+          "size": 0.34,
+          "width": 0.34,
+          "height": 0.26
+        }
+      }
+    },
+    "gate": {
+      "components": {
+        "solid": true,
+        "seen": false
+      },
+      "view": {
+        "shape": "box",
+        "color": "#4a5568",
+        "size": 1,
+        "height": 0.8,
+        "layer": 1,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "inner": {
+          "shape": "box",
+          "color": "#f2b632",
+          "size": 0.3,
+          "width": 0.3,
+          "height": 0.08
+        }
+      }
+    },
+    "trellis": {
+      "components": {
+        "solid": true,
+        "seen": false
+      },
+      "view": {
+        "shape": "box",
+        "color": "#b98a4e",
+        "size": 1,
+        "height": 0.74,
+        "layer": 1,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "states": [
+          {
+            "when": "!it.solid",
+            "height": 0.03,
+            "color": "#8a6a40"
+          }
+        ]
+      }
+    },
+    "lever": {
+      "components": {
+        "solid": true,
+        "seen": false,
+        "pulled": false
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#3b3f4a",
+        "size": 0.2,
+        "height": 0.5,
+        "layer": 2,
+        "opacity": "mapOpen && !it.seen ? 0 : 1",
+        "inner": {
+          "shape": "sphere",
+          "color": "#e5484d",
+          "size": 0.3,
+          "width": 0.3,
+          "height": 0.3
+        },
+        "states": [
+          {
+            "when": "it.pulled",
+            "inner": {
+              "shape": "sphere",
+              "color": "#58c46b",
+              "size": 0.3,
+              "width": 0.3,
+              "height": 0.3
+            }
+          }
+        ]
+      }
+    },
+    "beam": {
+      "components": {
+        "seen": false
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#9aa7d8",
+        "size": 0.8,
+        "height": 2.2,
+        "layer": 2,
+        "opacity": "mapOpen && !it.seen ? 0 : (count('flower') == 0 ? 0.55 : 0.3)",
+        "states": [
+          {
+            "when": "count('flower') == 0",
+            "color": "#fff2b0"
+          }
+        ]
+      }
+    },
+    "peacock": {
+      "components": {
+        "dir": "right"
+      },
+      "view": {
+        "shape": "cylinder",
+        "color": "#1f6fb5",
+        "size": 0.34,
+        "height": 0.5,
+        "layer": 3,
+        "inner": {
+          "shape": "cone",
+          "color": "#27b3a0",
+          "size": 0.6,
+          "width": 0.6,
+          "height": 0.45
+        }
+      }
+    }
+  },
+  "legend": {
+    "#": "hedge",
+    ".": "path",
+    "@": ["path", "walker"],
+    "k": ["path", "key"],
+    "f": ["path", "flower"],
+    "D": ["path", "gate"],
+    "T": ["path", "trellis"],
+    "t": [
+      "path",
+      {
+        "type": "trellis",
+        "with": {
+          "solid": false
+        }
+      }
+    ],
+    "L": ["path", "lever"],
+    "E": ["path", "beam"],
+    "P": [
+      "path",
+      {
+        "type": "peacock",
+        "with": {
+          "dir": "right"
+        }
+      }
+    ],
+    "Q": [
+      "path",
+      {
+        "type": "peacock",
+        "with": {
+          "dir": "down"
+        }
+      }
+    ]
+  },
+  "functions": {
+    "me": {
+      "args": [],
+      "value": "first(entities('walker'))"
+    },
+    "shut": {
+      "args": ["c"],
+      "value": "!inBounds(c) || any(at(c), e => e.solid)"
+    },
+    "near": {
+      "args": ["e", "c"],
+      "value": "abs(e.pos.x - c.x) <= 1 && abs(e.pos.y - c.y) <= 1"
+    }
+  },
+  "procedures": {
+    "look": {
+      "args": [],
+      "do": [
+        {
+          "let": {
+            "here": "me().pos"
+          }
+        },
+        {
+          "update": {
+            "entity": "filter(entities('*'), e => e.seen == false && near(e, here))",
+            "set": {
+              "seen": true
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "filter(at(here, 'path'), p => !p.trod)",
+            "set": {
+              "trod": true
+            }
+          }
+        }
+      ]
+    },
+    "pace": {
+      "args": [],
+      "do": [
+        {
+          "each": {
+            "in": "entities('peacock')",
+            "as": "p",
+            "do": [
+              {
+                "let": {
+                  "d": "shut(neighbor(p, p.dir)) ? data.back[p.dir] : p.dir"
+                }
+              },
+              {
+                "update": {
+                  "entity": "p",
+                  "set": {
+                    "dir": "d"
+                  }
+                }
+              },
+              {
+                "if": {
+                  "when": "!shut(neighbor(p, d))",
+                  "then": [
+                    {
+                      "grid.step": {
+                        "entity": "p",
+                        "dir": "d"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "any('peacock', p => on(p, 'walker'))",
+            "then": [
+              {
+                "set": {
+                  "caught": true
+                }
+              },
+              {
+                "sound": "shriek"
+              },
+              {
+                "shake": 0.5
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "update": {
+            "entity": "'walker'",
+            "set": {
+              "facing": "face"
+            }
+          }
+        },
+        {
+          "call": "look"
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "when": "event.dir == 'left' || event.dir == 'right'",
+      "do": [
+        {
+          "update": {
+            "entity": "'walker'",
+            "set": {
+              "facing": "(it.facing + (event.dir == 'left' ? 3 : 1)) % 4"
+            }
+          }
+        },
+        {
+          "sound": "turn"
+        },
+        {
+          "call": "pace"
+        }
+      ]
+    },
+    {
+      "on": "input.move",
+      "when": "event.dir == 'up' || event.dir == 'down'",
+      "let": {
+        "d": "data.dirs[(me().facing + (event.dir == 'up' ? 0 : 2)) % 4]"
+      },
+      "do": [
+        {
+          "let": {
+            "ahead": "neighbor(me(), d)"
+          }
+        },
+        {
+          "if": {
+            "when": "any(at(ahead, 'gate'))",
+            "then": [
+              {
+                "if": {
+                  "when": "keys > 0",
+                  "then": [
+                    {
+                      "destroy": "at(ahead, 'gate')"
+                    },
+                    {
+                      "set": {
+                        "keys": "keys - 1"
+                      }
+                    },
+                    {
+                      "sound": "unlock"
+                    },
+                    {
+                      "call": "pace"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "sound": "locked"
+                    },
+                    {
+                      "toast": "An iron gate. A brass key would open it."
+                    }
+                  ]
+                }
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "any(at(ahead, 'lever'))",
+            "then": [
+              {
+                "update": {
+                  "entity": "at(ahead, 'lever')",
+                  "set": {
+                    "pulled": "!it.pulled"
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "'trellis'",
+                  "set": {
+                    "solid": "!it.solid"
+                  }
+                }
+              },
+              {
+                "sound": "lever"
+              },
+              {
+                "toast": "The trellises shift."
+              },
+              {
+                "call": "pace"
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "shut(ahead)",
+            "then": [
+              {
+                "sound": "bump"
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "grid.step": {
+            "entity": "me()",
+            "dir": "d"
+          }
+        },
+        {
+          "set": {
+            "steps": "steps + 1"
+          }
+        },
+        {
+          "sound": "step"
+        },
+        {
+          "if": {
+            "when": "any('peacock', p => on(p, 'walker'))",
+            "then": [
+              {
+                "set": {
+                  "caught": true
+                }
+              },
+              {
+                "sound": "shriek"
+              },
+              {
+                "shake": 0.5
+              },
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "any(at(ahead, 'key'))",
+            "then": [
+              {
+                "destroy": "at(ahead, 'key')"
+              },
+              {
+                "set": {
+                  "keys": "keys + 1"
+                }
+              },
+              {
+                "sound": "key"
+              },
+              {
+                "toast": "A brass key."
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "any(at(ahead, 'flower'))",
+            "then": [
+              {
+                "destroy": "at(ahead, 'flower')"
+              },
+              {
+                "set": {
+                  "flowers": "flowers + 1"
+                }
+              },
+              {
+                "sound": "flower"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "any(at(ahead, 'beam')) && count('flower') > 0",
+            "then": [
+              {
+                "toast": "The moonflowers first: {count('flower')} still to pick."
+              }
+            ]
+          }
+        },
+        {
+          "call": "pace"
+        },
+        {
+          "call": "look"
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "when": "event.name == 'map'",
+      "do": [
+        {
+          "set": {
+            "mapOpen": "!mapOpen"
+          }
+        },
+        {
+          "sound": "turn"
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "lose",
+      "when": "caught",
+      "message": "The peacock shrieks, and the gardener comes running."
+    },
+    {
+      "result": "win",
+      "when": "count('flower') == 0 && any('beam', b => on(b, 'walker'))",
+      "message": "Out through the moonlit gap in {steps} steps."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('walker') == 1",
+      "message": "A maze has exactly one walker (@)."
+    },
+    {
+      "check": "count('beam') == 1",
+      "message": "A maze has exactly one way out (E)."
+    },
+    {
+      "check": "face >= 0 && face <= 3",
+      "message": "`face` is 0 east, 1 south, 2 west or 3 north."
+    }
+  ],
+  "camera": {
+    "follow": "walker",
+    "chase": {
+      "angle": "it.facing * pi() / 2",
+      "distance": 0.4,
+      "height": 0.45,
+      "level": true,
+      "when": "!mapOpen"
+    }
+  },
+  "hud": [
+    {
+      "label": "Moonflowers",
+      "value": "flowers + ' / ' + (flowers + count('flower'))",
+      "when": "flowers + count('flower') > 0",
+      "place": "top",
+      "size": "large",
+      "color": "#eaf2ff"
+    },
+    {
+      "label": "Facing",
+      "value": "data.compass[me().facing]",
+      "place": "top-left",
+      "size": "medium",
+      "color": "#ffe9a8"
+    },
+    {
+      "label": "Keys",
+      "value": "keys",
+      "when": "keys > 0 || count('key') + count('gate') > 0",
+      "place": "top-left",
+      "size": "small",
+      "color": "#f2b632"
+    },
+    {
+      "label": "Steps",
+      "value": "steps",
+      "place": "top-right",
+      "size": "small"
+    }
+  ],
+  "theme": {
+    "background": "#141a2e",
+    "sky": "#39407a",
+    "board": "#18261f",
+    "cell": "#18261f",
+    "font": "serif",
+    "text": "#f4ecd8",
+    "accent": "#c9b8ff",
+    "button": "#2b3358",
+    "buttonText": "#f4ecd8",
+    "buttonShape": "pill",
+    "readout": "plain"
+  },
+  "sounds": {
+    "step": {
+      "tone": {
+        "freq": 150,
+        "ms": 70,
+        "wave": "noise",
+        "gain": 0.25
+      }
+    },
+    "turn": {
+      "tone": {
+        "freq": 300,
+        "ms": 50,
+        "wave": "triangle",
+        "gain": 0.25
+      }
+    },
+    "bump": {
+      "tone": {
+        "freq": 110,
+        "ms": 110,
+        "wave": "square",
+        "gain": 0.3
+      }
+    },
+    "key": {
+      "notes": [
+        {
+          "freq": 880,
+          "ms": 70,
+          "wave": "triangle"
+        },
+        {
+          "freq": 1320,
+          "ms": 140,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "flower": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 80,
+          "wave": "sine"
+        },
+        {
+          "freq": 990,
+          "ms": 80,
+          "wave": "sine"
+        },
+        {
+          "freq": 1320,
+          "ms": 160,
+          "wave": "sine"
+        }
+      ]
+    },
+    "unlock": {
+      "notes": [
+        {
+          "freq": 220,
+          "ms": 80,
+          "wave": "square"
+        },
+        {
+          "freq": 330,
+          "ms": 160,
+          "wave": "square"
+        }
+      ]
+    },
+    "locked": {
+      "tone": {
+        "freq": 180,
+        "ms": 140,
+        "wave": "square",
+        "gain": 0.35
+      }
+    },
+    "lever": {
+      "notes": [
+        {
+          "freq": 240,
+          "ms": 60,
+          "wave": "sawtooth"
+        },
+        {
+          "freq": 160,
+          "ms": 180,
+          "wave": "sawtooth"
+        }
+      ]
+    },
+    "shriek": {
+      "notes": [
+        {
+          "freq": 1400,
+          "ms": 120,
+          "wave": "sawtooth"
+        },
+        {
+          "freq": 1050,
+          "ms": 260,
+          "wave": "sawtooth"
+        }
+      ]
+    }
+  }
+}

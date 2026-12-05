@@ -1171,6 +1171,27 @@ describe("the camera and the shake", () => {
       expect.stringMatching(/camera\.chase\.angle.*unknown name 'spin'/),
     ]);
     expect(problems({ camera: { chase: { angle: "0" } } })).toEqual([expect.stringMatching(/camera\.chase.*needs `follow`/)]);
+    // Looking level from where the entity stands, or a little behind: its own eyes.
+    expect(problems({ ...chasing, camera: { follow: "dot", chase: { angle: "it.a", distance: 0, height: 0.5, level: true } } })).toEqual([]);
+    expect(problems({ ...chasing, camera: { follow: "dot", chase: { angle: "it.a", distance: -1 } } })).toEqual([
+      expect.stringMatching(/camera\.chase\.distance/),
+    ]);
+  });
+
+  test("a camera chases only while its `when` holds; otherwise the map is seen from above", () => {
+    const game = make({
+      camera: { follow: "dot", chase: { angle: "it.a", distance: 0, when: "out % 2 == 0" } },
+      archetypes: { ...base.archetypes, dot: { components: { a: 0.5 }, view: { shape: "box", color: "#ffffff" } } },
+      rules: [{ on: "input.move", do: [{ set: { out: "out + 1" } }] }],
+    });
+    const state = begin(game, ["d"]);
+    expect(cameraOf(game, state)).toEqual({ zoom: 1, heading: 0.5 });
+    const above = dispatch(game, state, { type: "input.move", dir: "up" }).state;
+    expect(cameraOf(game, above)).toEqual({ zoom: 1, heading: 0.5, above: true });
+    expect(cameraOf(game, dispatch(game, above, { type: "input.move", dir: "up" }).state)).toEqual({ zoom: 1, heading: 0.5 });
+    expect(problems({ camera: { follow: "wall", chase: { angle: "0", when: "hidden" } } })).toEqual([
+      expect.stringMatching(/camera\.chase\.when.*unknown name 'hidden'/),
+    ]);
     expect(problems({ theme: { sky: "#a9d6ee" } })).toEqual([]);
   });
 
