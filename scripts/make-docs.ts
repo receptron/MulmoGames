@@ -93,7 +93,7 @@ export const FUNCTIONS: Record<string, string> = {
   // physics
   vec: "vec(x, y) — a pair of numbers: a velocity, a size",
   touching: "touching(entity, what, slack?) — the entities of `what` whose box overlaps the entity's",
-  ray: "ray(from, angle, reach, what?, through?) — what a straight line meets first, a shot or a look: { hit, x, y, distance }; it stops at `solid` things and at bodies (those among `what`), and passes the solid things among `through` (glass for a look, a fence for a shot)",
+  ray: "ray(from, angle, reach, what?, through?) — what a straight line meets first, a shot or a look: { hit, x, y, distance }; it stops at `solid` things and at bodies (those among `what`), and passes whatever is among `through`, solid or a body (glass for a look, a fence for a shot)",
 };
 
 /** What each action does. Its parameters are in the table, from its schema. */

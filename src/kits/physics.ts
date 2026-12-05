@@ -167,10 +167,15 @@ defineFunction("ray", (ctx, [from, angle, reach, what, through]) => {
   const origin = self && specOf(self) ? { x: boxOf(self).x + boxOf(self).w / 2, y: boxOf(self).y + boxOf(self).h / 2 } : { x: start.x + 0.5, y: start.y + 0.5 };
   const dir = { x: sine(angle + Math.PI / 2), y: sine(angle) };
   let best: { entity: Entity | null; t: number } = { entity: null, t: most };
+  // `through`: things the line passes as if they were not there, solid or a body — glass for a look, a fence for a shot.
+  const passed =
+    through === undefined || through === null
+      ? null
+      : new Set((Array.isArray(through) ? through : [through]).flatMap((some) => select(ctx, some)).map((e) => e.id));
   // Bodies: where the line enters each one's box.
   const bodies = what === undefined || what === null ? ctx.state.entities : select(ctx, what);
   for (const body of bodies) {
-    if (body.id === self?.id || !specOf(body) || !posOf(body)) continue;
+    if (body.id === self?.id || passed?.has(body.id) || !specOf(body) || !posOf(body)) continue;
     const box = boxOf(body);
     let [enter, leave] = [0, best.t];
     for (const axis of ["x", "y"] as const) {
@@ -186,11 +191,6 @@ defineFunction("ray", (ctx, [from, angle, reach, what, through]) => {
     if (enter <= leave && enter < best.t) best = { entity: body, t: enter };
   }
   // Solid things: cell after cell along the line, as far as the nearest body found.
-  // `through`: solid things the line passes as if they were not there — glass for a look, a fence for a shot.
-  const passed =
-    through === undefined || through === null
-      ? null
-      : new Set((Array.isArray(through) ? through : [through]).flatMap((some) => select(ctx, some)).map((e) => e.id));
   const solid = worldOf(ctx).solid;
   const cell = { x: Math.floor(origin.x), y: Math.floor(origin.y) };
   const step = { x: dir.x > 0 ? 1 : -1, y: dir.y > 0 ? 1 : -1 };

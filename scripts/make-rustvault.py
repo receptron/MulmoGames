@@ -292,9 +292,10 @@ PICKUPS = {
 }
 
 MODELS = {
-    "rivet": rivet(),
-    "scatter": scatter(),
-    "arc": arc(),
+    # In the hand: names of their own, apart from the same tools lying on the floor to be found.
+    "heldRivet": rivet(),
+    "heldScatter": scatter(),
+    "heldArc": arc(),
     # On the map from above: a pointer, high enough to be seen over the walls.
     "pointer": {"parts": [part("cone", [0.05, 0, 1.6], [0.8, 0.8, 1.3], "#7dff9a", turn=[0, 90, 0])]},
     "ticker": ticker(),
@@ -392,10 +393,10 @@ archetypes = {
             "size": 0.6,
             "layer": 5,
             "angle": "it.a",
-            "model": "rivet",
+            "model": "heldRivet",
             "states": [
-                {"when": "gun == 'scatter'", "model": "scatter"},
-                {"when": "gun == 'arc'", "model": "arc"},
+                {"when": "gun == 'scatter'", "model": "heldScatter"},
+                {"when": "gun == 'arc'", "model": "heldArc"},
                 {"when": "mapOpen", "model": "pointer"},
             ],
         },

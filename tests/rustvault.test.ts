@@ -296,11 +296,11 @@ describe("rustvault: what is drawn is data", () => {
   test("the hero shows what it holds, and that it fires; a machine its own model, white for a moment when hit", () => {
     let state = vault(["########", "#P...3.#", "########"]);
     // The flash is a part of the gun's own model, there only while it fires: not there now.
-    expect(resolveView(g, state, hero(state))).toMatchObject({ model: "rivet", hidden: ["0.5"] });
+    expect(resolveView(g, state, hero(state))).toMatchObject({ model: "heldRivet", hidden: ["0.5"] });
     expect(resolveView(g, state, of(state, "foe")[0]!).model).toBe("anvil");
     expect(resolveView(g, state, of(state, "foe")[0]!).hidden, "a model with no conditions hides nothing").toBeUndefined();
     state = run(state, 1, firing());
-    expect(resolveView(g, state, hero(state)).model).toBe("rivet");
+    expect(resolveView(g, state, hero(state)).model).toBe("heldRivet");
     expect(resolveView(g, state, hero(state)).hidden, "firing: every part is there").toBeUndefined();
     expect(resolveView(g, state, of(state, "foe")[0]!).color).toBe("#ffffff");
     state = run(state, 4);
@@ -390,7 +390,7 @@ describe("what the reviews of the first version found", () => {
     // The game's own models use both: what is held sways as one group, and eyes and fire glow.
     const models = JSON.stringify(gameDoc("rustvault").assets);
     expect(models).toContain('"glow":true');
-    expect((gameDoc("rustvault") as any).assets.models.rivet.parts[0].parts.length).toBeGreaterThan(3);
+    expect((gameDoc("rustvault") as any).assets.models.heldRivet.parts[0].parts.length).toBeGreaterThan(3);
   });
 
   test("a group is checked like the rest: its pictures, its depth, how many solids in all, one way of moving", () => {
@@ -438,17 +438,20 @@ describe("what a wider look at the language asked for", () => {
 
   test("ray passes the solid things it is told to and no others", () => {
     // Read through a read-out: how far a line from the hero goes, east.
-    const far = (through: string): number => {
-      const game = loadGame(doc((d) => d.hud.push({ label: "Far", value: `ray(me(), 0, 20, 'foe', ${through}).distance` })));
+    const far = (through: string, row = "#P w c  ##", what = "'foe'"): number => {
+      const game = loadGame(doc((d) => d.hud.push({ label: "Far", value: `ray(me(), 0, 20, ${what}, ${through}).distance` })));
       const state = startLevel(
         game,
-        loadLevel(game, { format: "mulmogamescript-level/0", game: game.id, title: "t", map: ["##########", "#P w c  ##", "##########", "#X#"] }),
+        loadLevel(game, { format: "mulmogamescript-level/0", game: game.id, title: "t", map: ["##########", row, "##########", "#X#"] }),
       );
       return Number(hudValues(game, state).find((item) => item.label === "Far")!.value);
     };
     expect(far("null"), "glass is solid: the line ends there").toBeCloseTo(1.5);
     expect(far("'pane'"), "through glass, as far as the crate").toBeCloseTo(3.5, 1);
     expect(far("['pane', 'crate']"), "through both, to the wall").toBeCloseTo(6.5);
+    // A body is passed the same way: every body stops the line, but for the ones named.
+    expect(far("null", "#P  1   ##", "null")).toBeLessThan(3);
+    expect(far("'foe'", "#P  1   ##", "null"), "past the ticker, to the wall").toBeCloseTo(6.5);
   });
 
   test("nobody looks round while the game says so: the map is open", () => {
@@ -461,11 +464,26 @@ describe("what a wider look at the language asked for", () => {
     expect(problemsOf(() => loadGame(doc((d) => (d.controls.look.when = "mapOpne"))))).toContain("controls.look.when");
   });
 
+  test("each tool in the hand is its own model with its flash, and not the one lying on the floor", () => {
+    for (const [gun, model] of [
+      ["rivet", "heldRivet"],
+      ["scatter", "heldScatter"],
+      ["arc", "heldArc"],
+    ] as const) {
+      const quiet = vault(["####", "#P.#", "####"], { gun, shells: 9, cells: 9 });
+      const shown = resolveView(g, quiet, hero(quiet));
+      expect(shown.model).toBe(model);
+      expect(shown.hidden?.length, `${gun}: the flash is a part of it, not there until it fires`).toBe(1);
+      const fired = run(quiet, 1, firing());
+      expect(resolveView(g, fired, hero(fired)).hidden, `${gun}: and there while it does`).toBeUndefined();
+    }
+  });
+
   test("a part's condition is checked when the game is loaded", () => {
-    expect(problemsOf(() => loadGame(doc((d) => (d.assets.models.rivet.parts[0].parts[5].when = "flsh > 0"))))).toContain(
-      "assets.models.rivet.parts.0.parts.5.when",
+    expect(problemsOf(() => loadGame(doc((d) => (d.assets.models.heldRivet.parts[0].parts[5].when = "flsh > 0"))))).toContain(
+      "assets.models.heldRivet.parts.0.parts.5.when",
     );
-    const game = loadGame(doc((d) => (d.assets.models.rivet.parts[0].when = "it.a > 1")));
+    const game = loadGame(doc((d) => (d.assets.models.heldRivet.parts[0].when = "it.a > 1")));
     const state = startLevel(game, loadLevel(game, { format: "mulmogamescript-level/0", game: game.id, title: "t", map: ["####", "#P #", "####", "#X#"] }));
     expect(resolveView(game, state, hero(state)).hidden, "a group that is not there takes its parts with it, unasked").toEqual(["0"]);
   });

@@ -534,7 +534,7 @@ of actions, and functions and procedures may call each other 40 deep.
 
 - `vec(x, y)` — a pair of numbers: a velocity, a size
 - `touching(entity, what, slack?)` — the entities of `what` whose box overlaps the entity's
-- `ray(from, angle, reach, what?, through?)` — what a straight line meets first, a shot or a look: { hit, x, y, distance }; it stops at `solid` things and at bodies (those among `what`), and passes the solid things among `through` (glass for a look, a fence for a shot)
+- `ray(from, angle, reach, what?, through?)` — what a straight line meets first, a shot or a look: { hit, x, y, distance }; it stops at `solid` things and at bodies (those among `what`), and passes whatever is among `through`, solid or a body (glass for a look, a fence for a shot)
 
 ## Actions
 

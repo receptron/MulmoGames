@@ -189,3 +189,24 @@ test("Rustvault: over the map the mouse is the page's again, and a deeper level 
   await expect.poll(() => colours(page), SLOW).toBeGreaterThan(30);
   expect(problems).toEqual([]);
 });
+
+test("Rustvault: the mouse's two buttons are told apart while both are down", async ({ page }) => {
+  await standIn(page);
+  await open(page);
+  const box = (await page.locator(".gs-canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null), SLOW).toBe(true);
+  // Firing with the main button, then the other one down as well: the browser tells of that as a move, not a press.
+  await page.mouse.down();
+  await expect.poll(async () => Number((await summary(page)).vars.flash), SLOW).toBeGreaterThan(0);
+  await page.mouse.down({ button: "right" });
+  // The main one let go first, the other still down: the gun stops all the same.
+  await page.mouse.up();
+  await expect.poll(async () => Number((await summary(page)).vars.cool), SLOW).toBe(0);
+  for (let i = 0; i < 12; i++) {
+    const now = await summary(page);
+    expect([now.vars.cool, now.vars.flash]).toEqual([0, 0]);
+    await page.waitForTimeout(60);
+  }
+  await page.mouse.up({ button: "right" });
+});

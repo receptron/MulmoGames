@@ -887,20 +887,26 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     } else if (document.pointerLockElement !== canvas) {
       // The first click gives the mouse to the game; Escape takes it back.
       void Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
-    } else {
-      const name = triggers.get(event.button);
-      if (name !== undefined && !holding.has(name)) {
+    } else squeeze(event);
+    canvas.focus();
+  };
+  // Which of the mouse's buttons are down, read from the event itself: a second button pressed while the first is
+  // held comes as a move and not as a press, and the one let go first as a move too.
+  const squeeze = (event: PointerEvent): void => {
+    if (event.pointerType !== "mouse") return;
+    for (const [button, name] of triggers) {
+      const isDown = (event.buttons & (button === 0 ? 1 : 2)) !== 0;
+      if (!isDown) unsqueeze(name);
+      else if (!holding.has(name)) {
         holding.add(name);
         squeezed.add(name);
         send({ type: "input.button", name });
       }
     }
-    canvas.focus();
   };
   const lookUp = (event: PointerEvent): void => {
     if (lookFrom?.id === event.pointerId) lookFrom = null;
-    const name = event.pointerType === "mouse" ? triggers.get(event.button) : undefined;
-    if (name !== undefined) unsqueeze(name);
+    if (document.pointerLockElement === canvas || squeezed.size > 0) squeeze(event);
   };
   // The mouse taken back (Escape, another window) lets go of the trigger too: the button may be let go where the
   // picture no longer hears of it, and a gun must not go on firing by itself.
@@ -909,8 +915,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
   if (looks) document.addEventListener("pointerlockchange", lockLost);
   const lookMove = (event: PointerEvent): void => {
-    if (document.pointerLockElement === canvas) turned += event.movementX * LOOK_MOUSE;
-    else if (lookFrom?.id === event.pointerId) {
+    if (document.pointerLockElement === canvas) {
+      turned += event.movementX * LOOK_MOUSE;
+      squeeze(event);
+    } else if (lookFrom?.id === event.pointerId) {
       turned += (event.clientX - lookFrom.x) * LOOK_TOUCH;
       lookFrom.x = event.clientX;
     }
