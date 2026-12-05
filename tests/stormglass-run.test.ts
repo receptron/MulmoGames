@@ -25,7 +25,7 @@ const sky = (rows: string[], vars: Record<string, unknown> = {}, clear = 6): Gam
 const tick = (dirs: string[] = [], fire = false, more: Record<string, unknown> = {}): GameEvent => ({
   type: "tick",
   dir: dirs.at(-1) ?? null,
-  dirs,
+  held: dirs,
   buttons: fire ? { fire: true } : {},
   ...more,
 });

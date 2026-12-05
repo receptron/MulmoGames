@@ -1,0 +1,763 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "scuttle-cove",
+  "title": "Scuttle Cove",
+  "description": "Two crabs on a tide flat, one pearl at a time: whoever scuttles onto it first keeps it, and five pearls take the cove. Play the rival crab, or hand the far end of the screen to a friend.",
+  "howToPlay": "Coral (the near end): arrow keys, or the pad at the bottom; Enter or Space dashes three cells the way you face, then the claws need a breath. Teal (the far end, in a game for two): W A S D, or the pad at the top; Q dashes. The tide leaves one pearl at a time — the first crab onto it scores, and the first to five takes the cove. Crabs cannot pass through rocks or each other, so standing in the way is fair play. The button at the top switches the teal crab between the rival and a second player before the first pearl is taken. R restarts.",
+  "kits": ["grid"],
+  "clock": {
+    "ticksPerSecond": 6
+  },
+  "controls": {
+    "pads": {
+      "one": {
+        "keys": "arrows",
+        "place": "bottom-right",
+        "color": "#ff8a66"
+      },
+      "two": {
+        "keys": "wasd",
+        "place": "top-left",
+        "color": "#4fd6c4",
+        "when": "!rival"
+      }
+    },
+    "restart": true,
+    "tools": "top-right",
+    "buttons": {
+      "dash1": {
+        "label": "Dash",
+        "keys": ["Enter", " ", "/"],
+        "pad": "one",
+        "color": "#b8452a"
+      },
+      "dash2": {
+        "label": "Dash",
+        "keys": ["q", "e"],
+        "pad": "two",
+        "color": "#17806f",
+        "turned": true
+      },
+      "mode": {
+        "label": "{rival ? '1 player' : '2 players'}",
+        "keys": ["m"],
+        "when": "p1 + p2 == 0",
+        "place": "top-right",
+        "size": "small"
+      }
+    }
+  },
+  "data": {
+    "rest": 18,
+    "reach": 3,
+    "claw": {
+      "up": "▲",
+      "down": "▼",
+      "left": "◀",
+      "right": "▶"
+    }
+  },
+  "functions": {
+    "crab": {
+      "args": ["n"],
+      "value": "first(filter('crab', c => c.side == n))"
+    },
+    "dist": {
+      "args": ["a", "b"],
+      "value": "abs(a.x - b.x) + abs(a.y - b.y)"
+    },
+    "even": {
+      "args": [],
+      "value": "filter(emptyCells(), c => abs(dist(c, crab(1).pos) - dist(c, crab(2).pos)) <= 1 && dist(c, crab(1).pos) >= 3)"
+    },
+    "hunt": {
+      "args": [],
+      "value": "any('pearl') && random(100) < skill ? wayTo(crab(2), first(entities('pearl'))) : null"
+    }
+  },
+  "procedures": {
+    "wash": {
+      "args": [],
+      "do": [
+        {
+          "let": {
+            "spots": "even()"
+          }
+        },
+        {
+          "spawn": {
+            "type": "pearl",
+            "at": "pick(size(spots) > 0 ? spots : emptyCells())"
+          }
+        },
+        {
+          "sound": "wash"
+        }
+      ]
+    },
+    "land": {
+      "args": ["n"],
+      "do": [
+        {
+          "if": {
+            "when": "!on(crab(n), 'pearl')",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "destroy": "at(crab(n).pos, 'pearl')"
+        },
+        {
+          "set": {
+            "p1": "p1 + (n == 1 ? 1 : 0)",
+            "p2": "p2 + (n == 2 ? 1 : 0)"
+          }
+        },
+        {
+          "pop": {
+            "at": "crab(n).pos",
+            "text": "{n == 1 ? p1 : p2}",
+            "color": "#5a2a1a"
+          }
+        },
+        {
+          "sound": {
+            "name": "n == 1 ? 'take1' : 'take2'"
+          }
+        },
+        {
+          "if": {
+            "when": "max(p1, p2) < goal",
+            "then": [
+              {
+                "call": "wash"
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "when": "!rival",
+                  "then": [
+                    {
+                      "ask": {
+                        "text": "{p1 > p2 ? 'Coral' : 'Teal'} takes the cove, {max(p1, p2)}–{min(p1, p2)}.",
+                        "choices": [
+                          {
+                            "label": "Rematch",
+                            "emit": "rematch"
+                          },
+                          {
+                            "label": "Leave it there",
+                            "emit": "finish"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "go": {
+      "args": ["n", "dir"],
+      "do": [
+        {
+          "if": {
+            "when": "dir == null",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "let": {
+            "x": "crab(n).pos.x",
+            "y": "crab(n).pos.y"
+          }
+        },
+        {
+          "update": {
+            "entity": "crab(n)",
+            "set": {
+              "facing": "dir"
+            }
+          }
+        },
+        {
+          "grid.step": {
+            "entity": "crab(n)",
+            "dir": "dir"
+          }
+        },
+        {
+          "if": {
+            "when": "crab(n).pos.x != x || crab(n).pos.y != y",
+            "then": [
+              {
+                "set": {
+                  "m1": "n == 1 ? 1 : m1",
+                  "m2": "n == 2 ? 1 : m2",
+                  "steps1": "steps1 + (n == 1 ? 1 : 0)",
+                  "steps2": "steps2 + (n == 2 ? 1 : 0)"
+                }
+              },
+              {
+                "call": {
+                  "name": "land",
+                  "with": {
+                    "n": "n"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "dash": {
+      "args": ["n"],
+      "do": [
+        {
+          "if": {
+            "when": "crab(n).cool > 0",
+            "then": [
+              {
+                "return": true
+              }
+            ]
+          }
+        },
+        {
+          "update": {
+            "entity": "crab(n)",
+            "set": {
+              "cool": "data.rest"
+            }
+          }
+        },
+        {
+          "sound": "dash"
+        },
+        {
+          "each": {
+            "in": "range(data.reach)",
+            "do": [
+              {
+                "call": {
+                  "name": "go",
+                  "with": {
+                    "n": "n",
+                    "dir": "crab(n).facing"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reset": {
+      "args": [],
+      "do": [
+        {
+          "set": {
+            "p1": 0,
+            "p2": 0
+          }
+        },
+        {
+          "destroy": "'pearl'"
+        },
+        {
+          "update": {
+            "entity": "'crab'",
+            "set": {
+              "pos": "it.home",
+              "cool": 0,
+              "facing": "it.side == 1 ? 'up' : 'down'"
+            }
+          }
+        },
+        {
+          "call": "wash"
+        }
+      ]
+    }
+  },
+  "state": {
+    "p1": 0,
+    "p2": 0,
+    "goal": 5,
+    "rival": true,
+    "skill": 50,
+    "t": 0,
+    "over": false,
+    "m1": 0,
+    "m2": 0,
+    "steps1": 0,
+    "steps2": 0,
+    "together": 0
+  },
+  "archetypes": {
+    "rock": {
+      "components": {
+        "solid": true
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#6f6a63",
+        "size": 0.94,
+        "layer": 1,
+        "inner": {
+          "shape": "rounded",
+          "color": "#8b857c",
+          "size": 0.5
+        }
+      }
+    },
+    "den": {
+      "components": {
+        "side": 1
+      },
+      "view": {
+        "shape": "ring",
+        "color": {
+          "by": "side",
+          "map": {
+            "1": "#e9825f",
+            "2": "#3fb5a5"
+          }
+        },
+        "size": 0.96,
+        "layer": 0
+      }
+    },
+    "pearl": {
+      "components": {},
+      "view": {
+        "shape": "circle",
+        "color": "#5a3f86",
+        "size": 0.62,
+        "layer": 1,
+        "scale": "1 + 0.12 * sin(t * 0.8)",
+        "inner": {
+          "shape": "circle",
+          "color": "#fff8ee",
+          "size": 0.4
+        }
+      }
+    },
+    "crab": {
+      "components": {
+        "solid": true,
+        "side": 1,
+        "facing": "up",
+        "cool": 0,
+        "home": null
+      },
+      "view": {
+        "shape": "circle",
+        "color": {
+          "by": "side",
+          "map": {
+            "1": "#e2553a",
+            "2": "#1f9c8a"
+          }
+        },
+        "size": 0.86,
+        "layer": 2,
+        "inner": {
+          "shape": "circle",
+          "color": {
+            "by": "side",
+            "map": {
+              "1": "#ffb199",
+              "2": "#9ff0e2"
+            }
+          },
+          "size": 0.5
+        },
+        "text": {
+          "value": "data.claw[it.facing]",
+          "color": "#3a1a12",
+          "size": 0.34
+        },
+        "states": [
+          {
+            "when": "it.cool > 0",
+            "inner": {
+              "shape": "circle",
+              "color": {
+                "by": "side",
+                "map": {
+                  "1": "#f08a70",
+                  "2": "#55c4b4"
+                }
+              },
+              "size": 0.5
+            }
+          }
+        ]
+      }
+    }
+  },
+  "legend": {
+    ".": [],
+    "#": "rock",
+    "a": [
+      {
+        "type": "den",
+        "with": {
+          "side": 1
+        }
+      },
+      {
+        "type": "crab",
+        "with": {
+          "side": 1,
+          "facing": "up"
+        }
+      }
+    ],
+    "b": [
+      {
+        "type": "den",
+        "with": {
+          "side": 2
+        }
+      },
+      {
+        "type": "crab",
+        "with": {
+          "side": 2,
+          "facing": "down"
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "on": "start",
+      "do": [
+        {
+          "update": {
+            "entity": "'crab'",
+            "set": {
+              "home": "it.pos"
+            }
+          }
+        },
+        {
+          "call": "wash"
+        }
+      ]
+    },
+    {
+      "on": "tick",
+      "do": [
+        {
+          "set": {
+            "t": "t + 1",
+            "m1": 0,
+            "m2": 0
+          }
+        },
+        {
+          "update": {
+            "entity": "'crab'",
+            "set": {
+              "cool": "max(0, it.cool - 1)"
+            }
+          }
+        },
+        {
+          "let": {
+            "way": "rival ? hunt() : event.dirs.two"
+          }
+        },
+        {
+          "if": {
+            "when": "rival && way != null && crab(2).cool == 0 && random(100) < skill - 40",
+            "then": [
+              {
+                "update": {
+                  "entity": "crab(2)",
+                  "set": {
+                    "facing": "way"
+                  }
+                }
+              },
+              {
+                "call": {
+                  "name": "dash",
+                  "with": {
+                    "n": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "t % 2 == 0",
+            "then": [
+              {
+                "call": {
+                  "name": "go",
+                  "with": {
+                    "n": 1,
+                    "dir": "event.dirs.one"
+                  }
+                }
+              },
+              {
+                "call": {
+                  "name": "go",
+                  "with": {
+                    "n": 2,
+                    "dir": "way"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "call": {
+                  "name": "go",
+                  "with": {
+                    "n": 2,
+                    "dir": "way"
+                  }
+                }
+              },
+              {
+                "call": {
+                  "name": "go",
+                  "with": {
+                    "n": 1,
+                    "dir": "event.dirs.one"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "set": {
+            "together": "together + m1 * m2"
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.button",
+      "do": [
+        {
+          "if": {
+            "when": "event.name == 'dash1'",
+            "then": [
+              {
+                "call": {
+                  "name": "dash",
+                  "with": {
+                    "n": 1
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "event.name == 'dash2'",
+            "then": [
+              {
+                "call": {
+                  "name": "dash",
+                  "with": {
+                    "n": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "when": "event.name == 'mode'",
+            "then": [
+              {
+                "set": {
+                  "rival": "!rival"
+                }
+              },
+              {
+                "sound": "switch"
+              },
+              {
+                "call": "reset"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "rematch",
+      "do": [
+        {
+          "call": "reset"
+        }
+      ]
+    },
+    {
+      "on": "finish",
+      "do": [
+        {
+          "set": {
+            "over": true
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "rival && p1 >= goal",
+      "message": "The cove is yours, {p1}–{p2}."
+    },
+    {
+      "result": "lose",
+      "when": "rival && p2 >= goal",
+      "message": "The rival keeps the cove, {p2}–{p1}."
+    },
+    {
+      "result": "end",
+      "when": "over",
+      "message": "{p1 > p2 ? 'Coral' : 'Teal'} takes the cove, {max(p1, p2)}–{min(p1, p2)}."
+    }
+  ],
+  "levelChecks": [
+    {
+      "check": "count('crab', c => c.side == 1) == 1 && count('crab', c => c.side == 2) == 1",
+      "message": "a cove has one coral crab (a) and one teal crab (b)"
+    },
+    {
+      "check": "all(emptyCells(), c => wayTo(crab(1), c) != null && wayTo(crab(2), c) != null)",
+      "message": "both crabs must be able to reach every open cell, or a pearl could land out of reach"
+    }
+  ],
+  "hud": [
+    {
+      "label": "Rival",
+      "value": "p2 + '/' + goal",
+      "when": "rival",
+      "place": "top-right",
+      "size": "large",
+      "color": "#7df0de"
+    },
+    {
+      "label": "Teal",
+      "value": "p2 + '/' + goal",
+      "when": "!rival",
+      "place": "top-right",
+      "size": "large",
+      "color": "#7df0de",
+      "turned": true
+    },
+    {
+      "label": "Coral",
+      "value": "p1 + '/' + goal",
+      "place": "bottom-left",
+      "size": "large",
+      "color": "#ffb199"
+    }
+  ],
+  "sounds": {
+    "wash": {
+      "tone": {
+        "freq": 900,
+        "ms": 260,
+        "wave": "noise",
+        "slideTo": 300,
+        "gain": 0.5
+      }
+    },
+    "take1": {
+      "notes": [
+        {
+          "freq": 523,
+          "ms": 70,
+          "wave": "triangle"
+        },
+        {
+          "freq": 784,
+          "ms": 120,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "take2": {
+      "notes": [
+        {
+          "freq": 440,
+          "ms": 70,
+          "wave": "triangle"
+        },
+        {
+          "freq": 659,
+          "ms": 120,
+          "wave": "triangle"
+        }
+      ]
+    },
+    "dash": {
+      "tone": {
+        "freq": 300,
+        "ms": 110,
+        "wave": "sawtooth",
+        "slideTo": 700,
+        "gain": 0.5
+      }
+    },
+    "switch": {
+      "tone": {
+        "freq": 620,
+        "ms": 80,
+        "wave": "square",
+        "gain": 0.4
+      }
+    }
+  },
+  "theme": {
+    "background": "#0d3640",
+    "board": "#cdb98a",
+    "cell": "#e2d2a6",
+    "font": "rounded",
+    "text": "#f3ead2",
+    "accent": "#f3d98a",
+    "button": "#14505c",
+    "buttonText": "#f3ead2",
+    "buttonShape": "pill",
+    "readout": "pill"
+  }
+}

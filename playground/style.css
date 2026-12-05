@@ -849,3 +849,63 @@ body.playing {
   font-size: 14px;
   opacity: 0.85;
 }
+
+/* Pads of several players (controls.pads): a cross each at its own place, in its own colour, that player's button in the middle. */
+.gs-stick {
+  position: relative;
+  display: flex;
+  pointer-events: auto;
+}
+.gs-stick[hidden] {
+  display: none;
+}
+.gs-stick .gs-pad-key {
+  border-color: var(--gs-pad, rgba(255, 255, 255, 0.18));
+  background: rgba(15, 18, 30, 0.72);
+  color: var(--gs-pad, #c0caf5);
+}
+.gs-stick .gs-pad-key:active {
+  background: var(--gs-pad, rgba(122, 162, 247, 0.35));
+  color: #16161e;
+}
+.gs-stick-button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.gs-stick-button:empty {
+  display: none;
+}
+.gs-player .gs-stick-button .gs-button {
+  width: 50px;
+  min-width: 0;
+  height: 46px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1;
+}
+/* For the player at the far side of a screen lying between two: where fingers play. At a keyboard both sit on one side. */
+@media (pointer: coarse) {
+  .gs-turned {
+    transform: rotate(180deg);
+  }
+}
+/* With a mouse the crosses are away and a player's button stands at the pad's place by itself. */
+@media (hover: hover) and (pointer: fine) {
+  .gs-stick-button {
+    position: static;
+    display: block;
+  }
+  .gs-player .gs-stick-button .gs-button {
+    width: auto;
+    height: auto;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+}

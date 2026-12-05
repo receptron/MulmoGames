@@ -184,6 +184,16 @@ const controls = z
     /** Where Undo and Restart are put over the picture, small; left out, they are in the bar below it. */
     tools: place.optional(),
     /**
+     * Direction keys for several players at once, each with a name: a game with a clock gets, in every tick,
+     * `event.dirs.<name>` — the direction that player holds, or null. `keys` is the set of keys on the keyboard
+     * ('arrows', 'wasd' or 'ijkl'; `dpad` no longer hears a set a pad took). The shell draws each a cross of its own
+     * at `place` where there are fingers, and two can be held at the same time. `color` tints the cross. With
+     * `when`, the pad is there only while it holds, and steers nothing at another time.
+     */
+    pads: z
+      .record(name, z.object({ keys: z.enum(["arrows", "wasd", "ijkl"]).optional(), place, color: hex.optional(), when: expr.optional() }).strict())
+      .optional(),
+    /**
      * Dropping: the pointer goes down on an entity (of `on`, when given), is dragged and let go, and that
      * sends input.drop { from, to } — both places in the units of `pos`, not whole cells (3.5 is half way
      * between columns 3 and 4). The shell draws the entity under the pointer on the way. A card carried to
@@ -214,6 +224,10 @@ const controls = z
             /** Its own colour and outline, where they are not the theme's. */
             color: hex.optional(),
             shape: buttonShape.optional(),
+            /** One player's button: it sits in the middle of that pad's cross (one a pad), and is there while the pad is. */
+            pad: name.optional(),
+            /** Written upside down where fingers play, for a player at the far side of a screen lying between two; at a keyboard, as usual. */
+            turned: z.literal(true).optional(),
           })
           .strict(),
       )
@@ -250,7 +264,7 @@ export const gameSchema = z
     /**
      * Makes the game real-time: the event `tick` arrives this many times a second. With `dpad`,
      * the direction being held travels in it as `event.dir` (null when none) instead of input.move, and
-     * every direction held as `event.dirs` (a list: two at once is a diagonal).
+     * every direction held as `event.held` (a list: two at once is a diagonal).
      */
     clock: z
       .object({ ticksPerSecond: z.number().min(1).max(60) })
@@ -352,6 +366,8 @@ export const gameSchema = z
             size: prominence.optional(),
             /** The colour its value is written in, where it is not the theme's. */
             color: hex.optional(),
+            /** Written upside down where fingers play, for a player at the far side of a screen lying between two; at a keyboard, as usual. */
+            turned: z.literal(true).optional(),
           })
           .strict(),
       )

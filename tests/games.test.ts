@@ -48,6 +48,7 @@ import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
 import { outplay } from "./bots-hearthfrost.ts";
 import { flyAndShoot } from "./bots-stormglass-run.ts";
 import { walkMaze } from "./bots-yewgate.ts";
+import { racePrizes } from "./bots-scuttle-cove.ts";
 
 const where = (state: GameState, type: string) => state.entities.filter((e) => e.type === type).map((e) => e.c.pos);
 const move = (dir: string) => ({ type: "input.move", dir });
@@ -85,6 +86,7 @@ describe("every bundled game", () => {
       "pebble-pop",
       "rime-road",
       "saltmarsh-patience",
+      "scuttle-cove",
       "stoneloft",
       "stormglass-run",
       "thistle-drift",
@@ -158,6 +160,9 @@ describe("every bundled game", () => {
     "stormglass-run": (g, start) => flyAndShoot(g, start, { craft: "skiff", foe: "foe", shot: "hail", gift: "gift", lives: "lives", fire: "fire" }),
     // Where the walker has been is state (the map is drawn from it): the search leaves that memory out of what it compares.
     yewgate: (g, start) => walkMaze(g, start, { components: ["seen", "trod"], vars: ["mapOpen"], toward: "flowers" }),
+    // The rival's steps are drawn from the state's seed, so each thing the bot could do now can be tried exactly before it is done.
+    "scuttle-cove": (g, start) =>
+      racePrizes(g, start, { pad: "one", burst: "dash1", racer: "crab", side: "side", mine: 1, prize: "pearl", score: "Coral", theirs: "Rival" }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

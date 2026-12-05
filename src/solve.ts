@@ -1,6 +1,6 @@
 // Playtesting without a player: searches over the inputs a game's controls allow. Knows nothing
 // about any particular game — it only starts levels, dispatches inputs and compares states.
-import { buttonsOf, countedVars, dispatch, panelsOf } from "./engine.ts";
+import { buttonsOf, countedVars, dispatch, padsOf, panelsOf } from "./engine.ts";
 import type { Game } from "./schema.ts";
 import { posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
@@ -25,8 +25,13 @@ export function inputsFor(game: Game, state: GameState): GameEvent[] {
   if (message) return message.choices ? message.choices.map((_choice, index) => ({ type: "input.choose", index })) : [{ type: "input.confirm" }];
   const out: GameEvent[] = [];
   const { dpad, pointer, drag } = game.controls;
-  if (game.clock) for (const dir of dpad ? [null, ...DIRECTIONS] : [null]) out.push({ type: "tick", dir });
-  else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
+  if (game.clock) {
+    let ticks: GameEvent[] = (dpad ? [null, ...DIRECTIONS] : [null]).map((dir) => ({ type: "tick", dir }));
+    // Every pad that is there now holds a direction or none, whatever the others hold: all of them together.
+    for (const pad of padsOf(game, state))
+      ticks = ticks.flatMap((tick) => [null, ...DIRECTIONS].map((dir) => ({ ...tick, dirs: { ...(tick.dirs as object), [pad]: dir } })));
+    out.push(...ticks);
+  } else if (dpad) for (const dir of DIRECTIONS) out.push({ type: "input.move", dir });
   // Only the buttons and the panel items that are there now.
   for (const button of buttonsOf(game, state)) {
     out.push({ type: "input.button", name: button.name });

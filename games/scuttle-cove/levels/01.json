@@ -1,0 +1,10 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "scuttle-cove",
+  "title": "Low tide",
+  "author": "MulmoGameScript",
+  "map": ["....b....", ".........", "..#...#..", ".........", "....#....", ".........", "..#...#..", ".........", "....a...."],
+  "vars": {
+    "skill": 45
+  }
+}

@@ -823,7 +823,7 @@
             "name": "steer",
             "with": {
               "g": "g",
-              "dirs": "event.dirs != null ? event.dirs : event.dir != null ? [event.dir] : []",
+              "dirs": "event.held != null ? event.held : event.dir != null ? [event.dir] : []",
               "p": "event.pointerDown == true ? event.pointer : null",
               "scroll": "scroll"
             }

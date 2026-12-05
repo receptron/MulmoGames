@@ -76,6 +76,24 @@ export function loadGame(doc: unknown): Game {
   if (game.controls.aim && !game.clock)
     problems.push({ path: "controls.aim", message: '\'aim\' travels in the ticks of a clock: add "clock": { "ticksPerSecond": … }' });
   if (game.controls.drag?.on) knownType(game.controls.drag.on, "controls.drag.on");
+  const pads = Object.entries(game.controls.pads ?? {});
+  if (pads.length > 0 && !game.clock)
+    problems.push({ path: "controls.pads", message: 'pads travel in the ticks of a clock (event.dirs.<name>): add "clock": { "ticksPerSecond": … }' });
+  pads.forEach(([pad, { keys }], i) => {
+    const earlier = pads.slice(0, i).find(([, other]) => keys !== undefined && other.keys === keys);
+    if (earlier)
+      problems.push({ path: `controls.pads.${pad}.keys`, message: `the keys '${keys}' are the pad '${earlier[0]}' already — keys: arrows, wasd, ijkl` });
+  });
+  const bound = new Set<string>();
+  for (const [button, { pad }] of Object.entries(game.controls.buttons ?? {})) {
+    if (pad === undefined) continue;
+    const path = `controls.buttons.${button}.pad`;
+    if (!game.controls.pads?.[pad])
+      problems.push({ path, message: `unknown pad '${pad}' — pads: ${pads.map(([known]) => known).join(", ") || "none declared"}` });
+    else if (bound.has(pad))
+      problems.push({ path, message: `the pad '${pad}' has a button already; one fits in the middle of its cross — give this one a 'place' instead` });
+    bound.add(pad);
+  }
   // The checker reads the actions' schemas again, which must know the script's own functions as the parse did.
   problems.push(...withScripted(Object.keys(game.functions ?? {}), () => checkNames(game)));
   if (problems.length > 0) throw new MulmoGameScriptError("The game document is not valid MulmoGameScript.", problems);
@@ -289,6 +307,7 @@ export type DispatchResult = {
 };
 
 const ALWAYS = new Set(["input.undo", "input.restart"]);
+const DIRECTIONS = ["up", "down", "left", "right"];
 /** What an input that does nothing gives back: the state it was given. */
 const idle = (state: GameState): DispatchResult => ({
   state,
@@ -333,6 +352,7 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
     // A button that is not there now cannot be pressed.
     const button = game.controls.buttons?.[String(input.name)];
     if (button?.when !== undefined && !truthy(evalExpr(viewCtx(game, state), button.when, {}))) return false;
+    if (button?.pad !== undefined && !padsOf(game, state).includes(button.pad)) return false;
     ctx.queue.push(input);
   } else if (input.type === "input.pick") {
     // An item of a panel: the event it raises is the panel's, with what this item carries.
@@ -341,7 +361,15 @@ function accept(ctx: Ctx, game: Game, state: GameState, input: GameEvent): boole
     // What it carries was worked out on the state given; an entity among it must be the one in the state being changed.
     ctx.queue.push({ ...(rebind(item.with, ctx.state) as Record<string, unknown>), type: item.event });
   } else {
-    ctx.queue.push(input);
+    // Every pad has its direction in a tick, null for none: a rule reads event.dirs.<name> whatever was sent,
+    // and a pad that is not there now steers nothing.
+    const pads = input.type === "tick" ? game.controls.pads : undefined;
+    if (pads) {
+      const sent = typeof input.dirs === "object" && input.dirs !== null ? (input.dirs as Record<string, unknown>) : {};
+      const there = padsOf(game, state);
+      const dirs = Object.keys(pads).map((pad) => [pad, there.includes(pad) && DIRECTIONS.includes(String(sent[pad])) ? sent[pad] : null]);
+      ctx.queue.push({ ...input, dirs: Object.fromEntries(dirs) });
+    } else ctx.queue.push(input);
     // A tick is when time passes: timers that run out raise their events after the tick's own rules.
     if (input.type === "tick" && ctx.state.timers) {
       const waiting: typeof ctx.state.timers = [];
@@ -568,6 +596,8 @@ export type HudItem = {
   size?: "small" | "medium" | "large";
   /** The colour of the value, when the game gave it one. */
   color?: string;
+  /** Written upside down, for a player at the far side of the screen. */
+  turned?: true;
 };
 
 /** The number this play is measured by now (the game's `best`), or null when the game keeps none. */
@@ -593,8 +623,17 @@ export function hudValues(game: Game, state: GameState): HudItem[] {
         ...(item.place ? { place: item.place } : {}),
         ...(item.size ? { size: item.size } : {}),
         ...(item.color ? { color: item.color } : {}),
+        ...(item.turned ? { turned: true as const } : {}),
       };
     });
+}
+
+/** The names of the pads (`controls.pads`) that are there now: those without a `when`, and those whose `when` holds. */
+export function padsOf(game: Game, state: GameState): string[] {
+  const ctx = viewCtx(game, state);
+  return Object.entries(game.controls.pads ?? {})
+    .filter(([, pad]) => pad.when === undefined || truthy(evalExpr(ctx, pad.when, {})))
+    .map(([name]) => name);
 }
 
 export type ShownButton = { name: string; label: string; keys: string[]; release: boolean; place?: Place; size?: "small" | "medium" | "large" };
@@ -602,16 +641,21 @@ export type ShownButton = { name: string; label: string; keys: string[]; release
 /** The game's buttons that are there now (`when`), with their labels filled in. */
 export function buttonsOf(game: Game, state: GameState): ShownButton[] {
   const ctx = viewCtx(game, state);
-  return Object.entries(game.controls.buttons ?? {})
-    .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
-    .map(([name, button]) => ({
-      name,
-      label: fill(ctx, button.label, {}),
-      keys: button.keys ?? [],
-      release: button.release === true,
-      ...(button.place ? { place: button.place } : {}),
-      ...(button.size ? { size: button.size } : {}),
-    }));
+  const there = game.controls.pads ? padsOf(game, state) : [];
+  return (
+    Object.entries(game.controls.buttons ?? {})
+      .filter(([, button]) => button.when === undefined || truthy(evalExpr(ctx, button.when, {})))
+      // A player's button is there while that player's pad is.
+      .filter(([, button]) => button.pad === undefined || there.includes(button.pad))
+      .map(([name, button]) => ({
+        name,
+        label: fill(ctx, button.label, {}),
+        keys: button.keys ?? [],
+        release: button.release === true,
+        ...(button.place ? { place: button.place } : {}),
+        ...(button.size ? { size: button.size } : {}),
+      }))
+  );
 }
 
 /**
