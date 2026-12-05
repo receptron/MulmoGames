@@ -107,6 +107,7 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Orchard Tumble",
     "Pantry Run",
     "Pebble Pop",
+    "Saltmarsh Patience",
     "Stoneloft",
     "Thistle Drift",
   ]);
@@ -587,7 +588,8 @@ test("Frost Bowl: a stone is pulled back and let go, slides, stops and is counte
 test("on a phone the page is the list of games, then one game with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/");
-  await expect(page.locator("#games button")).toHaveCount(27);
+  await expect(page.locator("#games button")).toHaveCount(28);
+  await expect(page.locator("#games button")).toHaveCount(28);
   await expect(page.locator(".gs-player")).toHaveCount(0);
   await page.locator("#games button", { hasText: "Grove Doubles" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
@@ -628,6 +630,7 @@ for (const id of [
   "orchard-tumble",
   "pantry-run",
   "pebble-pop",
+  "saltmarsh-patience",
   "stoneloft",
   "thistle-drift",
 ]) {

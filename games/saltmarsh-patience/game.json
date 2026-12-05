@@ -1,0 +1,622 @@
+{
+  "format": "mulmogamescript/0",
+  "id": "saltmarsh-patience",
+  "title": "Saltmarsh Patience",
+  "description": "A patience of one's own: every card lies face up in creeks, runs are built downward in one colour and carried whole from creek to creek, and each suit is brought home from the ace up. Proves dragging: a card, or a whole run, picked up and dropped under real rules, and put back when the drop is refused.",
+  "howToPlay": "Drag a card onto another that is one higher and of the same colour (red on red, black on black). A run built that way moves as one: drag its highest card and the rest come along. Any card or run may start an empty creek; a mooring (top left) holds one card. Bring each suit home (top right) from the ace up to the king. A tap is a short cut: it sends a card home if it can go, or else onto the first card that will take it. Cards nothing could still need go home by themselves. Undo takes a move back.",
+  "kits": [],
+  "random": "fresh",
+  "assets": {
+    "sheets": {
+      "cards": {
+        "src": "assets/cards.png",
+        "cell": [168, 252]
+      }
+    }
+  },
+  "data": {
+    "marks": ["♣", "♦", "♥", "♠"],
+    "ranks": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+  },
+  "controls": {
+    "pointer": {
+      "on": "card"
+    },
+    "drop": {
+      "on": "card",
+      "when": "free(it)",
+      "with": "tail(it)"
+    },
+    "undo": true,
+    "restart": true,
+    "tools": "bottom-right"
+  },
+  "state": {
+    "cols": 8,
+    "berths": 3,
+    "suits": [0, 1, 2, 3],
+    "deal": [],
+    "up": [0, 0, 0, 0],
+    "home": 0,
+    "moves": 0
+  },
+  "archetypes": {
+    "slot": {
+      "components": {
+        "kind": "creek",
+        "mark": ""
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#27474a",
+        "size": 0.92,
+        "width": 1.38,
+        "layer": 1,
+        "states": [
+          {
+            "when": "it.kind == 'berth'",
+            "color": "#1d3a3d",
+            "text": {
+              "value": "'○'",
+              "color": "#4f7a7c",
+              "size": 0.42
+            }
+          },
+          {
+            "when": "it.kind == 'home'",
+            "color": "#35595a",
+            "text": {
+              "value": "it.mark",
+              "color": "#16292b",
+              "size": 0.62
+            }
+          }
+        ]
+      }
+    },
+    "card": {
+      "components": {
+        "value": 0,
+        "pile": 0,
+        "n": 0,
+        "z": 0
+      },
+      "view": {
+        "shape": "rounded",
+        "color": "#fbf8f0",
+        "size": 0.92,
+        "width": 1.38,
+        "layer": 2,
+        "sprite": {
+          "sheet": "cards",
+          "by": "value",
+          "frames": {
+            "0": 0,
+            "1": 1,
+            "2": 2,
+            "3": 3,
+            "4": 4,
+            "5": 5,
+            "6": 6,
+            "7": 7,
+            "8": 8,
+            "9": 9,
+            "10": 10,
+            "11": 11,
+            "12": 12,
+            "13": 13,
+            "14": 14,
+            "15": 15,
+            "16": 16,
+            "17": 17,
+            "18": 18,
+            "19": 19,
+            "20": 20,
+            "21": 21,
+            "22": 22,
+            "23": 23,
+            "24": 24,
+            "25": 25,
+            "26": 26,
+            "27": 27,
+            "28": 28,
+            "29": 29,
+            "30": 30,
+            "31": 31,
+            "32": 32,
+            "33": 33,
+            "34": 34,
+            "35": 35,
+            "36": 36,
+            "37": 37,
+            "38": 38,
+            "39": 39,
+            "40": 40,
+            "41": 41,
+            "42": 42,
+            "43": 43,
+            "44": 44,
+            "45": 45,
+            "46": 46,
+            "47": 47,
+            "48": 48,
+            "49": 49,
+            "50": 50,
+            "51": 51
+          }
+        },
+        "lift": {
+          "by": "z",
+          "dx": 0,
+          "dy": 0
+        }
+      }
+    }
+  },
+  "legend": {},
+  "functions": {
+    "rank": {
+      "args": ["v"],
+      "value": "v % 13"
+    },
+    "suit": {
+      "args": ["v"],
+      "value": "floor(v / 13)"
+    },
+    "red": {
+      "args": ["v"],
+      "value": "suit(v) == 1 || suit(v) == 2"
+    },
+    "fits": {
+      "args": ["a", "b"],
+      "value": "rank(a) + 1 == rank(b) && red(a) == red(b)"
+    },
+    "heap": {
+      "args": ["p"],
+      "value": "filter('card', c => c.pile == p)"
+    },
+    "top": {
+      "args": ["p"],
+      "value": "most(heap(p), c => c.n)"
+    },
+    "tail": {
+      "args": ["c"],
+      "value": "filter('card', d => d.pile == c.pile && d.n > c.n)"
+    },
+    "under": {
+      "args": ["c"],
+      "value": "first(filter('card', u => u.pile == c.pile && u.n == c.n - 1))"
+    },
+    "free": {
+      "args": ["c"],
+      "value": "c.pile < 100 ? all(tail(c), d => fits(d.value, under(d).value)) : c.pile < 200"
+    },
+    "goesHome": {
+      "args": ["v"],
+      "value": "up[suit(v)] == rank(v)"
+    },
+    "safe": {
+      "args": ["v"],
+      "value": "rank(v) < 2 || !contains(suits, 3 - suit(v)) || up[3 - suit(v)] >= rank(v) - 1"
+    },
+    "cardAt": {
+      "args": ["p"],
+      "value": "most(filter('card', c => abs(p.x - c.pos.x) <= 0.5 && abs(p.y - c.pos.y) <= 0.72), c => c.n)"
+    },
+    "cardOn": {
+      "args": ["p"],
+      "value": "most(filter('card', c => c.pos.x == p.x && c.pos.y == p.y), c => c.n)"
+    },
+    "col": {
+      "args": ["p"],
+      "value": "clamp(round(p.x), 0, cols - 1)"
+    },
+    "pileAt": {
+      "args": ["p"],
+      "value": "p.y >= 1.07 ? col(p) : col(p) < berths ? 100 + col(p) : col(p) >= cols - length(suits) ? 200 + suits[col(p) - cols + length(suits)] : -1"
+    },
+    "accepts": {
+      "args": ["p", "c"],
+      "value": "p < 0 || p == c.pile ? false : p >= 200 ? p == 200 + suit(c.value) && goesHome(c.value) && count(tail(c)) == 0 : p >= 100 ? count(heap(p)) == 0 && count(tail(c)) == 0 : count(heap(p)) == 0 || fits(c.value, top(p).value)"
+    },
+    "spot": {
+      "args": ["p", "n", "size"],
+      "value": "p >= 200 ? { x: cols - length(suits) + indexOf(suits, p - 200), y: 0.25 } : p >= 100 ? { x: p - 100, y: 0.25 } : { x: p, y: 1.9 + n * min(0.42, 4.9 / max(1, size - 1)) }"
+    }
+  },
+  "procedures": {
+    "settle": {
+      "args": ["p"],
+      "do": [
+        {
+          "let": {
+            "size": "count(heap(p))"
+          }
+        },
+        {
+          "update": {
+            "entity": "heap(p)",
+            "set": {
+              "pos": "spot(p, it.n, size)",
+              "z": "it.n * 0.4"
+            }
+          }
+        }
+      ]
+    },
+    "shift": {
+      "args": ["c", "to"],
+      "do": [
+        {
+          "let": {
+            "from": "c.pile",
+            "first": "c.n",
+            "base": "count(heap(to))"
+          }
+        },
+        {
+          "update": {
+            "entity": "filter('card', d => d.pile == from && d.n >= first)",
+            "set": {
+              "pile": "to",
+              "n": "base + it.n - first"
+            }
+          }
+        },
+        {
+          "if": {
+            "when": "to >= 200",
+            "then": [
+              {
+                "set": {
+                  "up": "put(up, to - 200, up[to - 200] + 1)",
+                  "home": "home + 1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": {
+            "name": "settle",
+            "with": {
+              "p": "from"
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "settle",
+            "with": {
+              "p": "to"
+            }
+          }
+        }
+      ]
+    },
+    "tidy": {
+      "args": [],
+      "do": [
+        {
+          "each": {
+            "in": "range(count('card'))",
+            "as": "turn",
+            "do": [
+              {
+                "let": {
+                  "next": "first(filter('card', c => c.pile < 200 && goesHome(c.value) && safe(c.value) && count(tail(c)) == 0))"
+                }
+              },
+              {
+                "if": {
+                  "when": "next == null",
+                  "then": [
+                    {
+                      "break": true
+                    }
+                  ]
+                }
+              },
+              {
+                "call": {
+                  "name": "shift",
+                  "with": {
+                    "c": "next",
+                    "to": "200 + suit(next.value)"
+                  }
+                }
+              },
+              {
+                "sound": "home"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "rules": [
+    {
+      "on": "start",
+      "let": {
+        "deck": "length(deal) > 0 ? [] : shuffle(fold(suits, [], (all, s) => concat(all, map(range(13), r => s * 13 + r))))",
+        "rows": "length(deal) > 0 ? deal : map(range(cols), p => map(filter(range(length(deck)), i => i % cols == p), i => deck[i]))"
+      },
+      "do": [
+        {
+          "each": {
+            "in": "range(berths)",
+            "as": "i",
+            "do": [
+              {
+                "spawn": {
+                  "type": "slot",
+                  "at": "{ x: i, y: 0.25 }",
+                  "with": {
+                    "kind": "'berth'"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "suits",
+            "as": "s",
+            "do": [
+              {
+                "spawn": {
+                  "type": "slot",
+                  "at": "spot(200 + s, 0, 1)",
+                  "with": {
+                    "kind": "'home'",
+                    "mark": "data.marks[s]"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "range(cols)",
+            "as": "i",
+            "do": [
+              {
+                "spawn": {
+                  "type": "slot",
+                  "at": "{ x: i, y: 1.9 }"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "range(length(rows))",
+            "as": "p",
+            "do": [
+              {
+                "each": {
+                  "in": "range(length(rows[p]))",
+                  "as": "i",
+                  "do": [
+                    {
+                      "spawn": {
+                        "type": "card",
+                        "at": "{ x: p, y: 1.9 }",
+                        "with": {
+                          "value": "rows[p][i]",
+                          "pile": "p",
+                          "n": "i"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "each": {
+            "in": "range(cols)",
+            "as": "i",
+            "do": [
+              {
+                "call": {
+                  "name": "settle",
+                  "with": {
+                    "p": "i"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "tidy"
+        }
+      ]
+    },
+    {
+      "on": "input.drop",
+      "let": {
+        "held": "cardAt(event.from)",
+        "to": "pileAt(event.to)"
+      },
+      "when": "held != null && free(held)",
+      "do": [
+        {
+          "if": {
+            "when": "accepts(to, held)",
+            "then": [
+              {
+                "call": {
+                  "name": "shift",
+                  "with": {
+                    "c": "held",
+                    "to": "to"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "moves": "moves + 1"
+                }
+              },
+              {
+                "sound": "place"
+              },
+              {
+                "call": "tidy"
+              }
+            ],
+            "else": [
+              {
+                "sound": "no"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.select",
+      "let": {
+        "held": "cardOn(event.cell)"
+      },
+      "when": "held != null && free(held)",
+      "do": [
+        {
+          "let": {
+            "goal": "count(tail(held)) == 0 && goesHome(held.value) ? 200 + suit(held.value) : first(filter(range(cols), p => p != held.pile && count(heap(p)) > 0 && fits(held.value, top(p).value)))"
+          }
+        },
+        {
+          "if": {
+            "when": "goal != null",
+            "then": [
+              {
+                "call": {
+                  "name": "shift",
+                  "with": {
+                    "c": "held",
+                    "to": "goal"
+                  }
+                }
+              },
+              {
+                "set": {
+                  "moves": "moves + 1"
+                }
+              },
+              {
+                "if": {
+                  "when": "goal >= 200",
+                  "then": [
+                    {
+                      "sound": "home"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "sound": "place"
+                    }
+                  ]
+                }
+              },
+              {
+                "call": "tidy"
+              }
+            ],
+            "else": [
+              {
+                "sound": "no"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "on": "input.undo",
+      "do": [
+        {
+          "undo": true
+        }
+      ]
+    },
+    {
+      "on": "input.restart",
+      "do": [
+        {
+          "restart": true
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "win",
+      "when": "home == count('card')",
+      "message": "Every card is home, in {moves} moves."
+    }
+  ],
+  "hud": [
+    {
+      "label": "Home",
+      "value": "join([home, count('card')], ' / ')",
+      "place": "bottom-left",
+      "size": "large",
+      "color": "#f3e3b3"
+    },
+    {
+      "label": "Moves",
+      "value": "moves",
+      "place": "bottom-left",
+      "size": "small"
+    }
+  ],
+  "sounds": {
+    "place": {
+      "tone": {
+        "freq": 330,
+        "ms": 55,
+        "wave": "triangle"
+      }
+    },
+    "home": {
+      "notes": [
+        {
+          "freq": 660,
+          "ms": 60
+        },
+        {
+          "freq": 880,
+          "ms": 90
+        }
+      ]
+    },
+    "no": {
+      "tone": {
+        "freq": 150,
+        "ms": 90,
+        "wave": "square"
+      }
+    }
+  },
+  "theme": {
+    "background": "#16292b",
+    "board": "#2c4f51",
+    "cell": "#2c4f51",
+    "font": "serif",
+    "text": "#eef3ec",
+    "accent": "#e6cf9c",
+    "button": "#3f6f6a",
+    "buttonText": "#f6f1de",
+    "buttonShape": "pill",
+    "readout": "plate"
+  }
+}

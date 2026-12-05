@@ -39,6 +39,7 @@ import {
   turnPipes,
 } from "./bots.ts";
 import { playMarks } from "./bots-dripstone-chimes.ts";
+import { playPatience } from "./bots-saltmarsh-patience.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { game, gameDoc, gameIds, level, levels } from "./helpers.ts";
@@ -77,6 +78,7 @@ describe("every bundled game", () => {
       "orchard-tumble",
       "pantry-run",
       "pebble-pop",
+      "saltmarsh-patience",
       "stoneloft",
       "thistle-drift",
     ]));
@@ -126,6 +128,9 @@ describe("every bundled game", () => {
     hearthfrost: (g, start) => outplay(g, start, { mine: "Embers", theirs: "Frost" }),
     // The drops on their way are in the state, each with the tick it is due: the bot presses its lane's key on that tick.
     "dripstone-chimes": (g, start) => playMarks(g, start, { mark: "drop", lane: "lane", due: "hit", clock: "t", keys: (g.data as { keys: string[] }).keys }),
+    // What may land on what is learnt by dropping cards; the deals bundled are ones this search wins quickly.
+    "saltmarsh-patience": (g, start) =>
+      playPatience(g, start, { card: "card", pile: "pile", order: "n", face: "value", slot: "slot", alike: "kind", home: "home", grip: 0.6 }),
     "orchard-tumble": (g, start) => dropPairs(g, start, { settled: "fruit", turn: "turn", drop: "drop", busy: "busy", chain: "best", score: "score" }),
   };
 

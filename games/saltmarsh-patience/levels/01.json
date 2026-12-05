@@ -1,0 +1,22 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "saltmarsh-patience",
+  "author": "MulmoGameScript",
+  "title": "First Tide",
+  "board": {
+    "width": 5,
+    "height": 8
+  },
+  "vars": {
+    "cols": 5,
+    "berths": 3,
+    "suits": [1, 2],
+    "deal": [
+      [19, 36, 18, 24, 17, 15],
+      [38, 33, 32, 13, 35],
+      [21, 30, 25, 27, 20],
+      [22, 29, 37, 31, 28],
+      [26, 34, 16, 23, 14]
+    ]
+  }
+}

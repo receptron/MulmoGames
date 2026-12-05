@@ -10,7 +10,19 @@ import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame } from "./registry.ts";
 import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type View } from "./schema.ts";
-import { cloneState, extent, MulmoGameScriptError, isEntity, randomInt, type Entity, type GameEvent, type GameState, type Pop, type Problem } from "./types.ts";
+import {
+  cloneState,
+  extent,
+  MulmoGameScriptError,
+  isEntity,
+  posOf,
+  randomInt,
+  type Entity,
+  type GameEvent,
+  type GameState,
+  type Pop,
+  type Problem,
+} from "./types.ts";
 
 /** How large a state may be, as JSON: what a script keeps in lists and texts is bounded as a whole, not only piece by piece. */
 const MAX_STATE = 4_000_000;
@@ -598,6 +610,23 @@ export function buttonsOf(game: Game, state: GameState): ShownButton[] {
       ...(button.place ? { place: button.place } : {}),
       ...(button.size ? { size: button.size } : {}),
     }));
+}
+
+/**
+ * What a pointer that goes down on an entity picks up, by the game's `controls.drop`: the entity itself first, then
+ * those that travel with it (`with`), as ids. Empty when the entity may not be picked up (`on`, `when`) or is not there.
+ */
+export function carriedOf(game: Game, state: GameState, id: number): number[] {
+  const drop = game.controls.drop;
+  const entity = state.entities.find((e) => e.id === id);
+  if (!drop || !entity || !posOf(entity) || (drop.on && entity.type !== drop.on)) return [];
+  const ctx = viewCtx(game, state);
+  if (drop.when !== undefined && !truthy(evalExpr(ctx, drop.when, { it: entity }))) return [];
+  if (drop.with === undefined) return [id];
+  const along = evalExpr(ctx, drop.with, { it: entity });
+  const there = new Set(state.entities.filter((e) => posOf(e)).map((e) => e.id));
+  const ids = (Array.isArray(along) ? along : [along]).filter(isEntity).map((other) => other.id);
+  return [id, ...new Set(ids.filter((other) => other !== id && there.has(other)))];
 }
 
 export type ShownPanel = { name: string; title: string; place?: Place; items: { label: string; event: string; with: Record<string, unknown> }[] };

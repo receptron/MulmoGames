@@ -281,6 +281,22 @@
           "properties": {
             "on": {
               "type": "string"
+            },
+            "when": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "with": {
+              "description": "An expression, as a string. A plain number or true/false is read as that value.",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             }
           },
           "additionalProperties": false
