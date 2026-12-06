@@ -15,7 +15,7 @@ if (handed) {
 const guideAt = `${location.origin}/authoring.md`;
 const ANSWER = [
   'Answer with one JSON object in a code block and nothing else: { "game": <the game document>, "levels": [ <level documents> ] }.',
-  "Give it its own name. One or two small levels that can be won. Shapes and colours only: no `assets`. Write the game's texts in the language of the request.",
+  "Give it its own name. One or two small levels that can be won. No image files: shapes and colours, and where pictures matter (a story's scenes and faces) pictures drawn in the script — `assets.sheets` with `draw`, as the guide tells. Write the game's texts in the language of the request.",
 ].join("\n");
 
 const heading = el("h1");

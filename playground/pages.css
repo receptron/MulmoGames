@@ -169,6 +169,41 @@ body.page-view {
 .sh-bar:empty {
   display: none;
 }
+.sh-bar .sh-made {
+  padding: 2px 8px;
+  border: 1px solid #3b4261;
+  border-radius: 999px;
+  color: #bb9af7;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.sh-stage {
+  position: relative;
+}
+.sh-data {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #16161e;
+}
+.sh-data pre {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  color: #a9b1d6;
+  font:
+    12px/1.45 ui-monospace,
+    Menlo,
+    monospace;
+  user-select: text;
+}
 .sh-bar .sh-who {
   color: #c0caf5;
 }

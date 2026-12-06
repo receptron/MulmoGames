@@ -222,6 +222,30 @@ test("a stranger's game asks nothing of any other site, and its words are only e
   expect(elsewhere).toEqual([]);
 });
 
+test("a shared game's pictures are drawn by its own script, with nothing fetched for them", async ({ page }) => {
+  const doc = bundle();
+  // Beside the sheets it has from files, which a shared game is played without.
+  doc.game.assets.sheets.art = {
+    cell: 128,
+    draw: [
+      [
+        { rect: [0, 0, 100, 100], fill: { from: [0, 0], to: [0, 100], colors: ["#0b1026", "#3d5a80"] } },
+        { circle: [50, 50, 30], fill: "#f2d98a" },
+        { path: "M30 60 Q50 76 70 60", stroke: "#7a2e2e", width: 4 },
+      ],
+    ],
+  };
+  const keeper = Object.keys(doc.game.archetypes)[0]!;
+  doc.game.archetypes[keeper].view.sprite = { sheet: "art", frames: 0 };
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), { GAMES: store });
+  const { path, problems: told } = (await made.json()) as { path?: string; problems?: string[] };
+  expect(told ?? []).toEqual([]);
+  await page.goto(`${path}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await expect.poll(async () => JSON.parse((await playing(page).getAttribute("data-state"))!).sheets).toEqual(["art"]);
+  expect(elsewhere).toEqual([]);
+});
+
 test("inside an assistant's conversation: the MCP server's view is handed a game and plays it", async ({ page, baseURL }) => {
   // The host's half of MCP Apps, as the specification has it: the view in a frame of another origin, under the
   // content security policy made from what the resource declares, spoken to in JSON-RPC over postMessage.
@@ -304,6 +328,12 @@ test("inside an assistant's conversation: the MCP server's view is handed a game
   await expect(view.locator(".gs-player[data-state]")).toHaveCount(1);
   await expect(view.locator(".gs-title")).toHaveText("Lantern Keeper");
   await expect(view.locator("#who")).toHaveText("by Hazel");
+  // It says what it is, and shows the data it is made of.
+  await expect(view.locator("#made")).toHaveText("MulmoGames");
+  await view.locator("#source").click();
+  await expect(view.locator("#data pre")).toContainText('"mulmogamescript/0"');
+  await view.locator("#source").click();
+  await expect(view.locator("#data")).toHaveCount(0);
   // It is played there: a key pressed in the frame moves the keeper.
   await view.locator(".gs-canvas").click();
   await page.keyboard.press("ArrowRight");

@@ -263,6 +263,46 @@ box longer than it is wide; `size` is its length, the way `angle` points it). An
 a cabin on a car, a cone of leaves on a trunk. An entity with a component `cells: { w, h }` covers several cells, 16 at most each way.
 A `pos` may carry a `z`: height, which a camera that does not look straight down shows.
 
+### Pictures the script draws
+
+A game needs no image file to have pictures: a sheet in `assets.sheets` may be drawn by the script. `draw` is a list of cells
+(frame 0, frame 1, …), each a list of shapes laid one over the other, the first at the back. A cell is **100 units wide**
+whatever its `cell` size in pixels, and as tall as its proportions make it (a `[640, 360]` cell is 100 × 56.25); (0, 0) is its
+top-left corner and y goes down.
+
+```json
+"assets": { "sheets": {
+  "scenes": { "cell": [640, 360], "draw": [
+    [ { "rect": [0, 0, 100, 56.25], "fill": { "from": [0, 0], "to": [0, 56], "colors": ["#0b1026", "#3d5a80"] } },
+      { "circle": [78, 12, 6], "fill": "#f2d98a" },
+      { "path": "M0 44 Q 25 40 50 44 T 100 44 V 56.25 H 0 Z", "fill": "#16324f" },
+      { "polygon": [22, 36, 24, 14, 30, 14, 32, 36], "fill": "#e8e2d0" } ]
+  ] },
+  "faces": { "cell": 256, "draw": [ [ { "ellipse": [50, 42, 24, 28], "fill": "#f1c9a5" }, { "circle": [40, 44, 3], "fill": "#1a1a1a" } ] ] }
+} }
+```
+
+| Shape | Written |
+| --- | --- |
+| `rect` | `[x, y, width, height]`; `round` rounds its corners |
+| `circle` | `[x, y, radius]` |
+| `ellipse` | `[x, y, radius across, radius down]` |
+| `polygon` | `[x, y, x, y, …]`, closed and filled |
+| `line` | `[x, y, x, y, …]`, never filled: give it `stroke` and `width` |
+| `path` | an SVG path's `d` (`M L H V C S Q T A Z`): curves, hills, hair, a smile |
+| `text` | words or an emoji, their middle `at: [x, y]`, `size` high; `bold`, `align` |
+
+Each takes `fill` (a colour `#rrggbb`, `{ from, to, colors }` shading across, or `{ around, radius, colors }` shading from a point),
+`stroke` with `width` (an outline), `opacity`, and `turn` in degrees (about its own middle, or about `about: [x, y]`). A shape is
+exactly one of the seven. At most 64 cells a sheet, 200 shapes a cell, 4000 shapes in a game.
+
+A drawn sheet is used like any sheet: a view's `sprite: { sheet, frames }` (with `by` to choose a cell by a component), a
+`portrait: { sheet, frame }` beside a `say` or an `ask`, a `texture`. **A scene behind a story** is one entity covering the board —
+a level with `board: { width: 16, height: 9 }`, an archetype with `components: { cells: { w: 16, h: 9 }, picture: 'cape' }` and
+`sprite: { sheet: 'scenes', by: 'picture', frames: { cape: 0, room: 1 } }` — and the story changes it with
+`{ update: { entity, set: { picture } } }`. Draw a scene with a sky or a wall across the whole cell first, then a few large
+things: a dozen shapes read better than a hundred.
+
 ### Pictures on shapes, and models
 
 `texture: { sheet, frame, repeat? }` lays one cell of a sheet on a `square` or on every face of a solid shape in place of its

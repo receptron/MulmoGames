@@ -144,6 +144,12 @@ Consequences that span files:
   kept; an address of the internet is counted by its hash. `e2e/share.spec.ts` runs the service inside the test and
   plays the host's half of MCP Apps under the content security policy the view declares. `wrangler pages dev` reads
   `.env` into the functions' environment locally: never print that environment.
+- **A script can draw its own pictures**: a sheet in `assets.sheets` is an image file (`src`) or `draw` — a list of cells,
+  each a list of shapes (`rect`, `circle`, `ellipse`, `polygon`, `line`, `path` as SVG writes one, `text`) in a cell 100
+  units wide, with flat or shaded fills. `src/render/draw.ts` paints them on a canvas that the renderer uses as it uses a
+  loaded image (there from the start: nothing is fetched), and the shell paints a `portrait` from one directly. This is how
+  a game somebody shares has pictures at all, since no file is fetched for it; `tests/draw.test.ts` holds the checks and
+  bounds (64 cells, 200 shapes a cell, 4000 a game, 4096 pixels across), and a `path` may hold nothing but path data.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.

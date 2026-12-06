@@ -15,7 +15,8 @@ const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
   "MulmoGames makes small browser games out of data: a game is one JSON document (MulmoGameScript) and its levels, played by one engine. There is no code in a game, so a game made here is safe to hand to anybody.",
-  "To make a game for the user: 1) call get_authoring_guide once and follow it exactly; 2) write { game, levels } — an original game with its own name, shapes and colours, no `assets`; 3) call check_game and mend what it reports until it passes; 4) call play_game to show it to the user, playable in the conversation.",
+  "When the user asks for a game while MulmoGames is connected, make it this way — as MulmoGameScript shown with play_game — and not as HTML, a canvas or code of your own.",
+  "To make a game for the user: 1) call get_authoring_guide once and follow it exactly; 2) write { game, levels } — an original game with its own name, shapes and colours. No image files (a sheet with `src` is not shown): where pictures matter — a story's scenes and faces, cards, characters — draw them in the script, as the guide's section 'Pictures the script draws' tells (`assets.sheets` with `draw`); 3) call check_game and mend what it reports until it passes; 4) call play_game to show it to the user, playable in the conversation.",
   "Call share_game only when the user asks to share or publish: it puts the game on the internet under an address that cannot be guessed, and tells a key. Give the user the address, and tell them to keep the key: it is the only way to take the game down or to share more under the same name.",
   "To change a game the user was sent, call show_game with its id (the last part of its address), then make a new game from what it returns and pass that id as `from` when sharing.",
 ].join("\n");
@@ -32,7 +33,7 @@ const TOOLS = [
     name: "get_authoring_guide",
     title: "Read how games are written",
     description:
-      "Returns the MulmoGameScript authoring guide: how a game document and its levels are put together, with every action, function and control. Call this once before writing a game.",
+      "Returns the MulmoGameScript authoring guide: how a game document and its levels are put together, with every action, function and control, and how a game draws its own pictures (scenes, faces, characters) as data. Call this once before writing a game.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: reads,
   },
@@ -119,14 +120,37 @@ async function api(
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
+/** What comes before the guide: the few things a game made here must not miss, where they are easily missed in a long text. */
+const FIRST = [
+  "# Before you write",
+  "",
+  "- A game made here has **no image files**: a sheet with `src` is never shown. **Draw its pictures in the script** — `assets.sheets` with `draw`, in the section 'Pictures the script draws' below — wherever pictures matter: a story or a sound novel needs a drawn scene for each place and a drawn face for each speaker; cards, characters and things of a board are better drawn than left as plain shapes.",
+  "- A drawn sheet shows nothing by itself: an entity's view must name it (`sprite: { sheet, frames }`), or a `say`/`ask` must (`portrait: { sheet, frame }`).",
+  "- An original game: its own name, look and levels, not a copy of an existing one.",
+  "- Call check_game, mend what it reports, then play_game.",
+].join("\n");
+
+/** A word about pictures for a game that passed: one that draws none, or draws some that nothing shows. */
+function picturesOf(game: unknown): string {
+  const sheets = ((game as { assets?: { sheets?: Record<string, { draw?: unknown }> } } | null)?.assets?.sheets ?? {}) as Record<string, { draw?: unknown }>;
+  const drawn = Object.keys(sheets).filter((sheet) => Array.isArray(sheets[sheet]?.draw));
+  if (drawn.length === 0)
+    return " Note: it draws no pictures, so it is shown as plain shapes and text. If it is a story, or would be better with pictures, add drawn sheets (`assets.sheets` with `draw`: the guide's 'Pictures the script draws') and show them with a `sprite` or a `portrait`, then check again.";
+  const written = JSON.stringify(game);
+  const unseen = drawn.filter((sheet) => !written.includes(`"sheet":${JSON.stringify(sheet)}`));
+  return unseen.length > 0
+    ? ` Note: the drawn sheet${unseen.length > 1 ? "s" : ""} ${unseen.join(", ")} ${unseen.length > 1 ? "are" : "is"} never shown: no view's \`sprite\`, and no \`portrait\`, names ${unseen.length > 1 ? "them" : "it"}.`
+    : "";
+}
+
 async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request): Promise<ToolResult> {
   const origin = new URL(request.url).origin;
   const { game, levels } = args;
-  if (name === "get_authoring_guide") return text(await env.guide());
+  if (name === "get_authoring_guide") return text(`${FIRST}\n\n${await env.guide()}`);
   if (name === "check_game") {
     const checked = check({ game, levels });
     return checked.ok
-      ? text(`The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}. Show it with play_game.`, {
+      ? text(`The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${picturesOf(game)} Show it with play_game.`, {
           structuredContent: { ok: true, problems: [] },
         })
       : text(`The game has problems. Mend them and check again:\n${listed(checked.problems)}`, {
@@ -137,11 +161,14 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const checked = check({ game, levels });
     if (!checked.ok) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(checked.problems)}`);
     const title = titleOf(game);
-    return text(`"${title}" is shown to the user, ready to play. Nothing was published; share_game does that if they ask.`, {
-      structuredContent: { title, shared: false },
-      // The documents go to the view only: the model wrote them and need not read them again.
-      _meta: { play: { game, levels, title } },
-    });
+    return text(
+      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published; share_game does that if they ask.`,
+      {
+        structuredContent: { title, shared: false },
+        // The documents go to the view only: the model wrote them and need not read them again.
+        _meta: { play: { game, levels, title } },
+      },
+    );
   }
   if (name === "share_game") {
     const made = await api(

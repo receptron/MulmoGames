@@ -2,6 +2,7 @@
 // it, easing each entity from where it was to where it is now. 2D is an orthographic camera
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
+import { cellOf, drawSheet } from "./draw.ts";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
 import { SOLIDS, type Game, type ModelPart, type Scene, type SolidPart, type Texture } from "../schema.ts";
 import { posOf, type Cell, type GameState, type Pop } from "../types.ts";
@@ -214,10 +215,17 @@ export class GridRenderer {
     this.game = game;
     this.stepSeconds = game.clock ? 1 / game.clock.ticksPerSecond : STEP_SECONDS;
     for (const [name, sheet] of Object.entries(game.assets?.sheets ?? {})) {
+      if ("draw" in sheet) continue;
       const url = assetUrl?.(sheet.src);
-      if (url) this.loadSheet(name, url, typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell, sheet.pixelated === true);
+      if (url) this.loadSheet(name, url, cellOf(sheet), sheet.pixelated === true);
     }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    // Pictures the script draws are there from the start: nothing is fetched for them.
+    for (const [name, sheet] of Object.entries(game.assets?.sheets ?? {})) {
+      if (!("draw" in sheet)) continue;
+      const made = drawSheet(sheet);
+      this.sheets.set(name, { texture: this.smoothed(new THREE.CanvasTexture(made.canvas)), columns: made.columns, rows: made.rows, cell: made.cell });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.tilt = ((game.camera?.tilt ?? 0) * Math.PI) / 180;
     const chase = game.camera?.follow ? game.camera.chase : undefined;
@@ -368,6 +376,16 @@ export class GridRenderer {
     return { group, parts: moving, top };
   }
 
+  /** A painted picture, usually drawn smaller than it is: smoothed, with mipmaps so that it does not shimmer. */
+  private smoothed<T extends THREE.Texture>(texture: T): T {
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
   private loadSheet(name: string, url: string, [cellW, cellH]: [number, number], pixelated: boolean): void {
     new THREE.TextureLoader().load(url, (texture) => {
       if (this.disposed) return texture.dispose();
@@ -378,11 +396,7 @@ export class GridRenderer {
         texture.minFilter = THREE.LinearFilter;
         texture.generateMipmaps = false;
       } else {
-        // A painted picture, usually drawn smaller than it is: smoothed, with mipmaps so that it does not shimmer.
-        texture.magFilter = THREE.LinearFilter;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.generateMipmaps = true;
-        texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        this.smoothed(texture);
       }
       texture.colorSpace = THREE.SRGBColorSpace;
       this.sheets.set(name, {

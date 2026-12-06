@@ -2,7 +2,7 @@
 // Claude — shows this page in a frame and hands it the result of play_game, share_game or show_game; the game in it
 // is put on the page exactly as on the site, checked again and with no picture fetched for it.
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
-import { el, playBundle, problemsOf, t, type Bundle } from "./share.ts";
+import { copier, el, playBundle, problemsOf, t, type Bundle } from "./share.ts";
 import type { Player } from "../src/player.ts";
 
 type Play = Bundle & { title?: string; id?: string; address?: string; author?: string };
@@ -49,8 +49,35 @@ function show(play: Play): void {
   document.body.dataset.shown = play.title ?? "";
 }
 
+/** The game's own documents over the game, as text: the proof that what is played is data, and a way to take it. */
+function source(play: Play): void {
+  const open = document.getElementById("data");
+  if (open) return open.remove();
+  const written = JSON.stringify({ game: play.game, levels: play.levels }, null, 2);
+  const panel = el("div", "sh-data");
+  panel.id = "data";
+  const text = el("pre", "", written);
+  panel.append(
+    copier(t("copyData"), () => written, "sh-button sh-quiet"),
+    text,
+  );
+  stage.append(panel);
+}
+
 function headline(play: Play): void {
   bar.replaceChildren();
+  // Always said, whoever made it: what is on screen is played by MulmoGames (from a MulmoGameScript document), not a page the assistant wrote.
+  const made = el("span", "sh-made", "MulmoGames");
+  made.id = "made";
+  made.title = t("madeWith");
+  const see = el("button", "sh-button sh-quiet", t("source"));
+  see.id = "source";
+  see.type = "button";
+  see.onclick = () => {
+    source(play);
+    see.textContent = t(document.getElementById("data") ? "hideSource" : "source");
+  };
+  bar.append(made, see);
   if (play.author) {
     const who = el("span", "sh-who", `${t("by")} ${play.author}`);
     who.id = "who";

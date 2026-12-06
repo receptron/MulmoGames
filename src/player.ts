@@ -4,6 +4,7 @@ import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, 
 import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
+import { cellOf, drawFrame } from "./render/draw.ts";
 import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
 import { typedKeys } from "./solve.ts";
@@ -288,11 +289,25 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const sheetSizes = new Map<string, { width: number; height: number }>();
   const face = (portrait: { sheet: string; frame: number }): HTMLElement | null => {
     const sheet = game.assets?.sheets[portrait.sheet];
-    const url = sheet && assetUrl?.(sheet.src);
-    if (!sheet || !url) return null;
-    const [cw, ch] = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
-    const node = el("div", "gs-face");
+    if (!sheet) return null;
+    const [cw, ch] = cellOf(sheet);
     const side = 72;
+    if ("draw" in sheet) {
+      // A face the script draws: drawn here again at the size it is shown, sharp on any screen.
+      const shapes = sheet.draw[portrait.frame];
+      if (!shapes) return null;
+      const drawn = el("canvas", "gs-face");
+      const dense = Math.min(window.devicePixelRatio || 1, 3);
+      drawn.width = Math.round(side * dense);
+      drawn.height = Math.round(((side * ch) / cw) * dense);
+      drawn.style.width = `${side}px`;
+      drawn.style.height = `${(side * ch) / cw}px`;
+      drawFrame(drawn.getContext("2d")!, shapes, drawn.width, drawn.height);
+      return drawn;
+    }
+    const url = assetUrl?.(sheet.src);
+    if (!url) return null;
+    const node = el("div", "gs-face");
     node.style.width = `${side}px`;
     node.style.height = `${(side * ch) / cw}px`;
     const place = (size: { width: number; height: number }) => {

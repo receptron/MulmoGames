@@ -94,6 +94,21 @@ describe("its tools", () => {
     const fine = await tool(e, "check_game", bundle());
     expect(fine.structuredContent).toEqual({ ok: true, problems: [] });
     expect(fine.content[0].text).toContain("play_game");
+    // A game with no picture of its own drawing is told how to have some; one that draws a sheet nothing shows, that.
+    const plain = bundle();
+    delete plain.game.assets;
+    for (const archetype of Object.values(plain.game.archetypes) as any[]) {
+      delete archetype.view.sprite;
+      for (const variant of archetype.view.states ?? []) delete variant.sprite;
+    }
+    expect((await tool(e, "check_game", plain)).content[0].text).toMatch(/draws no pictures[\s\S]*`draw`/);
+    const unseen = structuredClone(plain);
+    unseen.game.assets = { sheets: { art: { cell: 64, draw: [[{ circle: [50, 50, 30], fill: "#f2d98a" }]] } } };
+    expect((await tool(e, "check_game", unseen)).content[0].text).toMatch(/drawn sheet art is never shown/);
+    const seen = structuredClone(unseen);
+    (Object.values(seen.game.archetypes)[0] as any).view.sprite = { sheet: "art", frames: 0 };
+    expect((await tool(e, "check_game", seen)).content[0].text).not.toMatch(/Note:/);
+    expect((await tool(e, "get_authoring_guide", {})).content[0].text).toMatch(/^# Before you write[\s\S]*no image files/);
     const broken = bundle();
     broken.game.rules[0].do = [{ fly: {} }];
     const told = await tool(e, "check_game", broken);
