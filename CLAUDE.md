@@ -140,7 +140,7 @@ Consequences that span files:
   one MCP Apps view (`playground/view.ts`, the official `@modelcontextprotocol/ext-apps` on the page's side) that plays
   a game in an assistant's conversation. The pages are `playground/make.ts`, `play.ts` (`/p/<id>`), `admin.ts`. Rules
   that must hold: no list of shared games anywhere; a stranger's game is loaded again by the page that plays it, with
-  `assetUrl` giving nothing (no picture is fetched) and every word set as text; a key is told once and only its hash is
+  `assetUrl` giving nothing (no picture is fetched; the one thing fetched for it is the voice's model, the same for every game) and every word set as text; a key is told once and only its hash is
   kept; an address of the internet is counted by its hash. `e2e/share.spec.ts` runs the service inside the test and
   plays the host's half of MCP Apps under the content security policy the view declares. `wrangler pages dev` reads
   `.env` into the functions' environment locally: never print that environment.
@@ -150,6 +150,16 @@ Consequences that span files:
   loaded image (there from the start: nothing is fetched), and the shell paints a `portrait` from one directly. This is how
   a game somebody shares has pictures at all, since no file is fetched for it; `tests/draw.test.ts` holds the checks and
   bounds (64 cells, 200 shapes a cell, 4000 a game, 4096 pixels across), and a `path` may hold nothing but path data.
+- **Lines can be spoken** (`YOMISCRIPT_PLAN.md` is the brief). A `say` or an `ask` may carry `yomi` — its words as YomiScript,
+  the pronunciation an AI writes — and `voice`; `voices` casts names to presets. `src/voice.ts` is the part every loader runs
+  (only `@yomiscript/core`, its parser): the checks, `voiceOf`, `linesAhead`. A message carries `yomi` and `voice` in the state,
+  so a game that gains spoken lines changes its fingerprint. `src/speech.ts` and `src/speech-worker.ts` (browser only) make
+  the speech: Kokoro-82M run by `onnxruntime-web` in a worker, the model fetched from one fixed address and kept by the
+  browser, every line written out whole made ahead of time from the first touch and kept too (the Cache API), so a line is
+  heard when it is shown. The shell's Voice button (`.gs-voice`) turns it off; it writes `data-voice` and `data-said`. The
+  site is served isolated from other origins (`_headers`, the vite config) so the synthesizer has threads: one thread is
+  several times slower. Browser tests reach no other host (`playwright.config.ts`), so none fetches the model. A
+  role-playing game and a story speak by default; in an assistant's conversation (the MCP view) the voice does not sound yet.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.

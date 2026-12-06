@@ -10,3 +10,8 @@
   X-Robots-Tag: noindex
 /admin
   X-Robots-Tag: noindex
+# A page kept apart from other origins may run the voice's synthesizer on several threads; on one it is several times
+# slower. Nothing the pages load comes from elsewhere but the voice's model, which is fetched with CORS.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

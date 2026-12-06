@@ -7,11 +7,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { YOMISCRIPT_INSTRUCTIONS } from "@yomiscript/core";
+import { CHARACTER_VOICES } from "@yomiscript/kokoro";
 import { z } from "zod";
 import { loadGame, loadLevel, solve, startLevel } from "../src/index.ts";
 import { actions, actionSchema, expr, functions, kitEvents } from "../src/registry.ts";
 import { listInstruments } from "jinglescript/browser";
 import { gameSchema, levelSchema, viewText } from "../src/schema.ts";
+import { MOST_VOICES, MOST_YOMI, VOICE_PRESETS } from "../src/voice.ts";
 import { MOST_MADE, MOST_NOTES, MOST_REPEATS, MOST_SECONDS, MOST_SECONDS_IN_ALL, MOST_TOGETHER, MOST_TRACKS } from "../src/sound.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -459,6 +462,39 @@ function guide(): string {
     "`{ update: { entity, set: { picture } } }`. Draw a scene with a sky or a wall across the whole cell first, then a few large",
     "things: a dozen shapes read better than a hundred.",
     "",
+    "### Lines that are spoken",
+    "",
+    "**A role-playing game and a story (a sound novel, an adventure, a mystery) are spoken: write `yomi` for every line a",
+    "character or the narrator says.** `yomi` is the line's words as YomiScript — how they are pronounced, which you decide from the",
+    "context — and the player's browser makes a voice of it; the player can turn the voice off. No audio file is involved. A line",
+    "without `yomi` is only read. Other games (a puzzle, an action game) need none.",
+    "",
+    "```json",
+    '"voices": { "探偵": "detective", "助手": { "preset": "heroine", "gain": 0.9 } },',
+    "…",
+    '{ "say": { "who": "探偵", "text": "犯人はこの部屋にいる。",',
+    '           "yomi": "ja /haɴɲiɴ<t:犯人> wa<t:は> kono<t:この> heja<t:部屋> ɲi<t:に> iɾɯ<t:いる。> ↘/" } }',
+    "```",
+    "",
+    "- `voices` casts the characters: a name — the one lines give as `who` — and a preset. A line is said in the voice cast for its",
+    "  `who`; `voice` on the line names another (a name of `voices`, or a preset); a line nobody claims is said by `narrator`. At most",
+    `  ${MOST_VOICES} voices.`,
+    "- The `<t:…>` of a line, joined, must give its `text` exactly: the voice says what is shown. This is checked where both are",
+    `  written out. A line's \`yomi\` is at most ${MOST_YOMI} characters: a long speech is several messages.`,
+    "- The voices speak Japanese (`ja`) and English (`en-US`, `en-GB`); write each line in the language of its `text`.",
+    '- Lines kept in `data` (a story\'s scenes) carry `yomi` beside `text`, and the rule says `"yomi": "{line.yomi}"`; a person of',
+    "  a level carries `yomi` beside what they say. Keep `who` (or `name`) beside it there: every line written out whole is made into",
+    "  speech ahead of time, so that it is heard the moment it is shown, and that is how its voice is known.",
+    "- A line with a number or a name that changes (`You have {gold} gold.`) cannot be written out: leave it without `yomi`.",
+    "",
+    "| Preset | Voice |",
+    "| --- | --- |",
+    ...VOICE_PRESETS.map((id) => `| \`${id}\` | ${CHARACTER_VOICES[id].description} |`),
+    "",
+    "How YomiScript is written:",
+    "",
+    ...YOMISCRIPT_INSTRUCTIONS.split("\n"),
+    "",
     "### Pictures on shapes, and models",
     "",
     "`texture: { sheet, frame, repeat? }` lays one cell of a sheet on a `square` or on every face of a solid shape in place of its",
@@ -665,6 +701,10 @@ function guide(): string {
     "without a seam, as long as its `length`. `gain` (0.05 to 2) sets either beside the game's other sounds. Both are checked when",
     "the game is loaded, with the path of what is wrong. They are made into audio by the browser, never by the rules: a rule only",
     "says which sound.",
+    "",
+    "**Give every game background music** unless silence is the point: one `jingle` of whole bars (`fadeOut: 0`, a `gain` of about",
+    '0.2 so that it stays behind the game\'s other sounds), and `"music": "\'theme\'"` — or an expression that changes the tune with',
+    "the state (a story's places, a fight). The player can turn the sound off.",
     "",
     'A rule may play any sound other than as written: `{ "sound": { "name": "\'pop\'", "pitch": "1 + chain * 0.12" } }` rings higher',
     "at every link of a chain; `gain` is the same for loudness. For a tone or notes `pitch` raises the frequency and keeps the",

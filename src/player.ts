@@ -2,6 +2,8 @@
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
 import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, padsOf, panelsOf, sceneOf, type HudItem, type Place } from "./engine.ts";
 import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
+import { hush, setVoiceOff, speak, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
+import { linesAhead, speaks, voiceOf } from "./voice.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import { cellOf, drawFrame } from "./render/draw.ts";
@@ -352,6 +354,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   // Music is the sound the state names, played again as it ends. It starts with the player's
   // first input (a browser allows no sound before one) and changes when the state names another.
+  const disposals: (() => void)[] = [];
   let playing: string | null = null;
   let voice: Playing | null = null;
   let again: ReturnType<typeof setTimeout> | undefined;
@@ -409,9 +412,39 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // The message waiting for the player, if any: text to read, or a question with choices.
   let picked = 0;
   let showing: unknown = null;
+  // The line now heard, by what it says and how many wait behind it: a line shown again is not said again, the same
+  // words met later are. Nothing is said before the player has touched the game — a browser plays no sound till then.
+  const voiced = speaks(game) || levels.some((level) => linesAhead(game, [level], undefined).length > 0);
+  let saying = "";
+  // Every line written out whole — the game's, and this level's people's — is made into speech ahead of time, from the
+  // player's first touch: by the time somebody is spoken to, what they say is ready. Made again when the voice of the
+  // lines nobody claims is learnt (a story's narrator), and for another level.
+  let ahead = "";
+  let unclaimed: string | undefined;
+  const makeAhead = () => {
+    if (!touched || quiet() || voiceOff()) return;
+    const key = `${index}\n${unclaimed ?? ""}`;
+    if (key === ahead) return;
+    ahead = key;
+    warmAll(linesAhead(game, [game, levels[index]], unclaimed));
+  };
+  const say = () => {
+    const [message, ...later] = session.state.messages;
+    if (message?.yomi && !message.who && message.voice) unclaimed = message.voice;
+    makeAhead();
+    const line = message?.yomi && touched && !quiet() && !voiceOff() ? `${session.state.messages.length}\n${message.voice ?? ""}\n${message.yomi}` : "";
+    if (line === saying) return;
+    saying = line;
+    if (!line || !message?.yomi) return hush();
+    const { voice, gain } = voiceOf(game, message.voice);
+    speak(message.yomi, voice, gain);
+    // What is read next is made meanwhile.
+    for (const next of later.slice(0, 2)) if (next.yomi) warm(next.yomi, voiceOf(game, next.voice).voice);
+  };
   const showMessage = () => {
     const message = session.state.messages[0];
     dialog.classList.toggle("gs-show", message !== undefined);
+    if (voiced) say();
     if (!message) {
       showing = null;
       return;
@@ -732,9 +765,59 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     sound.onclick = () => {
       setQuiet(!quiet());
       shown();
+      if (voiced) say();
     };
     shown();
     corner.append(sound);
+  }
+  // Voice on or off: only a game with spoken lines has it. On unless the player turned it off; the model that
+  // speaks is fetched when the game is first touched, and the button shows how far that is.
+  const heard = () => {
+    const { state, progress, said, left, of } = voicing();
+    // For an automated check: how the voice stands, and how many lines it has said.
+    root.dataset.voice = state;
+    root.dataset.said = String(said);
+    return { state, progress, left, of };
+  };
+  if (voiced) {
+    const voice = el("button", "gs-voice");
+    voice.textContent = "🗣";
+    // What the voice is busy with, said in words beside the button: the model on its way, then the lines being made.
+    const busy = el("span", "gs-voicing");
+    busy.setAttribute("role", "status");
+    const shown = () => {
+      const { state, progress, left, of } = heard();
+      busy.textContent =
+        state === "loading" && progress < 1
+          ? `Loading model… ${Math.round(progress * 100)}%`
+          : (state === "loading" || state === "ready") && left > 0
+            ? `Generating voices… ${Math.max(0, of - left)}/${of}`
+            : "";
+      const label =
+        state === "off"
+          ? "Voice off"
+          : state === "loading"
+            ? `Voice: getting ready (${Math.round(progress * 100)}%)`
+            : state === "failed"
+              ? "Voice: not available here"
+              : "Voice on";
+      voice.classList.toggle("gs-off", state === "off" || state === "failed");
+      voice.classList.toggle("gs-loading", state === "loading");
+      voice.style.setProperty("--gs-arrived", `${Math.round(progress * 100)}%`);
+      voice.setAttribute("aria-label", label);
+      voice.title = label;
+      voice.setAttribute("aria-pressed", String(state !== "off"));
+    };
+    voice.onclick = () => {
+      setVoiceOff(!voiceOff());
+      touched = true;
+      say();
+    };
+    voiceWatchers.add(shown);
+    disposals.push(() => voiceWatchers.delete(shown), hush);
+    shown();
+    corner.prepend(busy);
+    corner.append(voice);
   }
   picker.onchange = () => load(Number(picker.value));
 
@@ -1052,6 +1135,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
       stopMusic();
+      for (const dispose of disposals) dispose();
       renderer.dispose();
       container.replaceChildren();
     },

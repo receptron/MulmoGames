@@ -177,7 +177,10 @@ describe("dawn-bell", () => {
     const bot = new Bot();
     bot.go({ x: 3, y: 5 });
     expect(bot.send({ type: "input.move", dir: "down" })).toBe(true);
-    expect(bot.state.messages).toEqual([{ who: "Old Pell", text: expect.stringMatching(/^The Hollow lies east/) }]);
+    // What he says is spoken too: the line's own YomiScript, in the voice the game casts for his name.
+    expect(bot.state.messages).toEqual([
+      { who: "Old Pell", text: expect.stringMatching(/^The Hollow lies east/), yomi: expect.stringMatching(/^en-US \//), voice: "Old Pell" },
+    ]);
     const before = bot.state;
     expect(bot.send({ type: "input.move", dir: "left" })).toBe(false);
     expect(bot.send({ type: "input.choose", index: 0 })).toBe(false);

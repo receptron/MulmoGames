@@ -26,21 +26,25 @@
           {
             "who": null,
             "text": "灯ヶ崎の灯台に着いたとき、霧はもう岬をすっかり呑みこんでいた。",
+            "yomi": "ja /akaɾiɡasaki<t:灯ヶ崎> no<t:の> toːdai<t:灯台> ɲi<t:に> tsɯita<t:着いた> toki<t:とき> ‖<t:、> kiɾi<t:霧> wa<t:は> moː<t:もう> misaki<t:岬> o<t:を> sɯkkaɾi<t:すっかり> nomikonde<t:呑みこんで> ita<t:いた。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "見習いになって三月。夜の当番を一人で任されたことは、まだ一度もない。",
+            "yomi": "ja /minaɾai<t:見習い> ɲi<t:に> natte<t:なって> mitsɯki<t:三月。> ↘ joɾɯ<t:夜> no<t:の> toːbaɴ<t:当番> o<t:を> çitoɾi<t:一人> de<t:で> makasaɾeta<t:任された> koto<t:こと> wa<t:は> ‖<t:、> mada<t:まだ> itɕido<t:一度> mo<t:も> nai<t:ない。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "見上げた灯は、ひどく弱い。消えかけた蝋燭のように、霧の向こうで揺れている。",
+            "yomi": "ja /miaɡeta<t:見上げた> akaɾi<t:灯> wa<t:は> ‖<t:、> çidokɯ<t:ひどく> jowai<t:弱い。> ↘ kiekaketa<t:消えかけた> ɾoːsokɯ<t:蝋燭> no<t:の> joːɲi<t:ように> ‖<t:、> kiɾi<t:霧> no<t:の> mɯkoː<t:向こう> de<t:で> jɯɾete<t:揺れて> iɾɯ<t:いる。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "戸を叩いても、源さんの返事はなかった。",
+            "yomi": "ja /to<t:戸> o<t:を> tataitemo<t:叩いても> ‖<t:、> ɡeɴsaɴ<t:源さん> no<t:の> heɲdʑi<t:返事> wa<t:は> nakatta<t:なかった。> ↘/",
             "sound": null
           }
         ],
@@ -62,21 +66,25 @@
           {
             "who": null,
             "text": "当直室のストーブには火が入り、やかんが鳴っている。出ていってから、そう経っていない。",
+            "yomi": "ja /toːtɕokɯɕitsɯ<t:当直室> no<t:の> sɯtoːbɯ<t:ストーブ> ɲi<t:に> wa<t:は> çi<t:火> ɡa<t:が> haiɾi<t:入り> ‖<t:、> jakaɴ<t:やかん> ɡa<t:が> natte<t:鳴って> iɾɯ<t:いる。> ↘ dete<t:出て> itte<t:いって> kaɾa<t:から> ‖<t:、> soː<t:そう> tatte<t:経って> inai<t:いない。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "日誌は開いたまま。今日の頁だけが白い。",
+            "yomi": "ja /ɲiɕɕi<t:日誌> wa<t:は> çiɾaita<t:開いた> mama<t:まま。> ↘ kʲoː<t:今日> no<t:の> peːdʑi<t:頁> dake<t:だけ> ɡa<t:が> ɕiɾoi<t:白い。> ↘/",
             "sound": null
           },
           {
             "who": "無線",
             "text": "……ザ……こちら……白鷺丸……",
+            "yomi": "ja /‖<t:……> dza<t:ザ> ‖<t:……> kotɕiɾa<t:こちら> ‖<t:……> ɕiɾasaɡimaɾɯ<t:白鷺丸……> ↘/",
             "sound": "static"
           },
           {
             "who": "無線",
             "text": "灯が……見えない……灯ヶ崎、応答を……",
+            "yomi": "ja /akaɾi<t:灯> ɡa<t:が> ‖<t:……> mienai<t:見えない> ‖<t:……> akaɾiɡasaki<t:灯ヶ崎> ‖<t:、> oːtoː<t:応答> o<t:を……> ↘/",
             "sound": "static"
           }
         ],
@@ -98,31 +106,37 @@
           {
             "who": null,
             "text": "電鍵に手を置く。習ったばかりの符号を、ひとつずつ打った。",
+            "yomi": "ja /deŋkeɴ<t:電鍵> ɲi<t:に> te<t:手> o<t:を> okɯ<t:置く。> ↘ naɾatta<t:習った> bakaɾi<t:ばかり> no<t:の> ɸɯɡoː<t:符号> o<t:を> ‖<t:、> çitotsɯdzɯtsɯ<t:ひとつずつ> ɯtta<t:打った。> ↘/",
             "sound": null
           },
           {
             "who": "船長",
             "text": "灯ヶ崎か。助かった。こちらは岬の東、暗礁の手前で霧に巻かれている。",
+            "yomi": "ja /akaɾiɡasaki<t:灯ヶ崎> ka<t:か。> ↘ tasɯkatta<t:助かった。> ↘ kotɕiɾa<t:こちら> wa<t:は> misaki<t:岬> no<t:の> çiɡaɕi<t:東> ‖<t:、> aɴɕoː<t:暗礁> no<t:の> temae<t:手前> de<t:で> kiɾi<t:霧> ɲi<t:に> makaɾete<t:巻かれて> iɾɯ<t:いる。> ↘/",
             "sound": "static"
           },
           {
             "who": "船長",
             "text": "灯がともるまで、機関を止めて待つ。だが潮に流される。長くはもたんぞ。",
+            "yomi": "ja /akaɾi<t:灯> ɡa<t:が> tomoɾɯ<t:ともる> made<t:まで> ‖<t:、> kikaɴ<t:機関> o<t:を> tomete<t:止めて> matsɯ<t:待つ。> ↘ daɡa<t:だが> ɕio<t:潮> ɲi<t:に> naɡasaɾeɾɯ<t:流される。> ↘ naɡakɯ<t:長く> wa<t:は> motandzo<t:もたんぞ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "待つ、と船長は言った。それだけで、少し息がつけた。",
+            "yomi": "ja /matsɯ<t:待つ> ‖<t:、> to<t:と> seɲtɕoː<t:船長> wa<t:は> itta<t:言った。> ↘ soɾedake<t:それだけ> de<t:で> ‖<t:、> sɯkoɕi<t:少し> iki<t:息> ɡa<t:が> tsɯketa<t:つけた。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "日誌の頁のあいだから、紙切れが落ちた。源さんの字だ。",
+            "yomi": "ja /ɲiɕɕi<t:日誌> no<t:の> peːdʑi<t:頁> no<t:の> aida<t:あいだ> kaɾa<t:から> ‖<t:、> kamikiɾe<t:紙切れ> ɡa<t:が> otɕita<t:落ちた。> ↘ ɡeɴsaɴ<t:源さん> no<t:の> dʑi<t:字> da<t:だ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "「油が切れた。桟橋の小屋へ取りに行く」",
+            "yomi": "ja /abɯɾa<t:「油> ɡa<t:が> kiɾeta<t:切れた。> ↘ sambaɕi<t:桟橋> no<t:の> koja<t:小屋> e<t:へ> toɾi<t:取り> ɲi<t:に> ikɯ<t:行く」> ↘/",
             "sound": null
           }
         ],
@@ -139,16 +153,19 @@
           {
             "who": null,
             "text": "螺旋階段は、塔の闇へ巻き上がっている。カンテラの火が壁に揺れる。",
+            "yomi": "ja /ɾaseŋkaidaɴ<t:螺旋階段> wa<t:は> ‖<t:、> toː<t:塔> no<t:の> jami<t:闇> e<t:へ> makiaɡatte<t:巻き上がって> iɾɯ<t:いる。> ↘ kanteɾa<t:カンテラ> no<t:の> çi<t:火> ɡa<t:が> kabe<t:壁> ɲi<t:に> jɯɾeɾɯ<t:揺れる。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "十段ほど上がったところで、足が止まった。",
+            "yomi": "ja /dʑɯːdaɴ<t:十段> hodo<t:ほど> aɡatta<t:上がった> tokoɾo<t:ところ> de<t:で> ‖<t:、> aɕi<t:足> ɡa<t:が> tomatta<t:止まった。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "下で、戸を叩く音がする。",
+            "yomi": "ja /ɕita<t:下> de<t:で> ‖<t:、> to<t:戸> o<t:を> tatakɯ<t:叩く> oto<t:音> ɡa<t:が> sɯɾɯ<t:する。> ↘/",
             "sound": "knock"
           }
         ],
@@ -170,16 +187,19 @@
           {
             "who": null,
             "text": "戸を開けた。誰もいない。霧と、波の音だけ。",
+            "yomi": "ja /to<t:戸> o<t:を> aketa<t:開けた。> ↘ daɾe<t:誰> mo<t:も> inai<t:いない。> ↘ kiɾi<t:霧> to<t:と> ‖<t:、> nami<t:波> no<t:の> oto<t:音> dake<t:だけ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "風で戸が鳴ったのだろうか。いや――",
+            "yomi": "ja /kadze<t:風> de<t:で> to<t:戸> ɡa<t:が> natta<t:鳴った> no<t:の> daɾoː<t:だろう> ka<t:か。> ↘ ija<t:いや――> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "石段に、濡れた足跡がある。岬の下、桟橋のほうへ続いている。",
+            "yomi": "ja /iɕidaɴ<t:石段> ɲi<t:に> ‖<t:、> nɯɾeta<t:濡れた> aɕiato<t:足跡> ɡa<t:が> aɾɯ<t:ある。> ↘ misaki<t:岬> no<t:の> ɕita<t:下> ‖<t:、> sambaɕi<t:桟橋> no<t:の> hoː<t:ほう> e<t:へ> tsɯdzɯite<t:続いて> iɾɯ<t:いる。> ↘/",
             "sound": null
           }
         ],
@@ -201,11 +221,13 @@
           {
             "who": null,
             "text": "灯室。大きなレンズの奥で、炎は豆粒ほどになっていた。",
+            "yomi": "ja /toːɕitsɯ<t:灯室。> ↘ oːkina<t:大きな> ɾendzɯ<t:レンズ> no<t:の> okɯ<t:奥> de<t:で> ‖<t:、> honoː<t:炎> wa<t:は> mametsɯbɯ<t:豆粒> hodo<t:ほど> ɲi<t:に> natte<t:なって> ita<t:いた。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "油壺を振る。からん、と乾いた音がした。空だ。",
+            "yomi": "ja /abɯɾatsɯbo<t:油壺> o<t:を> ɸɯɾɯ<t:振る。> ↘ kaɾaɴ<t:からん> ‖<t:、> to<t:と> kawaita<t:乾いた> oto<t:音> ɡa<t:が> ɕita<t:した。> ↘ kaɾa<t:空> da<t:だ。> ↘/",
             "sound": null
           }
         ],
@@ -234,11 +256,13 @@
           {
             "who": null,
             "text": "鋏で芯の焦げを落とし、短く切り詰める。源さんが毎晩やっていた手つきを、思い出しながら。",
+            "yomi": "ja /hasami<t:鋏> de<t:で> ɕiɴ<t:芯> no<t:の> koɡe<t:焦げ> o<t:を> otoɕi<t:落とし> ‖<t:、> midʑikakɯ<t:短く> kiɾitsɯmeɾɯ<t:切り詰める。> ↘ ɡeɴsaɴ<t:源さん> ɡa<t:が> maibaɴ<t:毎晩> jatte<t:やって> ita<t:いた> tetsɯki<t:手つき> o<t:を> ‖<t:、> omoidaɕinaɡaɾa<t:思い出しながら。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "炎がわずかに背を伸ばした。これで四半刻は保つ。保たせてみせる。",
+            "yomi": "ja /honoː<t:炎> ɡa<t:が> wadzɯka<t:わずか> ɲi<t:に> se<t:背> o<t:を> nobaɕita<t:伸ばした。> ↘ koɾe<t:これ> de<t:で> ɕihantoki<t:四半刻> wa<t:は> motsɯ<t:保つ。> ↘ motasete<t:保たせて> miseɾɯ<t:みせる。> ↘/",
             "sound": null
           }
         ],
@@ -255,26 +279,31 @@
           {
             "who": null,
             "text": "桟橋では小舟が一艘、霧の中で揺れていた。板の上に、カンテラがひとつ。",
+            "yomi": "ja /sambaɕi<t:桟橋> de<t:で> wa<t:は> kobɯne<t:小舟> ɡa<t:が> issoː<t:一艘> ‖<t:、> kiɾi<t:霧> no<t:の> naka<t:中> de<t:で> jɯɾete<t:揺れて> ita<t:いた。> ↘ ita<t:板> no<t:の> ɯe<t:上> ɲi<t:に> ‖<t:、> kanteɾa<t:カンテラ> ɡa<t:が> çitotsɯ<t:ひとつ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "その灯りの端に、人が倒れている。",
+            "yomi": "ja /sono<t:その> akaɾi<t:灯り> no<t:の> haɕi<t:端> ɲi<t:に> ‖<t:、> çito<t:人> ɡa<t:が> taoɾete<t:倒れて> iɾɯ<t:いる。> ↘/",
             "sound": null
           },
           {
             "who": "源さん",
             "text": "……遅いぞ、見習い。",
+            "yomi": "ja /‖<t:……> osoidzo<t:遅いぞ> ‖<t:、> minaɾai<t:見習い。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "油の缶を抱えたまま、濡れた板で足を滑らせたらしい。右の足首がひどく腫れている。",
+            "yomi": "ja /abɯɾa<t:油> no<t:の> kaɴ<t:缶> o<t:を> kakaeta<t:抱えた> mama<t:まま> ‖<t:、> nɯɾeta<t:濡れた> ita<t:板> de<t:で> aɕi<t:足> o<t:を> sɯbeɾaseta<t:滑らせた> ɾaɕiː<t:らしい。> ↘ miɡi<t:右> no<t:の> aɕikɯbi<t:足首> ɡa<t:が> çidokɯ<t:ひどく> haɾete<t:腫れて> iɾɯ<t:いる。> ↘/",
             "sound": null
           },
           {
             "who": "源さん",
             "text": "わしはいい。缶を持って上がれ。船が来とる。霧笛が聞こえたろう。",
+            "yomi": "ja /waɕi<t:わし> wa<t:は> iː<t:いい。> ↘ kaɴ<t:缶> o<t:を> motte<t:持って> aɡaɾe<t:上がれ。> ↘ ɸɯne<t:船> ɡa<t:が> kitoɾɯ<t:来とる。> ↘ mɯteki<t:霧笛> ɡa<t:が> kikoetaɾoː<t:聞こえたろう。> ↘/",
             "sound": "horn"
           }
         ],
@@ -302,11 +331,13 @@
           {
             "who": null,
             "text": "缶を抱えて石段を駆け上がる。背中で源さんが何か怒鳴ったが、聞き取れなかった。",
+            "yomi": "ja /kaɴ<t:缶> o<t:を> kakaete<t:抱えて> iɕidaɴ<t:石段> o<t:を> kakeaɡaɾɯ<t:駆け上がる。> ↘ senaka<t:背中> de<t:で> ɡeɴsaɴ<t:源さん> ɡa<t:が> naɲika<t:何か> donatta<t:怒鳴った> ɡa<t:が> ‖<t:、> kikitoɾenakatta<t:聞き取れなかった。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "螺旋階段。息が切れる。油が跳ねて、手が滑る。",
+            "yomi": "ja /ɾaseŋkaidaɴ<t:螺旋階段。> ↘ iki<t:息> ɡa<t:が> kiɾeɾɯ<t:切れる。> ↘ abɯɾa<t:油> ɡa<t:が> hanete<t:跳ねて> ‖<t:、> te<t:手> ɡa<t:が> sɯbeɾɯ<t:滑る。> ↘/",
             "sound": null
           }
         ],
@@ -323,16 +354,19 @@
           {
             "who": null,
             "text": "馬鹿者、と源さんは言った。それでも肩を貸すと、黙って体を預けてきた。",
+            "yomi": "ja /bakamono<t:馬鹿者> ‖<t:、> to<t:と> ɡeɴsaɴ<t:源さん> wa<t:は> itta<t:言った。> ↘ soɾedemo<t:それでも> kata<t:肩> o<t:を> kasɯ<t:貸す> to<t:と> ‖<t:、> damatte<t:黙って> kaɾada<t:体> o<t:を> adzɯkete<t:預けて> kita<t:きた。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "石段は長い。一段ごとに、二人ぶんの重さが膝に来る。",
+            "yomi": "ja /iɕidaɴ<t:石段> wa<t:は> naɡai<t:長い。> ↘ itɕidaɴ<t:一段> ɡoto<t:ごと> ɲi<t:に> ‖<t:、> ɸɯtaɾibɯɴ<t:二人ぶん> no<t:の> omosa<t:重さ> ɡa<t:が> çidza<t:膝> ɲi<t:に> kɯɾɯ<t:来る。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "沖で霧笛が鳴った。さっきより、近い。",
+            "yomi": "ja /oki<t:沖> de<t:で> mɯteki<t:霧笛> ɡa<t:が> natta<t:鳴った。> ↘ sakki<t:さっき> joɾi<t:より> ‖<t:、> tɕikai<t:近い。> ↘/",
             "sound": "horn"
           }
         ],
@@ -356,11 +390,13 @@
           {
             "who": null,
             "text": "当直室の寝台に源さんを下ろす。間に合う。まだ、間に合う。",
+            "yomi": "ja /toːtɕokɯɕitsɯ<t:当直室> no<t:の> ɕindai<t:寝台> ɲi<t:に> ɡeɴsaɴ<t:源さん> o<t:を> oɾosɯ<t:下ろす。> ↘ maɲiaɯ<t:間に合う。> ↘ mada<t:まだ> ‖<t:、> maɲiaɯ<t:間に合う。> ↘/",
             "sound": null
           },
           {
             "who": "源さん",
             "text": "行け。芯は切りすぎるなよ。",
+            "yomi": "ja /ike<t:行け。> ↘ ɕiɴ<t:芯> wa<t:は> kiɾisɯɡiɾɯna<t:切りすぎるな> jo<t:よ。> ↘/",
             "sound": null
           }
         ],
@@ -377,21 +413,25 @@
           {
             "who": null,
             "text": "震える手で、油を注ぐ。",
+            "yomi": "ja /ɸɯɾɯeɾɯ<t:震える> te<t:手> de<t:で> ‖<t:、> abɯɾa<t:油> o<t:を> sosoɡɯ<t:注ぐ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "炎が息を吹き返し、レンズいっぱいに広がった。光の束が、霧を横ざまに薙いでいく。",
+            "yomi": "ja /honoː<t:炎> ɡa<t:が> iki<t:息> o<t:を> ɸɯkikaeɕi<t:吹き返し> ‖<t:、> ɾendzɯ<t:レンズ> ippai<t:いっぱい> ɲi<t:に> çiɾoɡatta<t:広がった。> ↘ çikaɾi<t:光> no<t:の> taba<t:束> ɡa<t:が> ‖<t:、> kiɾi<t:霧> o<t:を> jokodzama<t:横ざま> ɲi<t:に> naide<t:薙いで> ikɯ<t:いく。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "沖から、長い霧笛がひとつ。礼を言うように。",
+            "yomi": "ja /oki<t:沖> kaɾa<t:から> ‖<t:、> naɡai<t:長い> mɯteki<t:霧笛> ɡa<t:が> çitotsɯ<t:ひとつ。> ↘ ɾeː<t:礼> o<t:を> jɯː<t:言う> joːɲi<t:ように。> ↘/",
             "sound": "horn"
           },
           {
             "who": null,
             "text": "夜が明けるまで、灯のそばを離れなかった。",
+            "yomi": "ja /jo<t:夜> ɡa<t:が> akeɾɯ<t:明ける> made<t:まで> ‖<t:、> akaɾi<t:灯> no<t:の> soba<t:そば> o<t:を> hanaɾenakatta<t:離れなかった。> ↘/",
             "sound": null
           }
         ],
@@ -408,16 +448,19 @@
           {
             "who": null,
             "text": "灯室へ駆け上がり、油を注ぐ。",
+            "yomi": "ja /toːɕitsɯ<t:灯室> e<t:へ> kakeaɡaɾi<t:駆け上がり> ‖<t:、> abɯɾa<t:油> o<t:を> sosoɡɯ<t:注ぐ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "炎が息を吹き返し、レンズいっぱいに広がった。光の束が、霧を横ざまに薙いでいく。",
+            "yomi": "ja /honoː<t:炎> ɡa<t:が> iki<t:息> o<t:を> ɸɯkikaeɕi<t:吹き返し> ‖<t:、> ɾendzɯ<t:レンズ> ippai<t:いっぱい> ɲi<t:に> çiɾoɡatta<t:広がった。> ↘ çikaɾi<t:光> no<t:の> taba<t:束> ɡa<t:が> ‖<t:、> kiɾi<t:霧> o<t:を> jokodzama<t:横ざま> ɲi<t:に> naide<t:薙いで> ikɯ<t:いく。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "沖から、長い霧笛がひとつ。礼を言うように。",
+            "yomi": "ja /oki<t:沖> kaɾa<t:から> ‖<t:、> naɡai<t:長い> mɯteki<t:霧笛> ɡa<t:が> çitotsɯ<t:ひとつ。> ↘ ɾeː<t:礼> o<t:を> jɯː<t:言う> joːɲi<t:ように。> ↘/",
             "sound": "horn"
           }
         ],
@@ -434,21 +477,25 @@
           {
             "who": null,
             "text": "霧が晴れた。白鷺丸は、岬の沖をゆっくりと回っていく。",
+            "yomi": "ja /kiɾi<t:霧> ɡa<t:が> haɾeta<t:晴れた。> ↘ ɕiɾasaɡimaɾɯ<t:白鷺丸> wa<t:は> ‖<t:、> misaki<t:岬> no<t:の> oki<t:沖> o<t:を> jɯkkɯɾi<t:ゆっくり> to<t:と> mawatte<t:回って> ikɯ<t:いく。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "桟橋へ降りると、源さんは缶の代わりにカンテラを抱いて、板の上に座っていた。",
+            "yomi": "ja /sambaɕi<t:桟橋> e<t:へ> oɾiɾɯ<t:降りる> to<t:と> ‖<t:、> ɡeɴsaɴ<t:源さん> wa<t:は> kaɴ<t:缶> no<t:の> kawaɾi<t:代わり> ɲi<t:に> kanteɾa<t:カンテラ> o<t:を> daite<t:抱いて> ‖<t:、> ita<t:板> no<t:の> ɯe<t:上> ɲi<t:に> sɯwatte<t:座って> ita<t:いた。> ↘/",
             "sound": null
           },
           {
             "who": "源さん",
             "text": "遅いぞ、見習い。……いや。",
+            "yomi": "ja /osoidzo<t:遅いぞ> ‖<t:、> minaɾai<t:見習い。> ↘ ‖<t:……> ija<t:いや。> ↘/",
             "sound": null
           },
           {
             "who": "源さん",
             "text": "よう、ともした。",
+            "yomi": "ja /joː<t:よう> ‖<t:、> tomoɕita<t:ともした。> ↘/",
             "sound": null
           }
         ],
@@ -461,21 +508,25 @@
           {
             "who": null,
             "text": "霧が晴れた。白鷺丸は、岬の沖をゆっくりと回っていく。",
+            "yomi": "ja /kiɾi<t:霧> ɡa<t:が> haɾeta<t:晴れた。> ↘ ɕiɾasaɡimaɾɯ<t:白鷺丸> wa<t:は> ‖<t:、> misaki<t:岬> no<t:の> oki<t:沖> o<t:を> jɯkkɯɾi<t:ゆっくり> to<t:と> mawatte<t:回って> ikɯ<t:いく。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "当直室の窓から、源さんがそれを見ていた。足には添え木。手には、白かった今日の頁。",
+            "yomi": "ja /toːtɕokɯɕitsɯ<t:当直室> no<t:の> mado<t:窓> kaɾa<t:から> ‖<t:、> ɡeɴsaɴ<t:源さん> ɡa<t:が> soɾe<t:それ> o<t:を> mite<t:見て> ita<t:いた。> ↘ aɕi<t:足> ɲi<t:に> wa<t:は> soeɡi<t:添え木。> ↘ te<t:手> ɲi<t:に> wa<t:は> ‖<t:、> ɕiɾokatta<t:白かった> kʲoː<t:今日> no<t:の> peːdʑi<t:頁。> ↘/",
             "sound": null
           },
           {
             "who": "源さん",
             "text": "日誌はお前が書け。今夜の灯は、お前の灯だ。",
+            "yomi": "ja /ɲiɕɕi<t:日誌> wa<t:は> omae<t:お前> ɡa<t:が> kake<t:書け。> ↘ koɴja<t:今夜> no<t:の> akaɾi<t:灯> wa<t:は> ‖<t:、> omae<t:お前> no<t:の> akaɾi<t:灯> da<t:だ。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "隣に座って、ペンを取った。",
+            "yomi": "ja /tonaɾi<t:隣> ɲi<t:に> sɯwatte<t:座って> ‖<t:、> peɴ<t:ペン> o<t:を> totta<t:取った。> ↘/",
             "sound": null
           }
         ],
@@ -488,16 +539,19 @@
           {
             "who": null,
             "text": "当直室の戸に手をかけたとき、塔の上の灯が、ふっと消えた。",
+            "yomi": "ja /toːtɕokɯɕitsɯ<t:当直室> no<t:の> to<t:戸> ɲi<t:に> te<t:手> o<t:を> kaketa<t:かけた> toki<t:とき> ‖<t:、> toː<t:塔> no<t:の> ɯe<t:上> no<t:の> akaɾi<t:灯> ɡa<t:が> ‖<t:、> ɸɯtto<t:ふっと> kieta<t:消えた。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "沖で、鉄の裂ける音がした。長く、低く、霧の底を這うような音だった。",
+            "yomi": "ja /oki<t:沖> de<t:で> ‖<t:、> tetsɯ<t:鉄> no<t:の> sakeɾɯ<t:裂ける> oto<t:音> ɡa<t:が> ɕita<t:した。> ↘ naɡakɯ<t:長く> ‖<t:、> çikɯkɯ<t:低く> ‖<t:、> kiɾi<t:霧> no<t:の> soko<t:底> o<t:を> haɯ<t:這う> joːna<t:ような> oto<t:音> datta<t:だった。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "源さんは何も言わなかった。それがいちばん、こたえた。",
+            "yomi": "ja /ɡeɴsaɴ<t:源さん> wa<t:は> naɲimo<t:何も> iwanakatta<t:言わなかった。> ↘ soɾe<t:それ> ɡa<t:が> itɕibaɴ<t:いちばん> ‖<t:、> kotaeta<t:こたえた。> ↘/",
             "sound": null
           }
         ],
@@ -510,21 +564,25 @@
           {
             "who": null,
             "text": "待て、と源さんが叫んだ。聞かずに綱を解いた。",
+            "yomi": "ja /mate<t:待て> ‖<t:、> to<t:と> ɡeɴsaɴ<t:源さん> ɡa<t:が> sakenda<t:叫んだ。> ↘ kikadzɯ<t:聞かず> ɲi<t:に> tsɯna<t:綱> o<t:を> toita<t:解いた。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "十も漕がないうちに、桟橋のカンテラが見えなくなった。岬も、塔も。",
+            "yomi": "ja /toː<t:十> mo<t:も> koɡanai<t:漕がない> ɯtɕi<t:うち> ɲi<t:に> ‖<t:、> sambaɕi<t:桟橋> no<t:の> kanteɾa<t:カンテラ> ɡa<t:が> mienakɯ<t:見えなく> natta<t:なった。> ↘ misaki<t:岬> mo<t:も> ‖<t:、> toː<t:塔> mo<t:も。> ↘/",
             "sound": null
           },
           {
             "who": null,
             "text": "霧笛が鳴る。右からか、左からか、もうわからない。",
+            "yomi": "ja /mɯteki<t:霧笛> ɡa<t:が> naɾɯ<t:鳴る。> ↘ miɡi<t:右> kaɾa<t:から> ka<t:か> ‖<t:、> çidaɾi<t:左> kaɾa<t:から> ka<t:か> ‖<t:、> moː<t:もう> wakaɾanai<t:わからない。> ↘/",
             "sound": "horn"
           },
           {
             "who": null,
             "text": "櫂を止めた。白い闇の中で、小舟だけが揺れていた。",
+            "yomi": "ja /kai<t:櫂> o<t:を> tometa<t:止めた。> ↘ ɕiɾoi<t:白い> jami<t:闇> no<t:の> naka<t:中> de<t:で> ‖<t:、> kobɯne<t:小舟> dake<t:だけ> ɡa<t:が> jɯɾete<t:揺れて> ita<t:いた。> ↘/",
             "sound": null
           }
         ],
@@ -619,6 +677,8 @@
                 "say": {
                   "who": "{l.who}",
                   "text": "{l.text}",
+                  "yomi": "{l.yomi}",
+                  "voice": "{l.who == null ? 'storyteller' : l.who}",
                   "portrait": {
                     "sheet": "faces",
                     "frame": "data.faces[l.who]"
@@ -635,6 +695,8 @@
                     {
                       "ask": {
                         "text": "どうする？",
+                        "yomi": "ja /doː<t:どう> sɯɾɯ<t:する？> ↗/",
+                        "voice": "storyteller",
                         "choices": {
                           "in": "filter(s.choices, c => (c.needs == null || contains(flags, c.needs)) && (c.lacks == null || !contains(flags, c.lacks)))",
                           "as": "c",
@@ -984,6 +1046,14 @@
         "slideTo": 1500,
         "gain": 0.5
       }
+    }
+  },
+  "voices": {
+    "源さん": "elder",
+    "船長": "detective",
+    "無線": {
+      "preset": "detective",
+      "gain": 0.7
     }
   },
   "theme": {

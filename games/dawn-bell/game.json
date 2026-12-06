@@ -407,7 +407,8 @@
         "solid": true,
         "name": "Villager",
         "says": "...",
-        "look": "man"
+        "look": "man",
+        "yomi": ""
       },
       "view": {
         "shape": "circle",
@@ -618,7 +619,10 @@
                 "sound": "heal"
               },
               {
-                "say": "The spring water closes your wounds. You are whole again."
+                "say": {
+                  "text": "The spring water closes your wounds. You are whole again.",
+                  "yomi": "en-US /ðə<t:The> ˈspɹɪŋ<t: spring> ˈwɔ.tɚ<t: water> ˈkloʊ.zɪz<t: closes> jɚ<t: your> ˈwundz<t: wounds.> ↘ ju<t: You> ɑɹ<t: are> ˈhoʊl<t: whole> ə.ˈɡɛn<t: again.> ↘/"
+                }
               }
             ]
           }
@@ -638,7 +642,8 @@
         {
           "say": {
             "who": "{b.name}",
-            "text": "{b.says}"
+            "text": "{b.says}",
+            "yomi": "{b.yomi}"
           }
         }
       ]
@@ -657,13 +662,15 @@
               {
                 "say": {
                   "who": "Elder Maren",
-                  "text": "You came. Since the Gloom Warden carried our bell into the Hollow, no morning has felt like one."
+                  "text": "You came. Since the Gloom Warden carried our bell into the Hollow, no morning has felt like one.",
+                  "yomi": "en-US /ju<t:You> ˈkeɪm<t: came.> ↘ ˈsɪns<t: Since> ðə<t: the> ˈɡlum<t: Gloom> ˈwɔɹ.dən<t: Warden> ˈkɛ.ɹid<t: carried> aʊɚ<t: our> ˈbɛl<t: bell> ˈɪn.tu<t: into> ðə<t: the> ˈhɑ.loʊ<t: Hollow,> ‖ ˈnoʊ<t: no> ˈmɔɹ.nɪŋ<t: morning> hæz<t: has> ˈfɛlt<t: felt> ˌlaɪk<t: like> ˈwʌn<t: one.> ↘/"
                 }
               },
               {
                 "say": {
                   "who": "Elder Maren",
-                  "text": "The Hollow lies east, over the river. Take this key to its inner gate, and bring the Dawn Bell home."
+                  "text": "The Hollow lies east, over the river. Take this key to its inner gate, and bring the Dawn Bell home.",
+                  "yomi": "en-US /ðə<t:The> ˈhɑ.loʊ<t: Hollow> ˈlaɪz<t: lies> ˈist<t: east,> ‖ ˈoʊ.vɚ<t: over> ðə<t: the> ˈɹɪ.vɚ<t: river.> ↘ ˈteɪk<t: Take> ðɪs<t: this> ˈki<t: key> tu<t: to> ɪts<t: its> ˈɪ.nɚ<t: inner> ˈɡeɪt<t: gate,> ‖ ænd<t: and> ˈbɹɪŋ<t: bring> ðə<t: the> ˈdɔn<t: Dawn> ˈbɛl<t: Bell> ˈhoʊm<t: home.> ↘/"
                 }
               },
               {
@@ -673,7 +680,10 @@
                 }
               },
               {
-                "say": "You received the Hollow key."
+                "say": {
+                  "text": "You received the Hollow key.",
+                  "yomi": "en-US /ju<t:You> ɹɪ.ˈsivd<t: received> ðə<t: the> ˈhɑ.loʊ<t: Hollow> ˈki<t: key.> ↘/"
+                }
               }
             ],
             "else": [
@@ -684,7 +694,8 @@
                     {
                       "say": {
                         "who": "Elder Maren",
-                        "text": "Do not hurry into the Hollow. Grow strong in the fields first, and see Tobin about a blade."
+                        "text": "Do not hurry into the Hollow. Grow strong in the fields first, and see Tobin about a blade.",
+                        "yomi": "en-US /ˈdu<t:Do> ˈnɑt<t: not> ˈhɝ.i<t: hurry> ˈɪn.tu<t: into> ðə<t: the> ˈhɑ.loʊ<t: Hollow.> ↘ ˈɡɹoʊ<t: Grow> ˈstɹɔŋ<t: strong> ɪn<t: in> ðə<t: the> ˈfildz<t: fields> ˈfɝst<t: first,> ‖ ænd<t: and> ˈsi<t: see> ˈtoʊ.bɪn<t: Tobin> ə.ˈbaʊt<t: about> ə<t: a> ˈbleɪd<t: blade.> ↘/"
                       }
                     }
                   ],
@@ -692,7 +703,8 @@
                     {
                       "say": {
                         "who": "Elder Maren",
-                        "text": "The bell! You carried it all this way. Ring it — let the whole valley hear."
+                        "text": "The bell! You carried it all this way. Ring it — let the whole valley hear.",
+                        "yomi": "en-US /ðə<t:The> ˈbɛl<t: bell!> ↘ ju<t: You> ˈkɛ.ɹid<t: carried> ɪt<t: it> ˈɔl<t: all> ðɪs<t: this> ˈweɪ<t: way.> ↘ ˈɹɪŋ<t: Ring> ɪt<t: it> ‖<t: —> ˈlɛt<t: let> ðə<t: the> ˈhoʊl<t: whole> ˈvæ.li<t: valley> ˈhɪɹ<t: hear.> ↘/"
                       }
                     },
                     {
@@ -704,7 +716,10 @@
                       "sound": "bell"
                     },
                     {
-                      "say": "The Dawn Bell rings out over the village."
+                      "say": {
+                        "text": "The Dawn Bell rings out over the village.",
+                        "yomi": "en-US /ðə<t:The> ˈdɔn<t: Dawn> ˈbɛl<t: Bell> ˈɹɪŋz<t: rings> ˈaʊt<t: out> ˈoʊ.vɚ<t: over> ðə<t: the> ˈvɪ.lɪdʒ<t: village.> ↘/"
+                      }
                     }
                   ]
                 }
@@ -753,7 +768,8 @@
               {
                 "say": {
                   "who": "Tobin the Smith",
-                  "text": "You already carry my best work."
+                  "text": "You already carry my best work.",
+                  "yomi": "en-US /ju<t:You> ɔl.ˈɹɛ.di<t: already> ˈkɛ.ɹi<t: carry> maɪ<t: my> ˈbɛst<t: best> ˈwɝk<t: work.> ↘/"
                 }
               }
             ],
@@ -765,7 +781,8 @@
                     {
                       "say": {
                         "who": "Tobin the Smith",
-                        "text": "That is not enough gold. The fields outside pay, if you can stand the company."
+                        "text": "That is not enough gold. The fields outside pay, if you can stand the company.",
+                        "yomi": "en-US /ˈðæt<t:That> ɪz<t: is> ˈnɑt<t: not> ɪ.ˈnʌf<t: enough> ˈɡoʊld<t: gold.> ↘ ðə<t: The> ˈfildz<t: fields> ˌaʊt.ˈsaɪd<t: outside> ˈpeɪ<t: pay,> ‖ ɪf<t: if> ju<t: you> kæn<t: can> ˈstænd<t: stand> ðə<t: the> ˈkʌm.pə.ni<t: company.> ↘/"
                       }
                     }
                   ],
@@ -781,7 +798,10 @@
                       "sound": "coin"
                     },
                     {
-                      "say": "You bought the blade. Attack rises by 4."
+                      "say": {
+                        "text": "You bought the blade. Attack rises by 4.",
+                        "yomi": "en-US /ju<t:You> ˈbɔt<t: bought> ðə<t: the> ˈbleɪd<t: blade.> ↘ ə.ˈtæk<t: Attack> ˈɹaɪ.zɪz<t: rises> baɪ<t: by> ˈfɔɹ<t: 4.> ↘/"
+                      }
                     }
                   ]
                 }
@@ -801,7 +821,8 @@
               {
                 "say": {
                   "who": "Tobin the Smith",
-                  "text": "Not enough gold for that."
+                  "text": "Not enough gold for that.",
+                  "yomi": "en-US /ˈnɑt<t:Not> ɪ.ˈnʌf<t: enough> ˈɡoʊld<t: gold> fɔɹ<t: for> ˈðæt<t: that.> ↘/"
                 }
               }
             ],
@@ -816,7 +837,10 @@
                 "sound": "coin"
               },
               {
-                "say": "You bought a herb."
+                "say": {
+                  "text": "You bought a herb.",
+                  "yomi": "en-US /ju<t:You> ˈbɔt<t: bought> ə<t: a> ˈhɝb<t: herb.> ↘/"
+                }
               }
             ]
           }
@@ -829,7 +853,8 @@
         {
           "say": {
             "who": "Tobin the Smith",
-            "text": "Mind the woods."
+            "text": "Mind the woods.",
+            "yomi": "en-US /ˈmaɪnd<t:Mind> ðə<t: the> ˈwʊdz<t: woods.> ↘/"
           }
         }
       ]
@@ -881,12 +906,18 @@
                 "sound": "door"
               },
               {
-                "say": "The Hollow key turns. The gate grinds open."
+                "say": {
+                  "text": "The Hollow key turns. The gate grinds open.",
+                  "yomi": "en-US /ðə<t:The> ˈhɑ.loʊ<t: Hollow> ˈki<t: key> ˈtɝnz<t: turns.> ↘ ðə<t: The> ˈɡeɪt<t: gate> ˈɡɹaɪndz<t: grinds> ˈoʊ.pən<t: open.> ↘/"
+                }
               }
             ],
             "else": [
               {
-                "say": "An iron gate. It is locked."
+                "say": {
+                  "text": "An iron gate. It is locked.",
+                  "yomi": "en-US /æn<t:An> ˈaɪ.ɚn<t: iron> ˈɡeɪt<t: gate.> ↘ ɪt<t: It> ɪz<t: is> ˈlɑkt<t: locked.> ↘/"
+                }
               }
             ]
           }
@@ -915,7 +946,8 @@
         {
           "say": {
             "who": "Gloom Warden",
-            "text": "The bell is mine. Its silence is mine. Turn back."
+            "text": "The bell is mine. Its silence is mine. Turn back.",
+            "yomi": "en-US /ðə<t:The> ˈbɛl<t: bell> ɪz<t: is> ˈmaɪn<t: mine.> ↘ ɪts<t: Its> ˈsaɪ.ləns<t: silence> ɪz<t: is> ˈmaɪn<t: mine.> ↘ ˈtɝn<t: Turn> ˈbæk<t: back.> ↘/"
           }
         },
         {
@@ -1006,7 +1038,10 @@
             ],
             "else": [
               {
-                "say": "You have no herbs."
+                "say": {
+                  "text": "You have no herbs.",
+                  "yomi": "en-US /ju<t:You> hæv<t: have> ˈnoʊ<t: no> ˈhɝbz<t: herbs.> ↘/"
+                }
               },
               {
                 "emit": "battle.menu"
@@ -1027,7 +1062,10 @@
             "when": "foeBoss == 1",
             "then": [
               {
-                "say": "The Warden's shadow closes the way behind you."
+                "say": {
+                  "text": "The Warden's shadow closes the way behind you.",
+                  "yomi": "en-US /ðə<t:The> ˈwɔɹ.dənz<t: Warden's> ˈʃæ.doʊ<t: shadow> ˈkloʊ.zɪz<t: closes> ðə<t: the> ˈweɪ<t: way> bɪ.ˈhaɪnd<t: behind> ju<t: you.> ↘/"
+                }
               },
               {
                 "emit": "battle.foe"
@@ -1044,12 +1082,18 @@
                       }
                     },
                     {
-                      "say": "You slip away."
+                      "say": {
+                        "text": "You slip away.",
+                        "yomi": "en-US /ju<t:You> ˈslɪp<t: slip> ə.ˈweɪ<t: away.> ↘/"
+                      }
                     }
                   ],
                   "else": [
                     {
-                      "say": "You cannot get past it!"
+                      "say": {
+                        "text": "You cannot get past it!",
+                        "yomi": "en-US /ju<t:You> ˈkæ.nɑt<t: cannot> ˈɡɛt<t: get> ˈpæst<t: past> ɪt<t: it!> ↘/"
+                      }
                     },
                     {
                       "emit": "battle.foe"
@@ -1089,7 +1133,10 @@
                 }
               },
               {
-                "say": "Your strength gives out, and the world goes dark."
+                "say": {
+                  "text": "Your strength gives out, and the world goes dark.",
+                  "yomi": "en-US /jɚ<t:Your> ˈstɹɛŋθ<t: strength> ˈɡɪvz<t: gives> ˈaʊt<t: out,> ‖ ænd<t: and> ðə<t: the> ˈwɝld<t: world> ˈɡoʊz<t: goes> ˈdɑɹk<t: dark.> ↘/"
+                }
               }
             ],
             "else": [
@@ -1131,7 +1178,10 @@
                 }
               },
               {
-                "say": "Where the Warden stood lies the Dawn Bell, cold and quiet. You lift it onto your back."
+                "say": {
+                  "text": "Where the Warden stood lies the Dawn Bell, cold and quiet. You lift it onto your back.",
+                  "yomi": "en-US /ˈwɛɹ<t:Where> ðə<t: the> ˈwɔɹ.dən<t: Warden> ˈstʊd<t: stood> ˈlaɪz<t: lies> ðə<t: the> ˈdɔn<t: Dawn> ˈbɛl<t: Bell,> ‖ ˈkoʊld<t: cold> ænd<t: and> ˈkwaɪ.ət<t: quiet.> ↘ ju<t: You> ˈlɪft<t: lift> ɪt<t: it> ˈɑn.tu<t: onto> jɚ<t: your> ˈbæk<t: back.> ↘/"
+                }
               }
             ]
           }
@@ -1335,85 +1385,361 @@
           {
             "instrument": "musicbox",
             "notes": [
-              { "at": 0.0, "pitch": "B4", "len": 1.0 },
-              { "at": 1.0, "pitch": "D5", "len": 1.0 },
-              { "at": 2.0, "pitch": "G5", "len": 1.5 },
-              { "at": 3.5, "pitch": "F#5", "len": 0.5 },
-              { "at": 4.0, "pitch": "F#5", "len": 1.0 },
-              { "at": 5.0, "pitch": "D5", "len": 1.0 },
-              { "at": 6.0, "pitch": "A4", "len": 2.0 },
-              { "at": 8.0, "pitch": "G5", "len": 1.5 },
-              { "at": 9.5, "pitch": "F#5", "len": 0.5 },
-              { "at": 10.0, "pitch": "E5", "len": 1.0 },
-              { "at": 11.0, "pitch": "B4", "len": 1.0 },
-              { "at": 12.0, "pitch": "E5", "len": 1.0 },
-              { "at": 13.0, "pitch": "C5", "len": 1.0 },
-              { "at": 14.0, "pitch": "G4", "len": 1.5 },
-              { "at": 16.0, "pitch": "B4", "len": 1.0 },
-              { "at": 17.0, "pitch": "D5", "len": 1.0 },
-              { "at": 18.0, "pitch": "G5", "len": 1.5 },
-              { "at": 19.5, "pitch": "A5", "len": 0.5 },
-              { "at": 20.0, "pitch": "A5", "len": 1.0 },
-              { "at": 21.0, "pitch": "F#5", "len": 1.0 },
-              { "at": 22.0, "pitch": "D5", "len": 2.0 },
-              { "at": 24.0, "pitch": "E5", "len": 1.0 },
-              { "at": 25.0, "pitch": "G5", "len": 1.0 },
-              { "at": 26.0, "pitch": "C6", "len": 1.0 },
-              { "at": 27.0, "pitch": "B5", "len": 0.5 },
-              { "at": 27.5, "pitch": "A5", "len": 0.5 },
-              { "at": 28.0, "pitch": "G5", "len": 2.0 }
+              {
+                "at": 0.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 1.0,
+                "pitch": "D5",
+                "len": 1.0
+              },
+              {
+                "at": 2.0,
+                "pitch": "G5",
+                "len": 1.5
+              },
+              {
+                "at": 3.5,
+                "pitch": "F#5",
+                "len": 0.5
+              },
+              {
+                "at": 4.0,
+                "pitch": "F#5",
+                "len": 1.0
+              },
+              {
+                "at": 5.0,
+                "pitch": "D5",
+                "len": 1.0
+              },
+              {
+                "at": 6.0,
+                "pitch": "A4",
+                "len": 2.0
+              },
+              {
+                "at": 8.0,
+                "pitch": "G5",
+                "len": 1.5
+              },
+              {
+                "at": 9.5,
+                "pitch": "F#5",
+                "len": 0.5
+              },
+              {
+                "at": 10.0,
+                "pitch": "E5",
+                "len": 1.0
+              },
+              {
+                "at": 11.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 12.0,
+                "pitch": "E5",
+                "len": 1.0
+              },
+              {
+                "at": 13.0,
+                "pitch": "C5",
+                "len": 1.0
+              },
+              {
+                "at": 14.0,
+                "pitch": "G4",
+                "len": 1.5
+              },
+              {
+                "at": 16.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 17.0,
+                "pitch": "D5",
+                "len": 1.0
+              },
+              {
+                "at": 18.0,
+                "pitch": "G5",
+                "len": 1.5
+              },
+              {
+                "at": 19.5,
+                "pitch": "A5",
+                "len": 0.5
+              },
+              {
+                "at": 20.0,
+                "pitch": "A5",
+                "len": 1.0
+              },
+              {
+                "at": 21.0,
+                "pitch": "F#5",
+                "len": 1.0
+              },
+              {
+                "at": 22.0,
+                "pitch": "D5",
+                "len": 2.0
+              },
+              {
+                "at": 24.0,
+                "pitch": "E5",
+                "len": 1.0
+              },
+              {
+                "at": 25.0,
+                "pitch": "G5",
+                "len": 1.0
+              },
+              {
+                "at": 26.0,
+                "pitch": "C6",
+                "len": 1.0
+              },
+              {
+                "at": 27.0,
+                "pitch": "B5",
+                "len": 0.5
+              },
+              {
+                "at": 27.5,
+                "pitch": "A5",
+                "len": 0.5
+              },
+              {
+                "at": 28.0,
+                "pitch": "G5",
+                "len": 2.0
+              }
             ]
           },
           {
             "instrument": "ukulele",
             "gain": -8,
             "notes": [
-              { "at": 0.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 1.0, "pitch": "B3", "vel": 0.6 },
-              { "at": 2.0, "pitch": "D4", "vel": 0.6 },
-              { "at": 3.0, "pitch": "B3", "vel": 0.6 },
-              { "at": 4.0, "pitch": "D3", "vel": 0.6 },
-              { "at": 5.0, "pitch": "F#3", "vel": 0.6 },
-              { "at": 6.0, "pitch": "A3", "vel": 0.6 },
-              { "at": 7.0, "pitch": "F#3", "vel": 0.6 },
-              { "at": 8.0, "pitch": "E3", "vel": 0.6 },
-              { "at": 9.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 10.0, "pitch": "B3", "vel": 0.6 },
-              { "at": 11.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 12.0, "pitch": "C3", "vel": 0.6 },
-              { "at": 13.0, "pitch": "E3", "vel": 0.6 },
-              { "at": 14.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 15.0, "pitch": "E3", "vel": 0.6 },
-              { "at": 16.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 17.0, "pitch": "B3", "vel": 0.6 },
-              { "at": 18.0, "pitch": "D4", "vel": 0.6 },
-              { "at": 19.0, "pitch": "B3", "vel": 0.6 },
-              { "at": 20.0, "pitch": "D3", "vel": 0.6 },
-              { "at": 21.0, "pitch": "F#3", "vel": 0.6 },
-              { "at": 22.0, "pitch": "A3", "vel": 0.6 },
-              { "at": 23.0, "pitch": "F#3", "vel": 0.6 },
-              { "at": 24.0, "pitch": "C3", "vel": 0.6 },
-              { "at": 25.0, "pitch": "E3", "vel": 0.6 },
-              { "at": 26.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 27.0, "pitch": "E3", "vel": 0.6 },
-              { "at": 28.0, "pitch": "G3", "vel": 0.6 },
-              { "at": 29.0, "pitch": "B3", "vel": 0.6 },
-              { "at": 30.0, "pitch": "D4", "vel": 0.6 },
-              { "at": 31.0, "pitch": "B3", "vel": 0.6 }
+              {
+                "at": 0.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 1.0,
+                "pitch": "B3",
+                "vel": 0.6
+              },
+              {
+                "at": 2.0,
+                "pitch": "D4",
+                "vel": 0.6
+              },
+              {
+                "at": 3.0,
+                "pitch": "B3",
+                "vel": 0.6
+              },
+              {
+                "at": 4.0,
+                "pitch": "D3",
+                "vel": 0.6
+              },
+              {
+                "at": 5.0,
+                "pitch": "F#3",
+                "vel": 0.6
+              },
+              {
+                "at": 6.0,
+                "pitch": "A3",
+                "vel": 0.6
+              },
+              {
+                "at": 7.0,
+                "pitch": "F#3",
+                "vel": 0.6
+              },
+              {
+                "at": 8.0,
+                "pitch": "E3",
+                "vel": 0.6
+              },
+              {
+                "at": 9.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 10.0,
+                "pitch": "B3",
+                "vel": 0.6
+              },
+              {
+                "at": 11.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 12.0,
+                "pitch": "C3",
+                "vel": 0.6
+              },
+              {
+                "at": 13.0,
+                "pitch": "E3",
+                "vel": 0.6
+              },
+              {
+                "at": 14.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 15.0,
+                "pitch": "E3",
+                "vel": 0.6
+              },
+              {
+                "at": 16.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 17.0,
+                "pitch": "B3",
+                "vel": 0.6
+              },
+              {
+                "at": 18.0,
+                "pitch": "D4",
+                "vel": 0.6
+              },
+              {
+                "at": 19.0,
+                "pitch": "B3",
+                "vel": 0.6
+              },
+              {
+                "at": 20.0,
+                "pitch": "D3",
+                "vel": 0.6
+              },
+              {
+                "at": 21.0,
+                "pitch": "F#3",
+                "vel": 0.6
+              },
+              {
+                "at": 22.0,
+                "pitch": "A3",
+                "vel": 0.6
+              },
+              {
+                "at": 23.0,
+                "pitch": "F#3",
+                "vel": 0.6
+              },
+              {
+                "at": 24.0,
+                "pitch": "C3",
+                "vel": 0.6
+              },
+              {
+                "at": 25.0,
+                "pitch": "E3",
+                "vel": 0.6
+              },
+              {
+                "at": 26.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 27.0,
+                "pitch": "E3",
+                "vel": 0.6
+              },
+              {
+                "at": 28.0,
+                "pitch": "G3",
+                "vel": 0.6
+              },
+              {
+                "at": 29.0,
+                "pitch": "B3",
+                "vel": 0.6
+              },
+              {
+                "at": 30.0,
+                "pitch": "D4",
+                "vel": 0.6
+              },
+              {
+                "at": 31.0,
+                "pitch": "B3",
+                "vel": 0.6
+              }
             ]
           },
           {
             "instrument": "organ",
             "gain": -17,
             "notes": [
-              { "at": 0, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
-              { "at": 4, "pitch": ["D3", "F#3", "A3"], "len": 4, "vel": 0.6 },
-              { "at": 8, "pitch": ["E3", "G3", "B3"], "len": 4, "vel": 0.6 },
-              { "at": 12, "pitch": ["C3", "E3", "G3"], "len": 4, "vel": 0.6 },
-              { "at": 16, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
-              { "at": 20, "pitch": ["D3", "F#3", "A3"], "len": 4, "vel": 0.6 },
-              { "at": 24, "pitch": ["C3", "E3", "G3"], "len": 4, "vel": 0.6 },
-              { "at": 28, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 }
+              {
+                "at": 0,
+                "pitch": ["G3", "B3", "D4"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 4,
+                "pitch": ["D3", "F#3", "A3"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 8,
+                "pitch": ["E3", "G3", "B3"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 12,
+                "pitch": ["C3", "E3", "G3"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 16,
+                "pitch": ["G3", "B3", "D4"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 20,
+                "pitch": ["D3", "F#3", "A3"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 24,
+                "pitch": ["C3", "E3", "G3"],
+                "len": 4,
+                "vel": 0.6
+              },
+              {
+                "at": 28,
+                "pitch": ["G3", "B3", "D4"],
+                "len": 4,
+                "vel": 0.6
+              }
             ]
           }
         ]
@@ -1436,147 +1762,687 @@
             "instrument": "trumpet",
             "gain": -3,
             "notes": [
-              { "at": 0.0, "pitch": "A3", "len": 1.0 },
-              { "at": 1.0, "pitch": "C4", "len": 0.5 },
-              { "at": 1.5, "pitch": "E4", "len": 0.5 },
-              { "at": 2.0, "pitch": "A4", "len": 1.0 },
-              { "at": 3.0, "pitch": "E4", "len": 1.0 },
-              { "at": 4.0, "pitch": "A4", "len": 1.0 },
-              { "at": 5.0, "pitch": "G4", "len": 0.5 },
-              { "at": 5.5, "pitch": "E4", "len": 0.5 },
-              { "at": 6.0, "pitch": "C4", "len": 1.0 },
-              { "at": 7.0, "pitch": "E4", "len": 1.0 },
-              { "at": 8.0, "pitch": "F4", "len": 1.0 },
-              { "at": 9.0, "pitch": "A4", "len": 0.5 },
-              { "at": 9.5, "pitch": "C5", "len": 0.5 },
-              { "at": 10.0, "pitch": "A4", "len": 1.0 },
-              { "at": 11.0, "pitch": "F4", "len": 1.0 },
-              { "at": 12.0, "pitch": "G4", "len": 1.0 },
-              { "at": 13.0, "pitch": "B4", "len": 0.5 },
-              { "at": 13.5, "pitch": "D5", "len": 0.5 },
-              { "at": 14.0, "pitch": "B4", "len": 1.0 },
-              { "at": 15.0, "pitch": "G4", "len": 1.0 },
-              { "at": 16.0, "pitch": "A3", "len": 1.0 },
-              { "at": 17.0, "pitch": "C4", "len": 0.5 },
-              { "at": 17.5, "pitch": "E4", "len": 0.5 },
-              { "at": 18.0, "pitch": "A4", "len": 1.0 },
-              { "at": 19.0, "pitch": "E4", "len": 1.0 },
-              { "at": 20.0, "pitch": "C5", "len": 1.0 },
-              { "at": 21.0, "pitch": "B4", "len": 0.5 },
-              { "at": 21.5, "pitch": "A4", "len": 0.5 },
-              { "at": 22.0, "pitch": "E4", "len": 1.0 },
-              { "at": 23.0, "pitch": "C4", "len": 1.0 },
-              { "at": 24.0, "pitch": "F4", "len": 1.0 },
-              { "at": 25.0, "pitch": "A4", "len": 1.0 },
-              { "at": 26.0, "pitch": "C5", "len": 1.0 },
-              { "at": 27.0, "pitch": "A4", "len": 1.0 },
-              { "at": 28.0, "pitch": "G#4", "len": 1.0 },
-              { "at": 29.0, "pitch": "B4", "len": 1.0 },
-              { "at": 30.0, "pitch": "E4", "len": 1.5 },
-              { "at": 32.0, "pitch": "C5", "len": 1.0 },
-              { "at": 33.0, "pitch": "A4", "len": 1.0 },
-              { "at": 34.0, "pitch": "F4", "len": 1.0 },
-              { "at": 35.0, "pitch": "A4", "len": 1.0 },
-              { "at": 36.0, "pitch": "D5", "len": 1.0 },
-              { "at": 37.0, "pitch": "B4", "len": 1.0 },
-              { "at": 38.0, "pitch": "G4", "len": 1.0 },
-              { "at": 39.0, "pitch": "B4", "len": 1.0 },
-              { "at": 40.0, "pitch": "E5", "len": 1.0 },
-              { "at": 41.0, "pitch": "C5", "len": 1.0 },
-              { "at": 42.0, "pitch": "A4", "len": 1.0 },
-              { "at": 43.0, "pitch": "C5", "len": 0.5 },
-              { "at": 43.5, "pitch": "E5", "len": 0.5 },
-              { "at": 44.0, "pitch": "E5", "len": 2.0 },
-              { "at": 47.0, "pitch": "A4", "len": 0.5 },
-              { "at": 47.5, "pitch": "B4", "len": 0.5 },
-              { "at": 48.0, "pitch": "C5", "len": 1.0 },
-              { "at": 49.0, "pitch": "A4", "len": 0.5 },
-              { "at": 49.5, "pitch": "F4", "len": 0.5 },
-              { "at": 50.0, "pitch": "C4", "len": 1.0 },
-              { "at": 51.0, "pitch": "F4", "len": 0.5 },
-              { "at": 51.5, "pitch": "A4", "len": 0.5 },
-              { "at": 52.0, "pitch": "B4", "len": 1.0 },
-              { "at": 53.0, "pitch": "G4", "len": 0.5 },
-              { "at": 53.5, "pitch": "D4", "len": 0.5 },
-              { "at": 54.0, "pitch": "B3", "len": 1.0 },
-              { "at": 55.0, "pitch": "D4", "len": 0.5 },
-              { "at": 55.5, "pitch": "G4", "len": 0.5 },
-              { "at": 56.0, "pitch": "G#4", "len": 1.0 },
-              { "at": 57.0, "pitch": "B4", "len": 1.0 },
-              { "at": 58.0, "pitch": "E4", "len": 1.0 },
-              { "at": 59.0, "pitch": "G#4", "len": 0.5 },
-              { "at": 59.5, "pitch": "B4", "len": 0.5 },
-              { "at": 60.0, "pitch": "E4", "len": 2.0 }
+              {
+                "at": 0.0,
+                "pitch": "A3",
+                "len": 1.0
+              },
+              {
+                "at": 1.0,
+                "pitch": "C4",
+                "len": 0.5
+              },
+              {
+                "at": 1.5,
+                "pitch": "E4",
+                "len": 0.5
+              },
+              {
+                "at": 2.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 3.0,
+                "pitch": "E4",
+                "len": 1.0
+              },
+              {
+                "at": 4.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 5.0,
+                "pitch": "G4",
+                "len": 0.5
+              },
+              {
+                "at": 5.5,
+                "pitch": "E4",
+                "len": 0.5
+              },
+              {
+                "at": 6.0,
+                "pitch": "C4",
+                "len": 1.0
+              },
+              {
+                "at": 7.0,
+                "pitch": "E4",
+                "len": 1.0
+              },
+              {
+                "at": 8.0,
+                "pitch": "F4",
+                "len": 1.0
+              },
+              {
+                "at": 9.0,
+                "pitch": "A4",
+                "len": 0.5
+              },
+              {
+                "at": 9.5,
+                "pitch": "C5",
+                "len": 0.5
+              },
+              {
+                "at": 10.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 11.0,
+                "pitch": "F4",
+                "len": 1.0
+              },
+              {
+                "at": 12.0,
+                "pitch": "G4",
+                "len": 1.0
+              },
+              {
+                "at": 13.0,
+                "pitch": "B4",
+                "len": 0.5
+              },
+              {
+                "at": 13.5,
+                "pitch": "D5",
+                "len": 0.5
+              },
+              {
+                "at": 14.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 15.0,
+                "pitch": "G4",
+                "len": 1.0
+              },
+              {
+                "at": 16.0,
+                "pitch": "A3",
+                "len": 1.0
+              },
+              {
+                "at": 17.0,
+                "pitch": "C4",
+                "len": 0.5
+              },
+              {
+                "at": 17.5,
+                "pitch": "E4",
+                "len": 0.5
+              },
+              {
+                "at": 18.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 19.0,
+                "pitch": "E4",
+                "len": 1.0
+              },
+              {
+                "at": 20.0,
+                "pitch": "C5",
+                "len": 1.0
+              },
+              {
+                "at": 21.0,
+                "pitch": "B4",
+                "len": 0.5
+              },
+              {
+                "at": 21.5,
+                "pitch": "A4",
+                "len": 0.5
+              },
+              {
+                "at": 22.0,
+                "pitch": "E4",
+                "len": 1.0
+              },
+              {
+                "at": 23.0,
+                "pitch": "C4",
+                "len": 1.0
+              },
+              {
+                "at": 24.0,
+                "pitch": "F4",
+                "len": 1.0
+              },
+              {
+                "at": 25.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 26.0,
+                "pitch": "C5",
+                "len": 1.0
+              },
+              {
+                "at": 27.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 28.0,
+                "pitch": "G#4",
+                "len": 1.0
+              },
+              {
+                "at": 29.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 30.0,
+                "pitch": "E4",
+                "len": 1.5
+              },
+              {
+                "at": 32.0,
+                "pitch": "C5",
+                "len": 1.0
+              },
+              {
+                "at": 33.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 34.0,
+                "pitch": "F4",
+                "len": 1.0
+              },
+              {
+                "at": 35.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 36.0,
+                "pitch": "D5",
+                "len": 1.0
+              },
+              {
+                "at": 37.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 38.0,
+                "pitch": "G4",
+                "len": 1.0
+              },
+              {
+                "at": 39.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 40.0,
+                "pitch": "E5",
+                "len": 1.0
+              },
+              {
+                "at": 41.0,
+                "pitch": "C5",
+                "len": 1.0
+              },
+              {
+                "at": 42.0,
+                "pitch": "A4",
+                "len": 1.0
+              },
+              {
+                "at": 43.0,
+                "pitch": "C5",
+                "len": 0.5
+              },
+              {
+                "at": 43.5,
+                "pitch": "E5",
+                "len": 0.5
+              },
+              {
+                "at": 44.0,
+                "pitch": "E5",
+                "len": 2.0
+              },
+              {
+                "at": 47.0,
+                "pitch": "A4",
+                "len": 0.5
+              },
+              {
+                "at": 47.5,
+                "pitch": "B4",
+                "len": 0.5
+              },
+              {
+                "at": 48.0,
+                "pitch": "C5",
+                "len": 1.0
+              },
+              {
+                "at": 49.0,
+                "pitch": "A4",
+                "len": 0.5
+              },
+              {
+                "at": 49.5,
+                "pitch": "F4",
+                "len": 0.5
+              },
+              {
+                "at": 50.0,
+                "pitch": "C4",
+                "len": 1.0
+              },
+              {
+                "at": 51.0,
+                "pitch": "F4",
+                "len": 0.5
+              },
+              {
+                "at": 51.5,
+                "pitch": "A4",
+                "len": 0.5
+              },
+              {
+                "at": 52.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 53.0,
+                "pitch": "G4",
+                "len": 0.5
+              },
+              {
+                "at": 53.5,
+                "pitch": "D4",
+                "len": 0.5
+              },
+              {
+                "at": 54.0,
+                "pitch": "B3",
+                "len": 1.0
+              },
+              {
+                "at": 55.0,
+                "pitch": "D4",
+                "len": 0.5
+              },
+              {
+                "at": 55.5,
+                "pitch": "G4",
+                "len": 0.5
+              },
+              {
+                "at": 56.0,
+                "pitch": "G#4",
+                "len": 1.0
+              },
+              {
+                "at": 57.0,
+                "pitch": "B4",
+                "len": 1.0
+              },
+              {
+                "at": 58.0,
+                "pitch": "E4",
+                "len": 1.0
+              },
+              {
+                "at": 59.0,
+                "pitch": "G#4",
+                "len": 0.5
+              },
+              {
+                "at": 59.5,
+                "pitch": "B4",
+                "len": 0.5
+              },
+              {
+                "at": 60.0,
+                "pitch": "E4",
+                "len": 2.0
+              }
             ]
           },
           {
             "instrument": "organ",
             "gain": -8,
             "notes": [
-              { "at": 0.0, "pitch": "A2", "len": 0.5 },
-              { "at": 1.0, "pitch": "A2", "len": 0.5 },
-              { "at": 2.0, "pitch": "A2", "len": 0.5 },
-              { "at": 3.0, "pitch": "E3", "len": 0.5 },
-              { "at": 4.0, "pitch": "A2", "len": 0.5 },
-              { "at": 5.0, "pitch": "A2", "len": 0.5 },
-              { "at": 6.0, "pitch": "A2", "len": 0.5 },
-              { "at": 7.0, "pitch": "E3", "len": 0.5 },
-              { "at": 8.0, "pitch": "F2", "len": 0.5 },
-              { "at": 9.0, "pitch": "F2", "len": 0.5 },
-              { "at": 10.0, "pitch": "F2", "len": 0.5 },
-              { "at": 11.0, "pitch": "C3", "len": 0.5 },
-              { "at": 12.0, "pitch": "G2", "len": 0.5 },
-              { "at": 13.0, "pitch": "G2", "len": 0.5 },
-              { "at": 14.0, "pitch": "G2", "len": 0.5 },
-              { "at": 15.0, "pitch": "D3", "len": 0.5 },
-              { "at": 16.0, "pitch": "A2", "len": 0.5 },
-              { "at": 17.0, "pitch": "A2", "len": 0.5 },
-              { "at": 18.0, "pitch": "A2", "len": 0.5 },
-              { "at": 19.0, "pitch": "E3", "len": 0.5 },
-              { "at": 20.0, "pitch": "A2", "len": 0.5 },
-              { "at": 21.0, "pitch": "A2", "len": 0.5 },
-              { "at": 22.0, "pitch": "A2", "len": 0.5 },
-              { "at": 23.0, "pitch": "E3", "len": 0.5 },
-              { "at": 24.0, "pitch": "F2", "len": 0.5 },
-              { "at": 25.0, "pitch": "F2", "len": 0.5 },
-              { "at": 26.0, "pitch": "F2", "len": 0.5 },
-              { "at": 27.0, "pitch": "C3", "len": 0.5 },
-              { "at": 28.0, "pitch": "E2", "len": 0.5 },
-              { "at": 29.0, "pitch": "E2", "len": 0.5 },
-              { "at": 30.0, "pitch": "E2", "len": 0.5 },
-              { "at": 31.0, "pitch": "B2", "len": 0.5 },
-              { "at": 32.0, "pitch": "F2", "len": 0.5 },
-              { "at": 33.0, "pitch": "F2", "len": 0.5 },
-              { "at": 34.0, "pitch": "F2", "len": 0.5 },
-              { "at": 35.0, "pitch": "C3", "len": 0.5 },
-              { "at": 36.0, "pitch": "G2", "len": 0.5 },
-              { "at": 37.0, "pitch": "G2", "len": 0.5 },
-              { "at": 38.0, "pitch": "G2", "len": 0.5 },
-              { "at": 39.0, "pitch": "D3", "len": 0.5 },
-              { "at": 40.0, "pitch": "A2", "len": 0.5 },
-              { "at": 41.0, "pitch": "A2", "len": 0.5 },
-              { "at": 42.0, "pitch": "A2", "len": 0.5 },
-              { "at": 43.0, "pitch": "E3", "len": 0.5 },
-              { "at": 44.0, "pitch": "A2", "len": 0.5 },
-              { "at": 45.0, "pitch": "A2", "len": 0.5 },
-              { "at": 46.0, "pitch": "A2", "len": 0.5 },
-              { "at": 47.0, "pitch": "E3", "len": 0.5 },
-              { "at": 48.0, "pitch": "F2", "len": 0.5 },
-              { "at": 49.0, "pitch": "F2", "len": 0.5 },
-              { "at": 50.0, "pitch": "F2", "len": 0.5 },
-              { "at": 51.0, "pitch": "C3", "len": 0.5 },
-              { "at": 52.0, "pitch": "G2", "len": 0.5 },
-              { "at": 53.0, "pitch": "G2", "len": 0.5 },
-              { "at": 54.0, "pitch": "G2", "len": 0.5 },
-              { "at": 55.0, "pitch": "D3", "len": 0.5 },
-              { "at": 56.0, "pitch": "E2", "len": 0.5 },
-              { "at": 57.0, "pitch": "E2", "len": 0.5 },
-              { "at": 58.0, "pitch": "E2", "len": 0.5 },
-              { "at": 59.0, "pitch": "B2", "len": 0.5 },
-              { "at": 60.0, "pitch": "E2", "len": 0.5 },
-              { "at": 61.0, "pitch": "E2", "len": 0.5 },
-              { "at": 62.0, "pitch": "E2", "len": 0.5 },
-              { "at": 63.0, "pitch": "B2", "len": 0.5 }
+              {
+                "at": 0.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 1.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 2.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 3.0,
+                "pitch": "E3",
+                "len": 0.5
+              },
+              {
+                "at": 4.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 5.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 6.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 7.0,
+                "pitch": "E3",
+                "len": 0.5
+              },
+              {
+                "at": 8.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 9.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 10.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 11.0,
+                "pitch": "C3",
+                "len": 0.5
+              },
+              {
+                "at": 12.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 13.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 14.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 15.0,
+                "pitch": "D3",
+                "len": 0.5
+              },
+              {
+                "at": 16.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 17.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 18.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 19.0,
+                "pitch": "E3",
+                "len": 0.5
+              },
+              {
+                "at": 20.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 21.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 22.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 23.0,
+                "pitch": "E3",
+                "len": 0.5
+              },
+              {
+                "at": 24.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 25.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 26.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 27.0,
+                "pitch": "C3",
+                "len": 0.5
+              },
+              {
+                "at": 28.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 29.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 30.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 31.0,
+                "pitch": "B2",
+                "len": 0.5
+              },
+              {
+                "at": 32.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 33.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 34.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 35.0,
+                "pitch": "C3",
+                "len": 0.5
+              },
+              {
+                "at": 36.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 37.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 38.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 39.0,
+                "pitch": "D3",
+                "len": 0.5
+              },
+              {
+                "at": 40.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 41.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 42.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 43.0,
+                "pitch": "E3",
+                "len": 0.5
+              },
+              {
+                "at": 44.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 45.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 46.0,
+                "pitch": "A2",
+                "len": 0.5
+              },
+              {
+                "at": 47.0,
+                "pitch": "E3",
+                "len": 0.5
+              },
+              {
+                "at": 48.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 49.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 50.0,
+                "pitch": "F2",
+                "len": 0.5
+              },
+              {
+                "at": 51.0,
+                "pitch": "C3",
+                "len": 0.5
+              },
+              {
+                "at": 52.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 53.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 54.0,
+                "pitch": "G2",
+                "len": 0.5
+              },
+              {
+                "at": 55.0,
+                "pitch": "D3",
+                "len": 0.5
+              },
+              {
+                "at": 56.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 57.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 58.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 59.0,
+                "pitch": "B2",
+                "len": 0.5
+              },
+              {
+                "at": 60.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 61.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 62.0,
+                "pitch": "E2",
+                "len": 0.5
+              },
+              {
+                "at": 63.0,
+                "pitch": "B2",
+                "len": 0.5
+              }
             ]
           },
           {
@@ -1584,98 +2450,394 @@
             "gain": -11,
             "pan": 0.65,
             "notes": [
-              { "at": 0.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 1.5, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 3.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 4.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 5.5, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 7.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 8.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 9.5, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 11.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 12.0, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 13.5, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 15.0, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 16.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 17.5, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 19.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 20.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 21.5, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 23.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 24.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 25.5, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 27.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 28.0, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 29.5, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 31.0, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 32.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 33.5, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 35.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 36.0, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 37.5, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 39.0, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 40.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 41.5, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 43.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 44.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 45.5, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 47.0, "pitch": ["A4", "C5", "E5"], "vel": 0.5 },
-              { "at": 48.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 49.5, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 51.0, "pitch": ["F4", "A4", "C5"], "vel": 0.5 },
-              { "at": 52.0, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 53.5, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 55.0, "pitch": ["G4", "B4", "D5"], "vel": 0.5 },
-              { "at": 56.0, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 57.5, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 59.0, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 60.0, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 61.5, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 },
-              { "at": 63.0, "pitch": ["E4", "G#4", "B4"], "vel": 0.5 }
+              {
+                "at": 0.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 1.5,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 3.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 4.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 5.5,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 7.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 8.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 9.5,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 11.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 12.0,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 13.5,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 15.0,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 16.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 17.5,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 19.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 20.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 21.5,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 23.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 24.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 25.5,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 27.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 28.0,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 29.5,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 31.0,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 32.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 33.5,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 35.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 36.0,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 37.5,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 39.0,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 40.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 41.5,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 43.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 44.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 45.5,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 47.0,
+                "pitch": ["A4", "C5", "E5"],
+                "vel": 0.5
+              },
+              {
+                "at": 48.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 49.5,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 51.0,
+                "pitch": ["F4", "A4", "C5"],
+                "vel": 0.5
+              },
+              {
+                "at": 52.0,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 53.5,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 55.0,
+                "pitch": ["G4", "B4", "D5"],
+                "vel": 0.5
+              },
+              {
+                "at": 56.0,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 57.5,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 59.0,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 60.0,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 61.5,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              },
+              {
+                "at": 63.0,
+                "pitch": ["E4", "G#4", "B4"],
+                "vel": 0.5
+              }
             ]
           },
           {
             "instrument": "clap",
             "gain": -14,
             "notes": [
-              { "at": 1.0, "variant": "snappy" },
-              { "at": 3.0, "variant": "snappy" },
-              { "at": 5.0, "variant": "snappy" },
-              { "at": 7.0, "variant": "snappy" },
-              { "at": 9.0, "variant": "snappy" },
-              { "at": 11.0, "variant": "snappy" },
-              { "at": 13.0, "variant": "snappy" },
-              { "at": 15.0, "variant": "snappy" },
-              { "at": 17.0, "variant": "snappy" },
-              { "at": 19.0, "variant": "snappy" },
-              { "at": 21.0, "variant": "snappy" },
-              { "at": 23.0, "variant": "snappy" },
-              { "at": 25.0, "variant": "snappy" },
-              { "at": 27.0, "variant": "snappy" },
-              { "at": 29.0, "variant": "snappy" },
-              { "at": 31.0, "variant": "snappy" },
-              { "at": 33.0, "variant": "snappy" },
-              { "at": 35.0, "variant": "snappy" },
-              { "at": 37.0, "variant": "snappy" },
-              { "at": 39.0, "variant": "snappy" },
-              { "at": 41.0, "variant": "snappy" },
-              { "at": 43.0, "variant": "snappy" },
-              { "at": 45.0, "variant": "snappy" },
-              { "at": 47.0, "variant": "snappy" },
-              { "at": 49.0, "variant": "snappy" },
-              { "at": 51.0, "variant": "snappy" },
-              { "at": 53.0, "variant": "snappy" },
-              { "at": 55.0, "variant": "snappy" },
-              { "at": 57.0, "variant": "snappy" },
-              { "at": 59.0, "variant": "snappy" },
-              { "at": 61.0, "variant": "snappy" },
-              { "at": 63.0, "variant": "snappy" }
+              {
+                "at": 1.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 3.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 5.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 7.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 9.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 11.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 13.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 15.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 17.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 19.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 21.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 23.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 25.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 27.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 29.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 31.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 33.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 35.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 37.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 39.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 41.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 43.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 45.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 47.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 49.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 51.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 53.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 55.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 57.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 59.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 61.0,
+                "variant": "snappy"
+              },
+              {
+                "at": 63.0,
+                "variant": "snappy"
+              }
             ]
           }
         ]
       },
       "gain": 0.2
     }
+  },
+  "voices": {
+    "Elder Maren": "gentle",
+    "Tobin the Smith": "detective",
+    "Gloom Warden": "villain",
+    "Old Pell": "elder",
+    "Ines": "cool_woman",
+    "Wren": "boy"
   },
   "theme": {
     "background": "#16161e",

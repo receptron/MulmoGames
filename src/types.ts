@@ -16,6 +16,9 @@ export type Message = {
   text: string;
   /** A face beside the words: a frame of one of the game's sheets. */
   portrait?: { sheet: string; frame: number };
+  /** The words as YomiScript, for a voice to speak, and whose voice: one of the game's `voices` or a preset. */
+  yomi?: string;
+  voice?: string;
   /** Raised when a message without choices has been read. */
   event?: string;
   /** `with`: plain values the choice's event carries. */

@@ -544,3 +544,11 @@ at share time or in the browser — decided per type when each is integrated.
     (`grid.grow` makes the margin); `vetLevel` proves a level has exactly one solution — what a level-submission
     service would call.
   - Not done: a game needing bodies that turn (pinball, toppling stacks) and online multiplayer.
+- **Spoken lines** (`YOMISCRIPT_PLAN.md`, phase 1 and part of 2): `voices`, and `yomi` / `voice` on `say` and `ask`, checked
+  at load by YomiScript's parser; the browser speaks them with Kokoro-82M (`@yomiscript/kokoro`, `onnxruntime-web`) in a
+  worker, makes every written-out line ahead of time and keeps it. The Dawn Bell and Foghorn Night are spoken (their
+  fingerprints changed with that); a Voice button turns it off. The guide and the MCP server tell an AI to voice a
+  role-playing game or a story, and to give every game background music.
+  - Not done: the words lit as they are spoken, a mouth that moves (`times`), and the voice inside an assistant's
+    conversation — the model would have to come from this site's own origin (phase 3). Nobody but a headless browser
+    has listened to a whole game yet; lines with numbers in them (a fight's) are not spoken.

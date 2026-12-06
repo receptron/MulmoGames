@@ -1,6 +1,7 @@
 // The shape of a game document (mulmogamescript/0) and of a level document (mulmogamescript-level/0).
 import { z } from "zod";
 import { actionList, eventName, expr, template } from "./registry.ts";
+import { RAW_VOICE, VOICE_PRESETS } from "./voice.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is written #rrggbb");
 const json: z.ZodType<unknown> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(json), z.record(z.string(), json)]));
@@ -486,6 +487,20 @@ const scene = z
   .strict();
 export type Scene = z.infer<typeof scene>;
 
+/** A character's voice: one of the presets, or one of the synthesizer's own voices (or two mixed: "jm_kumo+am_onyx@0.3"). */
+const voiceSchema = z.union([
+  z.enum(VOICE_PRESETS),
+  z
+    .object({
+      preset: z.enum(VOICE_PRESETS).optional(),
+      kokoro: z.string().regex(RAW_VOICE, "a voice is named like 'jm_kumo', or two mixed like 'jm_kumo+am_onyx@0.3'").optional(),
+      gain: z.number().min(0.1).max(2).optional(),
+    })
+    .strict()
+    .refine((voice) => (voice.preset === undefined) !== (voice.kokoro === undefined), { message: "give either 'preset' or 'kokoro'" }),
+]);
+export type Voice = z.infer<typeof voiceSchema>;
+
 export const gameSchema = z
   .object({
     $schema: z.string().optional(),
@@ -670,6 +685,11 @@ export const gameSchema = z
       )
       .optional(),
     sounds: z.record(z.string(), soundSchema).optional(),
+    /**
+     * Who speaks with which voice, by the name a line gives as `who` (or as `voice`): a preset, or
+     * `{ preset | kokoro, gain? }`. A line is spoken when it carries `yomi`, its words as YomiScript.
+     */
+    voices: z.record(z.string(), voiceSchema).optional(),
     /**
      * What plays again and again behind the game: an expression giving the name of a sound, or
      * null for silence. It is worked out from the state, so it follows undo and a restart.

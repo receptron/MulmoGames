@@ -12,6 +12,8 @@ test.beforeEach(({ page }) => {
   page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`));
   page.on("console", (message) => {
     if (message.text().includes("GL Driver Message")) return;
+    // No test reaches the internet, so a game with spoken lines finds no voice: it says so and plays on (e2e/voice.spec.ts).
+    if (message.text().includes("no voice this time") || message.text().includes("ERR_NAME_NOT_RESOLVED")) return;
     if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
   });
 });

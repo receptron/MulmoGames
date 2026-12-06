@@ -2457,6 +2457,65 @@
         ]
       }
     },
+    "voices": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "narrator",
+              "storyteller",
+              "heroine",
+              "gentle",
+              "cool_woman",
+              "boy",
+              "hero",
+              "youth",
+              "detective",
+              "elder",
+              "villain",
+              "mascot"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "narrator",
+                  "storyteller",
+                  "heroine",
+                  "gentle",
+                  "cool_woman",
+                  "boy",
+                  "hero",
+                  "youth",
+                  "detective",
+                  "elder",
+                  "villain",
+                  "mascot"
+                ]
+              },
+              "kokoro": {
+                "type": "string",
+                "pattern": "^[a-z]{2}_[a-z]+(\\+[a-z]{2}_[a-z]+@0\\.\\d{1,3})?$"
+              },
+              "gain": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 2
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
     "music": {
       "description": "An expression, as a string. A plain number or true/false is read as that value.",
       "type": [
@@ -3636,6 +3695,12 @@
                     "text": {
                       "type": "string"
                     },
+                    "yomi": {
+                      "type": "string"
+                    },
+                    "voice": {
+                      "type": "string"
+                    },
                     "portrait": {
                       "type": "object",
                       "properties": {
@@ -3685,6 +3750,12 @@
                   "type": "string"
                 },
                 "text": {
+                  "type": "string"
+                },
+                "yomi": {
+                  "type": "string"
+                },
+                "voice": {
                   "type": "string"
                 },
                 "portrait": {

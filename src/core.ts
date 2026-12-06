@@ -24,6 +24,7 @@ import {
 } from "./registry.ts";
 import { cloneEntities, MulmoGameScriptError, isCell, isEntity, randomInt, type Cell, type Entity, type GameState } from "./types.ts";
 import type { Game } from "./schema.ts";
+import { MOST_YOMI } from "./voice.ts";
 
 beginKit("core");
 
@@ -567,16 +568,42 @@ function faceOf(ctx: Ctx, face: z.infer<typeof portrait> | undefined, scope: Sco
   return { portrait: { sheet: face.sheet, frame } };
 }
 
+/**
+ * What a voice says of a line: `yomi`, its words as YomiScript, and whose voice — the one the line names, or the
+ * speaker's own when the game's `voices` has one by that name. A line without `yomi` is read, not heard.
+ */
+function spoken(ctx: Ctx, line: { yomi?: string | undefined; voice?: string | undefined }, who: string, scope: Scope): { yomi?: string; voice?: string } {
+  if (line.yomi === undefined) return {};
+  const yomi = fill(ctx, line.yomi, scope);
+  if (yomi === "") return {};
+  if (yomi.length > MOST_YOMI) throw new MulmoGameScriptError(`a line's 'yomi' is at most ${MOST_YOMI} characters; this one came to ${yomi.length}`);
+  const voice = line.voice !== undefined ? fill(ctx, line.voice, scope) : ctx.game.voices?.[who] ? who : "";
+  return { yomi, ...(voice ? { voice } : {}) };
+}
+
 // `then` names an event raised once the message has been read: a story goes on from there.
 defineAction(
   "say",
-  z.union([template, z.object({ who: template.optional(), text: template, portrait: portrait.optional(), then: eventName.optional() }).strict()]),
+  z.union([
+    template,
+    z
+      .object({
+        who: template.optional(),
+        text: template,
+        yomi: template.optional(),
+        voice: template.optional(),
+        portrait: portrait.optional(),
+        then: eventName.optional(),
+      })
+      .strict(),
+  ]),
   (ctx, params, scope) => {
     const message = typeof params === "string" ? { text: params } : params;
     const who = message.who === undefined ? "" : fill(ctx, message.who, scope);
     const then = typeof params === "string" ? undefined : params.then;
     const face = typeof params === "string" ? {} : faceOf(ctx, params.portrait, scope);
-    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope), ...face, ...(then ? { event: then } : {}) });
+    const voiced = typeof params === "string" ? {} : spoken(ctx, params, who, scope);
+    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, message.text, scope), ...voiced, ...face, ...(then ? { event: then } : {}) });
   },
 );
 
@@ -598,6 +625,8 @@ defineAction(
     .object({
       who: template.optional(),
       text: template,
+      yomi: template.optional(),
+      voice: template.optional(),
       portrait: portrait.optional(),
       choices: z.union([z.array(choice).min(1).max(MAX_CHOICES), choicesFrom]),
     })
@@ -613,7 +642,13 @@ defineAction(
         });
     if (choices.length < 1 || choices.length > MAX_CHOICES)
       throw new MulmoGameScriptError(`'ask' needs between 1 and ${MAX_CHOICES} choices; the list gave ${choices.length}`);
-    ctx.state.messages.push({ ...(who ? { who } : {}), text: fill(ctx, params.text, scope), ...faceOf(ctx, params.portrait, scope), choices });
+    ctx.state.messages.push({
+      ...(who ? { who } : {}),
+      text: fill(ctx, params.text, scope),
+      ...spoken(ctx, params, who, scope),
+      ...faceOf(ctx, params.portrait, scope),
+      choices,
+    });
   },
   { binds: (params) => (typeof params.choices === "object" && !Array.isArray(params.choices) ? [String((params.choices as { as?: string }).as ?? "it")] : []) },
 );

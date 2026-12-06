@@ -23,7 +23,10 @@
     "check": "yarn format:check && yarn lint && yarn typecheck && yarn test && yarn e2e"
   },
   "dependencies": {
+    "@yomiscript/core": "0.1.5",
+    "@yomiscript/kokoro": "0.1.4",
     "jinglescript": "^1.6.0",
+    "onnxruntime-web": "1.31.1",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },

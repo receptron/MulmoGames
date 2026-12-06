@@ -303,6 +303,63 @@ a level with `board: { width: 16, height: 9 }`, an archetype with `components: {
 `{ update: { entity, set: { picture } } }`. Draw a scene with a sky or a wall across the whole cell first, then a few large
 things: a dozen shapes read better than a hundred.
 
+### Lines that are spoken
+
+**A role-playing game and a story (a sound novel, an adventure, a mystery) are spoken: write `yomi` for every line a
+character or the narrator says.** `yomi` is the line's words as YomiScript — how they are pronounced, which you decide from the
+context — and the player's browser makes a voice of it; the player can turn the voice off. No audio file is involved. A line
+without `yomi` is only read. Other games (a puzzle, an action game) need none.
+
+```json
+"voices": { "探偵": "detective", "助手": { "preset": "heroine", "gain": 0.9 } },
+…
+{ "say": { "who": "探偵", "text": "犯人はこの部屋にいる。",
+           "yomi": "ja /haɴɲiɴ<t:犯人> wa<t:は> kono<t:この> heja<t:部屋> ɲi<t:に> iɾɯ<t:いる。> ↘/" } }
+```
+
+- `voices` casts the characters: a name — the one lines give as `who` — and a preset. A line is said in the voice cast for its
+  `who`; `voice` on the line names another (a name of `voices`, or a preset); a line nobody claims is said by `narrator`. At most
+  16 voices.
+- The `<t:…>` of a line, joined, must give its `text` exactly: the voice says what is shown. This is checked where both are
+  written out. A line's `yomi` is at most 1500 characters: a long speech is several messages.
+- The voices speak Japanese (`ja`) and English (`en-US`, `en-GB`); write each line in the language of its `text`.
+- Lines kept in `data` (a story's scenes) carry `yomi` beside `text`, and the rule says `"yomi": "{line.yomi}"`; a person of
+  a level carries `yomi` beside what they say. Keep `who` (or `name`) beside it there: every line written out whole is made into
+  speech ahead of time, so that it is heard the moment it is shown, and that is how its voice is known.
+- A line with a number or a name that changes (`You have {gold} gold.`) cannot be written out: leave it without `yomi`.
+
+| Preset | Voice |
+| --- | --- |
+| `narrator` | Clear, calm, neutral female narrator for descriptions and system guidance. |
+| `storyteller` | Warm, expressive storytelling voice suited to folklore, drama, and monologues. |
+| `heroine` | Bright, youthful, energetic female lead. |
+| `gentle` | Soft, kind, comforting voice for mentors, healers, and warm companions. |
+| `cool_woman` | Slightly lower, composed, sharp female voice for rivals, officers, and stoic allies. |
+| `boy` | Light, youthful, spirited boy or androgynous young adventurer. |
+| `hero` | Clear, steady young male protagonist. |
+| `youth` | Lighter, upbeat young man for cheerful friends and energetic rivals. |
+| `detective` | Deep, calm, serious adult male for detectives, captains, and seasoned allies. |
+| `elder` | Warm, seasoned elder voice for professors, village chiefs, and shopkeepers. |
+| `villain` | Heavy, imposing low voice for antagonists, bosses, and menacing figures. |
+| `mascot` | High, light, playful voice for fairies, sidekicks, and cute mascots. |
+
+How YomiScript is written:
+
+Write what you want to say as YomiScript, a pronunciation notation: you decide how every word is read, from its context.
+
+- One utterance: `<lang> /… ↘/` for a statement, `<lang> /… ↗/` for a question. `<lang>` is a BCP 47 tag (`ja`, `en-US`).
+- The pronunciation is IPA, as the words are actually spoken: numbers, dates, symbols and abbreviations spelled out, and each word read the way it is meant here.
+  - Japanese: phonemic IPA, mora by mora. Rows: a i ɯ e o; ka ki kɯ ke ko (kʲa kʲɯ kʲo); sa ɕi sɯ se so (ɕa ɕɯ ɕo); dza dʑi dzɯ dze dzo; ta tɕi tsɯ te to (tɕa tɕɯ tɕo); da de do; na ɲi nɯ ne no (ɲa ɲɯ ɲo); ha çi ɸɯ he ho (ça çɯ ço); ba bi bɯ be bo; pa pi pɯ pe po; ma mi mɯ me mo (mʲa…); ja jɯ jo; wa; ɾa ɾi ɾɯ ɾe ɾo (ɾʲa…). Loanword sounds: ti di tɯ ɸa ɸi ɸe ɸo wi we wo tsa va. Particles: は `wa`, へ `e`, を `o`. Long vowel `ː` as pronounced (先生 `seːseː`). Geminate: double the next consonant (`kitte`; before tɕ / ts write `t`: `mattɕi`), `ʔ` before a vowel or at the end. ン: `m` before p b m, `n` before t d n ɾ dz, `ɲ` before tɕ dʑ ɲ, `ŋ` before k ɡ, `ɴ` otherwise. Latin letters and symbols as a Japanese speaker says them (iPhone `aiɸoɴ`). Separate words with spaces.
+  - English: IPA with `ˈ` / `ˌ` stress at the start of the syllable, `.` between syllables, spaces between words.
+- ` ‖ ` marks a pause (a comma). Several sentences stay one utterance: end each inner sentence with ` ↘ ` or ` ↗ `.
+- After each word, write the text it reads in `<t:…>`, so that joining them gives back your text exactly: punctuation goes with the word before it (`desɯ<t:です。>`) or in its own `<t:…>` where nothing is spoken (`‖<t:、>`); in English write the spaces too (`ˈwɝld<t: world.>`).
+- No pitch values and no accent marks: the synthesizer makes the prosody.
+
+Examples:
+ja /ɕɯːmatsɯ<t:週末> wa<t:は> ‖<t:、> tomodatɕi<t:友達> to<t:と> kʲoːto<t:京都> e<t:へ> ikɯ<t:行く> joteː<t:予定> desɯ<t:です。> ↘/
+ja /tsɯitatɕi<t:一日> kaɾa<t:から> mikka<t:三日> made<t:まで> jasɯmi<t:休み> desɯ<t:です。> ↘/
+en-US /ˌaɪ<t:I> ˈɹɛd<t: read> ðə<t: the> ˈlɛ.ɾəɹ<t: letter> ˈtwaɪs<t: twice,> ‖ ˌbʌt<t: but> ɪt<t: it> ˈstɪl<t: still> ˌmeɪd<t: made> ˈnoʊ<t: no> ˈsɛns<t: sense.> ↘/
+
 ### Pictures on shapes, and models
 
 `texture: { sheet, frame, repeat? }` lays one cell of a sheet on a `square` or on every face of a solid shape in place of its
@@ -510,6 +567,10 @@ without a seam, as long as its `length`. `gain` (0.05 to 2) sets either beside t
 the game is loaded, with the path of what is wrong. They are made into audio by the browser, never by the rules: a rule only
 says which sound.
 
+**Give every game background music** unless silence is the point: one `jingle` of whole bars (`fadeOut: 0`, a `gain` of about
+0.2 so that it stays behind the game's other sounds), and `"music": "'theme'"` — or an expression that changes the tune with
+the state (a story's places, a fight). The player can turn the sound off.
+
 A rule may play any sound other than as written: `{ "sound": { "name": "'pop'", "pitch": "1 + chain * 0.12" } }` rings higher
 at every link of a chain; `gain` is the same for loudness. For a tone or notes `pitch` raises the frequency and keeps the
 length; for `sfx` and `jingle` it plays the audio faster, so higher is also shorter.
@@ -665,8 +726,8 @@ of actions, and functions and procedures may call each other 40 deep.
 | `after` | `{ ticks?: expr, seconds?: expr, emit: string, with?: { name: expr }, repeat?: true }` | Raises an event some ticks or seconds from now, once or again and again (a game with a clock). |
 | `cancel` | `string` | Stops the timers waiting to raise that event. |
 | `sound` | `string \| { name: expr, pitch?: expr, gain?: expr }` | Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). `pitch` and `gain` (expressions) play it higher or lower, louder or softer than written: 1 is as written, pitch 2 an octave up (held between 0.25 and 4), gain between 0 and 2. |
-| `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
-| `ask` | `{ who?: text with {expr}, text: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
+| `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, yomi?: text with {expr}, voice?: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
+| `ask` | `{ who?: text with {expr}, text: text with {expr}, yomi?: text with {expr}, voice?: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
 | `travel` | `{ to: expr, at: expr }` | Moves every entity with `travels: true` to another map of the level. |
 | `undo` | `true` | Takes back the last input (the shell does it). |
 | `restart` | `true` | Starts the level again. |

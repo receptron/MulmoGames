@@ -1043,6 +1043,12 @@
                     "text": {
                       "type": "string"
                     },
+                    "yomi": {
+                      "type": "string"
+                    },
+                    "voice": {
+                      "type": "string"
+                    },
                     "portrait": {
                       "type": "object",
                       "properties": {
@@ -1092,6 +1098,12 @@
                   "type": "string"
                 },
                 "text": {
+                  "type": "string"
+                },
+                "yomi": {
+                  "type": "string"
+                },
+                "voice": {
                   "type": "string"
                 },
                 "portrait": {
