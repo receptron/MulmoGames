@@ -494,6 +494,149 @@
         "wave": "sawtooth",
         "slideTo": 60
       }
+    },
+    "bgm": {
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 108,
+        "length": {
+          "beats": 48
+        },
+        "master": {
+          "reverb": "hall",
+          "fadeOut": 0
+        },
+        "tracks": [
+          {
+            "instrument": "glockenspiel",
+            "gain": -4,
+            "notes": [
+              { "at": 0.0, "pitch": "A5", "len": 0.5 },
+              { "at": 0.5, "pitch": "E5", "len": 0.5 },
+              { "at": 1.0, "pitch": "C6", "len": 0.5 },
+              { "at": 1.5, "pitch": "E5", "len": 0.5 },
+              { "at": 2.0, "pitch": "A5", "len": 0.5 },
+              { "at": 2.5, "pitch": "E5", "len": 0.5 },
+              { "at": 3.0, "pitch": "C6", "len": 0.5 },
+              { "at": 3.5, "pitch": "E5", "len": 0.5 },
+              { "at": 4.0, "pitch": "A5", "len": 0.5 },
+              { "at": 4.5, "pitch": "F5", "len": 0.5 },
+              { "at": 5.0, "pitch": "C6", "len": 0.5 },
+              { "at": 5.5, "pitch": "F5", "len": 0.5 },
+              { "at": 6.0, "pitch": "A5", "len": 0.5 },
+              { "at": 6.5, "pitch": "F5", "len": 0.5 },
+              { "at": 7.0, "pitch": "C6", "len": 0.5 },
+              { "at": 7.5, "pitch": "F5", "len": 0.5 },
+              { "at": 8.0, "pitch": "G5", "len": 0.5 },
+              { "at": 8.5, "pitch": "E5", "len": 0.5 },
+              { "at": 9.0, "pitch": "C6", "len": 0.5 },
+              { "at": 9.5, "pitch": "E5", "len": 0.5 },
+              { "at": 10.0, "pitch": "G5", "len": 0.5 },
+              { "at": 10.5, "pitch": "E5", "len": 0.5 },
+              { "at": 11.0, "pitch": "C6", "len": 0.5 },
+              { "at": 11.5, "pitch": "E5", "len": 0.5 },
+              { "at": 12.0, "pitch": "G5", "len": 0.5 },
+              { "at": 12.5, "pitch": "D5", "len": 0.5 },
+              { "at": 13.0, "pitch": "B5", "len": 0.5 },
+              { "at": 13.5, "pitch": "D5", "len": 0.5 },
+              { "at": 14.0, "pitch": "G5", "len": 0.5 },
+              { "at": 14.5, "pitch": "D5", "len": 0.5 },
+              { "at": 15.0, "pitch": "B5", "len": 0.5 },
+              { "at": 15.5, "pitch": "D5", "len": 0.5 },
+              { "at": 16.0, "pitch": "E6", "len": 1.0 },
+              { "at": 17.0, "pitch": "C6", "len": 1.0 },
+              { "at": 18.0, "pitch": "A5", "len": 1.0 },
+              { "at": 19.0, "pitch": "E5", "len": 1.0 },
+              { "at": 20.0, "pitch": "F5", "len": 1.0 },
+              { "at": 21.0, "pitch": "A5", "len": 1.0 },
+              { "at": 22.0, "pitch": "C6", "len": 1.0 },
+              { "at": 23.0, "pitch": "A5", "len": 1.0 },
+              { "at": 24.0, "pitch": "D6", "len": 1.0 },
+              { "at": 25.0, "pitch": "A5", "len": 1.0 },
+              { "at": 26.0, "pitch": "F5", "len": 1.0 },
+              { "at": 27.0, "pitch": "D5", "len": 1.0 },
+              { "at": 28.0, "pitch": "E5", "len": 1.0 },
+              { "at": 29.0, "pitch": "G#5", "len": 1.0 },
+              { "at": 30.0, "pitch": "B5", "len": 1.0 },
+              { "at": 31.0, "pitch": "E6", "len": 1.0 },
+              { "at": 32.0, "pitch": "C6", "len": 0.5 },
+              { "at": 32.5, "pitch": "A5", "len": 0.5 },
+              { "at": 33.0, "pitch": "F5", "len": 0.5 },
+              { "at": 33.5, "pitch": "A5", "len": 0.5 },
+              { "at": 34.0, "pitch": "C6", "len": 0.5 },
+              { "at": 34.5, "pitch": "A5", "len": 0.5 },
+              { "at": 35.0, "pitch": "F5", "len": 0.5 },
+              { "at": 35.5, "pitch": "A5", "len": 0.5 },
+              { "at": 36.0, "pitch": "D6", "len": 0.5 },
+              { "at": 36.5, "pitch": "B5", "len": 0.5 },
+              { "at": 37.0, "pitch": "G5", "len": 0.5 },
+              { "at": 37.5, "pitch": "B5", "len": 0.5 },
+              { "at": 38.0, "pitch": "D6", "len": 0.5 },
+              { "at": 38.5, "pitch": "B5", "len": 0.5 },
+              { "at": 39.0, "pitch": "G5", "len": 0.5 },
+              { "at": 39.5, "pitch": "B5", "len": 0.5 },
+              { "at": 40.0, "pitch": "E6", "len": 0.5 },
+              { "at": 40.5, "pitch": "C6", "len": 0.5 },
+              { "at": 41.0, "pitch": "A5", "len": 0.5 },
+              { "at": 41.5, "pitch": "C6", "len": 0.5 },
+              { "at": 42.0, "pitch": "E6", "len": 0.5 },
+              { "at": 42.5, "pitch": "C6", "len": 0.5 },
+              { "at": 43.0, "pitch": "A5", "len": 0.5 },
+              { "at": 43.5, "pitch": "C6", "len": 0.5 },
+              { "at": 44.0, "pitch": "A5", "len": 2.0 }
+            ]
+          },
+          {
+            "instrument": "organ",
+            "gain": -12,
+            "notes": [
+              { "at": 0, "pitch": ["A3", "C4", "E4"], "len": 4, "vel": 0.6 },
+              { "at": 4, "pitch": ["F3", "A3", "C4"], "len": 4, "vel": 0.6 },
+              { "at": 8, "pitch": ["C3", "E3", "G3"], "len": 4, "vel": 0.6 },
+              { "at": 12, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
+              { "at": 16, "pitch": ["A3", "C4", "E4"], "len": 4, "vel": 0.6 },
+              { "at": 20, "pitch": ["F3", "A3", "C4"], "len": 4, "vel": 0.6 },
+              { "at": 24, "pitch": ["D3", "F3", "A3"], "len": 4, "vel": 0.6 },
+              { "at": 28, "pitch": ["E3", "G#3", "B3"], "len": 4, "vel": 0.6 },
+              { "at": 32, "pitch": ["F3", "A3", "C4"], "len": 4, "vel": 0.6 },
+              { "at": 36, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
+              { "at": 40, "pitch": ["A3", "C4", "E4"], "len": 4, "vel": 0.6 },
+              { "at": 44, "pitch": ["A3", "C4", "E4"], "len": 4, "vel": 0.6 }
+            ]
+          },
+          {
+            "instrument": "marimba",
+            "gain": -7,
+            "notes": [
+              { "at": 0.0, "pitch": "A2", "len": 2.0 },
+              { "at": 2.0, "pitch": "E3", "len": 2.0 },
+              { "at": 4.0, "pitch": "F2", "len": 2.0 },
+              { "at": 6.0, "pitch": "C3", "len": 2.0 },
+              { "at": 8.0, "pitch": "C2", "len": 2.0 },
+              { "at": 10.0, "pitch": "G2", "len": 2.0 },
+              { "at": 12.0, "pitch": "G2", "len": 2.0 },
+              { "at": 14.0, "pitch": "D3", "len": 2.0 },
+              { "at": 16.0, "pitch": "A2", "len": 2.0 },
+              { "at": 18.0, "pitch": "E3", "len": 2.0 },
+              { "at": 20.0, "pitch": "F2", "len": 2.0 },
+              { "at": 22.0, "pitch": "C3", "len": 2.0 },
+              { "at": 24.0, "pitch": "D2", "len": 2.0 },
+              { "at": 26.0, "pitch": "A2", "len": 2.0 },
+              { "at": 28.0, "pitch": "E2", "len": 2.0 },
+              { "at": 30.0, "pitch": "B2", "len": 2.0 },
+              { "at": 32.0, "pitch": "F2", "len": 2.0 },
+              { "at": 34.0, "pitch": "C3", "len": 2.0 },
+              { "at": 36.0, "pitch": "G2", "len": 2.0 },
+              { "at": 38.0, "pitch": "D3", "len": 2.0 },
+              { "at": 40.0, "pitch": "A2", "len": 2.0 },
+              { "at": 42.0, "pitch": "E3", "len": 2.0 },
+              { "at": 44.0, "pitch": "A2", "len": 2.0 },
+              { "at": 46.0, "pitch": "E3", "len": 2.0 }
+            ]
+          }
+        ]
+      },
+      "gain": 0.22
     }
   },
   "theme": {
@@ -503,5 +646,6 @@
     "font": "condensed",
     "accent": "#bb9af7",
     "readout": "plain"
-  }
+  },
+  "music": "'bgm'"
 }

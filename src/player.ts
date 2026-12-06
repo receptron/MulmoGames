@@ -1,7 +1,7 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
 import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, padsOf, panelsOf, sceneOf, type HudItem, type Place } from "./engine.ts";
-import { madeOf, play, prepare, watchers, type Playing } from "./audio.ts";
+import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import type { Game, Level } from "./schema.ts";
@@ -695,6 +695,25 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       send({ type: "input.restart" });
     };
     tools.append(restart);
+  }
+  // Sound on or off, music included: only a game that makes a sound has it, and the browser keeps the choice.
+  if (Object.keys(game.sounds ?? {}).length > 0) {
+    const sound = el("button", `${tool} gs-sound`);
+    const shown = () => {
+      // A note, struck through when off: small enough to sit beside Undo and Restart on a phone.
+      sound.textContent = "♪";
+      sound.classList.toggle("gs-off", quiet());
+      sound.setAttribute("aria-label", quiet() ? "Sound off" : "Sound on");
+      sound.title = quiet() ? "Sound off" : "Sound on";
+      sound.setAttribute("aria-pressed", String(!quiet()));
+      root.dataset.quiet = String(quiet());
+    };
+    sound.onclick = () => {
+      setQuiet(!quiet());
+      shown();
+    };
+    shown();
+    tools.append(sound);
   }
   picker.onchange = () => load(Number(picker.value));
 

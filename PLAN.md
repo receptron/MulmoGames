@@ -483,7 +483,11 @@ at share time or in the browser — decided per type when each is integrated.
   the browser and never by the simulation; `sound` takes `pitch` and `gain`, which leave `dispatch` as `tuned`. Foghorn
   Night (the sea, the horn, the knock, both moods), Rustvault (the tools, the blast, doors, what is found), Orchard
   Tumble (a chain rings higher at every link) and Juniper Hop use them. Not yet: recorded instruments (where from, and
-  what when it fails), and nobody has listened to any of it but through numbers.
+  what when it fails). The user has listened to the effects and found them good.
+- 2026-12-05 — **Background music.** Eleven games have a tune of their own, original and written as chords and a melody
+  in `scripts/make-music.py` (Larkspur Rally, Juniper Hop, Orchard Tumble, Mosaic Drop, Pantry Run, The Dawn Bell — the
+  road and the fight —, both back rooms, Yewgate, Thistle Drift, Stormglass Run), and the shell a Sound on/off button.
+  The tunes have been measured, not yet listened to.
 - 2026-12-05 — **After two reviews of the 3D work** (Codex on the code, Gemini on how far the language reaches).
   - Fixed: `pads` with `look` in one tick; the trigger let go when pointer lock is lost; the shell's clock, which played
     no tick at all on a machine slower than four ticks a picture; a shake through the hero's own eyes.

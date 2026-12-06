@@ -128,7 +128,10 @@ Consequences that span files:
   nothing; `src/audio.ts` (browser only, like `src/player.ts`) makes the audio once in a worker (`src/audio-worker.ts`) and
   plays it. `{ "sound": { name, pitch?, gain? } }` plays any sound higher or louder: `dispatch` returns `tuned` beside
   `sounds` (names as ever), each by its place there. Never draw `random` for a sound's pitch: that changes the state. The
-  page writes how many are ready to `data-audio`; no test can say what they sound like.
+  page writes how many are ready to `data-audio`; no test can say what they sound like. Background music is a `jingle`
+  of whole bars with `fadeOut: 0`, written by `python3 scripts/make-music.py` (then `yarn format`) — chords and a melody
+  in a few lines a tune — and kept quiet (`gain` about 0.2). The shell gives every game with sounds a Sound on/off button
+  (`.gs-sound`, `data-quiet`), kept by the browser.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.

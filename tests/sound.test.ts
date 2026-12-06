@@ -174,6 +174,22 @@ describe("the games' own sounds", () => {
         heard++;
       }
     }
-    expect(heard, "the sound novel, the shooter and two more use them").toBeGreaterThan(15);
-  }, 60_000);
+    expect(heard, "the sound novel, the shooter, and the games with music").toBeGreaterThan(25);
+  }, 300_000);
+
+  test("music is a jingle of whole bars with no fade at its end, so it goes round without a gap", () => {
+    let tunes = 0;
+    for (const id of gameIds) {
+      const g = game(id);
+      for (const name of (g.music ?? "").match(/'([^']+)'/g) ?? []) {
+        const sound = g.sounds?.[name.slice(1, -1)];
+        if (!sound || !("jingle" in sound)) continue;
+        const score = sound.jingle as { length: { beats?: number }; master?: { fadeOut?: number } };
+        expect(score.master?.fadeOut, `${id}: ${name} does not fade`).toBe(0);
+        if (score.length.beats !== undefined) expect(score.length.beats % 4, `${id}: ${name} is whole bars`).toBe(0);
+        tunes++;
+      }
+    }
+    expect(tunes).toBeGreaterThan(10);
+  });
 });

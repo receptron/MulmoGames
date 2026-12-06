@@ -20,8 +20,10 @@ test.afterEach(() => expect(problems, "the page reported problems").toEqual([]))
 for (const [id, title, count] of [
   ["foghorn-night", "霧笛の夜", 5],
   ["rustvault", "Rustvault", 9],
-  ["orchard-tumble", "Orchard Tumble", 2],
-  ["juniper-hop", "Juniper Hop", 3],
+  ["orchard-tumble", "Orchard Tumble", 3],
+  ["juniper-hop", "Juniper Hop", 4],
+  ["dawn-bell", "The Dawn Bell", 2],
+  ["stormglass-run", "Stormglass Run", 1],
 ] as const) {
   test(`${title}: every sound of JingleScript's is made, and none fails`, async ({ page }) => {
     await page.goto(`/#${id}`);
@@ -52,4 +54,35 @@ test("Foghorn Night: the story is read with its sea behind it, and the horn soun
   const started = await page.evaluate(() => (window as unknown as { started: number[] }).started);
   expect(started.length, "the sea behind the story is one of JingleScript's sounds, played from its audio").toBeGreaterThan(0);
   expect(Math.max(...started), "and it is as long as it was written").toBeGreaterThan(5);
+});
+
+test("a game with sound has a button that turns it off, music and all, and the browser keeps the choice", async ({ page }) => {
+  await page.goto("/#mosaic-drop");
+  const button = page.locator(".gs-sound");
+  await expect(button).toHaveAttribute("aria-label", "Sound on");
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-quiet", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-label", "Sound off");
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-quiet", "true");
+  // Another game, after the page is loaded again: still off.
+  await page.goto("/#pantry-run");
+  await page.reload();
+  await expect(page.locator(".gs-sound")).toHaveAttribute("aria-label", "Sound off");
+  await page.locator(".gs-sound").click();
+  await expect(page.locator(".gs-sound")).toHaveAttribute("aria-label", "Sound on");
+});
+
+test("Pantry Run: its music starts with the first move and goes round", async ({ page }) => {
+  await page.goto("/#pantry-run");
+  await expect.poll(async () => (await audio(page)).ready, SLOW).toBe(1);
+  await page.evaluate(() => {
+    const counted = ((window as unknown as { looped: boolean[] }).looped = [] as boolean[]);
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+      counted.push(this.loop);
+      return start.apply(this, args);
+    };
+  });
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { looped: boolean[] }).looped), SLOW).toContain(true);
 });

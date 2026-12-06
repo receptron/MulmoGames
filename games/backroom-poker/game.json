@@ -709,6 +709,117 @@
         "ms": 200,
         "wave": "sine"
       }
+    },
+    "bgm": {
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 96,
+        "length": {
+          "beats": 32
+        },
+        "master": {
+          "reverb": "room",
+          "fadeOut": 0
+        },
+        "tracks": [
+          {
+            "instrument": "vibraphone",
+            "notes": [
+              { "at": 0.0, "pitch": "F5", "len": 1.0 },
+              { "at": 1.0, "pitch": "A5", "len": 1.0 },
+              { "at": 2.0, "pitch": "C6", "len": 1.0 },
+              { "at": 3.0, "pitch": "A5", "len": 0.5 },
+              { "at": 4.0, "pitch": "B5", "len": 1.0 },
+              { "at": 5.0, "pitch": "G5", "len": 1.0 },
+              { "at": 6.0, "pitch": "D5", "len": 1.0 },
+              { "at": 8.0, "pitch": "E5", "len": 1.0 },
+              { "at": 9.0, "pitch": "G5", "len": 1.0 },
+              { "at": 10.0, "pitch": "C6", "len": 1.0 },
+              { "at": 11.0, "pitch": "B5", "len": 0.5 },
+              { "at": 12.0, "pitch": "A5", "len": 1.0 },
+              { "at": 13.0, "pitch": "E5", "len": 1.0 },
+              { "at": 14.0, "pitch": "C5", "len": 1.0 },
+              { "at": 16.0, "pitch": "F5", "len": 1.0 },
+              { "at": 17.0, "pitch": "D5", "len": 0.5 },
+              { "at": 17.5, "pitch": "F5", "len": 0.5 },
+              { "at": 18.0, "pitch": "A5", "len": 1.0 },
+              { "at": 19.0, "pitch": "C6", "len": 0.5 },
+              { "at": 20.0, "pitch": "B5", "len": 1.0 },
+              { "at": 21.0, "pitch": "D6", "len": 1.0 },
+              { "at": 22.0, "pitch": "B5", "len": 0.5 },
+              { "at": 22.5, "pitch": "G5", "len": 0.5 },
+              { "at": 24.0, "pitch": "G5", "len": 1.0 },
+              { "at": 25.0, "pitch": "E5", "len": 1.0 },
+              { "at": 26.0, "pitch": "C5", "len": 1.0 },
+              { "at": 27.0, "pitch": "E5", "len": 0.5 },
+              { "at": 27.5, "pitch": "G5", "len": 0.5 },
+              { "at": 28.0, "pitch": "C6", "len": 2.0 }
+            ]
+          },
+          {
+            "instrument": "marimba",
+            "gain": -5,
+            "notes": [
+              { "at": 0.0, "pitch": "D2", "len": 0.5 },
+              { "at": 1.0, "pitch": "F2", "len": 0.5 },
+              { "at": 2.0, "pitch": "A2", "len": 0.5 },
+              { "at": 3.0, "pitch": "F2", "len": 0.5 },
+              { "at": 4.0, "pitch": "G2", "len": 0.5 },
+              { "at": 5.0, "pitch": "B2", "len": 0.5 },
+              { "at": 6.0, "pitch": "D3", "len": 0.5 },
+              { "at": 7.0, "pitch": "B2", "len": 0.5 },
+              { "at": 8.0, "pitch": "C2", "len": 0.5 },
+              { "at": 9.0, "pitch": "E2", "len": 0.5 },
+              { "at": 10.0, "pitch": "G2", "len": 0.5 },
+              { "at": 11.0, "pitch": "E2", "len": 0.5 },
+              { "at": 12.0, "pitch": "A2", "len": 0.5 },
+              { "at": 13.0, "pitch": "C3", "len": 0.5 },
+              { "at": 14.0, "pitch": "E3", "len": 0.5 },
+              { "at": 15.0, "pitch": "C3", "len": 0.5 },
+              { "at": 16.0, "pitch": "D2", "len": 0.5 },
+              { "at": 17.0, "pitch": "F2", "len": 0.5 },
+              { "at": 18.0, "pitch": "A2", "len": 0.5 },
+              { "at": 19.0, "pitch": "F2", "len": 0.5 },
+              { "at": 20.0, "pitch": "G2", "len": 0.5 },
+              { "at": 21.0, "pitch": "B2", "len": 0.5 },
+              { "at": 22.0, "pitch": "D3", "len": 0.5 },
+              { "at": 23.0, "pitch": "B2", "len": 0.5 },
+              { "at": 24.0, "pitch": "C2", "len": 0.5 },
+              { "at": 25.0, "pitch": "E2", "len": 0.5 },
+              { "at": 26.0, "pitch": "G2", "len": 0.5 },
+              { "at": 27.0, "pitch": "E2", "len": 0.5 },
+              { "at": 28.0, "pitch": "C2", "len": 0.5 },
+              { "at": 29.0, "pitch": "E2", "len": 0.5 },
+              { "at": 30.0, "pitch": "G2", "len": 0.5 },
+              { "at": 31.0, "pitch": "E2", "len": 0.5 }
+            ]
+          },
+          {
+            "instrument": "tapdance",
+            "gain": -16,
+            "pan": 0.6,
+            "notes": [
+              { "at": 1.0, "variant": "toe" },
+              { "at": 3.0, "variant": "toe" },
+              { "at": 5.0, "variant": "toe" },
+              { "at": 7.0, "variant": "toe" },
+              { "at": 9.0, "variant": "toe" },
+              { "at": 11.0, "variant": "toe" },
+              { "at": 13.0, "variant": "toe" },
+              { "at": 15.0, "variant": "toe" },
+              { "at": 17.0, "variant": "toe" },
+              { "at": 19.0, "variant": "toe" },
+              { "at": 21.0, "variant": "toe" },
+              { "at": 23.0, "variant": "toe" },
+              { "at": 25.0, "variant": "toe" },
+              { "at": 27.0, "variant": "toe" },
+              { "at": 29.0, "variant": "toe" },
+              { "at": 31.0, "variant": "toe" }
+            ]
+          }
+        ]
+      },
+      "gain": 0.22
     }
   },
   "theme": {
@@ -721,5 +832,6 @@
     "buttonText": "#f3f6ff",
     "buttonShape": "pill",
     "readout": "plate"
-  }
+  },
+  "music": "'bgm'"
 }

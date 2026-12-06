@@ -783,6 +783,15 @@ body.playing {
   min-height: 40px;
   font-size: 14px;
 }
+/* Sound on or off: a note, struck through and dim when off. */
+.gs-button.gs-sound {
+  min-width: 0;
+  padding-inline: 0.6em;
+}
+.gs-button.gs-sound.gs-off {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
 .gs-button.gs-size-large {
   min-width: 108px;
   min-height: 76px;
