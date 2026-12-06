@@ -80,7 +80,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     back.onclick = options.onExit;
     header.append(back);
   }
-  header.append(title, picker, hud);
+  // The shell's own corner of the header: the list of levels, and sound on or off. They stay together on one row.
+  const corner = el("div", "gs-corner");
+  corner.append(picker);
+  header.append(title, corner, hud);
   const stage = el("div", "gs-stage");
   const canvas = el("canvas", "gs-canvas");
   canvas.tabIndex = 0;
@@ -696,11 +699,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     };
     tools.append(restart);
   }
-  // Sound on or off, music included: only a game that makes a sound has it, and the browser keeps the choice.
+  // Sound on or off, music included: only a game that makes a sound has it, and the browser keeps the choice. It is
+  // the shell's, like the list of levels, and sits beside that: among a game's own buttons it would crowd a phone.
   if (Object.keys(game.sounds ?? {}).length > 0) {
-    const sound = el("button", `${tool} gs-sound`);
+    const sound = el("button", "gs-sound");
     const shown = () => {
-      // A note, struck through when off: small enough to sit beside Undo and Restart on a phone.
+      // A note, struck through when off.
       sound.textContent = "♪";
       sound.classList.toggle("gs-off", quiet());
       sound.setAttribute("aria-label", quiet() ? "Sound off" : "Sound on");
@@ -713,7 +717,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       shown();
     };
     shown();
-    tools.append(sound);
+    corner.append(sound);
   }
   picker.onchange = () => load(Number(picker.value));
 

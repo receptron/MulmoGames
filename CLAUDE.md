@@ -131,7 +131,8 @@ Consequences that span files:
   page writes how many are ready to `data-audio`; no test can say what they sound like. Background music is a `jingle`
   of whole bars with `fadeOut: 0`, written by `python3 scripts/make-music.py` (then `yarn format`) — chords and a melody
   in a few lines a tune — and kept quiet (`gain` about 0.2). The shell gives every game with sounds a Sound on/off button
-  (`.gs-sound`, `data-quiet`), kept by the browser.
+  (`.gs-sound`, `data-quiet`), kept by the browser — in its header beside the levels, not among the game's own buttons,
+  where it crowded a phone's bottom row and made the board resize.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.
