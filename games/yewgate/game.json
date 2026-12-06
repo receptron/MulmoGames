@@ -840,6 +840,58 @@
           "wave": "sawtooth"
         }
       ]
+    },
+    "bgm": {
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 60,
+        "length": {
+          "beats": 24
+        },
+        "master": {
+          "reverb": "hall",
+          "fadeOut": 0
+        },
+        "tracks": [
+          {
+            "instrument": "vibraphone",
+            "notes": [
+              { "at": 0.0, "pitch": "D5", "len": 2.0 },
+              { "at": 2.0, "pitch": "F5", "len": 2.0 },
+              { "at": 4.0, "pitch": "D5", "len": 2.0 },
+              { "at": 6.0, "pitch": "A#4", "len": 2.0 },
+              { "at": 8.0, "pitch": "G4", "len": 1.5 },
+              { "at": 9.5, "pitch": "A#4", "len": 0.5 },
+              { "at": 10.0, "pitch": "D5", "len": 2.0 },
+              { "at": 12.0, "pitch": "C#5", "len": 2.0 },
+              { "at": 14.0, "pitch": "E5", "len": 2.0 },
+              { "at": 16.0, "pitch": "A5", "len": 1.5 },
+              { "at": 17.5, "pitch": "F5", "len": 0.5 },
+              { "at": 18.0, "pitch": "D5", "len": 2.0 },
+              { "at": 20.0, "pitch": "D5", "len": 2.0 }
+            ]
+          },
+          {
+            "instrument": "organ",
+            "gain": -15,
+            "notes": [
+              { "at": 0, "pitch": ["D2", "F2", "A2"], "len": 4, "vel": 0.6 },
+              { "at": 4, "pitch": ["A#2", "D3", "F3"], "len": 4, "vel": 0.6 },
+              { "at": 8, "pitch": ["G2", "A#2", "D3"], "len": 4, "vel": 0.6 },
+              { "at": 12, "pitch": ["A2", "C#3", "E3"], "len": 4, "vel": 0.6 },
+              { "at": 16, "pitch": ["D2", "F2", "A2"], "len": 4, "vel": 0.6 },
+              { "at": 20, "pitch": ["D2", "F2", "A2"], "len": 4, "vel": 0.6 }
+            ]
+          },
+          {
+            "instrument": "wind",
+            "gain": -12,
+            "notes": [{ "at": 0, "variant": "breeze", "len": 24 }]
+          }
+        ]
+      },
+      "gain": 0.22
     }
-  }
+  },
+  "music": "'bgm'"
 }

@@ -160,11 +160,38 @@ body.playing {
   font-weight: 600;
   white-space: nowrap;
 }
+/* The shell's corner of the header: the levels and the sound button, kept on one row. */
+.gs-corner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+}
+.gs-corner:empty {
+  display: none;
+}
+/* Sound on or off: a note, struck through and dim when off. */
+.gs-sound {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.gs-sound.gs-off {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
 .gs-levels {
   min-width: 0;
-  max-width: 46vw;
+  /* Room is left beside it for the sound button, so the two do not go to a row of their own under a long title. */
+  max-width: calc(46vw - 44px);
   height: 36px;
-  margin-left: auto;
   padding: 0 8px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 9px;
@@ -481,6 +508,8 @@ body.playing {
   }
   .gs-levels {
     max-width: none;
+  }
+  .gs-corner {
     margin-left: 0;
   }
   .gs-hud {

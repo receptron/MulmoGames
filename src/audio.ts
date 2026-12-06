@@ -21,6 +21,40 @@ let audio: AudioContext | undefined;
 let hiss: AudioBuffer | undefined;
 const context = (): AudioContext => (audio ??= new AudioContext());
 
+// Everything goes to the sound card through one gate, which the player may shut: music is not for every room.
+const KEPT = "mulmogamescript.quiet";
+let gate: GainNode | null = null;
+let shut: boolean | null = null;
+/** Whether the player has turned the sound off (kept by the browser from one visit to the next). */
+export function quiet(): boolean {
+  if (shut === null) {
+    try {
+      shut = window.localStorage.getItem(KEPT) === "1";
+    } catch {
+      shut = false;
+    }
+  }
+  return shut;
+}
+/** Turns every sound off or on again, music included, at once. */
+export function setQuiet(off: boolean): void {
+  shut = off;
+  try {
+    window.localStorage.setItem(KEPT, off ? "1" : "0");
+  } catch {
+    // A browser that keeps nothing: it holds for this visit.
+  }
+  if (gate) gate.gain.value = off ? 0 : 1;
+}
+const out = (card: AudioContext): AudioNode => {
+  if (!gate) {
+    gate = card.createGain();
+    gate.gain.value = quiet() ? 0 : 1;
+    gate.connect(card.destination);
+  }
+  return gate;
+};
+
 /** Two seconds of noise, made once: what 'noise' tones are cut from. */
 function noiseBuffer(card: AudioContext): AudioBuffer {
   if (hiss) return hiss;
@@ -62,7 +96,7 @@ function playTone(tone: Tone, delay: number, how: How): AudioScheduledSourceNode
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(loud, start + Math.max(0.01, swell));
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
-  gain.connect(card.destination);
+  gain.connect(out(card));
   source.start(start);
   source.stop(end + 0.02);
   return source;
@@ -193,7 +227,7 @@ function playMade(sound: Sound & { gain?: number | undefined }, entry: Made, del
   source.loop = how.loop === true;
   const gain = card.createGain();
   gain.gain.value = MADE_LEVEL * (sound.gain ?? 1) * (how.gain ?? 1);
-  source.connect(gain).connect(card.destination);
+  source.connect(gain).connect(out(card));
   source.start(card.currentTime + delay);
   return source;
 }

@@ -235,6 +235,80 @@
         "wave": "sine",
         "slideTo": 930
       }
+    },
+    "bgm": {
+      "jingle": {
+        "format": "jinglescript/1",
+        "tempo": 84,
+        "length": {
+          "beats": 32
+        },
+        "master": {
+          "reverb": "hall",
+          "fadeOut": 0
+        },
+        "tracks": [
+          {
+            "instrument": "vibraphone",
+            "notes": [
+              { "at": 0.0, "pitch": "D5", "len": 1.5 },
+              { "at": 1.5, "pitch": "F5", "len": 0.5 },
+              { "at": 2.0, "pitch": "A5", "len": 2.0 },
+              { "at": 4.0, "pitch": "B5", "len": 1.5 },
+              { "at": 5.5, "pitch": "G5", "len": 0.5 },
+              { "at": 6.0, "pitch": "D5", "len": 2.0 },
+              { "at": 8.0, "pitch": "F5", "len": 1.5 },
+              { "at": 9.5, "pitch": "A5", "len": 0.5 },
+              { "at": 10.0, "pitch": "D6", "len": 1.0 },
+              { "at": 11.0, "pitch": "C6", "len": 1.0 },
+              { "at": 12.0, "pitch": "B5", "len": 2.0 },
+              { "at": 14.0, "pitch": "G5", "len": 1.5 },
+              { "at": 16.0, "pitch": "A5", "len": 1.5 },
+              { "at": 17.5, "pitch": "F5", "len": 0.5 },
+              { "at": 18.0, "pitch": "D5", "len": 1.0 },
+              { "at": 19.0, "pitch": "F5", "len": 1.0 },
+              { "at": 20.0, "pitch": "E5", "len": 1.5 },
+              { "at": 21.5, "pitch": "G5", "len": 0.5 },
+              { "at": 22.0, "pitch": "C6", "len": 2.0 },
+              { "at": 24.0, "pitch": "B5", "len": 1.0 },
+              { "at": 25.0, "pitch": "D6", "len": 1.0 },
+              { "at": 26.0, "pitch": "B5", "len": 1.0 },
+              { "at": 27.0, "pitch": "G5", "len": 1.0 },
+              { "at": 28.0, "pitch": "A5", "len": 2.0 }
+            ]
+          },
+          {
+            "instrument": "organ",
+            "gain": -16,
+            "notes": [
+              { "at": 0, "pitch": ["D3", "F3", "A3"], "len": 4, "vel": 0.6 },
+              { "at": 4, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
+              { "at": 8, "pitch": ["D3", "F3", "A3"], "len": 4, "vel": 0.6 },
+              { "at": 12, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
+              { "at": 16, "pitch": ["D3", "F3", "A3"], "len": 4, "vel": 0.6 },
+              { "at": 20, "pitch": ["C3", "E3", "G3"], "len": 4, "vel": 0.6 },
+              { "at": 24, "pitch": ["G3", "B3", "D4"], "len": 4, "vel": 0.6 },
+              { "at": 28, "pitch": ["D3", "F3", "A3"], "len": 4, "vel": 0.6 }
+            ]
+          },
+          {
+            "instrument": "glockenspiel",
+            "gain": -12,
+            "pan": 0.65,
+            "notes": [
+              { "at": 2.0, "pitch": "D6", "vel": 0.4 },
+              { "at": 6.0, "pitch": "G6", "vel": 0.4 },
+              { "at": 10.0, "pitch": "D6", "vel": 0.4 },
+              { "at": 14.0, "pitch": "G6", "vel": 0.4 },
+              { "at": 18.0, "pitch": "D6", "vel": 0.4 },
+              { "at": 22.0, "pitch": "C6", "vel": 0.4 },
+              { "at": 26.0, "pitch": "G6", "vel": 0.4 },
+              { "at": 30.0, "pitch": "D6", "vel": 0.4 }
+            ]
+          }
+        ]
+      },
+      "gain": 0.22
     }
   },
   "theme": {
@@ -243,5 +317,6 @@
     "cell": "#24283b",
     "font": "serif",
     "accent": "#bb9af7"
-  }
+  },
+  "music": "'bgm'"
 }
