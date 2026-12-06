@@ -162,6 +162,7 @@ describe("its tools", () => {
       expect(opened._meta.play.game.title).toBe("Lantern Keeper");
     }
     expect((await tool(e, "show_game", { id: "nothinghere1" })).isError).toBe(true);
+    expect((await tool(e, "show_game", { id: "…/?" })).content[0].text).toMatch(/not the id of a shared game/);
     // Made again from it, the new one says so.
     const remade = await tool(e, "share_game", { ...bundle(), from: shared.structuredContent.id });
     const opened = await tool(e, "show_game", { id: remade.structuredContent.id });

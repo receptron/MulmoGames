@@ -176,6 +176,16 @@ describe("taking a game down", () => {
     expect(seen.body.reports[0]).toMatchObject({ id: made.body.id, title: "Lantern Keeper", author: "Hazel" });
     expect(seen.body.reports[0].reason.length).toBe(500);
 
+    // A token that is nearly the keeper's is nobody's; a report is set aside by its key, however its colon is written.
+    expect((await ask(env, "GET", "/api/reports", undefined, "keeper-of-the-sitE")).status).toBe(403);
+    expect((await ask(env, "GET", "/api/reports", undefined, "keeper-of-the-site-and-more")).status).toBe(403);
+    expect((await ask(env, "POST", `/api/games/${made.body.id}/report`, { reason: "again" })).status).toBe(201);
+    const two = (await ask(env, "GET", "/api/reports", undefined, "keeper-of-the-site")).body.reports;
+    expect(two).toHaveLength(2);
+    expect((await ask(env, "DELETE", `/api/reports/${encodeURIComponent(two[0].key)}`, undefined, "keeper-of-the-site")).status).toBe(200);
+    expect((await ask(env, "DELETE", `/api/reports/${two[1].key}`, undefined, "keeper-of-the-site")).status).toBe(200);
+    expect((await ask(env, "GET", "/api/reports", undefined, "keeper-of-the-site")).body.reports).toEqual([]);
+    expect((await ask(env, "POST", `/api/games/${made.body.id}/report`, { reason: "once more" })).status).toBe(201);
     expect((await ask(env, "DELETE", `/api/games/${made.body.id}`, undefined, "keeper-of-the-site")).status).toBe(200);
     expect((await ask(env, "GET", "/api/reports", undefined, "keeper-of-the-site")).body.reports).toEqual([]);
   });

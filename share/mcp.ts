@@ -158,7 +158,8 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
         });
   }
   if (name === "play_game") {
-    const checked = check({ game, levels });
+    // Lightly: that it loads, starts and plays a few steps. Whether it can be won is check_game's to find, and costly.
+    const checked = check({ game, levels }, true);
     if (!checked.ok) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(checked.problems)}`);
     const title = titleOf(game);
     return text(
@@ -203,6 +204,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const id = String(args.id ?? "")
       .replace(/^.*\/p\//, "")
       .replace(/[^A-Za-z0-9]/g, "");
+    if (id === "") return failed("That is not the id of a shared game: it is the last part of its address, after /p/ — letters and digits.");
     const got = await api(env, origin, request, "GET", `/api/games/${id}`);
     if (got.status !== 200) return failed(`That game could not be opened: ${String(got.body.error)}`);
     const shared = got.body as unknown as Omit<Shared, "owner">;

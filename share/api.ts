@@ -136,6 +136,14 @@ export function check(body: unknown, light = false): { ok: boolean; problems: st
   return { ok: verdict.passed, problems: verdict.problems, won: verdict.won };
 }
 
+const written = (part: string): string => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+};
+
 /** Answers one request under /api/. */
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -160,7 +168,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "reports" && method === "GET") return await reports(request, store, env);
     if (parts[0] === "reports" && parts.length === 2 && method === "DELETE") {
       if (!isAdmin(request, env)) return refused(403, "not allowed");
-      await store.delete(`r:${parts[1]}`);
+      // A report's key has a colon in it, which a browser may send written out (%3A).
+      await store.delete(`r:${written(parts[1]!)}`);
       return json({ ok: true });
     }
     return refused(404, "no such thing here");
@@ -171,7 +180,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
 }
 
-const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && keyOf(request) === env.ADMIN_TOKEN;
+/** Whether two texts are the same, taking as long whichever character differs. */
+function same(one: string, other: string): boolean {
+  let differs = one.length ^ other.length;
+  for (let at = 0; at < one.length; at++) differs |= one.charCodeAt(at) ^ other.charCodeAt(at % Math.max(1, other.length));
+  return differs === 0;
+}
+const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
 
 async function share(request: Request, store: Store): Promise<Response> {
   const body = (await read(request)) as { name?: unknown; from?: unknown };

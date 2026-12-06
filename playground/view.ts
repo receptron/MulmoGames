@@ -83,7 +83,8 @@ function headline(play: Play): void {
     who.id = "who";
     bar.append(who);
   }
-  if (play.address) {
+  // Only an address of the web is ever opened, wherever it came from.
+  if (play.address && /^https?:\/\//.test(play.address)) {
     const address = play.address;
     const open = el("button", "sh-button sh-quiet", t("open"));
     open.id = "open";

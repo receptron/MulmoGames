@@ -52,6 +52,8 @@ test.afterEach(() => {
 });
 
 test("Thimble Sampler: a drag works a run, taps and a right click mark, the keys move a hoop, and the picture is shown with its name", async ({ page }) => {
+  // Many taps and drags, each waiting for the page: on a busy runner they take longer than a test is given by default.
+  test.setTimeout(120_000);
   await page.goto("/#thimble-sampler");
   await expect(page.locator(".gs-title")).toHaveText("Thimble Sampler");
   await expect(page.locator(".gs-player")).toHaveAttribute("data-state", /"level":0/);

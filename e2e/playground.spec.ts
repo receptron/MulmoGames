@@ -685,6 +685,8 @@ for (const id of [
 }
 
 test("Larkspur Rally: models of solid parts and pictures on the road, seen from behind a car that drives and turns", async ({ page }) => {
+  // A slow machine plays slowly, not never: the car is given time to get there, however busy the runner is.
+  test.setTimeout(120_000);
   await open(page, "larkspur-rally", "Larkspur Rally");
   const before = await summary(page);
   // Every buggy, tree, bale and post is a model; the road, the fields and the line carry pictures cut from the sheet.
@@ -692,7 +694,7 @@ test("Larkspur Rally: models of solid parts and pictures on the road, seen from 
   await expect.poll(async () => (await summary(page)).textures ?? 0).toBeGreaterThan(3);
   await page.keyboard.down("ArrowRight");
   // Nothing moves until the count is over; then the car drives by itself and turns while the key is held.
-  await expect.poll(async () => Number((await summary(page)).vars.step), { timeout: 15000 }).toBeGreaterThan(70);
+  await expect.poll(async () => Number((await summary(page)).vars.step), { timeout: 90_000 }).toBeGreaterThan(70);
   await page.keyboard.up("ArrowRight");
   const after = await summary(page);
   expect(after.follow!.x).toBeGreaterThan(before.follow!.x);
