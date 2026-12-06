@@ -124,6 +124,75 @@ export const viewText = z.preprocess(
   z.object({ value: expr, color: hex.optional(), size: z.number().min(0.1).max(1).optional() }).strict(),
 );
 
+/**
+ * A picture the script draws itself: shapes laid one over the other, in a cell 100 units wide (and as tall as the
+ * cell's proportions make it), (0, 0) at its top-left corner and y down. Each shape is one of `rect`, `circle`,
+ * `ellipse`, `polygon`, `line`, `path` (as SVG writes one) or `text`, with how it is painted.
+ */
+const at = z.number().min(-1000).max(1000);
+/** A width, a height or a radius: never less than nothing (a canvas refuses a radius below zero). */
+const far = z.number().min(0).max(1000);
+const spot = z.tuple([at, at]);
+const shades = z.array(hex).min(2).max(8);
+const paint = z.union([
+  hex,
+  z.object({ from: spot, to: spot, colors: shades }).strict(),
+  z.object({ around: spot, radius: z.number().min(0.1).max(1000), colors: shades }).strict(),
+]);
+const DRAWN = ["rect", "circle", "ellipse", "polygon", "line", "path", "text"] as const;
+const drawn = z
+  .object({
+    /** [x, y, width, height]; `round` rounds its corners. */
+    rect: z.tuple([at, at, far, far]).optional(),
+    round: z.number().min(0).max(500).optional(),
+    /** [x, y, radius] */
+    circle: z.tuple([at, at, far]).optional(),
+    /** [x, y, radius across, radius down] */
+    ellipse: z.tuple([at, at, far, far]).optional(),
+    /** [x, y, x, y, …]: closed and filled. */
+    polygon: z.array(at).min(6).max(256).optional(),
+    /** [x, y, x, y, …]: a line through them, never filled. */
+    line: z.array(at).min(4).max(256).optional(),
+    /** An SVG path's `d`: M L H V C S Q T A Z and numbers. */
+    path: z
+      .string()
+      .max(2000)
+      .regex(/^[MmLlHhVvCcSsQqTtAaZz0-9eE\s.,+-]*$/, "a path is SVG path data: the letters M L H V C S Q T A Z and numbers")
+      .optional(),
+    /** Words (or an emoji) with their middle `at` a point; `size` is their height in the same units. */
+    text: z.string().min(1).max(64).optional(),
+    at: spot.optional(),
+    size: z.number().min(1).max(200).optional(),
+    bold: z.boolean().optional(),
+    align: z.enum(["left", "center", "right"]).optional(),
+    /** What it is filled with: a colour, { from, to, colors } across it, or { around, radius, colors } from a point. */
+    fill: paint.optional(),
+    /** Its outline, `width` thick. */
+    stroke: paint.optional(),
+    width: z.number().min(0.1).max(100).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+    /** Degrees it is turned, about its own middle or about the point `about`. */
+    turn: z.number().min(-360).max(360).optional(),
+    about: spot.optional(),
+  })
+  .strict()
+  .superRefine((shape, ctx) => {
+    const kinds = DRAWN.filter((kind) => shape[kind] !== undefined);
+    if (kinds.length !== 1)
+      ctx.addIssue({
+        code: "custom",
+        message: `a drawn shape is exactly one of ${DRAWN.join(", ")}${kinds.length > 1 ? ` — this one has ${kinds.join(" and ")}` : ""}`,
+      });
+    if (shape.text !== undefined && !shape.at) ctx.addIssue({ code: "custom", message: "a text needs `at`: [x, y], where its middle is" });
+    for (const points of [shape.polygon, shape.line])
+      if (points && points.length % 2 === 1) ctx.addIssue({ code: "custom", message: "points are pairs: x, y, x, y, …" });
+  });
+/** The most cells a drawn sheet has, the most shapes in one, and the most pixels its whole picture is across. */
+export const MOST_DRAWN_CELLS = 64;
+export const MOST_DRAWN_SHAPES = 200;
+export const MOST_DRAWN_PIXELS = 4096;
+const cellSize = z.union([z.number().int().min(1).max(1024), z.tuple([z.number().int().min(1).max(1024), z.number().int().min(1).max(1024)])]);
+
 /** One cell of a sheet, counted from 0 along its rows; or several, shown in turn. */
 const frames = z.union([z.number().int().min(0), z.array(z.number().int().min(0)).min(1).max(32)]);
 /**
@@ -475,21 +544,40 @@ export const gameSchema = z
       .optional(),
     /**
      * Pictures the views draw from. A sheet is one image cut into equal cells, `cell` pixels
-     * square or [width, height]; `src` is a path beside the game document.
+     * square or [width, height]; `src` is a path beside the game document. Or the script draws it: `draw` is a list of
+     * cells, each a list of shapes — a picture that is data like the rest, and needs no file.
      */
     assets: z
       .object({
         sheets: z
           .record(
             z.string(),
-            z
-              .object({
-                src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
-                cell: z.union([z.number().int().min(1).max(1024), z.tuple([z.number().int().min(1).max(1024), z.number().int().min(1).max(1024)])]),
-                /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
-                pixelated: z.boolean().optional(),
-              })
-              .strict(),
+            z.union([
+              z
+                .object({
+                  src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
+                  cell: cellSize,
+                  /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
+                  pixelated: z.boolean().optional(),
+                })
+                .strict(),
+              z
+                .object({
+                  /** The cells, in order: frame 0, frame 1, … Each is its shapes, the first at the back. */
+                  draw: z.array(z.array(drawn).max(MOST_DRAWN_SHAPES)).min(1).max(MOST_DRAWN_CELLS),
+                  cell: cellSize,
+                })
+                .strict()
+                .superRefine((sheet, ctx) => {
+                  const [w, h] = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
+                  const columns = Math.ceil(Math.sqrt(sheet.draw.length));
+                  if (columns * w > MOST_DRAWN_PIXELS || Math.ceil(sheet.draw.length / columns) * h > MOST_DRAWN_PIXELS)
+                    ctx.addIssue({
+                      code: "custom",
+                      message: `${sheet.draw.length} cells of ${w}×${h} pixels make a picture over ${MOST_DRAWN_PIXELS} pixels across: use a smaller cell, or put some cells in another sheet`,
+                    });
+                }),
+            ]),
           )
           .default({}),
         /**

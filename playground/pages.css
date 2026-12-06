@@ -1,0 +1,251 @@
+/* The pages about games people make and share: making one, playing one from its address, the same inside an
+   assistant's conversation, and the keeper's reports. The player itself is styled in style.css. */
+body.page {
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: auto;
+}
+.sh-page {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top)) 16px 48px;
+}
+.sh-page h1 {
+  font-size: 26px;
+}
+.sh-page h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+.sh-page h2 {
+  margin: 28px 0 8px;
+  font-size: 17px;
+}
+.sh-lead {
+  margin: 6px 0 0;
+  color: #9aa5ce;
+}
+.sh-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.sh-hint {
+  color: #7982a9;
+  font-size: 12.5px;
+}
+.sh-page input[type="text"],
+.sh-page input[type="password"],
+.sh-page textarea,
+.sh-dialog textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #292e42;
+  border-radius: 10px;
+  background: #1a1b26;
+  color: inherit;
+  font: inherit;
+}
+.sh-page textarea {
+  min-height: 120px;
+  resize: vertical;
+  font:
+    12.5px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+}
+.sh-page textarea.sh-prompt {
+  min-height: 96px;
+  color: #9aa5ce;
+}
+.sh-button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #3b4261;
+  border-radius: 10px;
+  background: #24283b;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.sh-button.sh-main {
+  border-color: #7aa2f7;
+  background: #7aa2f7;
+  color: #16161e;
+  font-weight: 600;
+}
+.sh-button.sh-quiet {
+  min-height: 30px;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+  color: #9aa5ce;
+  font-size: 13px;
+}
+.sh-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sh-problems {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #f7768e55;
+  border-radius: 12px;
+  background: #f7768e12;
+}
+.sh-problems ul {
+  margin: 8px 0;
+  padding-left: 18px;
+  font:
+    12.5px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+  word-break: break-word;
+}
+.sh-fine {
+  margin-top: 12px;
+  color: #9ece6a;
+}
+.sh-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #9ece6a55;
+  border-radius: 12px;
+  background: #9ece6a12;
+  word-break: break-all;
+}
+.sh-note a,
+.sh-page a {
+  color: #7aa2f7;
+}
+.sh-play {
+  display: flex;
+  height: min(74vh, 640px);
+  margin-top: 10px;
+  border: 1px solid #292e42;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.sh-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sh-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid #292e42;
+}
+.sh-list li > :first-child {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* A game somebody shared, filling the page under a line that says whose it is. */
+body.page-play,
+body.page-view {
+  height: 100dvh;
+  overflow: hidden;
+}
+.sh-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: calc(6px + env(safe-area-inset-top)) 12px 6px;
+  border-bottom: 1px solid #292e42;
+  background: #1a1b26;
+  font-size: 13px;
+}
+.sh-bar:empty {
+  display: none;
+}
+.sh-bar .sh-made {
+  padding: 2px 8px;
+  border: 1px solid #3b4261;
+  border-radius: 999px;
+  color: #bb9af7;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.sh-stage {
+  position: relative;
+}
+.sh-data {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #16161e;
+}
+.sh-data pre {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  color: #a9b1d6;
+  font:
+    12px/1.45 ui-monospace,
+    Menlo,
+    monospace;
+  user-select: text;
+}
+.sh-bar .sh-who {
+  color: #c0caf5;
+}
+.sh-bar .sh-notice {
+  flex: 1;
+  min-width: 200px;
+  color: #7982a9;
+}
+.sh-bar a {
+  color: #7aa2f7;
+}
+.sh-stage {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.sh-message {
+  margin: auto;
+  max-width: 560px;
+  padding: 24px;
+  text-align: center;
+  color: #9aa5ce;
+}
+.sh-message ul {
+  text-align: left;
+  font:
+    12.5px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+}
+.sh-dialog {
+  width: min(92vw, 440px);
+  padding: 18px;
+  border: 1px solid #3b4261;
+  border-radius: 14px;
+  background: #1f2335;
+  color: #c0caf5;
+}
+.sh-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+/* Inside an assistant's conversation the view is as tall as it is given, or a height of its own. */
+body.page-view {
+  height: var(--view-height, 560px);
+}

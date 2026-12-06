@@ -1,0 +1,11 @@
+# The site on Cloudflare Pages: the built playground, and functions/ beside it (the sharing service and the MCP
+# server). Deployed by hand: `yarn build:playground && wrangler pages deploy`.
+name = "mulmogames"
+pages_build_output_dir = "playground/dist"
+compatibility_date = "2025-09-01"
+
+# Where shared games are kept. The keeper's token (ADMIN_TOKEN) is a secret of the project, set with
+# `wrangler pages secret put ADMIN_TOKEN`, and is in no file here.
+[[kv_namespaces]]
+binding = "GAMES"
+id = "676dc79031c348c89db41f90f72d94b4"

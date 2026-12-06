@@ -1,0 +1,219 @@
+// What the pages about shared games have in common: their words in two languages, the service they ask, the key a
+// maker holds, and how a game somebody wrote is put on the page.
+import { loadGame, loadLevel, MulmoGameScriptError } from "../src/index.ts";
+import { mountGame, type Player } from "../src/player.ts";
+
+const WORDS = {
+  en: {
+    make: "Make a game",
+    makeLead: "Describe a game to an AI assistant, paste what it writes here, and play it. A game is data, not code — safe to send to anyone.",
+    step1: "1. Ask an assistant",
+    idea: "What game do you want?",
+    ideaHint: "A cat gathers fish in a maze while a dog follows",
+    copyPrompt: "Copy the request",
+    copyWhole: "Copy with the whole guide",
+    copyWholeHint: "for an assistant that cannot open a link",
+    copied: "Copied",
+    step2: "2. Paste its answer",
+    pasteHint: 'Paste the whole answer: { "game": …, "levels": [ … ] }',
+    check: "Check and play",
+    step3: "3. Play it, then share it",
+    problems: "The game does not work yet. Give this back to the assistant:",
+    copyProblems: "Copy for the assistant",
+    notJson: "There is no JSON object in what was pasted.",
+    fine: "It works.",
+    share: "Share",
+    name: "Your name on it (optional)",
+    shared: "Shared. Anyone with this address can play it:",
+    copyLink: "Copy the address",
+    keyNote: "This browser now holds your key: it is what takes a game down, and what shares more under your name. To use it elsewhere, keep this link:",
+    mine: "Games you shared",
+    takeDown: "Take down",
+    sure: "Take this game down? Its address will stop working.",
+    by: "by",
+    said: "name as given",
+    userMade: "Made by a user of MulmoGames, not by MulmoGames.",
+    from: "made from",
+    remix: "Make your own from this",
+    report: "Report",
+    reportAsk: "What is wrong with this game?",
+    reported: "Thank you. It will be looked at.",
+    send: "Send",
+    cancel: "Cancel",
+    gone: "There is no game at this address: it was never made, or it has been taken down.",
+    broken: "This game cannot be played:",
+    makeOwn: "Make a game",
+    open: "Open in the browser",
+    full: "Full screen",
+    waiting: "Waiting for a game…",
+    notShown: "The game was not shown.",
+    madeWith: "A MulmoGameScript game: data, played by the MulmoGames engine",
+    source: "See its data",
+    hideSource: "Back to the game",
+    copyData: "Copy the data",
+    changing: "You are changing",
+    changeIdea: "What should change?",
+    changeHint: "Make it about the sea, and add a second level",
+  },
+  ja: {
+    make: "ゲームを作る",
+    makeLead: "AI アシスタントに作りたいゲームを伝え、返ってきたものをここに貼ると遊べます。ゲームはコードではなくデータなので、誰に送っても安全です。",
+    step1: "1. アシスタントに頼む",
+    idea: "どんなゲームを作りますか",
+    ideaHint: "猫が迷路で魚を集める。犬が追いかけてくる",
+    copyPrompt: "依頼文をコピー",
+    copyWhole: "説明書ごとコピー",
+    copyWholeHint: "リンクを開けないアシスタント向け",
+    copied: "コピーしました",
+    step2: "2. 返事を貼る",
+    pasteHint: '返事をそのまま貼ってください: { "game": …, "levels": [ … ] }',
+    check: "検査して遊ぶ",
+    step3: "3. 遊んで、シェアする",
+    problems: "まだ動きません。これをアシスタントに返してください:",
+    copyProblems: "アシスタント用にコピー",
+    notJson: "貼られた文の中に JSON が見つかりません。",
+    fine: "動きます。",
+    share: "シェアする",
+    name: "作者名(なくても可)",
+    shared: "シェアしました。このアドレスを知っている人は誰でも遊べます:",
+    copyLink: "アドレスをコピー",
+    keyNote:
+      "このブラウザがあなたの鍵を持ちました。ゲームを取り下げるとき、同じ名前で次を出すときに使います。別の端末で使うには、このリンクを保存してください:",
+    mine: "あなたがシェアしたゲーム",
+    takeDown: "取り下げる",
+    sure: "このゲームを取り下げますか。アドレスは使えなくなります。",
+    by: "作:",
+    said: "自己申告の名前",
+    userMade: "MulmoGames の利用者が作成したゲームです。MulmoGames が作ったものではありません。",
+    from: "元の作品:",
+    remix: "これを元に作る",
+    report: "通報",
+    reportAsk: "このゲームのどこに問題がありますか",
+    reported: "ありがとうございます。確認します。",
+    send: "送る",
+    cancel: "やめる",
+    gone: "このアドレスにゲームはありません。作られていないか、取り下げられました。",
+    broken: "このゲームは遊べません:",
+    makeOwn: "ゲームを作る",
+    open: "ブラウザで開く",
+    full: "全画面",
+    waiting: "ゲームを待っています…",
+    notShown: "ゲームは表示されませんでした。",
+    madeWith: "MulmoGameScript のゲーム: データだけでできていて、MulmoGames のエンジンが動かしています",
+    source: "データを見る",
+    hideSource: "ゲームに戻る",
+    copyData: "データをコピー",
+    changing: "元にするゲーム:",
+    changeIdea: "どう変えますか",
+    changeHint: "海の話にして、2 面を足す",
+  },
+} as const;
+export type Word = keyof (typeof WORDS)["en"];
+const language = (): "en" | "ja" => (/^ja\b/i.test(new URLSearchParams(location.search).get("lang") ?? navigator.language) ? "ja" : "en");
+/** A phrase of these pages in the reader's language. */
+export const t = (word: Word): string => WORDS[language()][word];
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+/** A button that copies what `words` gives when pressed, and says so for a moment. */
+export function copier(label: string, words: () => string | Promise<string>, className = "sh-button"): HTMLButtonElement {
+  const button = el("button", className, label);
+  button.type = "button";
+  button.onclick = async () => {
+    const text = await words();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // A page not allowed the clipboard: the text is selected in a box to copy by hand.
+      const box = el("textarea");
+      box.value = text;
+      document.body.append(box);
+      box.select();
+      document.execCommand("copy");
+      box.remove();
+    }
+    button.dataset.copied = text;
+    button.textContent = t("copied");
+    setTimeout(() => (button.textContent = label), 1400);
+  };
+  return button;
+}
+
+export type Bundle = { game: unknown; levels: unknown[] };
+/** The `{ game, levels }` in what somebody pasted: an assistant's whole answer, fences and words round it and all. */
+export function bundleIn(pasted: string): Bundle | null {
+  const from = pasted.indexOf("{");
+  const to = pasted.lastIndexOf("}");
+  if (from < 0 || to <= from) return null;
+  try {
+    const parsed = JSON.parse(pasted.slice(from, to + 1)) as { game?: unknown; levels?: unknown };
+    if (typeof parsed.game !== "object" || parsed.game === null || !Array.isArray(parsed.levels)) return null;
+    return { game: parsed.game, levels: parsed.levels };
+  } catch {
+    return null;
+  }
+}
+
+// The key a maker holds, kept by this browser; `/make#key=…` hands it to another.
+const KEY = "mulmogames.key";
+export const heldKey = (): string | null => {
+  try {
+    return window.localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};
+export const holdKey = (key: string): void => {
+  try {
+    window.localStorage.setItem(KEY, key);
+  } catch {
+    // A browser that keeps nothing: the link is what there is.
+  }
+};
+
+export async function api(method: string, path: string, body?: unknown, key?: string | null): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key ? { authorization: `Bearer ${key}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const answer = (await response.json().catch(() => ({ error: `the site answered ${response.status}` }))) as Record<string, unknown>;
+  return { status: response.status, body: answer };
+}
+
+/** What is wrong with a game somebody wrote, in the words its author is to be given; empty when it loads. */
+export function problemsOf(bundle: Bundle): string[] {
+  const told = (error: unknown, where: string): string[] =>
+    error instanceof MulmoGameScriptError && error.problems.length > 0
+      ? error.problems.map((p) => `${where}${p.path || "(document)"}: ${p.message}`)
+      : [`${where}${error instanceof Error ? error.message : String(error)}`];
+  try {
+    const game = loadGame(bundle.game);
+    if (bundle.levels.length === 0) return ["levels: a game needs at least one level"];
+    return bundle.levels.flatMap((level, index) => {
+      try {
+        loadLevel(game, level);
+        return [];
+      } catch (error) {
+        return told(error, `levels[${index}]: `);
+      }
+    });
+  } catch (error) {
+    return told(error, "game: ");
+  }
+}
+
+/**
+ * Puts a game somebody wrote on the page. It is checked here whoever checked it before, and no picture is fetched
+ * for it — a stranger's game shows its shapes and colours, and asks nothing of any other site.
+ */
+export function playBundle(container: HTMLElement, bundle: Bundle): Player {
+  const game = loadGame(bundle.game);
+  const levels = bundle.levels.map((level) => loadLevel(game, level));
+  return mountGame(container, game, levels, 0, () => undefined, {});
+}

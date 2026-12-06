@@ -1,0 +1,306 @@
+// The service behind sharing: a game somebody made is kept under an address nobody can guess, played from that
+// address only, and taken down by its maker or after a report. There is no list of games to browse.
+//
+// This is plain request-and-response code with no Cloudflare in it: `handle` takes a Request and what to keep things
+// in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
+// game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
+import { judge } from "../src/judge.ts";
+
+/** The part of a Cloudflare KV namespace this needs. */
+export type Store = {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+  list(options: { prefix: string; limit?: number }): Promise<{ keys: { name: string }[] }>;
+};
+export type Env = { GAMES?: Store; ADMIN_TOKEN?: string };
+
+/** What is kept of a shared game. */
+export type Shared = {
+  id: string;
+  game: unknown;
+  levels: unknown[];
+  title: string;
+  /** The name its maker chose: said by them, checked by nobody. */
+  author?: string;
+  /** The shared game this was made from. */
+  from?: { id: string; title: string; author?: string };
+  created: string;
+  /** Whose it is: the hash of their key. Never sent to a page. */
+  owner: string;
+};
+type Owner = { name?: string; games: string[] };
+
+/** A game and its levels are at most this long when written down. */
+export const MOST_BYTES = 300_000;
+export const MOST_LEVELS = 64;
+/** From one address in one day. */
+export const MOST_SHARED_A_DAY = 30;
+export const MOST_REPORTS_A_DAY = 10;
+export const MOST_REASON = 500;
+/** Names nobody may take: ours, and those a game could borrow trust from. */
+const KEPT_NAMES = [
+  "mulmogames",
+  "mulmogamescript",
+  "mulmo",
+  "admin",
+  "official",
+  "staff",
+  "openai",
+  "chatgpt",
+  "anthropic",
+  "claude",
+  "google",
+  "nintendo",
+  "sony",
+];
+
+const json = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
+  });
+const refused = (status: number, error: string, more: Record<string, unknown> = {}): Response => json({ error, ...more }, status);
+
+const LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+/** Letters drawn from the machine's own randomness: an address, or a key, that cannot be guessed. */
+function drawn(length: number): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
+  let text = "";
+  // Bytes that would favour some letters are passed over.
+  for (const byte of bytes) if (byte < 248 && text.length < length) text += LETTERS[byte % 62];
+  return text.length === length ? text : drawn(length);
+}
+async function hashed(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** A name as it is compared: 'Ｓａｔｏ' and 'sato' are one name. */
+const plain = (name: string): string =>
+  name
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+/** What is wrong with a name, or nothing. */
+export function nameProblem(name: string): string | undefined {
+  const tidy = name.normalize("NFKC").trim();
+  if (tidy.length < 2 || tidy.length > 24) return "a name is 2 to 24 characters";
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(tidy)) return "a name is letters and digits, with spaces, - and _ between them";
+  if (KEPT_NAMES.some((kept) => plain(tidy).includes(kept))) return "that name is kept: choose another";
+  return undefined;
+}
+
+/** How often one address has done something today. The address itself is not kept: its hash is, for two days. */
+async function countedToday(store: Store, request: Request, what: string): Promise<number> {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `l:${what}:${day}:${(await hashed(`${day}:${request.headers.get("cf-connecting-ip") ?? "local"}`)).slice(0, 24)}`;
+  const count = Number((await store.get(key)) ?? 0) + 1;
+  await store.put(key, String(count), { expirationTtl: 172_800 });
+  return count;
+}
+
+const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+const titleOf = (game: unknown): string => {
+  const title = (game as { title?: unknown } | null)?.title;
+  return typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : "A game";
+};
+
+/** `{ game, levels }` out of what was sent, or what is wrong with it. */
+function bundleOf(body: unknown): { game: Record<string, unknown>; levels: unknown[] } | string {
+  const { game, levels } = (body ?? {}) as { game?: unknown; levels?: unknown };
+  if (typeof game !== "object" || game === null || Array.isArray(game)) return 'expected { "game": { … }, "levels": [ { … } ] }: there is no game';
+  if (!Array.isArray(levels) || levels.length === 0) return 'expected { "game": { … }, "levels": [ { … } ] }: a game needs at least one level';
+  if (levels.length > MOST_LEVELS) return `a shared game has at most ${MOST_LEVELS} levels`;
+  return { game: game as Record<string, unknown>, levels };
+}
+
+/** What the page that plays a game is given: everything kept but whose it is. */
+const shown = (shared: Shared): Omit<Shared, "owner"> =>
+  Object.fromEntries(Object.entries(shared).filter(([name]) => name !== "owner")) as Omit<Shared, "owner">;
+
+async function read(request: Request): Promise<unknown> {
+  const text = await request.text();
+  if (text.length > MOST_BYTES) throw new RangeError(`a game and its levels are at most ${MOST_BYTES} characters when written down; this is ${text.length}`);
+  return JSON.parse(text);
+}
+
+/**
+ * Checks a game the way a model is to be told: it loads, its levels start, it can be played without a rule failing.
+ * `light` only loads and starts — for where time is short.
+ */
+export function check(body: unknown, light = false): { ok: boolean; problems: string[]; won?: boolean } {
+  const bundle = bundleOf(body);
+  if (typeof bundle === "string") return { ok: false, problems: [bundle] };
+  const verdict = judge(bundle.game, bundle.levels, light ? { steps: 20, maxStates: 0 } : { steps: 200, maxStates: 1500 });
+  return { ok: verdict.passed, problems: verdict.problems, won: verdict.won };
+}
+
+const written = (part: string): string => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+};
+
+/** Answers one request under /api/. */
+export async function handle(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const parts = url.pathname
+    .replace(/^\/api\/?/, "")
+    .split("/")
+    .filter(Boolean);
+  const method = request.method;
+  try {
+    if (parts[0] === "check" && method === "POST") return json(check(await read(request)));
+    const store = env.GAMES;
+    if (!store) return refused(503, "sharing is not set up on this site yet");
+
+    if (parts[0] === "games" && parts.length === 1 && method === "POST") return await share(request, store);
+    if (parts[0] === "games" && parts.length === 2 && method === "GET") {
+      const kept = await store.get(`g:${parts[1]}`);
+      return kept ? json(shown(JSON.parse(kept) as Shared)) : refused(404, "there is no game at this address: it was never made, or it has been taken down");
+    }
+    if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
+    if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
+    if (parts[0] === "owner" && method === "GET") return await mine(request, store);
+    if (parts[0] === "reports" && method === "GET") return await reports(request, store, env);
+    if (parts[0] === "reports" && parts.length === 2 && method === "DELETE") {
+      if (!isAdmin(request, env)) return refused(403, "not allowed");
+      // A report's key has a colon in it, which a browser may send written out (%3A).
+      await store.delete(`r:${written(parts[1]!)}`);
+      return json({ ok: true });
+    }
+    return refused(404, "no such thing here");
+  } catch (error) {
+    if (error instanceof SyntaxError) return refused(400, "that is not JSON");
+    if (error instanceof RangeError) return refused(413, error.message);
+    return refused(500, "something went wrong here");
+  }
+}
+
+/** Whether two texts are the same, taking as long whichever character differs. */
+function same(one: string, other: string): boolean {
+  let differs = one.length ^ other.length;
+  for (let at = 0; at < one.length; at++) differs |= one.charCodeAt(at) ^ other.charCodeAt(at % Math.max(1, other.length));
+  return differs === 0;
+}
+const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
+
+async function share(request: Request, store: Store): Promise<Response> {
+  const body = (await read(request)) as { name?: unknown; from?: unknown };
+  const bundle = bundleOf(body);
+  if (typeof bundle === "string") return refused(400, bundle);
+  // A game that does not load is not kept: the address would only show its problems.
+  const checked = check(bundle, true);
+  if (!checked.ok) return refused(422, "the game does not load or cannot be played", { problems: checked.problems });
+  if ((await countedToday(store, request, "share")) > MOST_SHARED_A_DAY)
+    return refused(429, `at most ${MOST_SHARED_A_DAY} games a day are shared from one place: try tomorrow`);
+
+  // Whose it is: the key they hold, or a new one for somebody sharing for the first time.
+  const given = keyOf(request);
+  const key = given ?? drawn(32);
+  const ownerId = await hashed(key);
+  const kept = await store.get(`o:${ownerId}`);
+  if (given && !kept) return refused(403, "that key is not known here");
+  const owner: Owner = kept ? (JSON.parse(kept) as Owner) : { games: [] };
+
+  // A name is chosen once, and is theirs alone from then on.
+  if (!owner.name && typeof body.name === "string" && body.name.trim()) {
+    const name = body.name.normalize("NFKC").trim();
+    const problem = nameProblem(name);
+    if (problem) return refused(400, problem, { field: "name" });
+    const taken = await store.get(`n:${plain(name)}`);
+    if (taken && taken !== ownerId) return refused(409, "somebody already has that name: choose another", { field: "name" });
+    await store.put(`n:${plain(name)}`, ownerId);
+    owner.name = name;
+  }
+
+  let from: Shared["from"];
+  if (typeof body.from === "string") {
+    const source = await store.get(`g:${body.from}`);
+    if (source) {
+      const parent = JSON.parse(source) as Shared;
+      from = { id: parent.id, title: parent.title, ...(parent.author ? { author: parent.author } : {}) };
+    }
+  }
+
+  const id = drawn(12);
+  const shared: Shared = {
+    id,
+    game: bundle.game,
+    levels: bundle.levels,
+    title: titleOf(bundle.game),
+    ...(owner.name ? { author: owner.name } : {}),
+    ...(from ? { from } : {}),
+    created: new Date().toISOString(),
+    owner: ownerId,
+  };
+  await store.put(`g:${id}`, JSON.stringify(shared));
+  owner.games = [...owner.games, id].slice(-500);
+  await store.put(`o:${ownerId}`, JSON.stringify(owner));
+  // The key is told once, when it is made: whoever holds it owns what was shared with it.
+  return json({ id, path: `/p/${id}`, title: shared.title, ...(owner.name ? { author: owner.name } : {}), ...(given ? {} : { key }) }, 201);
+}
+
+async function takeDown(request: Request, store: Store, env: Env, id: string): Promise<Response> {
+  const kept = await store.get(`g:${id}`);
+  if (!kept) return refused(404, "there is no game at this address");
+  const shared = JSON.parse(kept) as Shared;
+  const key = keyOf(request);
+  const theirs = key !== undefined && (await hashed(key)) === shared.owner;
+  if (!theirs && !isAdmin(request, env)) return refused(403, "only whoever shared a game can take it down");
+  await store.delete(`g:${id}`);
+  const owner = await store.get(`o:${shared.owner}`);
+  if (owner) {
+    const record = JSON.parse(owner) as Owner;
+    await store.put(`o:${shared.owner}`, JSON.stringify({ ...record, games: record.games.filter((other) => other !== id) }));
+  }
+  // What was said about it goes with it.
+  for (const { name } of (await store.list({ prefix: `r:${id}:` })).keys) await store.delete(name);
+  return json({ ok: true });
+}
+
+async function report(request: Request, store: Store, id: string): Promise<Response> {
+  if (!(await store.get(`g:${id}`))) return refused(404, "there is no game at this address");
+  const { reason } = (await read(request)) as { reason?: unknown };
+  if (typeof reason !== "string" || !reason.trim()) return refused(400, "say what is wrong with it", { field: "reason" });
+  if ((await countedToday(store, request, "report")) > MOST_REPORTS_A_DAY) return refused(429, "that is enough reports for one day: thank you");
+  await store.put(`r:${id}:${drawn(8)}`, JSON.stringify({ id, reason: reason.trim().slice(0, MOST_REASON), at: new Date().toISOString() }));
+  return json({ ok: true }, 201);
+}
+
+async function mine(request: Request, store: Store): Promise<Response> {
+  const key = keyOf(request);
+  const kept = key ? await store.get(`o:${await hashed(key)}`) : null;
+  if (!kept) return refused(403, "that key is not known here");
+  const owner = JSON.parse(kept) as Owner;
+  const games = [];
+  for (const id of owner.games) {
+    const game = await store.get(`g:${id}`);
+    if (game) {
+      const { title, created } = JSON.parse(game) as Shared;
+      games.push({ id, title, created });
+    }
+  }
+  return json({ ...(owner.name ? { name: owner.name } : {}), games });
+}
+
+async function reports(request: Request, store: Store, env: Env): Promise<Response> {
+  if (!isAdmin(request, env)) return refused(403, "not allowed");
+  const found = [];
+  for (const { name } of (await store.list({ prefix: "r:", limit: 200 })).keys) {
+    const kept = await store.get(name);
+    if (!kept) continue;
+    const said = JSON.parse(kept) as { id: string; reason: string; at: string };
+    const game = await store.get(`g:${said.id}`);
+    found.push({
+      key: name.slice(2),
+      ...said,
+      title: game ? (JSON.parse(game) as Shared).title : null,
+      author: game ? ((JSON.parse(game) as Shared).author ?? null) : null,
+    });
+  }
+  return json({ reports: found });
+}

@@ -38,6 +38,11 @@ function problemsOf(error: z.ZodError): Problem[] {
   return error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
 }
 
+/** The most shapes all of a game's drawn pictures have together. */
+export const MOST_DRAWN_IN_ALL = 4000;
+/** The most pixels all of a game's drawn sheets cover together: what one picture of 4096 × 4096 does. */
+export const MOST_DRAWN_AREA = 4096 * 4096;
+
 /** Checks a game document and returns it typed. Throws a MulmoGameScriptError listing every problem. */
 export function loadGame(doc: unknown): Game {
   // The script's own functions are named before parsing, so that calls to them are not taken for mistakes.
@@ -63,6 +68,17 @@ export function loadGame(doc: unknown): Game {
       if (!sprite) continue;
       if (!game.assets?.sheets[sprite.sheet])
         problems.push({ path: `${path}.sheet`, message: `unknown sheet '${sprite.sheet}' — sheets in assets: ${sheets.join(", ") || "none declared"}` });
+      // A sheet the script draws has as many cells as it lists: a frame past them would show nothing.
+      const drawn = game.assets?.sheets[sprite.sheet];
+      if (drawn && "draw" in drawn) {
+        const lists = typeof sprite.frames === "object" && !Array.isArray(sprite.frames) ? Object.values(sprite.frames) : [sprite.frames];
+        const past = lists.flat().filter((frame) => frame >= drawn.draw.length);
+        if (past.length > 0)
+          problems.push({
+            path: `${path}.frames`,
+            message: `frame ${past[0]} is not drawn: sheet '${sprite.sheet}' draws ${drawn.draw.length} (frames 0 to ${drawn.draw.length - 1})`,
+          });
+      }
       const chosen = typeof sprite.frames === "object" && !Array.isArray(sprite.frames);
       if (chosen && !sprite.by)
         problems.push({ path: `${path}.by`, message: 'frames listed by name need \'by\': the component whose value picks one, e.g. "by": "facing"' });
@@ -73,6 +89,25 @@ export function loadGame(doc: unknown): Game {
         });
     }
   }
+  // What a script draws is bounded in all, as everything of a script is.
+  const shapesDrawn = Object.values(game.assets?.sheets ?? {}).reduce(
+    (sum, sheet) => sum + ("draw" in sheet ? sheet.draw.reduce((n, cell) => n + cell.length, 0) : 0),
+    0,
+  );
+  if (shapesDrawn > MOST_DRAWN_IN_ALL)
+    problems.push({ path: "assets.sheets", message: `${shapesDrawn} shapes are drawn in all: at most ${MOST_DRAWN_IN_ALL}. Draw simpler pictures, or fewer.` });
+  // Every drawn sheet is painted when the game is shown, used or not: all of them together are bounded too.
+  const pixelsDrawn = Object.values(game.assets?.sheets ?? {}).reduce((sum, sheet) => {
+    if (!("draw" in sheet)) return sum;
+    const [w, h] = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
+    const columns = Math.ceil(Math.sqrt(sheet.draw.length));
+    return sum + columns * w * Math.ceil(sheet.draw.length / columns) * h;
+  }, 0);
+  if (pixelsDrawn > MOST_DRAWN_AREA)
+    problems.push({
+      path: "assets.sheets",
+      message: `the drawn sheets are ${pixelsDrawn} pixels in all: at most ${MOST_DRAWN_AREA} (one picture of 4096 × 4096). Use smaller cells, or fewer.`,
+    });
   // Pictures laid on shapes and models drawn in their place: each names something `assets` must hold.
   const models = Object.keys(game.assets?.models ?? {});
   const knownTexture = (texture: { sheet: string } | undefined, path: string) => {
