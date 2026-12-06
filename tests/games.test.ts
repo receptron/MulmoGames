@@ -474,6 +474,7 @@ describe("sprites", () => {
 
   test("every sheet a game names is a file beside it, large enough for every frame used", () => {
     for (const [name, sheet] of Object.entries(g.assets!.sheets)) {
+      if ("draw" in sheet) continue;
       const png = readFileSync(join(import.meta.dirname, "..", "games", g.id, sheet.src));
       const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
       const cell = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;

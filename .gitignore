@@ -14,3 +14,4 @@ eval/runs
 # Keys for `yarn eval --generate`. Never committed.
 .env
 .env.*
+.wrangler

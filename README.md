@@ -191,12 +191,30 @@ yarn eval --dir games    # judge games on disk: do they load, start, and play wi
 `yarn eval --generate` asks Claude to write games from the prompts in `eval/prompts.json`, judges
 them and lets the model mend what the checker reports. It calls the Claude API and costs money.
 
+## Make one and share it
+
+A game is data, so one that a stranger made is safe to open. The site has three ways in, all the same service:
+
+- **`/make`** — describe a game to any assistant (the page writes the request), paste its answer, and it is checked
+  and played at once; what is wrong is given back in words to hand to the assistant. **Share** puts it at an address.
+- **`/p/<id>`** — a shared game, played from its address. There is no list of shared games: an address nobody can
+  guess is the only way in, it is not indexed, and the page says who claims to have made it and that MulmoGames did
+  not. Anybody can report it; whoever shared it holds a key that takes it down.
+- **`/mcp`** — the same for an assistant itself, as an MCP server: it reads the guide, writes a game, has it checked
+  (`check_game`), shows it to be played **inside the conversation** (`play_game`, an MCP Apps view) and shares it when
+  asked (`share_game`). Add `https://<site>/mcp` as a custom MCP server in ChatGPT or Claude (no sign-in).
+
+A shared game is played with no picture fetched for it and its words only ever shown as text: it asks nothing of any
+other site. The service is `share/` (plain request-and-response code, tested with a Map), run on Cloudflare Pages by
+`functions/` with a KV namespace (`wrangler.toml`); the keeper's token for `/admin` is the project's `ADMIN_TOKEN` secret.
+
 ## Where things are
 
 ```
 src/            the engine: schema, expressions, registry, kits, solver, renderer, browser shell
 games/<id>/     game.json, levels/*.json, assets/
-playground/     the page that plays them
+playground/     the site: the games (index), make, play (/p/<id>), view (inside an assistant), admin
+share/          the sharing service and the MCP server; functions/ runs them on Cloudflare Pages
 docs/           the authoring guide and JSON Schemas (generated)
 tests/, e2e/    unit tests, level-solving tests, genre bots, browser tests
 PLAN.md         the brief: principles, milestones, open questions, progress

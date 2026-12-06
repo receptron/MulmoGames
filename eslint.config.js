@@ -13,7 +13,7 @@ const enforced = (config) =>
   config.rules ? { ...config, rules: Object.fromEntries(Object.entries(config.rules).map(([id, entry]) => [id, raise(entry)])) } : config;
 
 export default [
-  { ignores: ["node_modules/", "dist/", "out/", "playground/dist/", "playwright-report/", "test-results/"] },
+  { ignores: ["node_modules/", "dist/", "out/", "playground/dist/", "playwright-report/", "test-results/", ".wrangler/"] },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   enforced(js.configs.recommended),
   ...tseslint.configs.strict.map(enforced),

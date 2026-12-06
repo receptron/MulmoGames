@@ -488,6 +488,19 @@ at share time or in the browser — decided per type when each is integrated.
   in `scripts/make-music.py` (Larkspur Rally, Juniper Hop, Orchard Tumble, Mosaic Drop, Pantry Run, The Dawn Bell — the
   road and the fight —, both back rooms, Yewgate, Thistle Drift, Stormglass Run), and the shell a Sound on/off button.
   The tunes have been measured, not yet listened to.
+- 2026-12-06 — **Making and sharing, for anybody** (`SHARING_PLAN.md`). `/make` turns any assistant's answer into a
+  game checked and played at once; **Share** keeps it at an address nobody can guess (`/p/<id>`): no list, not indexed,
+  the maker's name as they gave it, a notice that it is a user's, a report button, and a key that takes it down. `/mcp`
+  is the same service as an MCP server with an MCP Apps view, so that ChatGPT or Claude makes a game and it is played
+  in the conversation. On Cloudflare Pages Functions with a KV namespace; deployed to a preview address only
+  (`share-preview.mulmogames.pages.dev`), not to the site. Not yet: tried in ChatGPT or Claude by a person; the keeper's
+  token set (so `/admin` answers nobody); a limit by user rather than by address for what comes through an assistant
+  (all of ChatGPT is a few addresses); sign-in; how long an unplayed game is kept.
+- 2026-12-06 — **Pictures a script draws.** A shared game is played with no file fetched, so a story made through an
+  assistant had no pictures. A sheet may now be `draw`: cells of shapes (rect, circle, ellipse, polygon, line, an SVG path,
+  text) with shaded fills, painted on a canvas and used wherever a sheet is — sprites, a story's scene, a face beside a
+  line. Still data: nothing is uploaded and nothing fetched. The view inside an assistant is marked "MulmoGames" and shows
+  the game's data on request. Not yet seen: how well an assistant draws with it.
 - 2026-12-05 — **After two reviews of the 3D work** (Codex on the code, Gemini on how far the language reaches).
   - Fixed: `pads` with `look` in one tick; the trigger let go when pointer lock is lost; the shell's clock, which played
     no tick at all on a machine slower than four ticks a picture; a shake through the hero's own eyes.
