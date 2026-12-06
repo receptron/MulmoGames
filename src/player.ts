@@ -518,7 +518,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     picker.value = String(index);
     session = begin(levels[index]!);
     refresh(true);
-    canvas.focus();
+    // In a frame of somebody else's page (an assistant's conversation) the keyboard is not taken before the player
+    // has touched the game: a browser refuses that, and says so.
+    if (window.self === window.top || navigator.userActivation?.isActive) canvas.focus();
   };
 
   // Real-time games: the clock starts with the player's first input and stops with the level.

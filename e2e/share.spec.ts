@@ -1,0 +1,317 @@
+// Making, sharing and playing a game somebody wrote, in a real browser. The site's service (functions/ on Cloudflare)
+// is run here in the test itself, with a Map to keep things in: the pages ask it exactly as they ask the site.
+import { readFileSync, readdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { handle, type Store } from "../share/api.ts";
+import { serve, VIEW } from "../share/mcp.ts";
+
+function memory(): Store & { kept: Map<string, string> } {
+  const kept = new Map<string, string>();
+  return {
+    kept,
+    get: async (key) => kept.get(key) ?? null,
+    put: async (key, value) => void kept.set(key, value),
+    delete: async (key) => void kept.delete(key),
+    list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })) }),
+  };
+}
+
+const folder = new URL("../games/lantern-keeper/", import.meta.url);
+const bundle = () => ({
+  game: JSON.parse(readFileSync(new URL("game.json", folder), "utf8")),
+  levels: readdirSync(new URL("levels/", folder))
+    .sort()
+    .slice(0, 2)
+    .map((name) => JSON.parse(readFileSync(new URL(`levels/${name}`, folder), "utf8"))),
+});
+/** As an assistant answers: words, a fenced block, more words. */
+const answered = (doc: unknown) => `Here is your game!\n\n\`\`\`json\n${JSON.stringify(doc, null, 2)}\n\`\`\`\n\nEnjoy.`;
+
+// The view's frame stands at another origin on this machine; a browser asks leave before one local page reads from
+// another, and there is nobody here to give it.
+test.use({
+  launchOptions: { args: ["--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessRespectPreflightResults"] },
+});
+
+const TOKEN = "keeper-of-the-site";
+let store: ReturnType<typeof memory>;
+let problems: string[];
+let elsewhere: string[];
+
+// The pages as they were built: read from the build, since the server under test has no clean addresses of its own.
+const file = async (path: string) => readFileSync(new URL(`../playground/dist${path}`, import.meta.url), "utf8");
+const mcpEnv = () => ({ GAMES: store, ADMIN_TOKEN: TOKEN, guide: () => file("/authoring.md"), view: () => file("/view.html") });
+
+/** The site's service and its clean addresses, answered by the test. */
+async function site(page: Page): Promise<void> {
+  const env = { GAMES: store, ADMIN_TOKEN: TOKEN };
+  const asked = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
+    const request = route.request();
+    const body = request.postData();
+    return new Request(request.url(), { method: request.method(), headers: request.headers(), ...(body === null ? {} : { body }) });
+  };
+  const given = async (route: Parameters<Parameters<Page["route"]>[1]>[0], response: Response) =>
+    route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  await page.route(/\/api\//, async (route) => given(route, await handle(asked(route), env)));
+  await page.route(/\/mcp$/, async (route) => given(route, await serve(asked(route), mcpEnv())));
+  for (const [address, served] of [
+    [/\/p\/[A-Za-z0-9]+(\?[^#]*)?$/, "/play.html"],
+    [/\/make(\?[^#]*)?$/, "/make.html"],
+    [/\/admin$/, "/admin.html"],
+  ] as const)
+    await page.route(address, async (route) => route.fulfill({ status: 200, contentType: "text/html", body: await file(served) }));
+}
+
+test.beforeEach(async ({ page, baseURL }) => {
+  store = memory();
+  problems = [];
+  elsewhere = [];
+  page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.text().includes("GL Driver Message")) return;
+    if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
+  });
+  page.on("request", (request) => {
+    if (!request.url().startsWith(baseURL!) && !/^(data|blob|about):/.test(request.url())) elsewhere.push(request.url());
+  });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await site(page);
+});
+
+const playing = (page: Page) => page.locator(".gs-player[data-state]");
+
+test("a game is asked for, pasted, mended, played, shared, and played again from its address", async ({ page, baseURL }) => {
+  await page.goto("/make?lang=en");
+  // The request to give an assistant says what is wanted and where the guide is.
+  await page.fill("#idea", "a keeper lights lanterns in a cellar");
+  await expect(page.locator("#prompt")).toHaveValue(/a keeper lights lanterns in a cellar/);
+  await expect(page.locator("#prompt")).toHaveValue(new RegExp(`${baseURL}/authoring\\.md`));
+  await page.click("#copy-prompt");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('{ "game": <the game document>');
+  await page.click("#copy-whole");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("# Writing a game");
+
+  // Words that are no game.
+  await page.fill("#pasted", "Sorry, I cannot do that.");
+  await page.click("#check");
+  await expect(page.locator("#problems")).toContainText("no JSON object");
+
+  // A game with a mistake: it is told where, in words to hand back.
+  const broken = bundle();
+  broken.game.rules[0].do = [{ fly: {} }];
+  await page.fill("#pasted", answered(broken));
+  await page.click("#check");
+  await expect(page.locator("#problems")).toContainText("game: rules.0.do");
+  await page.locator("#problems button").click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Mend them and answer with the whole corrected JSON[\s\S]*- game: rules\.0\.do/);
+  await expect(playing(page)).toHaveCount(0);
+
+  // The mended answer, pasted with the assistant's words round it: it plays at once.
+  await page.fill("#pasted", answered(bundle()));
+  await page.click("#check");
+  await expect(page.locator("#verdict")).toContainText("It works");
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator(".gs-title")).toHaveText("Lantern Keeper");
+  expect(store.kept.size, "playing it keeps nothing").toBe(0);
+
+  // Shared under a name: an address, and a key this browser keeps.
+  await page.fill("#name", "Hazel");
+  await page.click("#share");
+  const address = await page.locator("#address").getAttribute("href");
+  expect(address).toMatch(new RegExp(`^${baseURL}/p/[A-Za-z0-9]{12}$`));
+  await expect(page.locator("#key-link")).toHaveAttribute("href", /\/make#key=[A-Za-z0-9]{32}$/);
+  await expect(page.locator("#mine")).toContainText("Lantern Keeper");
+
+  // The address plays it, and says whose it is and that it is a user's.
+  await page.goto(`${address}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#who")).toHaveText("by Hazel");
+  await expect(page.locator("#notice")).toContainText("Made by a user of MulmoGames, not by MulmoGames");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+  await expect(page).toHaveTitle("Lantern Keeper — MulmoGames");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => JSON.parse((await playing(page).getAttribute("data-state"))!).vars.moves).toBeGreaterThan(0);
+
+  expect(problems, "the pages reported problems").toEqual([]);
+  expect(elsewhere, "nothing is asked of any other site").toEqual([]);
+});
+
+test("a shared game is made again from, reported, and taken down by its maker", async ({ page, browser }) => {
+  await page.goto("/make?lang=en");
+  await page.fill("#pasted", JSON.stringify(bundle()));
+  await page.click("#check");
+  await page.fill("#name", "Hazel");
+  await page.click("#share");
+  const address = (await page.locator("#address").getAttribute("href"))!;
+  const id = address.split("/").pop()!;
+
+  // Somebody else, in a browser of their own, opens it and makes theirs from it.
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await site(other);
+  await other.goto(`${address}?lang=en`);
+  await expect(playing(other)).toHaveCount(1);
+  await other.click("#remix");
+  await expect(other).toHaveURL(new RegExp(`/make\\?from=${id}`));
+  await expect(other.locator("#prompt")).toHaveValue(/Here is a game written in it:[\s\S]*Lantern Keeper/);
+  await other.fill("#idea", "set it by the sea");
+  await expect(other.locator("#prompt")).toHaveValue(/Change it like this: set it by the sea/);
+  // What is copied carries the game itself.
+  await other.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await other.click("#copy-prompt");
+  expect(await other.evaluate(() => navigator.clipboard.readText())).toMatch(/"title":"Lantern Keeper"[\s\S]*Change it like this: set it by the sea/);
+  const theirs = bundle();
+  theirs.game.title = "Tide Keeper";
+  await other.fill("#pasted", JSON.stringify(theirs));
+  await other.click("#check");
+  await other.fill("#name", "Hazel");
+  await other.click("#share");
+  await expect(other.locator("#share-error"), "a name is its first holder's").toContainText("already has that name");
+  await other.fill("#name", "Rowan");
+  await other.click("#share");
+  await other.goto(`${await other.locator("#address").getAttribute("href")}?lang=en`);
+  await expect(other.locator("#who")).toHaveText("by Rowan");
+  await expect(other.locator("#from")).toHaveText("made from Lantern Keeper (Hazel)");
+  await expect(other.locator("#from")).toHaveAttribute("href", `/p/${id}`);
+
+  // They report the first one; the keeper sees it.
+  await other.goto(`${address}?lang=en`);
+  await other.click("#report");
+  await other.fill("#reason", "It is unkind.");
+  await other.click("#send-report");
+  await expect(other.locator("dialog")).toContainText("Thank you");
+  await other.goto("/admin");
+  await other.fill("#token", "not the token");
+  await other.click("#load");
+  await expect(other.locator("#reports")).toContainText("not allowed");
+  await other.fill("#token", TOKEN);
+  await other.click("#load");
+  await expect(other.locator("#reports")).toContainText("It is unkind.");
+  await expect(other.locator("#reports")).toContainText("Lantern Keeper");
+  await context.close();
+
+  // The maker takes it down from the list their key shows; its address then says so.
+  await page.goto("/make?lang=en");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.locator("#mine li", { hasText: "Lantern Keeper" }).locator("button").click();
+  await expect(page.locator("#mine")).not.toContainText("Lantern Keeper");
+  await page.goto(`${address}?lang=en`);
+  await expect(page.locator("#message")).toContainText("There is no game at this address");
+  expect(problems.filter((problem) => !problem.includes("404") && !problem.includes("403") && !problem.includes("409"))).toEqual([]);
+});
+
+test("a stranger's game asks nothing of any other site, and its words are only ever words", async ({ page }) => {
+  const doc = bundle();
+  doc.game.title = '<img src="https://tracker.test/pixel.png" onerror="window.pwned = 1">';
+  doc.game.description = "See https://phish.test/login";
+  doc.game.assets = { sheets: { art: { src: "https://tracker.test/sheet.png", cell: 64 } } };
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), { GAMES: store });
+  const { path, error, problems: told } = (await made.json()) as { path?: string; error?: string; problems?: string[] };
+  // Either it is refused as it stands, or it is kept and played without a picture fetched: both are safe. What is not
+  // allowed is a request leaving the site or its words becoming a page.
+  if (!path) {
+    expect(error).toBeTruthy();
+    expect(told?.join(" ")).toMatch(/assets|src/);
+    return;
+  }
+  await page.goto(`${path}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator(".gs-title")).toHaveText(doc.game.title);
+  expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+  await expect(page.locator(".gs-player a")).toHaveCount(0);
+  expect(elsewhere).toEqual([]);
+});
+
+test("inside an assistant's conversation: the MCP server's view is handed a game and plays it", async ({ page, baseURL }) => {
+  // The host's half of MCP Apps, as the specification has it: the view in a frame of another origin, under the
+  // content security policy made from what the resource declares, spoken to in JSON-RPC over postMessage.
+  const rpc = async (method: string, params: unknown) => {
+    const response = await serve(new Request(`${baseURL}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), mcpEnv());
+    return ((await response.json()) as { result: any }).result;
+  };
+  await page.goto("/admin");
+  const listed = await rpc("tools/list", {});
+  const tool = listed.tools.find((t: any) => t.name === "share_game");
+  expect(tool._meta.ui.resourceUri).toBe(VIEW);
+  const resource = (await rpc("resources/read", { uri: VIEW })).contents[0];
+  expect(resource.mimeType).toBe("text/html;profile=mcp-app");
+  const { resourceDomains, connectDomains } = resource._meta.ui.csp;
+  expect(resourceDomains).toEqual([baseURL]);
+  const res = resourceDomains.join(" ");
+  const policy = [
+    "default-src 'none'",
+    `script-src 'self' 'unsafe-inline' ${res}`,
+    `style-src 'self' 'unsafe-inline' ${res}`,
+    `connect-src 'self' ${connectDomains.join(" ")}`,
+    `img-src 'self' data: ${res}`,
+    `font-src 'self' ${res}`,
+    `media-src 'self' data: ${res}`,
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join("; ");
+  // Another origin, as a host gives a view — though on this machine too, since a page from elsewhere may not ask it.
+  const elsewhereOrigin = baseURL!.replace("localhost", "127.0.0.1");
+  await page.route(`${elsewhereOrigin}/__view`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": policy }, body: resource.text }),
+  );
+
+  const args = { ...bundle(), name: "Hazel" };
+  const result = await rpc("tools/call", { name: "share_game", arguments: args });
+  expect(result.isError).toBeUndefined();
+  expect(result.content[0].text).toMatch(/is shared at http.*\/p\/[A-Za-z0-9]{12}/);
+  expect(JSON.stringify(result.structuredContent), "the model is not handed the documents again").not.toContain("rules");
+
+  await page.evaluate(
+    ({ args, result, at }) => {
+      const seen = ((window as any).seen = [] as any[]);
+      const frame = document.createElement("iframe");
+      frame.id = "view";
+      frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+      frame.style.cssText = "width:700px;height:600px;border:0";
+      window.addEventListener("message", (event) => {
+        if (event.source !== frame.contentWindow) return;
+        const message = event.data;
+        seen.push(message);
+        const send = (body: object) => frame.contentWindow!.postMessage({ jsonrpc: "2.0", ...body }, "*");
+        if (message.method === "ui/initialize")
+          send({
+            id: message.id,
+            result: {
+              protocolVersion: message.params.protocolVersion,
+              hostInfo: { name: "test-host", version: "1" },
+              hostCapabilities: { openLinks: {} },
+              hostContext: {
+                theme: "dark",
+                displayMode: "inline",
+                availableDisplayModes: ["inline", "fullscreen"],
+                containerDimensions: { width: 700, maxHeight: 600 },
+              },
+            },
+          });
+        else if (message.method === "ui/notifications/initialized") {
+          send({ method: "ui/notifications/tool-input", params: { arguments: args } });
+          send({ method: "ui/notifications/tool-result", params: result });
+        } else if (message.id !== undefined && message.method) send({ id: message.id, result: {} });
+      });
+      frame.src = at;
+      document.body.replaceChildren(frame);
+    },
+    { args, result, at: `${elsewhereOrigin}/__view` },
+  );
+
+  const view = page.frameLocator("#view");
+  await expect(view.locator(".gs-player[data-state]")).toHaveCount(1);
+  await expect(view.locator(".gs-title")).toHaveText("Lantern Keeper");
+  await expect(view.locator("#who")).toHaveText("by Hazel");
+  // It is played there: a key pressed in the frame moves the keeper.
+  await view.locator(".gs-canvas").click();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => JSON.parse((await view.locator(".gs-player").getAttribute("data-state"))!).vars.moves).toBeGreaterThan(0);
+  // It tells the host how large it is, and asks the host to open the game's address.
+  await view.locator("#open").click();
+  const seen = () => page.evaluate(() => (window as any).seen as any[]);
+  await expect.poll(async () => (await seen()).find((m) => m.method === "ui/open-link")?.params.url).toBe(result.structuredContent.address);
+  expect((await seen()).some((m) => m.method === "ui/notifications/size-changed")).toBe(true);
+  expect(problems, "the view reported problems under the host's policy").toEqual([]);
+});

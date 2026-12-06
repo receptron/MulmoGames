@@ -6,3 +6,5 @@ test-results
 yarn.lock
 # Written by scripts/make-docs.ts, and compared with what it writes by a test.
 docs
+playground/public/authoring.md
+.wrangler

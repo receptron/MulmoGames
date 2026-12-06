@@ -701,6 +701,8 @@ export function build(): Record<string, string> {
     "docs/game.schema.json": withActions(gameSchema, "A MulmoGameScript game"),
     "docs/level.schema.json": withActions(levelSchema, "A level of a MulmoGameScript game"),
     "docs/AUTHORING.md": guide() + "\n",
+    // The same guide where an assistant can read it from the site, and the MCP server hands it out.
+    "playground/public/authoring.md": guide() + "\n",
   };
 }
 

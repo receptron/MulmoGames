@@ -1,0 +1,210 @@
+// Making a game with an assistant: a request to copy, a place to paste the answer, the game checked and played at
+// once, and a button that shares it. `?from=<id>` starts from a game somebody shared.
+import { api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Bundle } from "./share.ts";
+import type { Player } from "../src/player.ts";
+
+const page = document.getElementById("page")!;
+const from = new URLSearchParams(location.search).get("from");
+// `#key=…`: a maker's key handed to this browser. It is kept and taken out of the address.
+const handed = /^#key=([A-Za-z0-9]+)$/.exec(location.hash)?.[1];
+if (handed) {
+  holdKey(handed);
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+const guideAt = `${location.origin}/authoring.md`;
+const ANSWER = [
+  'Answer with one JSON object in a code block and nothing else: { "game": <the game document>, "levels": [ <level documents> ] }.',
+  "Give it its own name. One or two small levels that can be won. Shapes and colours only: no `assets`. Write the game's texts in the language of the request.",
+].join("\n");
+
+const heading = el("h1");
+const home = el("a", "", "MulmoGames");
+home.href = "/";
+heading.append(home, ` · ${t("make")}`);
+page.append(heading, el("p", "sh-lead", t("makeLead")));
+
+// ── 1. The request ──
+page.append(el("h2", "", t("step1")));
+let source: (Bundle & { title: string }) | null = null;
+const basis = el("p", "sh-hint");
+const idea = el("input");
+idea.type = "text";
+idea.id = "idea";
+idea.placeholder = t(from ? "changeHint" : "ideaHint");
+idea.setAttribute("aria-label", t(from ? "changeIdea" : "idea"));
+const prompt = el("textarea", "sh-prompt");
+prompt.id = "prompt";
+prompt.readOnly = true;
+/** The request: as it is copied, or — `brief` — as it is shown, with the game it starts from only named. */
+const request = (guide?: string, brief = false): string => {
+  const wanted = idea.value.trim() || idea.placeholder;
+  const read = guide
+    ? `This is the whole guide to MulmoGameScript, a language for small browser games written as data:\n\n${guide}\n\n`
+    : `Read the guide at ${guideAt} — fetch it; it is the whole reference for MulmoGameScript, a language for small browser games written as data.\n`;
+  return source
+    ? `${read}Here is a game written in it:\n\n${brief ? `(the whole of "${source.title}" goes here when this is copied)` : JSON.stringify({ game: source.game, levels: source.levels })}\n\nChange it like this: ${wanted}\n${ANSWER}`
+    : `${read}Then write an original small game in it: ${wanted}\n${ANSWER}`;
+};
+const showRequest = () => (prompt.value = request(undefined, true));
+idea.oninput = showRequest;
+const whole = copier(t("copyWhole"), async () => request(await (await fetch("/authoring.md")).text()), "sh-button");
+whole.id = "copy-whole";
+const copy = copier(t("copyPrompt"), () => request(), "sh-button sh-main");
+copy.id = "copy-prompt";
+const copyRow = el("div", "sh-row");
+copyRow.append(copy, whole, el("span", "sh-hint", t("copyWholeHint")));
+page.append(basis, idea, prompt, copyRow);
+
+// ── 2. The answer ──
+page.append(el("h2", "", t("step2")));
+const pasted = el("textarea");
+pasted.id = "pasted";
+pasted.placeholder = t("pasteHint");
+pasted.spellcheck = false;
+const check = el("button", "sh-button sh-main", t("check"));
+check.id = "check";
+const checkRow = el("div", "sh-row");
+checkRow.append(check);
+const verdict = el("div");
+verdict.id = "verdict";
+page.append(pasted, checkRow, verdict);
+
+// ── 3. The game ──
+const third = el("h2", "", t("step3"));
+const stage = el("div", "sh-play");
+stage.id = "stage";
+const shareRow = el("div", "sh-row");
+const name = el("input");
+name.type = "text";
+name.id = "name";
+name.maxLength = 24;
+name.placeholder = t("name");
+name.style.maxWidth = "280px";
+const share = el("button", "sh-button sh-main", t("share"));
+share.id = "share";
+shareRow.append(name, share);
+const outcome = el("div");
+outcome.id = "outcome";
+const made = el("div");
+made.hidden = true;
+made.append(third, stage, shareRow, outcome);
+page.append(made);
+
+let player: Player | undefined;
+let current: Bundle | null = null;
+
+function refuse(problems: string[]): void {
+  made.hidden = true;
+  player?.dispose();
+  player = undefined;
+  current = null;
+  const box = el("div", "sh-problems");
+  box.id = "problems";
+  const list = el("ul");
+  for (const problem of problems) list.append(el("li", "", problem));
+  const words = `The game has these problems. Mend them and answer with the whole corrected JSON object, in a code block and nothing else:\n${problems.map((p) => `- ${p}`).join("\n")}`;
+  box.append(
+    el("div", "", t("problems")),
+    list,
+    copier(t("copyProblems"), () => words),
+  );
+  verdict.replaceChildren(box);
+}
+
+async function tryOut(): Promise<void> {
+  outcome.replaceChildren();
+  const bundle = bundleIn(pasted.value);
+  if (!bundle) return refuse([t("notJson")]);
+  // It is loaded here first, so that a broken game is told at once; then the service plays it through.
+  const here = problemsOf(bundle);
+  if (here.length > 0) return refuse(here);
+  check.disabled = true;
+  const checked = await api("POST", "/check", bundle).catch(() => null);
+  check.disabled = false;
+  const told = checked?.status === 200 && Array.isArray(checked.body.problems) ? (checked.body.problems as string[]) : [];
+  if (told.length > 0) return refuse(told);
+  current = bundle;
+  verdict.replaceChildren(el("div", "sh-fine", t("fine")));
+  made.hidden = false;
+  player?.dispose();
+  player = playBundle(stage, bundle);
+  third.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+check.onclick = () => void tryOut();
+
+share.onclick = async () => {
+  if (!current) return;
+  share.disabled = true;
+  const answer = await api("POST", "/games", { ...current, ...(name.value.trim() ? { name: name.value.trim() } : {}), ...(from ? { from } : {}) }, heldKey());
+  share.disabled = false;
+  if (answer.status !== 201) {
+    const box = el("div", "sh-problems", String(answer.body.error ?? answer.status));
+    box.id = "share-error";
+    outcome.replaceChildren(box);
+    return;
+  }
+  const address = `${location.origin}${String(answer.body.path)}`;
+  const note = el("div", "sh-note");
+  note.id = "shared";
+  const link = el("a", "", address);
+  link.href = address;
+  link.id = "address";
+  const row = el("div", "sh-row");
+  row.append(copier(t("copyLink"), () => address));
+  note.append(el("div", "", t("shared")), link, row);
+  if (typeof answer.body.key === "string") {
+    holdKey(answer.body.key);
+    const keep = `${location.origin}/make#key=${answer.body.key}`;
+    const kept = el("a", "", keep);
+    kept.href = keep;
+    kept.id = "key-link";
+    note.append(el("p", "sh-hint", t("keyNote")), kept);
+  }
+  outcome.replaceChildren(note);
+  void listMine();
+};
+
+// ── What this browser's key has shared ──
+const mine = el("div");
+mine.id = "mine";
+page.append(mine);
+async function listMine(): Promise<void> {
+  const key = heldKey();
+  if (!key) return;
+  const answer = await api("GET", "/owner", undefined, key).catch(() => null);
+  const games = answer?.status === 200 ? (answer.body.games as { id: string; title: string }[]) : [];
+  if (typeof answer?.body.name === "string") {
+    name.value = answer.body.name;
+    name.disabled = true;
+  }
+  if (games.length === 0) return mine.replaceChildren();
+  const list = el("ul", "sh-list");
+  for (const game of games) {
+    const item = el("li");
+    const link = el("a", "", game.title);
+    link.href = `/p/${game.id}`;
+    const down = el("button", "sh-button sh-quiet", t("takeDown"));
+    down.onclick = async () => {
+      if (!window.confirm(t("sure"))) return;
+      await api("DELETE", `/games/${game.id}`, undefined, key);
+      void listMine();
+    };
+    item.append(link, down);
+    list.append(item);
+  }
+  mine.replaceChildren(el("h2", "", t("mine")), list);
+}
+
+async function start(): Promise<void> {
+  if (from) {
+    const answer = await api("GET", `/games/${from}`).catch(() => null);
+    if (answer?.status === 200) {
+      source = { game: answer.body.game, levels: answer.body.levels as unknown[], title: String(answer.body.title) };
+      basis.textContent = `${t("changing")} ${source.title}${answer.body.author ? ` (${t("by")} ${String(answer.body.author)})` : ""}`;
+    }
+  }
+  showRequest();
+  void listMine();
+}
+void start();

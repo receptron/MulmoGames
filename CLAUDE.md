@@ -133,6 +133,17 @@ Consequences that span files:
   in a few lines a tune — and kept quiet (`gain` about 0.2). The shell gives every game with sounds a Sound on/off button
   (`.gs-sound`, `data-quiet`), kept by the browser — in its header beside the levels, not among the game's own buttons,
   where it crowded a phone's bottom row and made the board resize.
+- **Games people make are shared by address only** (`SHARING_PLAN.md` is the brief). `share/api.ts` is the service —
+  check, share, read, take down, report — as a function from a Request and a store, with no Cloudflare in it:
+  `tests/share.test.ts` runs it with a Map, `functions/api/[[path]].ts` runs it on Pages with a KV namespace (`GAMES`
+  in `wrangler.toml`). `share/mcp.ts` is the same as an MCP server at `/mcp` (stateless JSON-RPC, written by hand), with
+  one MCP Apps view (`playground/view.ts`, the official `@modelcontextprotocol/ext-apps` on the page's side) that plays
+  a game in an assistant's conversation. The pages are `playground/make.ts`, `play.ts` (`/p/<id>`), `admin.ts`. Rules
+  that must hold: no list of shared games anywhere; a stranger's game is loaded again by the page that plays it, with
+  `assetUrl` giving nothing (no picture is fetched) and every word set as text; a key is told once and only its hash is
+  kept; an address of the internet is counted by its hash. `e2e/share.spec.ts` runs the service inside the test and
+  plays the host's half of MCP Apps under the content security policy the view declares. `wrangler pages dev` reads
+  `.env` into the functions' environment locally: never print that environment.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.
