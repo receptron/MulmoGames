@@ -76,5 +76,16 @@ describe("pictures a script draws", () => {
     const busy = Array.from({ length: 30 }, () => Array.from({ length: 200 }, () => sky));
     expect(busy.length * 200).toBeGreaterThan(MOST_DRAWN_IN_ALL);
     expect(problemsOf(drawn(busy, 64)).join("\n")).toMatch(/shapes are drawn in all: at most 4000/);
+    // Many sheets, each within its own bound and drawing nothing, are still painted: together they are bounded.
+    const many = drawn();
+    for (let at = 0; at < 100; at++) many.assets.sheets[`spare${at}`] = { cell: 1024, draw: Array.from({ length: 16 }, () => []) };
+    expect(problemsOf(many).join("\n")).toMatch(/pixels in all: at most 16777216/);
+  });
+
+  test("a radius or a size below nothing is refused: a canvas would not draw it", () => {
+    const told = problemsOf(drawn([[{ circle: [0, 0, -1] }, { ellipse: [0, 0, 5, -2] }, { rect: [0, 0, -4, 4] }], [sky], [sky], [sky], [sky], [sky]])).join(
+      "\n",
+    );
+    for (const at of [0, 1, 2]) expect(told).toContain(`assets.sheets.scenes.draw.0.${at}`);
   });
 });

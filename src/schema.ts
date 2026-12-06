@@ -130,6 +130,8 @@ export const viewText = z.preprocess(
  * `ellipse`, `polygon`, `line`, `path` (as SVG writes one) or `text`, with how it is painted.
  */
 const at = z.number().min(-1000).max(1000);
+/** A width, a height or a radius: never less than nothing (a canvas refuses a radius below zero). */
+const far = z.number().min(0).max(1000);
 const spot = z.tuple([at, at]);
 const shades = z.array(hex).min(2).max(8);
 const paint = z.union([
@@ -141,12 +143,12 @@ const DRAWN = ["rect", "circle", "ellipse", "polygon", "line", "path", "text"] a
 const drawn = z
   .object({
     /** [x, y, width, height]; `round` rounds its corners. */
-    rect: z.tuple([at, at, at, at]).optional(),
+    rect: z.tuple([at, at, far, far]).optional(),
     round: z.number().min(0).max(500).optional(),
     /** [x, y, radius] */
-    circle: z.tuple([at, at, at]).optional(),
+    circle: z.tuple([at, at, far]).optional(),
     /** [x, y, radius across, radius down] */
-    ellipse: z.tuple([at, at, at, at]).optional(),
+    ellipse: z.tuple([at, at, far, far]).optional(),
     /** [x, y, x, y, …]: closed and filled. */
     polygon: z.array(at).min(6).max(256).optional(),
     /** [x, y, x, y, …]: a line through them, never filled. */

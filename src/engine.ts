@@ -40,6 +40,8 @@ function problemsOf(error: z.ZodError): Problem[] {
 
 /** The most shapes all of a game's drawn pictures have together. */
 export const MOST_DRAWN_IN_ALL = 4000;
+/** The most pixels all of a game's drawn sheets cover together: what one picture of 4096 × 4096 does. */
+export const MOST_DRAWN_AREA = 4096 * 4096;
 
 /** Checks a game document and returns it typed. Throws a MulmoGameScriptError listing every problem. */
 export function loadGame(doc: unknown): Game {
@@ -94,6 +96,18 @@ export function loadGame(doc: unknown): Game {
   );
   if (shapesDrawn > MOST_DRAWN_IN_ALL)
     problems.push({ path: "assets.sheets", message: `${shapesDrawn} shapes are drawn in all: at most ${MOST_DRAWN_IN_ALL}. Draw simpler pictures, or fewer.` });
+  // Every drawn sheet is painted when the game is shown, used or not: all of them together are bounded too.
+  const pixelsDrawn = Object.values(game.assets?.sheets ?? {}).reduce((sum, sheet) => {
+    if (!("draw" in sheet)) return sum;
+    const [w, h] = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
+    const columns = Math.ceil(Math.sqrt(sheet.draw.length));
+    return sum + columns * w * Math.ceil(sheet.draw.length / columns) * h;
+  }, 0);
+  if (pixelsDrawn > MOST_DRAWN_AREA)
+    problems.push({
+      path: "assets.sheets",
+      message: `the drawn sheets are ${pixelsDrawn} pixels in all: at most ${MOST_DRAWN_AREA} (one picture of 4096 × 4096). Use smaller cells, or fewer.`,
+    });
   // Pictures laid on shapes and models drawn in their place: each names something `assets` must hold.
   const models = Object.keys(game.assets?.models ?? {});
   const knownTexture = (texture: { sheet: string } | undefined, path: string) => {

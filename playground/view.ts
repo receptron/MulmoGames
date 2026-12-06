@@ -38,7 +38,7 @@ function fit(): void {
 
 function show(play: Play): void {
   // The same game told twice (its input, then its result) is put up once.
-  const mark = JSON.stringify([play.id ?? null, play.game]);
+  const mark = JSON.stringify([play.id ?? null, play.game, play.levels]);
   if (mark === shownFor) return headline(play);
   shownFor = mark;
   headline(play);

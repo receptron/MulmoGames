@@ -63,6 +63,14 @@ function outline(shape: Shape): Path2D | null {
   return null;
 }
 
+function drawable(shape: Shape): Path2D | null {
+  try {
+    return outline(shape);
+  } catch {
+    return null;
+  }
+}
+
 /** One cell's shapes, in order, onto a context whose origin is the cell's corner and whose unit is a pixel. */
 export function drawFrame(ctx: CanvasRenderingContext2D, shapes: readonly Shape[], width: number, height: number): void {
   const unit = width / 100;
@@ -99,7 +107,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, shapes: readonly Shape[
       ctx.fillStyle = paintOf(ctx, fill ?? "#ffffff");
       ctx.fillText(shape.text, shape.at[0], shape.at[1]);
     } else {
-      const path = outline(shape);
+      // A shape a canvas will not draw is left out: the rest of the picture is still shown.
+      const path = drawable(shape);
       if (path) {
         if (fill) {
           ctx.fillStyle = paintOf(ctx, fill);
