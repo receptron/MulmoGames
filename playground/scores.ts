@@ -20,21 +20,18 @@ const hold = (key: string): void => {
 };
 /**
  * Who is signed in, asked once: on a site with signing in, somebody signed in is known by the cookie the browser
- * sends by itself, and no key is sent or kept for them. `signIn` is where to go for it, for anybody who is not.
+ * sends by itself, and no key is sent or kept for them. `canSignIn`: the site has signing in, and they have not.
  */
-let known: Promise<{ signedIn: boolean; signIn?: string }> | undefined;
-const account = (): Promise<{ signedIn: boolean; signIn?: string }> =>
+let known: Promise<{ signedIn: boolean; canSignIn: boolean }> | undefined;
+const account = (): Promise<{ signedIn: boolean; canSignIn: boolean }> =>
   (known ??= fetch("/api/auth/me")
     .then((response) => (response.ok ? (response.json() as Promise<{ user?: unknown; signIn?: boolean }>) : { signIn: false }))
     .then(
-      (answer) =>
-        answer.user
-          ? { signedIn: true }
-          : answer.signIn === false
-            ? { signedIn: false }
-            : { signedIn: false, signIn: `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search + location.hash)}` },
-      () => ({ signedIn: false }),
+      (answer) => ({ signedIn: Boolean(answer.user), canSignIn: !answer.user && answer.signIn !== false }),
+      () => ({ signedIn: false, canSignIn: false }),
     ));
+/** Where to go to sign in, and come back to the page as it is now: the game that is open, not the one that was. */
+const signInFromHere = (): string => `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
 const keyed = (): Record<string, string> => {
   const key = held();
   return key ? { authorization: `Bearer ${key}` } : {};
@@ -62,9 +59,9 @@ export function boardOf(game: string): Board | undefined {
       const first = known === undefined;
       let listed = await read(first ? keyed() : await headers());
       if (!listed) return null;
-      const { signedIn, signIn } = await account();
+      const { signedIn, canSignIn } = await account();
       if (first && signedIn && held()) listed = (await read({})) ?? listed;
-      return { ...listed, top: listed.top.map(linked), ...(signIn ? { signIn } : {}) };
+      return { ...listed, top: listed.top.map(linked), ...(canSignIn ? { signIn: signInFromHere() } : {}) };
     },
     async post(run) {
       const response = await fetch("/api/scores", {

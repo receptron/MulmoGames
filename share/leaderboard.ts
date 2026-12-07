@@ -42,6 +42,11 @@ const boardOf = (game: string, level: number, daily: string) => [game, level, da
 
 /** Where a play stands on a board, and among how many: the same score made earlier is ahead. */
 type Stood = { id: string; metric: number; created_at: string };
+// Whose a play is, as a board shows it. A player with a key is the name they chose. Somebody signed in is their
+// handle as it is now, read where the sign-in keeps it — so a board follows a change of handle by itself — and
+// nobody by name ("—") while they have none: it went to another account, and they have not signed in since.
+const WHOSE = "JOIN players p ON p.owner_id = r.owner_id LEFT JOIN users u ON r.owner_id = 'u:' || u.id";
+const NAMED = "CASE WHEN u.id IS NULL THEN p.name WHEN substr(u.handle, 1, 1) = '!' THEN '—' ELSE '@' || u.handle END";
 /** Which way a game's boards run: the SQL for "better than", and for the best first. Never anything a request wrote. */
 type Way = { better: ">" | "<"; first: "DESC" | "ASC" };
 const wayOf = (bundle: Bundle): Way => (load(bundle).game.bestIs === "lowest" ? { better: "<", first: "ASC" } : { better: ">", first: "DESC" });
@@ -143,16 +148,11 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   if (typeof run === "string") return refused(422, `that play does not stand: ${run}`);
 
   if (user) {
-    // A handle is compared as X compares it (a name anybody chooses never begins with "@"). Whoever stood under it
-    // before it changed hands keeps their scores, under no name, until they sign in again.
-    const as = `@${user.handle.toLowerCase()}`;
-    await db.prepare("UPDATE players SET name = '—', plain = '!' || owner_id WHERE plain = ? AND owner_id <> ?").bind(as, owner).run();
+    // Their row says only that they play: the name a board shows is their handle as it is now, read from `users`.
+    // (`plain` is what makes a chosen name one player's; no chosen name is written like this.)
     await db
-      .prepare(
-        `INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (owner_id) DO UPDATE SET name = excluded.name, plain = excluded.plain`,
-      )
-      .bind(owner, name, as, at)
+      .prepare("INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (owner_id) DO NOTHING")
+      .bind(owner, name, owner, at)
       .run();
   } else if (!player) {
     try {
@@ -181,7 +181,7 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
   const way = wayOf(games[game]!);
   const rows = await db
     .prepare(
-      `SELECT r.id, p.name, r.metric, r.created_at FROM runs r JOIN players p ON p.owner_id = r.owner_id
+      `SELECT r.id, ${NAMED} AS name, r.metric, r.created_at FROM runs r ${WHOSE}
        WHERE r.game_id = ? AND r.level_idx = ? AND r.daily_key = ? ORDER BY r.metric ${way.first}, r.created_at ASC, r.id ASC LIMIT ?`,
     )
     .bind(...board, limit)
@@ -219,8 +219,8 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
 async function kept(db: Database, id: string): Promise<Response> {
   const row = await db
     .prepare(
-      `SELECT r.id, r.game_id, r.level_idx, r.daily_key, r.metric, r.seed, r.replay, r.created_at, p.name
-       FROM runs r JOIN players p ON p.owner_id = r.owner_id WHERE r.id = ?`,
+      `SELECT r.id, r.game_id, r.level_idx, r.daily_key, r.metric, r.seed, r.replay, r.created_at, ${NAMED} AS name
+       FROM runs r ${WHOSE} WHERE r.id = ?`,
     )
     .bind(id)
     .first<{

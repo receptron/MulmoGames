@@ -149,8 +149,9 @@ Consequences that span files:
   (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
   shares that way until it can sign somebody in. The make page shows who is signed in (`account` in
   `playground/share.ts`). On the boards too (`post` in `share/leaderboard.ts`): somebody signed in stands under
-  `@handle` with no name asked and no key told (`players.owner_id` is `u:<users.id>`; the name follows the handle, and
-  a handle that changed hands leaves the earlier scores under no name), a name on a board that is a handle is a link
+  `@handle` with no name asked and no key told (`players.owner_id` is `u:<users.id>`; the name a board shows is read
+  from `users` every time, so it follows the handle by itself, and a handle that changed hands leaves the earlier
+  scores under no name), a name on a board that is a handle is a link
   to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
   left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
   boards, and sends no key for them. A name and a key still work on the boards as before.

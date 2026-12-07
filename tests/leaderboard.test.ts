@@ -394,11 +394,14 @@ describe("the boards for somebody signed in", () => {
     expect(posted.body.key).toBeUndefined();
     const board = await as("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`);
     expect(board.body).toMatchObject({ name: "@Sato_K", you: { rank: 1 }, top: [{ name: "@Sato_K", score: run.score }] });
-    // Renamed at X and signed in again: the same scores, under the handle as it is now.
+    // Renamed at X and signed in again: the same scores, under the handle as it is now — on the board at once, with
+    // no new score, and on the play as it is read.
     (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET handle = 'sato_new', handle_lower = 'sato_new'").run();
-    await as("POST", "/api/scores", sent(run));
     const after = await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`);
     expect(after.body).toMatchObject({ of: 1, top: [{ name: "@sato_new" }] });
+    expect((await ask("GET", `/api/runs/${after.body.top[0].run}`)).body.name).toBe("@sato_new");
+    await as("POST", "/api/scores", sent(run));
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body).toMatchObject({ of: 1, top: [{ name: "@sato_new" }] });
     // Somebody else has the old handle now: theirs is another place, under that name.
     const other = await signedIn("user000000000002", "SATO_k", "u".repeat(40));
     expect((await other("POST", "/api/scores", sent(daily(1)))).body.name).toBe("@SATO_k");
@@ -413,6 +416,8 @@ describe("the boards for somebody signed in", () => {
     await first("POST", "/api/scores", sent(daily()));
     // The handle goes to another account before its first holder signs in again (as the sign-in leaves it).
     (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET handle = '!' || id, handle_lower = '!' || id").run();
+    // At once, before anybody posts again: the score is nobody's by name.
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.top.map((row: { name: string }) => row.name)).toEqual(["—"]);
     const second = await signedIn("user000000000002", "sato_k", "u".repeat(40));
     expect((await second("POST", "/api/scores", sent(daily(1)))).status).toBe(201);
     const names = (await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.top.map((row: { name: string }) => row.name).sort();

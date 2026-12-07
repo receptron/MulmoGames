@@ -160,6 +160,14 @@ test("Pebble Pop: where the site has signing in, the board offers it, and somebo
   await expect(board.locator(".gs-name")).toBeVisible();
   await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23pebble-pop");
   expect(sent).toHaveLength(0);
+  // Another game opened from the list, with no page loaded anew: the way back is to that game.
+  await page.locator("#games button", { hasText: "Grove Doubles" }).click();
+  await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
+  for (let n = 0; n < 400 && (await summary(page)).outcome === null; n++)
+    await page.keyboard.press(["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"][n % 4]!);
+  expect((await summary(page)).outcome?.result).toBe("end");
+  await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23grove-doubles");
+  await page.goto("/?seed=7#pebble-pop");
 
   // They sign in (the way to X and back is the service's own test) and play again.
   const at = new Date().toISOString();
@@ -180,7 +188,7 @@ test("Pebble Pop: where the site has signing in, the board offers it, and somebo
   // No key is told or kept for them.
   expect(sent[0]!.body.key).toBeUndefined();
   expect(await page.evaluate(() => window.localStorage.getItem("mulmogames.key"))).toBeNull();
-  expect(raw.prepare("SELECT owner_id, name FROM players").all()).toEqual([{ owner_id: "u:user000000000001", name: "@hazel_x" }]);
+  expect(raw.prepare("SELECT owner_id FROM players").all()).toEqual([{ owner_id: "u:user000000000001" }]);
 });
 
 // Neither a site that says it keeps none, nor a build served with no service at all.
