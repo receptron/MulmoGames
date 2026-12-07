@@ -135,6 +135,14 @@ Consequences that span files:
   nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
   settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
   Grove Doubles and Pebble Pop are the two shown there, each with a board of the day and boards of scores.
+- **Signing in is with X, and only says who somebody is** (`AUTH_AND_URL_PLAN.md` is the brief; Phase 1 is begun).
+  `share/auth.ts` is `/api/auth/*` — the authorization-code flow with PKCE (`x/start`, `x/callback`), `me`, `logout` — as a
+  function from a Request and the D1 database (`migrations/0002_auth.sql`: `users`, `identities`, `sessions`), with X
+  asked through `env.outside` so `tests/auth.test.ts` plays X itself. X's token is used once, to ask who the account is,
+  and kept nowhere; the browser gets a cookie of this site's own (`__Host-mg_session`, its hash kept), and `userOf` tells
+  the rest of the service who a request is from. What is somebody's is kept under `users.id`, never under a handle: a
+  handle changes, and one given up goes to its new holder. Without `X_CLIENT_ID` and a database a site says it has no
+  signing in. Nothing asks for it yet: sharing and the boards still go by the key a browser holds.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

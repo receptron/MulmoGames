@@ -5,6 +5,7 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
+import { auth } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
@@ -27,6 +28,11 @@ export type Env = {
   ranked?: Record<string, Bundle>;
   ASSETS_BUCKET?: Bucket;
   ASSET_SECRET?: string;
+  /** The app this site is to X (share/auth.ts): its id, and its secret where it was registered with one. */
+  X_CLIENT_ID?: string;
+  X_CLIENT_SECRET?: string;
+  /** How another site is asked (X, when somebody signs in). A test gives its own; the site uses `fetch`. */
+  outside?: (input: string, init?: RequestInit) => Promise<Response>;
 };
 
 /** What is kept of a shared game. */
@@ -172,6 +178,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "check" && method === "POST") return json(check(await read(request)));
     if (parts[0] === "assets" && method === "GET") return await serveAsset(request, env.ASSETS_BUCKET, env.ASSET_SECRET, parts);
     if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
+    if (parts[0] === "auth") return await auth(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
 
