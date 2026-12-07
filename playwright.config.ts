@@ -9,7 +9,14 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", screenshot: "only-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // No test reaches the internet: any other host is not found. The voice's model (160 MB, fetched by a game with spoken
+  // lines) is therefore never fetched here, and such a game is seen to play on without it.
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] } },
+    },
+  ],
   webServer: {
     command: `yarn build:playground && yarn vite preview playground --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,

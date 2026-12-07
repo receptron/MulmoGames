@@ -171,8 +171,21 @@ body.playing {
 .gs-corner:empty {
   display: none;
 }
+/* What the voice is busy with: small words beside the buttons, gone when there is nothing to say. */
+.gs-voicing {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+.gs-voicing:empty {
+  display: none;
+}
 /* Sound on or off: a note, struck through and dim when off. */
-.gs-sound {
+.gs-sound,
+.gs-voice {
   flex: none;
   width: 36px;
   height: 36px;
@@ -183,14 +196,22 @@ body.playing {
   font: inherit;
   cursor: pointer;
 }
-.gs-sound.gs-off {
+.gs-sound.gs-off,
+.gs-voice.gs-off {
   text-decoration: line-through;
   opacity: 0.55;
+}
+/* The voice's model on its way: the button fills from the left as it arrives. */
+.gs-voice {
+  padding: 0;
+}
+.gs-voice.gs-loading {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.28) var(--gs-arrived, 0%), rgba(0, 0, 0, 0.25) var(--gs-arrived, 0%));
 }
 .gs-levels {
   min-width: 0;
   /* Room is left beside it for the sound button, so the two do not go to a row of their own under a long title. */
-  max-width: calc(46vw - 44px);
+  max-width: calc(46vw - 88px);
   height: 36px;
   padding: 0 8px;
   border: 1px solid rgba(255, 255, 255, 0.14);

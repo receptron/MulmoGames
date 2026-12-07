@@ -86,7 +86,11 @@ describe("its tools", () => {
   });
 
   test("the guide is handed out", async () => {
-    expect((await tool(env(), "get_authoring_guide", {})).content[0].text).toContain("# Writing a game");
+    const guide = (await tool(env(), "get_authoring_guide", {})).content[0].text;
+    expect(guide).toContain("# Writing a game");
+    // What is easily missed comes first: pictures drawn, stories spoken, music behind every game.
+    expect(guide.indexOf("are spoken")).toBeLessThan(guide.indexOf("# Writing a game"));
+    expect(guide.indexOf("background music")).toBeLessThan(guide.indexOf("# Writing a game"));
   });
 
   test("a game is checked, and its problems are given back to mend", async () => {
@@ -94,6 +98,18 @@ describe("its tools", () => {
     const fine = await tool(e, "check_game", bundle());
     expect(fine.structuredContent).toEqual({ ok: true, problems: [] });
     expect(fine.content[0].text).toContain("play_game");
+    // A game without music is told to have some; one whose characters speak without a voice, to give them one.
+    const silent = bundle();
+    const hadMusic = silent.game.music !== undefined;
+    delete silent.game.music;
+    expect((await tool(e, "check_game", silent)).content[0].text).toMatch(/no background music[\s\S]*`jingle`/);
+    if (hadMusic) expect(fine.content[0].text).not.toMatch(/no background music/);
+    const mute = bundle();
+    mute.game.rules.push({ on: "input.confirm", do: [{ say: { who: "Keeper", text: "Mind the lanterns." } }] });
+    expect((await tool(e, "check_game", mute)).content[0].text).toMatch(/no line has a voice[\s\S]*`yomi`/);
+    const heard = structuredClone(mute);
+    heard.game.rules.at(-1).do[0].say.yomi = "en-US /ˈmaɪnd<t:Mind> ðə<t: the> ˈlæn.tɚnz<t: lanterns.> ↘/";
+    expect((await tool(e, "check_game", heard)).content[0].text).not.toMatch(/no line has a voice/);
     // A game with no picture of its own drawing is told how to have some; one that draws a sheet nothing shows, that.
     const plain = bundle();
     delete plain.game.assets;
@@ -107,7 +123,7 @@ describe("its tools", () => {
     expect((await tool(e, "check_game", unseen)).content[0].text).toMatch(/drawn sheet art is never shown/);
     const seen = structuredClone(unseen);
     (Object.values(seen.game.archetypes)[0] as any).view.sprite = { sheet: "art", frames: 0 };
-    expect((await tool(e, "check_game", seen)).content[0].text).not.toMatch(/Note:/);
+    expect((await tool(e, "check_game", seen)).content[0].text).not.toMatch(/pictures|drawn sheet/);
     expect((await tool(e, "get_authoring_guide", {})).content[0].text).toMatch(/^# Before you write[\s\S]*no image files/);
     const broken = bundle();
     broken.game.rules[0].do = [{ fly: {} }];

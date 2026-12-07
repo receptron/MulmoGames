@@ -9,6 +9,7 @@ import { checkNames } from "./check.ts";
 import { createEntity, items } from "./core.ts";
 import { parse, truthy, walk } from "./expr.ts";
 import { soundProblems } from "./sound.ts";
+import { voiceProblems } from "./voice.ts";
 import { evalExpr, fill, runActions, withScripted, type Ctx, type Frame, type Tuned } from "./registry.ts";
 import { gameSchema, levelSchema, SOLIDS, type Game, type Level, type ModelPart, type Scene, type Texture, type View } from "./schema.ts";
 import {
@@ -154,6 +155,8 @@ export function loadGame(doc: unknown): Game {
   knownTexture(game.theme?.ground, "theme.ground");
   // Sounds made by JingleScript are scores of its own: checked by it, and held to what a browser can make unaided.
   problems.push(...soundProblems(game.sounds));
+  // What is spoken is YomiScript, read by its own parser, and cast from voices the synthesizer has.
+  problems.push(...voiceProblems(game));
   knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
   if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)
     problems.push({ path: "theme.fog.far", message: `'far' (${game.theme.fog.far}) must be further than 'near' (${game.theme.fog.near})` });

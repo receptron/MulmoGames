@@ -126,6 +126,8 @@ const FIRST = [
   "",
   "- A game made here has **no image files**: a sheet with `src` is never shown. **Draw its pictures in the script** — `assets.sheets` with `draw`, in the section 'Pictures the script draws' below — wherever pictures matter: a story or a sound novel needs a drawn scene for each place and a drawn face for each speaker; cards, characters and things of a board are better drawn than left as plain shapes.",
   "- A drawn sheet shows nothing by itself: an entity's view must name it (`sprite: { sheet, frames }`), or a `say`/`ask` must (`portrait: { sheet, frame }`).",
+  "- **A role-playing game and a story (a sound novel, an adventure, a mystery) are spoken**: cast the characters in `voices` and write `yomi` — the line's words as YomiScript — on every `say` and `ask` a character or the narrator speaks, as the section 'Lines that are spoken' below tells. The player's browser makes the voice; no audio file exists.",
+  "- **Give every game background music**: a `jingle` in `sounds`, quiet (a `gain` of about 0.2), looped by `music` — the section on sounds below tells how. Leave it out only where silence is the point.",
   "- An original game: its own name, look and levels, not a copy of an existing one.",
   "- Call check_game, mend what it reports, then play_game.",
 ].join("\n");
@@ -143,6 +145,31 @@ function picturesOf(game: unknown): string {
     : "";
 }
 
+/** A word about voices for a game that passed: one that tells a story and speaks none of it. */
+function voicesOf(game: unknown): string {
+  const lines: Record<string, unknown>[] = [];
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (typeof value !== "object" || value === null) return;
+    for (const [key, inner] of Object.entries(value)) {
+      if ((key === "say" || key === "ask") && typeof inner === "object" && inner !== null) lines.push(inner as Record<string, unknown>);
+      walk(inner);
+    }
+  };
+  walk(game);
+  // A game that says something in somebody's name is a story or a role-playing game; a notice ("You win") is not.
+  const told = lines.filter((line) => line.who !== undefined);
+  if (told.length === 0 || lines.some((line) => typeof line.yomi === "string")) return "";
+  return " Note: its characters speak, and no line has a voice. A role-playing game or a story is spoken: cast `voices` and add `yomi` (the line's words as YomiScript: the guide's 'Lines that are spoken') to each `say` and `ask`, then check again.";
+}
+
+/** A word about music for a game that passed without any. */
+function musicOf(game: unknown): string {
+  return (game as { music?: unknown } | null)?.music === undefined
+    ? " Note: it has no background music. Give it some unless silence is the point: a quiet `jingle` in `sounds` and `music` naming it (the guide's section on sounds), then check again."
+    : "";
+}
+
 async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request): Promise<ToolResult> {
   const origin = new URL(request.url).origin;
   const { game, levels } = args;
@@ -150,9 +177,12 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
   if (name === "check_game") {
     const checked = check({ game, levels });
     return checked.ok
-      ? text(`The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${picturesOf(game)} Show it with play_game.`, {
-          structuredContent: { ok: true, problems: [] },
-        })
+      ? text(
+          `The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${picturesOf(game)}${voicesOf(game)}${musicOf(game)} Show it with play_game.`,
+          {
+            structuredContent: { ok: true, problems: [] },
+          },
+        )
       : text(`The game has problems. Mend them and check again:\n${listed(checked.problems)}`, {
           structuredContent: { ok: false, problems: checked.problems },
         });

@@ -63,9 +63,13 @@ test.beforeEach(({ page }) => {
   page.on("console", (message) => {
     // The software GPU of a headless browser reports how fast it is ("GPU stall due to ReadPixels"); that says nothing about the page.
     if (message.text().includes("GL Driver Message")) return;
+    // No test reaches the internet, so a game with spoken lines finds no voice: it says so and plays on (e2e/voice.spec.ts).
+    if (message.text().includes("no voice this time") || message.text().includes("ERR_NAME_NOT_RESOLVED")) return;
     if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
   });
-  page.on("requestfailed", (request) => problems.push(`request failed: ${request.url()}`));
+  page.on("requestfailed", (request) => {
+    if (!request.url().startsWith("https://huggingface.co/receptron/yomiscript-kokoro/")) problems.push(`request failed: ${request.url()}`);
+  });
   page.on("response", (response) => {
     if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
   });

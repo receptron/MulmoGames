@@ -45,7 +45,8 @@
           "with": {
             "name": "Old Pell",
             "says": "The Hollow lies east, past the river bridge. Its inner gate has been locked since the bell was taken.",
-            "look": "man"
+            "look": "man",
+            "yomi": "en-US /ðə<t:The> ˈhɑ.loʊ<t: Hollow> ˈlaɪz<t: lies> ˈist<t: east,> ‖ ˈpæst<t: past> ðə<t: the> ˈɹɪ.vɚ<t: river> ˈbɹɪdʒ<t: bridge.> ↘ ɪts<t: Its> ˈɪ.nɚ<t: inner> ˈɡeɪt<t: gate> hæz<t: has> bɪn<t: been> ˈlɑkt<t: locked> ˈsɪns<t: since> ðə<t: the> ˈbɛl<t: bell> wʌz<t: was> ˈteɪ.kən<t: taken.> ↘/"
           }
         },
         {
@@ -54,7 +55,8 @@
           "with": {
             "name": "Ines",
             "says": "Keep to the road and little will trouble you. The woods are another matter.",
-            "look": "woman"
+            "look": "woman",
+            "yomi": "en-US /ˈkip<t:Keep> tu<t: to> ðə<t: the> ˈɹoʊd<t: road> ænd<t: and> ˈlɪ.təl<t: little> wɪl<t: will> ˈtɹʌ.bəl<t: trouble> ju<t: you.> ↘ ðə<t: The> ˈwʊdz<t: woods> ɑɹ<t: are> ə.ˈnʌ.ðɚ<t: another> ˈmæ.tɚ<t: matter.> ↘/"
           }
         },
         {
@@ -63,7 +65,8 @@
           "with": {
             "name": "Wren",
             "says": "The spring in the square mends any wound. Just step into it!",
-            "look": "child"
+            "look": "child",
+            "yomi": "en-US /ðə<t:The> ˈspɹɪŋ<t: spring> ɪn<t: in> ðə<t: the> ˈskwɛɹ<t: square> ˈmɛndz<t: mends> ˈɛ.ni<t: any> ˈwund<t: wound.> ↘ ˈdʒʌst<t: Just> ˈstɛp<t: step> ˈɪn.tu<t: into> ɪt<t: it!> ↘/"
           }
         },
         {

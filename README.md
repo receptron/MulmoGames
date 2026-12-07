@@ -167,6 +167,9 @@ in.
 | Music                      | Dripstone Chimes (a rhythm game)                                                                                                         |
 | Three dimensions           | Larkspur Rally (models and textures), Yewgate (a maze seen from inside), Rustvault (a first-person shooter)                              |
 
+The Dawn Bell and Foghorn Night are spoken: their lines carry YomiScript (`yomi`), and the browser makes the voices itself
+(Kokoro-82M, fetched once — about 160 MB — and kept); the Voice button beside the levels turns it off.
+
 Larkspur Rally and Rustvault are drawn with models built of solid parts and with textures, both declared in the
 script (`assets.models`, a view's `texture`); the textures are made by `scripts/make-textures.py`. Ten of the newer
 games are drawn with plain shapes for now; the others have painted art.

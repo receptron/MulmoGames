@@ -275,3 +275,20 @@ export function play(sound: Sound, delay = 0, how: How = {}): Playing {
     },
   };
 }
+
+/** How loud a voice is beside the full reach of the sound card. */
+const VOICE_LEVEL = 0.9;
+/** Plays samples made elsewhere (a voice), through the same gate as every sound; returns what stops it. */
+export function playSamples(samples: Float32Array, rate: number, gain = 1): () => void {
+  const card = context();
+  if (card.state === "suspended") void card.resume();
+  const buffer = card.createBuffer(1, samples.length, rate);
+  buffer.getChannelData(0).set(samples);
+  const source = card.createBufferSource();
+  source.buffer = buffer;
+  const level = card.createGain();
+  level.gain.value = VOICE_LEVEL * gain;
+  source.connect(level).connect(out(card));
+  source.start();
+  return stopAll([source]);
+}
