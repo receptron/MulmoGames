@@ -146,15 +146,18 @@ Consequences that span files:
   its maker is `@handle` as the handle is now (`handleNow`), and its one address is `/games/<handle>/<id>`
   (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 302 — `/p/<id>`, a handle
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
-  (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
-  shares that way until it can sign somebody in. The make page shows who is signed in (`account` in
+  (`fromHere`). **Where a site has signing in, sharing a game and posting a score need
+  it** (`signInNeeded` in `share/api.ts`: 401 with `signIn: true` for anybody else, key or no key); a site without it
+  yet goes on with names and keys, so nothing stops before there is a way in. The MCP server alone still shares with a
+  key (`Env.byAssistant`, set by `share/mcp.ts` and by nothing a request carries) until it can sign somebody in, and
+  what was shared with a key is still its holder's to list and take down. The make page shows who is signed in (`account` in
   `playground/share.ts`). On the boards too (`post` in `share/leaderboard.ts`): somebody signed in stands under
   `@handle` with no name asked and no key told (`players.owner_id` is `u:<users.id>`; the name a board shows is read
   from `users` every time, so it follows the handle by itself, and a handle that changed hands leaves the earlier
   scores under no name), a name on a board that is a handle is a link
   to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
   left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
-  boards, and sends no key for them. A name and a key still work on the boards as before.
+  boards, and sends no key for them. Where signing in is needed the board has no box for a name: the link is the button (`Listed.signInNeeded`).
 - **Points are a ledger, and a play earns them only by being played again** (`share/points.ts`,
   `migrations/0003_points.sql`). `MILESTONES` says what each of the site's own games gives points for: `daily` (today's
   board, once a day; `beats: "first"` asks for more than `targetOf` — what always taking the first move scores on that

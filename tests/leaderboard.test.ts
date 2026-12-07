@@ -449,6 +449,12 @@ describe("the boards for somebody signed in", () => {
     // With a key, as ever: a name is chosen and a key told.
     const keyed = await ask("POST", "/api/scores", sent(run, { name: "Lark" }));
     expect(keyed.body).toMatchObject({ name: "Lark", key: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
+    // Once the site has signing in, a score is put there by somebody signed in and nobody else: no name, no key.
+    env.X_CLIENT_ID = "client-id";
+    expect(await ask("POST", "/api/scores", sent(run, { name: "Wren" }))).toMatchObject({ status: 401, body: { signIn: true } });
+    expect(await ask("POST", "/api/scores", sent(run), keyed.body.key)).toMatchObject({ status: 401 });
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body).toMatchObject({ signInNeeded: true, top: [{ name: "Lark" }] });
+    expect((await as("POST", "/api/scores", sent(run))).status).toBe(201);
   });
 });
 

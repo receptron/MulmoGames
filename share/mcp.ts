@@ -146,7 +146,10 @@ async function api(
   const from = request.headers.get("cf-connecting-ip");
   if (from) headers.set("cf-connecting-ip", from);
   if (key) headers.set("authorization", `Bearer ${key}`);
-  const response = await handle(new Request(`${origin}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env);
+  const response = await handle(new Request(`${origin}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), {
+    ...env,
+    byAssistant: true,
+  });
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 

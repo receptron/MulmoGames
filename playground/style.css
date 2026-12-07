@@ -926,6 +926,12 @@ body.playing {
   color: inherit;
   opacity: 0.8;
 }
+a.gs-signin.gs-button {
+  display: inline-block;
+  margin: 6px 0 2px;
+  opacity: 1;
+  text-decoration: none;
+}
 .gs-board-target {
   margin: 2px 0;
   font-size: 13px;
