@@ -3,7 +3,7 @@
   "id": "grove-doubles",
   "title": "Grove Doubles",
   "description": "Slide every stone across the grove at once. Two stones of the same number become one of double. No levels and no end: how far can you grow it?",
-  "howToPlay": "Swipe (or use the arrow keys) to slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. There is no last stone: play on for as large a number and as high a score as you can, until the grove is full and nothing matches. Z takes a move back, R restarts.",
+  "howToPlay": "Swipe (or use the arrow keys) to slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. There is no last stone: play on for as large a number and as high a score as you can, until the grove is full and nothing matches. The new stones come differently every time; the grove of the day (Daily) brings them the same way for everyone. Z takes a move back, R starts a new grove.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
@@ -219,7 +219,7 @@
   ],
   "outcomes": [
     {
-      "result": "lose",
+      "result": "end",
       "when": "size(emptyCells()) == 0 && size(groups('stone', 'value', 2)) == 0",
       "message": "The grove is full, and no two stones match."
     }
@@ -276,5 +276,8 @@
     "accent": "#9ece6a",
     "readout": "plate"
   },
-  "best": "score"
+  "best": "score",
+  "random": "fresh",
+  "daily": { "level": 0, "epoch": "2026-12-01" },
+  "share": "{score} points — largest stone {best}, in {moves} slides"
 }

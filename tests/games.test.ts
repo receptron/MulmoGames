@@ -548,7 +548,7 @@ describe("grove-doubles", () => {
     // Up moves the right-hand column only; wherever the new stone is a 2 or a 4, it sits between two 8s.
     const end = dispatch(g, startLevel(g, level(g, ["24.", "422", "288"])), move("up")).state;
     expect(end.entities.filter((e) => e.type === "stone")).toHaveLength(9);
-    expect(end.outcome).toEqual({ result: "lose", message: "The grove is full, and no two stones match." });
+    expect(end.outcome).toEqual({ result: "end", message: "The grove is full, and no two stones match." });
   });
 });
 

@@ -227,15 +227,38 @@ CREATE TABLE used_nonces (
 
 - `wrangler d1 create mulmogames-scores` → `wrangler.toml` に id → `wrangler d1 migrations apply mulmogames-scores --remote`。どのプロジェクトに結び付けるか(10 節: `mulmogames.com` 側だけ、という案)を決めてから。
 
-### Step 3: Grove Doubles へ広げる
+### Step 3: Grove Doubles へ広げる — 実装済み
 
-- [ ] 同じ仕組みで日替わりとランキングを付ける（終わりのない盤なので `ranking.when` は `"end"`）
+- [x] 同じ仕組みで日替わりとランキングを付けた(`random: "fresh"`、`daily`、`share`、`share/ranked.ts`)
 
-### Step 4: `mulmogames.com` を開ける
+実装で決めたこと:
 
-- [ ] 見せるゲームの一覧（`playground/featured.json` など）と、それだけを入れるビルド
-- [ ] Cloudflare Pages の新しいプロジェクトを作り、`mulmogames.com` をつなぐ（D1 はこちらに結び付ける）
+- **毎回ちがう盤になった**: これまでは同じ手なら毎回同じ石が出ていた。今は遊ぶたびに出方が変わり、日替わりでは全員同じ出方になる。
+- **終わり方**: 盤が埋まったときの結果を `lose` から `end` に変えた(見出しが「Try again」ではなく「Game over」になる)。
+- **Undo はそのまま**: 送られる入力列に Undo は残らないので、サーバーからは使ったかどうか分からない。Undo を何度でも使えばスコアはいくらでも伸ばせる(上限は入力 20,000 件)。競い合いとして気になるなら、日替わりでは Undo を出さない、という変更が要る(未決定)。
+
+### Step 4: `mulmogames.com` を開ける — コード側は実装済み(アカウント側は未実施)
+
+- [x] 見せるゲームの一覧(`playground/featured.json`)と、それだけを入れるビルド(`yarn build:featured` → `featured/dist`)
+- [x] 2 つ目のサイトの設定と関数(`featured/wrangler.toml`、`featured/functions/api`: ランキングの API だけ)
+- [ ] Cloudflare Pages の新しいプロジェクトを作り、`mulmogames.com` をつなぐ(D1 はこちらに結び付ける)
 - [ ] Pebble Pop と Grove Doubles の 2 本で公開
+
+実装で決めたこと:
+
+- **一覧にないゲームは入らない**: ビルドに入るのは一覧のゲームの文書・面・絵だけ。ほかのゲームはファイルごと無いので、アドレスを打っても出ない。
+- **無いもの**: `/make`、`/p/<id>`、`/view`、`/admin`、MCP、共有の API。無いアドレスは 404 のページになる。最初のページの「Make your own」も出ない。
+- **フォルダ**: `featured/` に設定・関数・ビルド結果をまとめた。Cloudflare のツールは「いちばん近い `package.json`」をサイトの根とみなすので、`featured/package.json` を置いてある(無いと元のサイトの設定を読む)。
+- **一覧とランキング**: 見せるゲームとランキングを持つゲームは同じ一覧にそろえる(テストで確認)。
+
+残っている作業(アカウント側。`featured/` の中で実行する):
+
+1. `wrangler pages project create mulmogames-com --production-branch main`
+2. `wrangler d1 create mulmogames-scores` → 出た id を `featured/wrangler.toml` の D1 のブロックに入れて有効にする
+3. `wrangler d1 migrations apply mulmogames-scores --remote`
+4. リポジトリの根で `yarn build:featured`、続けて `featured/` で `wrangler pages deploy`
+5. Cloudflare のダッシュボードで、プロジェクト `mulmogames-com` に独自ドメイン `mulmogames.com` をつなぐ
+6. 管理者用の削除 API を使うなら `wrangler pages secret put ADMIN_TOKEN --project-name mulmogames-com`
 
 ### Step 5: 手数を競うパズル（面がそろえば）
 

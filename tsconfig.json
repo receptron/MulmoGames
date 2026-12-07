@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "playground", "e2e", "scripts", "share", "functions", "playwright.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "playground", "e2e", "scripts", "share", "functions", "featured", "playwright.config.ts", "vitest.config.ts"]
 }

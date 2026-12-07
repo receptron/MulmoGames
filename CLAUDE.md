@@ -33,6 +33,8 @@ TypeScript runs directly — there is no build step for the library.
   `yarn eval --generate` asks Claude to write games from `eval/prompts.json` (calls the API: ask the user first)
 - `yarn dev` — the playground at a vite dev server; every game under `games/` is picked up
   automatically
+- `yarn build:playground` — the whole site (`playground/dist`); `yarn build:featured` — the site that shows only what is
+  finished (`featured/dist`)
 
 `erasableSyntaxOnly` is on: no enums, no constructor parameter properties. Imports carry the
 `.ts` extension.
@@ -117,6 +119,15 @@ Consequences that span files:
   ids for the page; without `SCORES` the service says it keeps none and the shell shows no board (asked when the first play ends, not before). The shell is given the boards
   as `PlayerOptions.board` (`playground/scores.ts`): it knows no address and holds no key; it writes what the site
   answered to `data-rank`. Anything that changes how a bundled ranked game plays invalidates the plays kept of it.
+- **Two sites are built from this repository** (`LEADERBOARD_PLAN.md`, sections 10 and 11). The whole site
+  (`wrangler.toml`, `playground/dist`, mulmogames.pages.dev) holds every game, making and sharing, and the MCP server. The
+  site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: the games named in
+  `playground/featured.json` and no file of any other, the one page that plays them, and `/api` for the boards of scores
+  alone (`featured/functions`). Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
+  imports of exactly the games a build holds. `featured/` has a `package.json` only because Cloudflare's tools take the
+  nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
+  settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
+  Grove Doubles and Pebble Pop are the two shown there, each with a board of the day and boards of scores.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

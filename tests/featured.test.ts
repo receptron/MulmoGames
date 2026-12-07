@@ -1,0 +1,39 @@
+// The site that shows only what is finished is built from a list (playground/featured.json): its build holds the
+// files of the games named there and of no other.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { gameIds, gamesModule } from "../playground/games-plugin.ts";
+import { RANKED } from "../share/ranked-ids.ts";
+
+const folder = fileURLToPath(new URL("../games", import.meta.url));
+const featured = (JSON.parse(readFileSync(new URL("../playground/featured.json", import.meta.url), "utf8")) as { games: string[] }).games;
+
+describe("the games a build holds", () => {
+  test("the whole site holds every game; the finished one, those it names", () => {
+    expect(gameIds(folder).length).toBeGreaterThan(30);
+    expect(gameIds(folder, featured)).toEqual([...featured].sort());
+    expect(() => gameIds(folder, ["pebble-pop", "no-such-game"])).toThrow(/no-such-game/);
+  });
+
+  test("the module of the finished site imports nothing of a game left out", () => {
+    const code = gamesModule(folder, gameIds(folder, featured));
+    const imported = [...code.matchAll(/from "([^"]+)"/g)].map((found) => found[1]!);
+    expect(imported.length).toBeGreaterThan(featured.length);
+    for (const path of imported)
+      expect(
+        featured.some((id) => path.includes(`/games/${id}/`)),
+        path,
+      ).toBe(true);
+    // A game's document, each of its levels, and its pictures by the address the build gives them.
+    expect(imported.filter((path) => path.includes("/games/pebble-pop/levels/"))).toHaveLength(5);
+    expect(code).toContain('"assets/sprites.png": f');
+    expect(imported.some((path) => path.endsWith("/games/pebble-pop/assets/sprites.png?url"))).toBe(true);
+    expect(gamesModule(folder, gameIds(folder))).toContain("/games/lantern-keeper/game.json");
+  });
+
+  test("every game shown there with a board of scores is one the service keeps a board of", () => {
+    // What competes there is what is finished: the two lists are kept together.
+    expect([...featured].sort()).toEqual([...RANKED].sort());
+  });
+});

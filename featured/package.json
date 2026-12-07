@@ -1,0 +1,5 @@
+{
+  "name": "mulmogames-com",
+  "private": true,
+  "description": "Marks this folder as a site of its own for Cloudflare's tools: they take the nearest package.json for a site's root, and would read the whole site's settings otherwise. Nothing is installed here."
+}
