@@ -81,7 +81,17 @@ export type Standing = { rank: number; of: number; best: number; improved: boole
 /** What the site says of a play sent to it: the score it found by playing it again, and where that stands. */
 export type Posted = { score: number; name: string; daily?: Standing; all: Standing };
 /** A board as it is shown: its first places, and the asker's own name and place when the site knows them. */
-export type Listed = { of: number; top: { rank: number; name: string; score: number }[]; name?: string; you?: { rank: number; score: number } };
+/**
+ * A name on it may have an address of its own (`link`: who that is, elsewhere), and where the site has signing in
+ * and the asker has not, `signIn` is where to go for it.
+ */
+export type Listed = {
+  of: number;
+  top: { rank: number; name: string; score: number; link?: string }[];
+  name?: string;
+  you?: { rank: number; score: number };
+  signIn?: string;
+};
 /**
  * A site's boards of scores, as the shell asks them. The shell knows no address and holds no key: the page does.
  * `list` gives null where the site keeps no board; `post` sends a whole play — the board it was on and its inputs —
@@ -636,6 +646,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   /** null until the site has said whether it keeps boards. */
   let boardThere: boolean | null = null;
   let playerName: string | null = null;
+  /** Where to go to sign in, when the site has it and the player has not. */
+  let signInAt: string | undefined;
   let boardBox: { state: GameState; node: HTMLElement } | null = null;
   const TOP_SHOWN = 5;
   const boardOf = (state: GameState): HTMLElement | null => {
@@ -664,7 +676,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         rows.push({ rank: listed.you.rank, name: listed.name, score: listed.you.score, you: true });
       for (const row of rows) {
         const item = el("li", `gs-top-row${row.you ? " gs-you" : ""}`);
-        item.append(el("span", "gs-top-rank", `${row.rank}`), el("span", "gs-top-name", row.name), el("span", "gs-top-score", `${row.score}`));
+        // A name with an address of its own (who that is, elsewhere) is a link to it: always opened apart, as text.
+        const who = el(row.link ? "a" : "span", "gs-top-name", row.name);
+        if (who instanceof HTMLAnchorElement && row.link) {
+          who.href = row.link;
+          who.target = "_blank";
+          who.rel = "noopener";
+        }
+        item.append(el("span", "gs-top-rank", `${row.rank}`), who, el("span", "gs-top-score", `${row.score}`));
         list.append(item);
       }
     };
@@ -701,6 +720,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (playerName === null) {
       note.textContent = "Put your score on the board:";
       node.append(form);
+      // Where the site has signing in: the other way to a name, for the plays after this one (the page is left for it).
+      if (signInAt) {
+        const signIn = el("a", "gs-signin", "or sign in with X");
+        signIn.href = signInAt;
+        node.append(signIn);
+      }
       void refresh();
     } else void post();
     boardBox = { state, node };
@@ -715,6 +740,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       (listed) => {
         boardThere = listed !== null;
         playerName = listed?.name ?? null;
+        signInAt = listed?.signIn;
         if (boardThere && session.state.outcome) refresh(true);
       },
       () => (boardThere = false),

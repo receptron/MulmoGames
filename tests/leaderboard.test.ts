@@ -357,3 +357,82 @@ describe("a board where the lowest is best (a puzzle's moves)", () => {
     expect(board.body.top.map((row: { name: string }) => row.name)).toEqual(["Lark", "Sato"]);
   });
 });
+
+describe("the boards for somebody signed in", () => {
+  const TOKEN = "t".repeat(40);
+  const here = "https://example.test";
+  /** A user and a term kept as the sign-in keeps them, and requests that carry the term's cookie. */
+  const signedIn = async (id: string, named: string, token = TOKEN) => {
+    const db = env.SCORES as ReturnType<typeof database>;
+    const at = new Date(NOW).toISOString();
+    db.raw
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, named, named.toLowerCase(), named, at, at);
+    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("hex");
+    db.raw.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(hash, id, NOW / 1000 + 86_400, at);
+    return async (method: string, path: string, body?: unknown, origin: string | null = here) => {
+      const response = await handle(
+        new Request(`${here}${path}`, {
+          method,
+          headers: { cookie: `__Host-mg_session=${token}`, ...(origin ? { origin } : {}) },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+        env,
+      );
+      return { status: response.status, body: (await response.json()) as any };
+    };
+  };
+
+  test("a score stands under their handle with no name asked and no key told, and follows the handle", async () => {
+    const as = await signedIn("user000000000001", "Sato_K");
+    const run = daily();
+    // Before any score, the board already knows who they are.
+    expect((await as("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.name).toBe("@Sato_K");
+    const posted = await as("POST", "/api/scores", sent(run));
+    expect(posted.status).toBe(201);
+    expect(posted.body).toMatchObject({ score: run.score, name: "@Sato_K", daily: { rank: 1, of: 1 } });
+    expect(posted.body.key).toBeUndefined();
+    const board = await as("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`);
+    expect(board.body).toMatchObject({ name: "@Sato_K", you: { rank: 1 }, top: [{ name: "@Sato_K", score: run.score }] });
+    // Renamed at X and signed in again: the same scores, under the handle as it is now.
+    (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET handle = 'sato_new', handle_lower = 'sato_new'").run();
+    await as("POST", "/api/scores", sent(run));
+    const after = await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`);
+    expect(after.body).toMatchObject({ of: 1, top: [{ name: "@sato_new" }] });
+    // Somebody else has the old handle now: theirs is another place, under that name.
+    const other = await signedIn("user000000000002", "SATO_k", "u".repeat(40));
+    expect((await other("POST", "/api/scores", sent(daily(1)))).body.name).toBe("@SATO_k");
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.top.map((row: { name: string }) => row.name).sort()).toEqual([
+      "@SATO_k",
+      "@sato_new",
+    ]);
+  });
+
+  test("a handle that changed hands leaves the earlier scores under no name, and a name typed can never be a handle", async () => {
+    const first = await signedIn("user000000000001", "Sato_K");
+    await first("POST", "/api/scores", sent(daily()));
+    // The handle goes to another account before its first holder signs in again (as the sign-in leaves it).
+    (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET handle = '!' || id, handle_lower = '!' || id").run();
+    const second = await signedIn("user000000000002", "sato_k", "u".repeat(40));
+    expect((await second("POST", "/api/scores", sent(daily(1)))).status).toBe(201);
+    const names = (await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.top.map((row: { name: string }) => row.name).sort();
+    expect(names).toEqual(["@sato_k", "—"]);
+    // The first holder, with no handle at the moment, is asked to sign in again, and is told no name.
+    expect(await first("POST", "/api/scores", sent(daily()))).toMatchObject({ status: 403, body: { error: expect.stringMatching(/sign in again/) } });
+    expect((await first("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.name).toBeUndefined();
+    expect(await ask("POST", "/api/scores", sent(daily(), { name: "@sato_k" }))).toMatchObject({ status: 400, body: { field: "name" } });
+  });
+
+  test("a cookie alone posts nothing from another site, an account set aside posts nothing, and a key still says who it is", async () => {
+    const as = await signedIn("user000000000001", "Sato_K");
+    const run = daily();
+    expect((await as("POST", "/api/scores", sent(run), "https://elsewhere.test")).status).toBe(403);
+    expect((await as("POST", "/api/scores", sent(run), null)).status).toBe(403);
+    (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET blocked = 1").run();
+    expect((await as("POST", "/api/scores", sent(run))).status).toBe(403);
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.of).toBe(0);
+    // With a key, as ever: a name is chosen and a key told.
+    const keyed = await ask("POST", "/api/scores", sent(run, { name: "Lark" }));
+    expect(keyed.body).toMatchObject({ name: "Lark", key: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
+  });
+});

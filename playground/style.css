@@ -918,6 +918,21 @@ body.playing {
   /* Smaller, and a phone zooms the page in when the box is touched. */
   font-size: 16px;
 }
+/* The other way to a name: signing in. Quiet, under the box for typing one. */
+.gs-signin {
+  display: block;
+  margin: 2px 0 4px;
+  font-size: 13px;
+  color: inherit;
+  opacity: 0.8;
+}
+a.gs-top-name {
+  color: inherit;
+  text-decoration: none;
+}
+a.gs-top-name:hover {
+  text-decoration: underline;
+}
 .gs-board .gs-post {
   margin: 0;
   padding: 6px 12px;

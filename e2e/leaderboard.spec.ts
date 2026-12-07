@@ -133,6 +133,56 @@ test("Pebble Pop: a finished play is sent, played again by the site, and placed 
   expect(kept.metric).toBe(Math.max(first.vars.score, free.vars.score));
 });
 
+test("Pebble Pop: where the site has signing in, the board offers it, and somebody signed in stands under their handle with no name asked", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await site(page);
+  env.X_CLIENT_ID = "client-id";
+  const raw = (env.SCORES as ReturnType<typeof database>).raw;
+  // Signed in or not is the cookie of a term; here the test stands where the browser's cookie jar would.
+  const token = "s".repeat(40);
+  let cookie = false;
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const headers = { ...request.headers(), ...(cookie ? { cookie: `__Host-mg_session=${token}` } : {}) };
+    const response = await handle(new Request(request.url(), { method: request.method(), headers, ...(body === null ? {} : { body }) }), env);
+    const text = await response.text();
+    if (request.method() === "POST") sent.push({ status: response.status, body: JSON.parse(text) });
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: text });
+  });
+
+  await page.goto("/?seed=7#pebble-pop");
+  await playOut(page);
+  const board = page.locator(".gs-overlay .gs-board");
+  // Not signed in: a name can be typed as ever, and there is the other way, back to this very board afterwards.
+  await expect(board.locator(".gs-name")).toBeVisible();
+  await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23pebble-pop");
+  expect(sent).toHaveLength(0);
+
+  // They sign in (the way to X and back is the service's own test) and play again.
+  const at = new Date().toISOString();
+  raw
+    .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run("user000000000001", "hazel_x", "hazel_x", "Hazel", at, at);
+  const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("hex");
+  raw.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(hash, "user000000000001", 4_102_444_800, at);
+  cookie = true;
+  await page.reload();
+  const end = await playOut(page);
+  await expect(board.locator(".gs-board-note")).toHaveText("#1 of 1 all time");
+  await expect(board.locator(".gs-name")).toHaveCount(0);
+  await expect(board.locator(".gs-signin")).toHaveCount(0);
+  await expect(board.locator(".gs-top-row.gs-you")).toHaveText(`1@hazel_x${end.vars.score}`);
+  await expect(board.locator("a.gs-top-name")).toHaveAttribute("href", "https://x.com/hazel_x");
+  expect(sent).toEqual([{ status: 201, body: expect.objectContaining({ name: "@hazel_x", score: end.vars.score }) }]);
+  // No key is told or kept for them.
+  expect(sent[0]!.body.key).toBeUndefined();
+  expect(await page.evaluate(() => window.localStorage.getItem("mulmogames.key"))).toBeNull();
+  expect(raw.prepare("SELECT owner_id, name FROM players").all()).toEqual([{ owner_id: "u:user000000000001", name: "@hazel_x" }]);
+});
+
 // Neither a site that says it keeps none, nor a build served with no service at all.
 for (const [what, answered] of [
   ["a site that keeps no boards", true],

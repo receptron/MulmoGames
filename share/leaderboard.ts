@@ -4,6 +4,7 @@
 // Like the rest of the service this has no Cloudflare in it: it asks a database through the few calls below, which
 // D1 has as they are, and the tests give it SQLite (migrations/ holds the tables).
 import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, type Env } from "./api.ts";
+import { fromHere, userOf } from "./auth.ts";
 import { load, verify, type Bundle, type Run } from "./replay.ts";
 
 /** The part of a D1 database this needs. */
@@ -110,14 +111,21 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const at = new Date(now).toISOString();
   if ((await sentToday(db, request, at.slice(0, 10))) > MOST_RUNS_A_DAY) return refused(429, "that is enough plays from one place for one day: try tomorrow");
 
-  // Who it is: the key they hold, or a new one for somebody's first score. A key is 32 letters and digits.
+  // Who it is: whoever is signed in (a page of this site, by its cookie), or the key they hold, or a new key for
+  // somebody's first score. A key is 32 letters and digits, and one that is sent says who it is whatever the cookie.
   const given = keyOf(request);
   if (given !== undefined && !/^[A-Za-z0-9]{32}$/.test(given)) return refused(403, "that key is not known here");
+  const user = given === undefined ? await userOf(request, env) : null;
+  if (user && !fromHere(request)) return refused(403, "not from this site");
+  if (user?.blocked) return refused(403, "this account cannot post scores here");
+  // Their handle went to another account, and they have not signed in since: there is no name to stand under.
+  if (user && !user.handle) return refused(403, "sign in again: a score stands under your X name as it is now");
   const key = given ?? drawn(32);
-  const owner = await hashed(key);
+  const owner = user ? `u:${user.id}` : await hashed(key);
   const player = await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>();
-  // Whoever shares games under a name has that name here, whatever is typed: one person, one name.
-  let name = player?.name ?? (await sharedName(env, owner));
+  // Somebody signed in stands under their handle, as it is now. Whoever shares games under a name has that name
+  // here, whatever is typed: one person, one name.
+  let name = user ? `@${user.handle}` : (player?.name ?? (await sharedName(env, owner)));
   if (name === undefined) {
     // A name is chosen once, with the first score, and is theirs alone from then on.
     if (typeof body.name !== "string" || !body.name.trim()) return refused(400, "a score is kept under a name: choose one", { field: "name" });
@@ -134,7 +142,19 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const run = verify(bundle, body, now, Date.now);
   if (typeof run === "string") return refused(422, `that play does not stand: ${run}`);
 
-  if (!player) {
+  if (user) {
+    // A handle is compared as X compares it (a name anybody chooses never begins with "@"). Whoever stood under it
+    // before it changed hands keeps their scores, under no name, until they sign in again.
+    const as = `@${user.handle.toLowerCase()}`;
+    await db.prepare("UPDATE players SET name = '—', plain = '!' || owner_id WHERE plain = ? AND owner_id <> ?").bind(as, owner).run();
+    await db
+      .prepare(
+        `INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (owner_id) DO UPDATE SET name = excluded.name, plain = excluded.plain`,
+      )
+      .bind(owner, name, as, at)
+      .run();
+  } else if (!player) {
     try {
       await db.prepare("INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?)").bind(owner, name, plain(name), at).run();
     } catch {
@@ -146,7 +166,7 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   // A day's play counts on the day's board and on the board of all time.
   const daily = run.daily ? await enter(db, way, boardOf(game, run.level, run.daily), owner, run, log, at) : undefined;
   const all = await enter(db, way, boardOf(game, run.level, ""), owner, run, log, at);
-  return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given ? {} : { key }) }, 201);
+  return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given || user ? {} : { key }) }, 201);
 }
 
 async function top(request: Request, env: Env, db: Database, games: Record<string, Bundle>, game: string): Promise<Response> {
@@ -172,9 +192,11 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
     .first<{ n: number }>();
   // Whoever asks with their key is told their own name and place, wherever on the board it is.
   const key = keyOf(request);
-  const owner = key ? await hashed(key) : undefined;
+  const user = key ? null : await userOf(request, env);
+  const owner = key ? await hashed(key) : user ? `u:${user.id}` : undefined;
   const player = owner ? await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>() : null;
-  const name = player?.name ?? (owner ? await sharedName(env, owner) : undefined);
+  // Somebody signed in is their handle as it is now, before their first score and after a change of it.
+  const name = user ? (user.handle ? `@${user.handle}` : undefined) : (player?.name ?? (owner ? await sharedName(env, owner) : undefined));
   const mine = player
     ? await db
         .prepare("SELECT id, metric, created_at FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ? AND owner_id = ?")
