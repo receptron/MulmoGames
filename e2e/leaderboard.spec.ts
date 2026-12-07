@@ -189,6 +189,11 @@ test("Pebble Pop: where the site has signing in, the board offers it, and somebo
   expect(sent[0]!.body.key).toBeUndefined();
   expect(await page.evaluate(() => window.localStorage.getItem("mulmogames.key"))).toBeNull();
   expect(raw.prepare("SELECT owner_id FROM players").all()).toEqual([{ owner_id: "u:user000000000001" }]);
+  // The way out is on the board too: the term ends, and the score stays.
+  await board.locator(".gs-signout").click();
+  await expect(board.locator(".gs-signout")).toHaveCount(0);
+  expect(raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
+  expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
 });
 
 // Neither a site that says it keeps none, nor a build served with no service at all.

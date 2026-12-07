@@ -61,7 +61,7 @@ export function boardOf(game: string): Board | undefined {
       if (!listed) return null;
       const { signedIn, canSignIn } = await account();
       if (first && signedIn && held()) listed = (await read({})) ?? listed;
-      return { ...listed, top: listed.top.map(linked), ...(canSignIn ? { signIn: signInFromHere() } : {}) };
+      return { ...listed, top: listed.top.map(linked), ...(canSignIn ? { signIn: signInFromHere() } : {}), ...(signedIn ? { signedIn } : {}) };
     },
     async post(run) {
       const response = await fetch("/api/scores", {
@@ -74,6 +74,11 @@ export function boardOf(game: string): Board | undefined {
       if (answer.key) hold(answer.key);
       // The key goes no further than this browser's keeping: the shell is told the score and the places.
       return { score: answer.score, name: answer.name, ...(answer.daily ? { daily: answer.daily } : {}), all: answer.all };
+    },
+    async signOut() {
+      await fetch("/api/auth/logout", { method: "POST" });
+      // Who is signed in is asked afresh by the next board.
+      known = undefined;
     },
   };
 }

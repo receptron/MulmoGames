@@ -91,6 +91,8 @@ export type Listed = {
   name?: string;
   you?: { rank: number; score: number };
   signIn?: string;
+  /** The asker is signed in on the site (their name is theirs by that, not by anything this browser keeps). */
+  signedIn?: boolean;
 };
 /**
  * A site's boards of scores, as the shell asks them. The shell knows no address and holds no key: the page does.
@@ -100,6 +102,8 @@ export type Listed = {
 export type Board = {
   list(board: { level: number; daily?: string; limit?: number }): Promise<Listed | null>;
   post(run: { level: number; daily?: string; seed?: number; log: Packed; name?: string }): Promise<Posted | { error: string }>;
+  /** Ends being signed in, where the site has signing in. */
+  signOut?(): Promise<void>;
 };
 
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
@@ -648,6 +652,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   let playerName: string | null = null;
   /** Where to go to sign in, when the site has it and the player has not. */
   let signInAt: string | undefined;
+  let signedInHere = false;
   let boardBox: { state: GameState; node: HTMLElement } | null = null;
   const TOP_SHOWN = 5;
   const boardOf = (state: GameState): HTMLElement | null => {
@@ -728,6 +733,19 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       }
       void refresh();
     } else void post();
+    // Signed in on the site: the way out is here, where being signed in shows. The next play asks who it is again.
+    if (signedInHere && board.signOut) {
+      const out = el("button", "gs-signout", "Sign out");
+      out.onclick = async () => {
+        out.disabled = true;
+        await board.signOut!().catch(() => undefined);
+        out.remove();
+        signedInHere = false;
+        playerName = null;
+        boardAsked = false;
+      };
+      node.append(out);
+    }
     boardBox = { state, node };
     return node;
   };
@@ -741,6 +759,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         boardThere = listed !== null;
         playerName = listed?.name ?? null;
         signInAt = listed?.signIn;
+        signedInHere = listed?.signedIn === true;
         if (boardThere && session.state.outcome) refresh(true);
       },
       () => (boardThere = false),
