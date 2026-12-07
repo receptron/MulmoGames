@@ -196,6 +196,7 @@ test("Pebble Pop: where the site has signing in, the board offers it, and somebo
   await playOut(page);
   await expect(board.locator(".gs-name")).toBeVisible();
   await expect(board.locator(".gs-board-note")).toHaveText("Put your score on the board:");
+  await expect(board.locator(".gs-signin")).toBeVisible();
   await expect(board.locator(".gs-signout")).toHaveCount(0);
   expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
   // Signed in again (the page loaded anew, as coming back from X loads it).

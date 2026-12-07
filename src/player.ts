@@ -694,6 +694,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       }
     };
     const refresh = () => board.list({ ...on, limit: TOP_SHOWN }).then(showTop, () => undefined);
+    const offerSignIn = () => {
+      if (!signInAt || node.querySelector(".gs-signin")) return;
+      const signIn = el("a", "gs-signin", "or sign in with X");
+      signIn.href = signInAt;
+      form.after(signIn);
+    };
     const place = (where: string, stood: Standing) => `#${stood.rank} of ${stood.of} ${where}`;
     const post = async (asName?: string) => {
       note.textContent = "Checking your play…";
@@ -710,6 +716,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           node.querySelector(".gs-signout")?.remove();
           note.textContent = "Put your score on the board:";
           node.append(form);
+          // The way back in, asked of the site as it is now.
+          signInAt = (await board.list({ ...on, limit: TOP_SHOWN }).catch(() => null))?.signIn;
+          offerSignIn();
           return;
         }
         note.textContent = posted.error;
@@ -737,11 +746,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       note.textContent = "Put your score on the board:";
       node.append(form);
       // Where the site has signing in: the other way to a name, for the plays after this one (the page is left for it).
-      if (signInAt) {
-        const signIn = el("a", "gs-signin", "or sign in with X");
-        signIn.href = signInAt;
-        node.append(signIn);
-      }
+      offerSignIn();
       void refresh();
     } else void post();
     // Signed in on the site: the way out is here, where being signed in shows. The next play asks who it is again.
