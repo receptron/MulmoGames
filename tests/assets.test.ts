@@ -1,0 +1,168 @@
+// Image asset lifecycle & security tests: SSRF allowlist, magic-byte validation, size limits,
+// draft->game promotion only for referenced sheets, short-lived HMAC signed URLs, and takeDown cleanup.
+import { describe, expect, test } from "vitest";
+import { handle, type Env, type Store } from "../share/api.ts";
+import {
+  MOST_ASSET_BYTES,
+  detectImage,
+  promoteAssets,
+  referencedAssets,
+  serveAsset,
+  signAssetUrls,
+  uploadFromUrl,
+  type Bucket,
+  type BucketObject,
+} from "../share/assets.ts";
+import { game, levels } from "./helpers.ts";
+
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
+const WEBP_BYTES = new Uint8Array([0x52, 0x49, 0x46, 0x46, 20, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+const SVG_BYTES = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+
+function memoryBucket(): { bucket: Bucket; keys: () => string[] } {
+  const map = new Map<string, { data: Uint8Array; contentType?: string }>();
+  const bucket: Bucket = {
+    async get(key): Promise<BucketObject | null> {
+      const entry = map.get(key);
+      if (!entry) return null;
+      return {
+        size: entry.data.byteLength,
+        httpMetadata: { contentType: entry.contentType },
+        async arrayBuffer() {
+          return entry.data.slice().buffer;
+        },
+      };
+    },
+    async put(key, value, options) {
+      const data = value instanceof Uint8Array ? value.slice() : new Uint8Array(value.slice(0));
+      map.set(key, { data, contentType: options?.httpMetadata?.contentType });
+    },
+    async delete(key) {
+      for (const k of Array.isArray(key) ? key : [key]) map.delete(k);
+    },
+  };
+  return { bucket, keys: () => [...map.keys()].sort() };
+}
+
+function memoryStore(): Store {
+  const kept = new Map<string, string>();
+  return {
+    get: async (key) => kept.get(key) ?? null,
+    put: async (key, value) => void kept.set(key, value),
+    delete: async (key) => void kept.delete(key),
+    list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })) }),
+  };
+}
+
+describe("image asset validation and SSRF protection", () => {
+  test("detects PNG, JPEG, and WebP magic bytes and rejects SVG/HTML", () => {
+    expect(detectImage(PNG_BYTES)).toBe("image/png");
+    expect(detectImage(JPEG_BYTES)).toBe("image/jpeg");
+    expect(detectImage(WEBP_BYTES)).toBe("image/webp");
+    expect(detectImage(SVG_BYTES)).toBeNull();
+  });
+
+  test("rejects non-oaiusercontent hosts, private IPs, HTTP, SVG, and oversized files", async () => {
+    const { bucket } = memoryBucket();
+    const okFetch = async () => new Response(PNG_BYTES, { status: 200 });
+
+    expect(await uploadFromUrl(bucket, "http://files.oaiusercontent.com/a.png", okFetch)).toMatch(/must use https/);
+    expect(await uploadFromUrl(bucket, "https://evil.example/a.png", okFetch)).toMatch(/not allowed/);
+    expect(await uploadFromUrl(bucket, "https://127.0.0.1/a.png", okFetch)).toMatch(/not allowed/);
+    expect(await uploadFromUrl(bucket, "https://169.254.169.254/latest/meta-data", okFetch)).toMatch(/not allowed/);
+
+    const svgFetch = async () => new Response(SVG_BYTES, { status: 200, headers: { "content-type": "image/png" } });
+    expect(await uploadFromUrl(bucket, "https://sdmntpreastus3.oaiusercontent.com/x.png", svgFetch)).toMatch(/PNG, JPEG, or WebP/);
+
+    const hugeFetch = async () => new Response(new Uint8Array(MOST_ASSET_BYTES + 1), { status: 200 });
+    expect(await uploadFromUrl(bucket, "https://sdmntpreastus3.oaiusercontent.com/big.png", hugeFetch)).toMatch(/1 MB/);
+  });
+
+  test("stores valid image from *.oaiusercontent.com into draft/ and signs short-lived URLs", async () => {
+    const { bucket, keys } = memoryBucket();
+    const jpegFetch = async () => new Response(JPEG_BYTES, { status: 200, headers: { "content-type": "image/jpeg" } });
+    const uploaded = await uploadFromUrl(bucket, "https://sdmntpreastus3.oaiusercontent.com/harbor.jpg", jpegFetch);
+    expect(typeof uploaded).toBe("object");
+    if (typeof uploaded === "string") return;
+
+    expect(uploaded.asset).toMatch(/^asset:[A-Za-z0-9]{12}$/);
+    expect(uploaded.contentType).toBe("image/jpeg");
+    expect(keys()).toEqual([`draft/${uploaded.id}`]);
+
+    const secret = "test-secret-key";
+    const now = 1_700_000_000;
+    const signed = await signAssetUrls("https://games.example", secret, "draft", [uploaded.id], now);
+    const url = signed[uploaded.asset]!;
+    const parts = new URL(url).pathname.replace(/^\/api\/?/, "").split("/");
+
+    // Valid signature within TTL succeeds with safe headers.
+    const ok = await serveAsset(new Request(url), bucket, secret, parts, now + 60);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-type")).toBe("image/jpeg");
+    expect(ok.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(ok.headers.get("x-robots-tag")).toBe("noindex");
+
+    // Expired link or tampered signature is rejected with 403.
+    const expired = await serveAsset(new Request(url), bucket, secret, parts, now + 700);
+    expect(expired.status).toBe(403);
+    const tampered = await serveAsset(new Request(`${url}0`), bucket, secret, parts, now + 60);
+    expect(tampered.status).toBe(403);
+  });
+});
+
+describe("game sharing promotes only referenced assets and cleans them up on takeDown", () => {
+  test("promotes referenced asset:<id>, ignores unreferenced sheets, serves signed URLs, and deletes on takeDown", async () => {
+    const { bucket, keys } = memoryBucket();
+    const store = memoryStore();
+    const env: Env = { GAMES: store, ASSETS_BUCKET: bucket, ASSET_SECRET: "secret-123" };
+
+    const used = await uploadFromUrl(bucket, "https://cdn.oaiusercontent.com/a.png", async () => new Response(PNG_BYTES, { status: 200 }));
+    const unused = await uploadFromUrl(bucket, "https://cdn.oaiusercontent.com/b.png", async () => new Response(PNG_BYTES, { status: 200 }));
+    if (typeof used === "string" || typeof unused === "string") throw new Error("upload failed");
+
+    const doc = JSON.parse(JSON.stringify(game("lantern-keeper")));
+    const firstSheet = Object.keys(doc.assets.sheets)[0]!;
+    doc.assets.sheets[firstSheet] = { src: used.asset, cell: 64 };
+    doc.assets.sheets.orphan = { src: unused.asset, cell: 64 };
+
+    expect(referencedAssets(doc)).toEqual([used.id]);
+
+    const sharedRes = await handle(
+      new Request("https://games.example/api/games", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ game: doc, levels: levels(game("lantern-keeper")).slice(0, 1) }),
+      }),
+      env,
+    );
+    expect(sharedRes.status).toBe(201);
+    const sharedBody = (await sharedRes.json()) as { id: string; key: string; assets: Record<string, string> };
+    expect(Object.keys(sharedBody.assets)).toEqual([used.asset]);
+    expect(keys()).toContain(`games/${sharedBody.id}/${used.id}`);
+    expect(keys()).not.toContain(`games/${sharedBody.id}/${unused.id}`);
+
+    // Signed URL from GET /api/games/<id> serves the promoted PNG.
+    const fetchedGame = await handle(new Request(`https://games.example/api/games/${sharedBody.id}`), env);
+    const fetchedBody = (await fetchedGame.json()) as { assets: Record<string, string> };
+    const assetRes = await handle(new Request(fetchedBody.assets[used.asset]!), env);
+    expect(assetRes.status).toBe(200);
+    expect(assetRes.headers.get("content-type")).toBe("image/png");
+
+    // Taking the game down removes its promoted R2 objects too.
+    const down = await handle(
+      new Request(`https://games.example/api/games/${sharedBody.id}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${sharedBody.key}` },
+      }),
+      env,
+    );
+    expect(down.status).toBe(200);
+    expect(keys()).not.toContain(`games/${sharedBody.id}/${used.id}`);
+  });
+
+  test("rejects promoting missing or expired draft assets", async () => {
+    const { bucket } = memoryBucket();
+    expect(await promoteAssets(bucket, "Game12345678", ["Missing12345"])).toMatch(/not found or has expired/);
+  });
+});

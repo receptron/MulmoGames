@@ -144,7 +144,7 @@ export function copier(label: string, words: () => string | Promise<string>, cla
   return button;
 }
 
-export type Bundle = { game: unknown; levels: unknown[] };
+export type Bundle = { game: unknown; levels: unknown[]; assets?: Record<string, string> };
 /** The `{ game, levels }` in what somebody pasted: an assistant's whole answer, fences and words round it and all. */
 export function bundleIn(pasted: string): Bundle | null {
   const from = pasted.indexOf("{");
@@ -215,5 +215,6 @@ export function problemsOf(bundle: Bundle): string[] {
 export function playBundle(container: HTMLElement, bundle: Bundle): Player {
   const game = loadGame(bundle.game);
   const levels = bundle.levels.map((level) => loadLevel(game, level));
-  return mountGame(container, game, levels, 0, () => undefined, {});
+  // Only server-signed same-origin image URLs supplied in `bundle.assets` are loaded; arbitrary external URLs stay blocked.
+  return mountGame(container, game, levels, 0, (src) => bundle.assets?.[src], {});
 }

@@ -49,12 +49,13 @@ function report(): void {
 async function start(): Promise<void> {
   const answer = id ? await api("GET", `/games/${id}`).catch(() => null) : null;
   if (answer?.status !== 200) return message(t("gone"));
-  const { game, levels, title, author, from } = answer.body as {
+  const { game, levels, title, author, from, assets } = answer.body as {
     game: unknown;
     levels: unknown[];
     title: string;
     author?: string;
     from?: { id: string; title: string; author?: string };
+    assets?: Record<string, string>;
   };
   document.title = `${title} — MulmoGames`;
 
@@ -82,6 +83,6 @@ async function start(): Promise<void> {
 
   const problems = problemsOf({ game, levels });
   if (problems.length > 0) return message(t("broken"), problems);
-  playBundle(stage, { game, levels });
+  playBundle(stage, { game, levels, ...(assets ? { assets } : {}) });
 }
 void start();

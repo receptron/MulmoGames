@@ -21,3 +21,10 @@ id = "676dc79031c348c89db41f90f72d94b4"
 # database_name = "mulmogames-scores"
 # database_id = "…"
 # migrations_dir = "migrations"
+
+# Where generated image assets for shared & MCP games are kept (share/assets.ts). Configure a 24h lifecycle rule on
+# the `draft/` prefix so unshared draft uploads expire automatically, and set ASSET_SECRET with:
+#   wrangler pages secret put ASSET_SECRET
+# [[r2_buckets]]
+# binding = "ASSETS_BUCKET"
+# bucket_name = "mulmogames-assets"
