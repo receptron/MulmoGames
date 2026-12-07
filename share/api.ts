@@ -5,6 +5,8 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
+import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
+import type { Bundle } from "./replay.ts";
 
 /** The part of a Cloudflare KV namespace this needs. */
 export type Store = {
@@ -13,7 +15,11 @@ export type Store = {
   delete(key: string): Promise<void>;
   list(options: { prefix: string; limit?: number }): Promise<{ keys: { name: string }[] }>;
 };
-export type Env = { GAMES?: Store; ADMIN_TOKEN?: string };
+/**
+ * `SCORES` is the database the boards of scores are kept in (share/leaderboard.ts), and `ranked` the games they are
+ * kept of, by id: without either, the site has no boards and everything else works as before.
+ */
+export type Env = { GAMES?: Store; ADMIN_TOKEN?: string; SCORES?: Database; ranked?: Record<string, Bundle> };
 
 /** What is kept of a shared game. */
 export type Shared = {
@@ -55,29 +61,29 @@ const KEPT_NAMES = [
   "sony",
 ];
 
-const json = (body: unknown, status = 200): Response =>
+export const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
   });
-const refused = (status: number, error: string, more: Record<string, unknown> = {}): Response => json({ error, ...more }, status);
+export const refused = (status: number, error: string, more: Record<string, unknown> = {}): Response => json({ error, ...more }, status);
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 /** Letters drawn from the machine's own randomness: an address, or a key, that cannot be guessed. */
-function drawn(length: number): string {
+export function drawn(length: number): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
   let text = "";
   // Bytes that would favour some letters are passed over.
   for (const byte of bytes) if (byte < 248 && text.length < length) text += LETTERS[byte % 62];
   return text.length === length ? text : drawn(length);
 }
-async function hashed(text: string): Promise<string> {
+export async function hashed(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** A name as it is compared: 'Ｓａｔｏ' and 'sato' are one name. */
-const plain = (name: string): string =>
+export const plain = (name: string): string =>
   name
     .normalize("NFKC")
     .toLowerCase()
@@ -100,7 +106,7 @@ async function countedToday(store: Store, request: Request, what: string): Promi
   return count;
 }
 
-const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+export const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
 const titleOf = (game: unknown): string => {
   const title = (game as { title?: unknown } | null)?.title;
   return typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : "A game";
@@ -154,10 +160,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const method = request.method;
   try {
     if (parts[0] === "check" && method === "POST") return json(check(await read(request)));
+    if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
 
-    if (parts[0] === "games" && parts.length === 1 && method === "POST") return await share(request, store);
+    if (parts[0] === "games" && parts.length === 1 && method === "POST") return await share(request, store, env);
     if (parts[0] === "games" && parts.length === 2 && method === "GET") {
       const kept = await store.get(`g:${parts[1]}`);
       return kept ? json(shown(JSON.parse(kept) as Shared)) : refused(404, "there is no game at this address: it was never made, or it has been taken down");
@@ -186,9 +193,9 @@ function same(one: string, other: string): boolean {
   for (let at = 0; at < one.length; at++) differs |= one.charCodeAt(at) ^ other.charCodeAt(at % Math.max(1, other.length));
   return differs === 0;
 }
-const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
+export const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
 
-async function share(request: Request, store: Store): Promise<Response> {
+async function share(request: Request, store: Store, env: Env): Promise<Response> {
   const body = (await read(request)) as { name?: unknown; from?: unknown };
   const bundle = bundleOf(body);
   if (typeof bundle === "string") return refused(400, bundle);
@@ -203,8 +210,17 @@ async function share(request: Request, store: Store): Promise<Response> {
   const key = given ?? drawn(32);
   const ownerId = await hashed(key);
   const kept = await store.get(`o:${ownerId}`);
-  if (given && !kept) return refused(403, "that key is not known here");
+  // A key first held for a score on the boards is the same person's here, under the same name.
+  const player = given && !kept ? await playerOf(env.SCORES, ownerId) : null;
+  if (given && !kept && !player) return refused(403, "that key is not known here");
   const owner: Owner = kept ? (JSON.parse(kept) as Owner) : { games: [] };
+  if (player && !owner.name) {
+    const taken = await store.get(`n:${plain(player.name)}`);
+    if (!taken || taken === ownerId) {
+      await store.put(`n:${plain(player.name)}`, ownerId);
+      owner.name = player.name;
+    }
+  }
 
   // A name is chosen once, and is theirs alone from then on.
   if (!owner.name && typeof body.name === "string" && body.name.trim()) {
@@ -212,7 +228,10 @@ async function share(request: Request, store: Store): Promise<Response> {
     const problem = nameProblem(name);
     if (problem) return refused(400, problem, { field: "name" });
     const taken = await store.get(`n:${plain(name)}`);
-    if (taken && taken !== ownerId) return refused(409, "somebody already has that name: choose another", { field: "name" });
+    // A name somebody's scores stand under is theirs here too.
+    const scored = await namedPlayer(env.SCORES, plain(name));
+    if ((taken && taken !== ownerId) || (scored && scored !== ownerId))
+      return refused(409, "somebody already has that name: choose another", { field: "name" });
     await store.put(`n:${plain(name)}`, ownerId);
     owner.name = name;
   }

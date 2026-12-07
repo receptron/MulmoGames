@@ -1,0 +1,277 @@
+// The boards of scores, run as the site runs them but with SQLite in memory: a play is sent, played again by the
+// service, and kept only as what it really ended with.
+import { readdirSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { handle, type Env } from "../share/api.ts";
+import { MOST_RUNS_A_DAY, MOST_RUN_BYTES } from "../share/leaderboard.ts";
+import { ranked } from "../share/ranked.ts";
+import { RANKED } from "../share/ranked-ids.ts";
+import { MOST_INPUTS, load, verify } from "../share/replay.ts";
+import { dailySeed } from "../src/daily.ts";
+import { bestOf, dispatch, startLevel, type GameEvent } from "../src/index.ts";
+import { pack, unpack } from "../src/replay.ts";
+import { game as sample, levels as sampleLevels } from "./helpers.ts";
+import { database } from "./sqlite.ts";
+
+const NOW = Date.parse("2026-12-08T10:00:00Z");
+const TODAY = "2026-12-08";
+const { game, levels } = load(ranked["pebble-pop"]!);
+
+/** A whole play of a beach: a cluster found, again and again. `from` chooses which of those there are, for plays that differ. */
+function played(level: number, seed: number, from = 0): { log: GameEvent[]; score: number } {
+  let state = startLevel(game, levels[level]!, { seed });
+  const log: GameEvent[] = [];
+  while (!state.outcome) {
+    const cells = [];
+    for (let y = 0; y < state.height; y++) for (let x = 0; x < state.width; x++) cells.push({ x, y });
+    const able = cells.map((cell) => ({ type: "input.select", cell })).filter((tried) => dispatch(game, state, tried).changed);
+    if (able.length === 0) throw new Error("no cluster, and no end");
+    const input = able[from % able.length]!;
+    log.push(input);
+    state = dispatch(game, state, input).state;
+  }
+  return { log, score: bestOf(game, state)! };
+}
+
+let env: Env;
+const ask = async (method: string, path: string, body?: unknown, key?: string, ip = "203.0.113.7") => {
+  const response = await handle(
+    new Request(`https://example.test${path}`, {
+      method,
+      headers: { "cf-connecting-ip": ip, ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
+    }),
+    env,
+  );
+  return { status: response.status, body: (await response.json()) as any };
+};
+const daily = (from = 0) => played(game.daily!.level, dailySeed("pebble-pop", TODAY), from);
+const sent = (run: { log: GameEvent[] }, more: Record<string, unknown> = {}) => ({ game: "pebble-pop", daily: TODAY, log: pack(run.log), ...more });
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  env = { SCORES: database(), ranked, ADMIN_TOKEN: "keeper-of-the-site" };
+});
+afterEach(() => void vi.useRealTimers());
+
+describe("a play written down", () => {
+  test("a run of one input is written once, and read back as it was", () => {
+    const tick = { type: "tick", dir: "left" };
+    const log = [tick, tick, tick, { type: "tick", dir: null }, { type: "input.button", name: "jump" }, tick, tick];
+    expect(pack(log)).toEqual([[tick, 3], { type: "tick", dir: null }, { type: "input.button", name: "jump" }, [tick, 2]]);
+    expect(unpack(pack(log), 100)).toEqual(log);
+    expect(pack([])).toEqual([]);
+  });
+  test("what is not a log is refused, and so is one too long — before it is written out", () => {
+    expect(unpack({}, 10)).toMatch(/list/);
+    expect(unpack([5], 10)).toMatch(/input/);
+    expect(unpack([[{ type: "tick" }, 0.5]], 10)).toMatch(/whole number/);
+    expect(unpack([[{ type: "tick" }, 1e12]], MOST_INPUTS)).toMatch(/at most 20000/);
+  });
+});
+
+describe("playing a play again", () => {
+  test("the score is what the play ends with", () => {
+    const run = daily();
+    expect(verify(ranked["pebble-pop"]!, { daily: TODAY, log: pack(run.log) }, NOW)).toEqual({
+      level: game.daily!.level,
+      daily: TODAY,
+      seed: dailySeed("pebble-pop", TODAY),
+      score: run.score,
+      inputs: run.log.length,
+    });
+    const free = played(2, 77);
+    expect(verify(ranked["pebble-pop"]!, { level: 2, seed: 77, log: free.log }, NOW)).toMatchObject({ level: 2, daily: "", seed: 77, score: free.score });
+  });
+  test("a play that did not happen does not stand", () => {
+    const bundle = ranked["pebble-pop"]!;
+    const run = daily();
+    const refusal = (sent: Parameters<typeof verify>[1]) => verify(bundle, sent, NOW);
+    // Not finished; an input that does nothing; a rule's own event; a move taken back; more after the end.
+    expect(refusal({ daily: TODAY, log: run.log.slice(0, -1) })).toMatch(/not ended/);
+    expect(refusal({ daily: TODAY, log: [run.log[0]!, run.log[0]!, run.log[0]!, ...run.log.slice(1)] })).toMatch(/input \d+: /);
+    expect(refusal({ daily: TODAY, log: [{ type: "score.add", by: 1000 }, ...run.log] })).toMatch(/not something a player does/);
+    expect(refusal({ daily: TODAY, log: [run.log[0]!, { type: "input.undo" }, ...run.log] })).toMatch(/not part of a play/);
+    expect(refusal({ daily: TODAY, log: [...run.log, run.log[0]!] })).toMatch(/already ended/);
+    expect(refusal({ daily: TODAY, log: [] })).toMatch(/at least one/);
+    // Another board's play: the same inputs on a beach dealt from another seed.
+    expect(refusal({ level: game.daily!.level, seed: 12345, log: run.log })).toBeTypeOf("string");
+  });
+  test("the day's board is today's or yesterday's, dealt from the date and nothing else", () => {
+    const bundle = ranked["pebble-pop"]!;
+    const yesterday = played(game.daily!.level, dailySeed("pebble-pop", "2026-12-07"));
+    expect(verify(bundle, { daily: "2026-12-07", log: yesterday.log }, NOW)).toMatchObject({ daily: "2026-12-07" });
+    const tomorrow = played(game.daily!.level, dailySeed("pebble-pop", "2026-12-09"));
+    expect(verify(bundle, { daily: "2026-12-09", log: tomorrow.log }, NOW)).toMatch(/not today's/);
+    expect(verify(bundle, { daily: "2026-12-06", log: yesterday.log }, NOW)).toMatch(/not today's/);
+    expect(verify(bundle, { daily: TODAY, level: 3, log: daily().log }, NOW)).toMatch(/not that level/);
+    expect(verify(bundle, { level: 0, log: daily().log }, NOW)).toMatch(/seed/);
+    expect(verify(bundle, { level: 9, seed: 1, log: daily().log }, NOW)).toMatch(/level/);
+  });
+  test("a play that takes too long to play again is given up", () => {
+    let time = 0;
+    expect(verify(ranked["pebble-pop"]!, { daily: TODAY, log: daily().log }, NOW, () => (time += 1000))).toBe("the play takes too long to play again");
+  });
+});
+
+describe("the boards", () => {
+  test("the games given to the service are the ones on disk, whole", () => {
+    const folder = new URL("../games/pebble-pop/levels/", import.meta.url);
+    expect(ranked["pebble-pop"]!.levels).toHaveLength(readdirSync(folder).length);
+    // And the page offers a board for exactly those.
+    expect([...RANKED].sort()).toEqual(Object.keys(ranked).sort());
+  });
+
+  test("a first score takes a name and gives a key; the board shows it", async () => {
+    const run = daily();
+    const nameless = await ask("POST", "/api/scores", sent(run));
+    expect(nameless).toMatchObject({ status: 400, body: { field: "name" } });
+    const first = await ask("POST", "/api/scores", sent(run, { name: "Sato" }));
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({
+      score: run.score,
+      name: "Sato",
+      daily: { date: TODAY, rank: 1, of: 1, best: run.score, improved: true },
+      all: { rank: 1, of: 1, best: run.score, improved: true },
+    });
+    expect(first.body.key).toMatch(/^[A-Za-z0-9]{32}$/);
+
+    const day = await ask("GET", `/api/scores/pebble-pop?level=${game.daily!.level}&daily=${TODAY}`);
+    expect(day.body).toMatchObject({ game: "pebble-pop", daily: TODAY, of: 1, top: [{ rank: 1, name: "Sato", score: run.score }] });
+    expect(day.body.name).toBeUndefined();
+    const mine = await ask("GET", `/api/scores/pebble-pop?level=${game.daily!.level}`, undefined, first.body.key);
+    expect(mine.body).toMatchObject({ of: 1, name: "Sato", you: { rank: 1, score: run.score } });
+    // Neither the key nor its hash is anywhere in what a board tells.
+    expect(JSON.stringify([day.body, mine.body])).not.toContain(first.body.key);
+    expect(Object.keys(day.body.top[0]).sort()).toEqual(["at", "name", "rank", "run", "score"]);
+  });
+
+  test("a claimed score counts for nothing: only the play does", async () => {
+    const run = daily();
+    const lied = await ask("POST", "/api/scores", sent(run, { name: "Sato", score: 999_999, metric: 999_999 }));
+    expect(lied.body.score).toBe(run.score);
+    const forged = await ask("POST", "/api/scores", {
+      ...sent(run, { name: "Mallory" }),
+      log: [...pack(run.log), { type: "input.select", cell: { x: 0, y: 0 } }],
+    });
+    expect(forged.status).toBe(422);
+    expect(forged.body.error).toMatch(/does not stand/);
+    // A play that did not stand takes no name either.
+    expect((await ask("GET", "/api/scores/pebble-pop")).body.of).toBe(1);
+    expect((await ask("POST", "/api/scores", sent(run, { name: "Mallory" }))).status).toBe(201);
+  });
+
+  test("a player has one place on a board, and only a better play takes it", async () => {
+    const plays = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((from) => daily(from)).sort((a, b) => a.score - b.score);
+    const [low, high] = [plays[0]!, plays[plays.length - 1]!];
+    expect(high.score).toBeGreaterThan(low.score);
+    const first = await ask("POST", "/api/scores", sent(high, { name: "Sato" }));
+    const key = first.body.key as string;
+    const worse = await ask("POST", "/api/scores", sent(low), key);
+    expect(worse.body).toMatchObject({ score: low.score, daily: { best: high.score, improved: false, of: 1 }, all: { best: high.score, improved: false } });
+    expect(worse.body.key).toBeUndefined();
+
+    vi.setSystemTime(NOW + 60_000);
+    const other = await ask("POST", "/api/scores", sent(low, { name: "Lark" }));
+    expect(other.body.daily).toMatchObject({ rank: 2, of: 2, improved: true });
+    const better = await ask("POST", "/api/scores", sent(high), other.body.key);
+    // The same score, made later: behind whoever made it first.
+    expect(better.body.daily).toMatchObject({ rank: 2, of: 2, best: high.score, improved: true });
+    const board = await ask("GET", `/api/scores/pebble-pop?level=${game.daily!.level}&daily=${TODAY}`, undefined, other.body.key);
+    expect(board.body.top.map((row: { name: string }) => row.name)).toEqual(["Sato", "Lark"]);
+    expect(board.body.you).toEqual({ rank: 2, score: high.score });
+
+    // The play that is kept can be read, and played again by anybody.
+    const run = await ask("GET", `/api/runs/${board.body.top[0].run}`);
+    expect(run.body).toMatchObject({ game: "pebble-pop", daily: TODAY, name: "Sato", score: high.score, seed: dailySeed("pebble-pop", TODAY) });
+    expect(verify(ranked["pebble-pop"]!, { daily: run.body.daily, log: run.body.log }, NOW)).toMatchObject({ score: high.score });
+    expect((await ask("GET", "/api/runs/nothinghere12")).status).toBe(404);
+  });
+
+  test("a free play is on the board of all time alone, whatever its seed", async () => {
+    const run = played(1, 4242);
+    const posted = await ask("POST", "/api/scores", { game: "pebble-pop", level: 1, seed: 4242, log: pack(run.log), name: "Sato" });
+    expect(posted.body.daily).toBeUndefined();
+    expect(posted.body.all).toMatchObject({ rank: 1, of: 1, best: run.score });
+    expect((await ask("GET", `/api/scores/pebble-pop?level=1&daily=${TODAY}`)).body.of).toBe(0);
+    expect((await ask("GET", "/api/scores/pebble-pop?level=1")).body.top[0]).toMatchObject({ name: "Sato", score: run.score });
+    expect((await ask("GET", "/api/scores/pebble-pop?level=0")).body.of).toBe(0);
+  });
+
+  test("a name is one player's: taken once, kept names refused, another's key unknown", async () => {
+    const run = daily();
+    await ask("POST", "/api/scores", sent(run, { name: "Sato" }));
+    expect(await ask("POST", "/api/scores", sent(run, { name: "ｓａｔｏ" }))).toMatchObject({ status: 409, body: { field: "name" } });
+    expect(await ask("POST", "/api/scores", sent(run, { name: "Claude Official" }))).toMatchObject({ status: 400, body: { field: "name" } });
+    expect((await ask("POST", "/api/scores", sent(run), "not-a-key")).status).toBe(403);
+    // A key this site has not seen, of the right shape (one a maker holds from sharing a game), is taken with a name.
+    const held = "a".repeat(32);
+    expect((await ask("POST", "/api/scores", sent(run), held)).status).toBe(400);
+    expect((await ask("POST", "/api/scores", sent(run, { name: "Maker" }), held)).body).toMatchObject({ name: "Maker" });
+    // The name chosen first stays: a second is not taken in its place.
+    expect((await ask("POST", "/api/scores", sent(run, { name: "Other" }), held)).body.name).toBe("Maker");
+  });
+
+  test("the key and the name of the boards are the same person's where games are shared", async () => {
+    const kept = new Map<string, string>();
+    env.GAMES = {
+      get: async (key) => kept.get(key) ?? null,
+      put: async (key, value) => void kept.set(key, value),
+      delete: async (key) => void kept.delete(key),
+      list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })) }),
+    };
+    const lantern = { game: JSON.parse(JSON.stringify(sample("lantern-keeper"))), levels: sampleLevels(sample("lantern-keeper")).slice(0, 1) };
+    const scored = await ask("POST", "/api/scores", sent(daily(), { name: "Sato" }));
+    // The key a first score gave shares a game, under the name the score stands under.
+    const shared = await ask("POST", "/api/games", lantern, scored.body.key);
+    expect(shared).toMatchObject({ status: 201, body: { author: "Sato" } });
+    expect(shared.body.key).toBeUndefined();
+    expect((await ask("GET", "/api/owner", undefined, scored.body.key)).body).toMatchObject({ name: "Sato", games: [{ id: shared.body.id }] });
+    // Nobody else takes that name by sharing a game, and a key known nowhere is still unknown.
+    expect(await ask("POST", "/api/games", { ...lantern, name: "sato" })).toMatchObject({ status: 409, body: { field: "name" } });
+    expect((await ask("POST", "/api/games", lantern, "b".repeat(32))).status).toBe(403);
+    // And a name first taken by sharing a game is not another's on the boards.
+    const maker = await ask("POST", "/api/games", { ...lantern, name: "Lark" });
+    expect(await ask("POST", "/api/scores", sent(daily(), { name: "Lark" }))).toMatchObject({ status: 409, body: { field: "name" } });
+    // Its holder is told the name before any score, and has it on the boards whatever name is sent, or none.
+    expect((await ask("GET", "/api/scores/pebble-pop", undefined, maker.body.key)).body).toMatchObject({ name: "Lark", of: 1 });
+    expect((await ask("POST", "/api/scores", sent(daily(), { name: "Somebody Else" }), maker.body.key)).body).toMatchObject({ name: "Lark" });
+    expect(
+      (await ask("POST", "/api/scores", { ...sent(daily(), { name: "Somebody Else" }), daily: undefined, level: 0, seed: 1, log: pack(played(0, 1).log) }))
+        .status,
+    ).toBe(201);
+  });
+
+  test("what is asked wrongly is told so", async () => {
+    expect((await ask("POST", "/api/scores", { ...sent(daily(), { name: "Sato" }), game: "lantern-keeper" })).status).toBe(404);
+    expect((await ask("POST", "/api/scores", { ...sent(daily(), { name: "Sato" }), game: "__proto__" })).status).toBe(404);
+    expect((await ask("GET", "/api/scores/lantern-keeper")).status).toBe(404);
+    expect((await ask("GET", "/api/scores/pebble-pop?daily=today")).status).toBe(400);
+    expect((await ask("POST", "/api/scores", "{")).status).toBe(400);
+    expect((await ask("POST", "/api/scores", " ".repeat(MOST_RUN_BYTES + 1))).status).toBe(413);
+    env = { ranked };
+    // A site with no database: asked for a board it says there is none, and a play sent to it cannot be kept.
+    expect(await ask("GET", "/api/scores/pebble-pop")).toEqual({ status: 200, body: { kept: false } });
+    expect((await ask("POST", "/api/scores", sent(daily(), { name: "Sato" }))).status).toBe(503);
+  });
+
+  test("one place sends only so many plays a day", async () => {
+    const run = sent(daily(), { name: "Sato" });
+    (env.SCORES as ReturnType<typeof database>).raw.prepare("INSERT INTO sent (key, day, count) VALUES ('old', '2026-12-01', 5)").run();
+    const key = (await ask("POST", "/api/scores", run)).body.key as string;
+    const raw = (env.SCORES as ReturnType<typeof database>).raw;
+    // Yesterday's counts are forgotten with the day's first play.
+    expect(raw.prepare("SELECT COUNT(*) AS n FROM sent").get()).toEqual({ n: 1 });
+    raw.prepare("UPDATE sent SET count = ?").run(MOST_RUNS_A_DAY);
+    expect((await ask("POST", "/api/scores", run, key)).status).toBe(429);
+    expect((await ask("POST", "/api/scores", run, key, "198.51.100.9")).status).toBe(201);
+  });
+
+  test("the keeper takes a name away, with its scores", async () => {
+    const posted = await ask("POST", "/api/scores", sent(daily(), { name: "Rude Name" }));
+    expect((await ask("DELETE", "/api/players/Rude%20Name", undefined, posted.body.key)).status).toBe(403);
+    expect((await ask("DELETE", "/api/players/Rude%20Name", undefined, "keeper-of-the-site")).status).toBe(200);
+    expect((await ask("GET", "/api/scores/pebble-pop")).body).toMatchObject({ of: 0, top: [] });
+    expect((await ask("DELETE", "/api/players/Rude%20Name", undefined, "keeper-of-the-site")).status).toBe(404);
+  });
+});

@@ -25,6 +25,7 @@ export {
 } from "./engine.ts";
 export type { Frame, Tuned } from "./registry.ts";
 export { replay, Session } from "./session.ts";
+export { pack, unpack, type Packed } from "./replay.ts";
 export { inputsFor, playBest, solve, stateKey, type Blur, type Playout, type Solution } from "./solve.ts";
 export { gameSchema, levelSchema, SHAPES, type Game, type Level } from "./schema.ts";
 export {

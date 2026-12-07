@@ -204,13 +204,28 @@ CREATE TABLE used_nonces (
 - **やり直し**: 日替わりは何度でも遊べ、その日の最高だけを残す（Undo のあるゲームなので 1 回限りにはしない）。
 - **日付**: UTC。
 
-### Step 2: D1 とリプレイ検証、Pebble Pop のランキング
+### Step 2: D1 とリプレイ検証、Pebble Pop のランキング — 実装済み(D1 の作成と結び付けは未実施)
 
-- [ ] `wrangler.toml` に D1 バインディングとマイグレーション SQL を追加
-- [ ] `share/replay.ts`（ヘッドレス再生による検証、上限つき）と `share/leaderboard.ts`（Cloudflare 非依存。テストは `node:sqlite`）
-- [ ] 入力ログの圧縮（同じティックの連続を回数でまとめる）
-- [ ] プレイ画面に「今日のランキング / 通算ランキング」と名前登録の UI
-- [ ] Pebble Pop でリプレイ検証からランキング登録までをエンドツーエンドでテスト
+- [x] マイグレーション SQL(`migrations/0001_scores.sql`)と、`wrangler.toml` の D1 バインディング(手順つきのコメント。データベースを作ったら id を入れて有効にする)
+- [x] `share/replay.ts`(ヘッドレス再生による検証、上限つき)と `share/leaderboard.ts`(Cloudflare 非依存。テストは `node:sqlite`)
+- [x] 入力ログの圧縮(`src/replay.ts`。同じ入力の連続を `[入力, 回数]` にまとめる)
+- [x] プレイ画面に「今日のランキング / 通算ランキング」と名前登録の UI(終了画面。名前は最初の 1 回だけ、以後は自動で送信)
+- [x] Pebble Pop でリプレイ検証からランキング登録までをエンドツーエンドでテスト(`e2e/leaderboard.spec.ts`。ローカルの `wrangler pages dev` + ローカル D1 でも確認)
+
+実装で決めたこと:
+
+- **API**: `POST /api/scores`(`{ game, level | daily, seed?, log, name? }` → 検証して `{ score, name, daily?, all, key? }`)、`GET /api/scores/<game>?level=&daily=&limit=`(上位と、鍵つきなら自分の名前と順位)、`GET /api/runs/<id>`(保存したプレイ。誰でも再生して確かめられる)、`DELETE /api/players/<name>`(管理者。名前とその記録を消す)。
+- **検証の中身**: `tick` と `input.*` だけ、状態を変えない入力は拒否、Undo / Restart を含むログは拒否、終了していないプレイは拒否、終了後の入力は拒否。日替わりのシードはサーバーが日付から計算(当日と前日の UTC のみ)。
+- **通算ランキング**: 日替わりのプレイは当日のボードと通算の両方に載る。自由プレイは通算のみで、シードは選べる(良い盤を探す手は防がない: 9 節 4 と同じ割り切り)。
+- **プレイヤー**: D1 の `players` に、鍵の SHA-256 と名前(重複不可)。ブラウザの鍵は共有ゲームと同じもの(`mulmogames.key`)を使い、共有側で取られている名前は別人には渡さない。
+- **同点**: 先に出した方が上。
+- **送信の回数**: 1 か所から 1 日 300 回まで。
+- **再生時間 5 秒の打ち切り**: Cloudflare では I/O を挟まないコードの実行中に時計が進まないので、実質の上限は入力 20,000 件(最も重いゲームで約 4 秒)とホスト側の CPU 制限。時計による打ち切りは Node などでは効く。
+- **載せるゲームの指定**: `share/ranked.ts`(サーバーが持つゲーム本体)と `share/ranked-ids.ts`(ページ用の id)。スキーマの `ranking` はまだ足していない(競う数値は `best`)。
+
+残っている作業(アカウント側):
+
+- `wrangler d1 create mulmogames-scores` → `wrangler.toml` に id → `wrangler d1 migrations apply mulmogames-scores --remote`。どのプロジェクトに結び付けるか(10 節: `mulmogames.com` 側だけ、という案)を決めてから。
 
 ### Step 3: Grove Doubles へ広げる
 

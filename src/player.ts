@@ -22,6 +22,7 @@ import { linesAhead, speaks, voiceOf } from "./voice.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
 import { cellOf, drawFrame } from "./render/draw.ts";
+import { pack, type Packed } from "./replay.ts";
 import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
 import { typedKeys } from "./solve.ts";
@@ -70,6 +71,24 @@ export type PlayerOptions = {
   daily?: boolean;
   /** The address at which somebody else finds the same board — today's, or the one dealt from `seed` — for a result handed on. */
   address?: (play: { daily: boolean; level: number; seed?: number }) => string | undefined;
+  /** The boards of scores the page's site keeps of this game, where it keeps any: the shell sends each finished play. */
+  board?: Board;
+};
+
+/** Where a player stands on a board, among how many, with their best there; `improved` when this play is that best. */
+export type Standing = { rank: number; of: number; best: number; improved: boolean };
+/** What the site says of a play sent to it: the score it found by playing it again, and where that stands. */
+export type Posted = { score: number; name: string; daily?: Standing; all: Standing };
+/** A board as it is shown: its first places, and the asker's own name and place when the site knows them. */
+export type Listed = { of: number; top: { rank: number; name: string; score: number }[]; name?: string; you?: { rank: number; score: number } };
+/**
+ * A site's boards of scores, as the shell asks them. The shell knows no address and holds no key: the page does.
+ * `list` gives null where the site keeps no board; `post` sends a whole play — the board it was on and its inputs —
+ * and never a score, and gives back words to show when the play or the name was not taken.
+ */
+export type Board = {
+  list(board: { level: number; daily?: string; limit?: number }): Promise<Listed | null>;
+  post(run: { level: number; daily?: string; seed?: number; log: Packed; name?: string }): Promise<Posted | { error: string }>;
 };
 
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
@@ -566,6 +585,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const outcome = session.state.outcome;
     overlay.replaceChildren();
     delete root.dataset.share;
+    if (boardBox?.state !== session.state) delete root.dataset.rank;
     overlay.classList.toggle("gs-show", outcome !== null);
     if (outcome) {
       const beaten = record(session.state);
@@ -589,6 +609,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         share.onclick = () => void handOn(told, share);
         overlay.append(share);
       }
+      askBoard();
+      const scores = boardOf(session.state);
+      if (scores) overlay.append(scores);
       const action = el("button", "gs-button gs-primary", outcome.result === "win" && index + 1 < levels.length ? "Next level" : "Play again");
       action.onclick = () => (outcome.result === "win" && index + 1 < levels.length ? load(index + 1) : send({ type: "input.restart" }));
       overlay.append(action);
@@ -605,6 +628,98 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // The result of a play that ended, as a few lines to hand on: the game's name (and the day's number), what the game
   // says of the play (`share`), and where the same board is found. Nothing is sent: it is copied, or given to the
   // device's own way of sharing.
+  // The site's boards of scores, where the page gave them (`options.board`) and the site has them: a play that ended
+  // is sent whole — its inputs, never its score — and the player's place is shown with the board's first few. The
+  // first time, a name is asked for; after that every finished play is sent by itself.
+  const board = game.best !== undefined ? options.board : undefined;
+  /** null until the site has said whether it keeps boards. */
+  let boardThere: boolean | null = null;
+  let playerName: string | null = null;
+  let boardBox: { state: GameState; node: HTMLElement } | null = null;
+  const TOP_SHOWN = 5;
+  const boardOf = (state: GameState): HTMLElement | null => {
+    if (!board || !boardThere || bestOf(game, state) === null) return null;
+    if (boardBox?.state === state) return boardBox.node;
+    const node = el("div", "gs-board");
+    const on = { level: index, ...(day !== null ? { daily: day } : {}) };
+    const run = { ...on, ...(day === null && session.seed !== undefined ? { seed: session.seed } : {}), log: pack(session.log) };
+    const note = el("div", "gs-board-note");
+    const list = el("ol", "gs-top");
+    const form = el("form", "gs-board-name");
+    const name = el("input", "gs-name");
+    name.placeholder = "Your name";
+    name.maxLength = 24;
+    name.setAttribute("autocomplete", "nickname");
+    name.setAttribute("aria-label", "Your name on the board");
+    const submit = el("button", "gs-button gs-post", "Post score");
+    form.append(name, submit);
+    const again = el("button", "gs-button gs-post gs-again", "Try again");
+    const showTop = (listed: Listed | null) => {
+      list.replaceChildren();
+      if (!listed) return;
+      const rows = listed.top.slice(0, TOP_SHOWN).map((row) => ({ ...row, you: listed.you?.rank === row.rank && listed.name === row.name }));
+      // Their own place under the first few, when it is further down.
+      if (listed.you && listed.name && !rows.some((row) => row.you))
+        rows.push({ rank: listed.you.rank, name: listed.name, score: listed.you.score, you: true });
+      for (const row of rows) {
+        const item = el("li", `gs-top-row${row.you ? " gs-you" : ""}`);
+        item.append(el("span", "gs-top-rank", `${row.rank}`), el("span", "gs-top-name", row.name), el("span", "gs-top-score", `${row.score}`));
+        list.append(item);
+      }
+    };
+    const refresh = () => board.list({ ...on, limit: TOP_SHOWN }).then(showTop, () => undefined);
+    const place = (where: string, stood: Standing) => `#${stood.rank} of ${stood.of} ${where}`;
+    const post = async (asName?: string) => {
+      note.textContent = "Checking your play…";
+      submit.disabled = true;
+      const posted = await board.post({ ...run, ...(asName ? { name: asName } : {}) }).catch(() => ({ error: "The board could not be reached." }));
+      submit.disabled = false;
+      again.remove();
+      if ("error" in posted) {
+        note.textContent = posted.error;
+        note.classList.add("gs-refused");
+        // Sent by itself (the name is known) and not taken: the same play can be sent again from here.
+        if (!form.isConnected) node.append(again);
+        return;
+      }
+      playerName = posted.name;
+      form.remove();
+      note.classList.remove("gs-refused");
+      note.textContent = [...(posted.daily ? [place("today", posted.daily)] : []), place("all time", posted.all)].join(" · ");
+      // What the site made of the play, for a check of the page to read.
+      root.dataset.rank = JSON.stringify(posted);
+      await refresh();
+    };
+    again.onclick = () => void post();
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      if (name.value.trim()) void post(name.value.trim());
+      else name.focus();
+    };
+    node.append(el("div", "gs-board-title", day !== null ? "Today's board" : "All-time board"), note, list);
+    if (playerName === null) {
+      note.textContent = "Put your score on the board:";
+      node.append(form);
+      void refresh();
+    } else void post();
+    boardBox = { state, node };
+    return node;
+  };
+  // The site is asked whether it keeps boards when the first play ends, not before: a game only looked at asks nothing.
+  let boardAsked = false;
+  const askBoard = () => {
+    if (!board || boardAsked) return;
+    boardAsked = true;
+    board.list({ level: index, ...(day !== null ? { daily: day } : {}), limit: 1 }).then(
+      (listed) => {
+        boardThere = listed !== null;
+        playerName = listed?.name ?? null;
+        if (boardThere && session.state.outcome) refresh(true);
+      },
+      () => (boardThere = false),
+    );
+  };
+
   const dailyName = () => `Daily #${dayNumber(daily!.epoch, day!) ?? "–"}`;
   const handedOn = (): string | null => {
     const said = shareOf(game, session.state);
@@ -931,7 +1046,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const typable = typedKeys(game.controls.typing);
   const onKey = (event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement) return;
+    // A name being typed for the board is not the game's: neither a letter of it nor its Enter.
+    if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
     if (session.state.messages.length > 0 && event.key !== "r") {
       stopWalking();
       answer(event.key);

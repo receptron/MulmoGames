@@ -105,6 +105,18 @@ Consequences that span files:
   `?seed=…&level=…` for a free play) and copies it or hands it to the device (`data-share` holds the words). Nothing is
   sent anywhere yet: scores checked by a server are the next step. A browser test of it holds the page's clock still
   (`page.clock.setFixedTime`).
+- **Scores are kept by playing the play again** (`LEADERBOARD_PLAN.md`, Step 2; Pebble Pop is the first). A page never
+  sends a score: it sends the board (level, day or seed) and `Session.log`, packed (`src/replay.ts`: a run of one input
+  written once), and `share/replay.ts` plays it headlessly — only `tick` and `input.*`, every input must change the
+  state, no undo, the play must have ended, at most 20,000 inputs — and takes `bestOf` of the end as the score. A day's
+  seed is worked out by the service from the date (today's or yesterday's, UTC). `share/leaderboard.ts` keeps each
+  player's best on each board (a day's play counts on the day's board and the board of all time; a better play alone
+  replaces it) in a D1 database bound as `SCORES` (`migrations/`; `tests/sqlite.ts` gives the tests and the browser test
+  SQLite behind the same calls), under a name chosen with the first score and the key the browser already holds for
+  sharing (one person, one name in both: a key or a name first known to either is taken by the other). `share/ranked.ts` lists the games it keeps boards of, with their documents, and `share/ranked-ids.ts` their
+  ids for the page; without `SCORES` the service says it keeps none and the shell shows no board (asked when the first play ends, not before). The shell is given the boards
+  as `PlayerOptions.board` (`playground/scores.ts`): it knows no address and holds no key; it writes what the site
+  answered to `data-rank`. Anything that changes how a bundled ranked game plays invalidates the plays kept of it.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in
