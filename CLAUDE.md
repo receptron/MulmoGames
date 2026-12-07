@@ -158,7 +158,9 @@ Consequences that span files:
   browser, every line written out whole made ahead of time from the first touch and kept too (the Cache API), so a line is
   heard when it is shown. The shell's Voice button (`.gs-voice`) turns it off; it writes `data-voice` and `data-said`. The
   site is served isolated from other origins (`_headers`, the vite config) so the synthesizer has threads: one thread is
-  several times slower. Browser tests reach no other host (`playwright.config.ts`), so none fetches the model. A
+  several times slower. Where the browser has WebGPU the model's largest part runs on the graphics processor (several
+  times faster again; `data-voice-by` says `webgpu` or `wasm`), and that runtime's file is over the host's 25 MiB limit,
+  so the build packs it (`playground/vite.config.ts`) and the worker unpacks it. Browser tests reach no other host (`playwright.config.ts`), so none fetches the model. A
   role-playing game and a story speak by default; in an assistant's conversation (the MCP view) the voice does not sound yet.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
