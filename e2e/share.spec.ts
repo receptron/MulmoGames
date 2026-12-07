@@ -1,9 +1,11 @@
 // Making, sharing and playing a game somebody wrote, in a real browser. The site's service (functions/ on Cloudflare)
 // is run here in the test itself, with a Map to keep things in: the pages ask it exactly as they ask the site.
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { handle, type Store } from "../share/api.ts";
+import { handle, type Env, type Store } from "../share/api.ts";
 import { serve, VIEW } from "../share/mcp.ts";
+import { database } from "../tests/sqlite.ts";
 
 function memory(): Store & { kept: Map<string, string> } {
   const kept = new Map<string, string>();
@@ -132,6 +134,68 @@ test("a game is asked for, pasted, mended, played, shared, and played again from
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => JSON.parse((await playing(page).getAttribute("data-state"))!).vars.moves).toBeGreaterThan(0);
 
+  expect(problems, "the pages reported problems").toEqual([]);
+  expect(elsewhere, "nothing is asked of any other site").toEqual([]);
+});
+
+test("somebody signed in shares with no key, under their handle, at an address of their own", async ({ page, baseURL }) => {
+  // Signed in: a user and a term in the database, and the cookie of that term on every request (a page's script
+  // never sees it, and here the test stands where the browser's cookie jar would).
+  const db = database();
+  const token = "s".repeat(40);
+  const at = new Date().toISOString();
+  db.raw
+    .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run("user000000000001", "hazel_x", "hazel_x", "Hazel", at, at);
+  db.raw
+    .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+    .run(createHash("sha256").update(token).digest("hex"), "user000000000001", 4_102_444_800, at);
+  const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id" };
+  let keysSent = 0;
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    if (request.headers().authorization) keysSent++;
+    const response = await handle(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: { ...request.headers(), cookie: `__Host-mg_session=${token}` },
+        ...(body === null ? {} : { body }),
+      }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  await page.route(/\/games\/[^/]+\/[A-Za-z0-9]+(\?[^#]*)?$/, async (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: await file("/play.html") }),
+  );
+
+  await page.goto("/make?lang=en");
+  await expect(page.locator("#account")).toContainText("Signed in as @hazel_x");
+  await expect(page.locator("#account a")).toHaveAttribute("href", "https://x.com/hazel_x");
+  await page.fill("#pasted", answered(bundle()));
+  await page.click("#check");
+  await expect(playing(page)).toHaveCount(1);
+  await page.click("#share");
+  const address = await page.locator("#address").getAttribute("href");
+  expect(address).toMatch(new RegExp(`^${baseURL}/games/hazel_x/[A-Za-z0-9]{12}$`));
+  // No key is made, told or kept: the game is theirs by who they are.
+  await expect(page.locator("#key-link")).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.includes("key")))).toEqual([]);
+  expect(keysSent).toBe(0);
+  await expect(page.locator("#mine")).toContainText("Lantern Keeper");
+  await expect(page.locator("#name")).toHaveValue("@hazel_x");
+  await expect(page.locator("#name")).toBeDisabled();
+
+  await page.goto(`${address}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#who")).toHaveText("by @hazel_x");
+
+  // Signed out, the page offers the way in, and back to itself afterwards.
+  await page.goto("/make?lang=en");
+  await page.click("#sign-out");
+  await expect(page.locator("#sign-in")).toHaveAttribute("href", "/api/auth/x/start?next=%2Fmake%3Flang%3Den");
+  expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
   expect(problems, "the pages reported problems").toEqual([]);
   expect(elsewhere, "nothing is asked of any other site").toEqual([]);
 });

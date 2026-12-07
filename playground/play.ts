@@ -4,7 +4,7 @@ import { api, el, playBundle, problemsOf, t } from "./share.ts";
 
 const bar = document.getElementById("bar")!;
 const stage = document.getElementById("stage")!;
-const id = /\/p\/([A-Za-z0-9]+)/.exec(location.pathname)?.[1] ?? new URLSearchParams(location.search).get("id") ?? "";
+const id = /\/(?:p|games\/[^/]+)\/([A-Za-z0-9]+)/.exec(location.pathname)?.[1] ?? new URLSearchParams(location.search).get("id") ?? "";
 
 const message = (words: string, list: string[] = []): void => {
   const box = el("div", "sh-message");

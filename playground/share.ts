@@ -28,6 +28,10 @@ const WORDS = {
     copyLink: "Copy the address",
     keyNote: "This browser now holds your key: it is what takes a game down, and what shares more under your name. To use it elsewhere, keep this link:",
     mine: "Games you shared",
+    signIn: "Sign in with X",
+    signOut: "Sign out",
+    signedIn: "Signed in as",
+    signInNote: "Signed in, what you share is yours under your X name, at an address of your own — and no key to keep.",
     takeDown: "Take down",
     sure: "Take this game down? Its address will stop working.",
     by: "by",
@@ -80,6 +84,10 @@ const WORDS = {
     keyNote:
       "このブラウザがあなたの鍵を持ちました。ゲームを取り下げるとき、同じ名前で次を出すときに使います。別の端末で使うには、このリンクを保存してください:",
     mine: "あなたがシェアしたゲーム",
+    signIn: "X でログイン",
+    signOut: "ログアウト",
+    signedIn: "ログイン中:",
+    signInNote: "ログインすると、シェアしたゲームは X の名前であなたのものになり、あなた専用のアドレスで公開されます。鍵を保存する必要もありません。",
     takeDown: "取り下げる",
     sure: "このゲームを取り下げますか。アドレスは使えなくなります。",
     by: "作:",
@@ -242,4 +250,39 @@ export function playBundle(container: HTMLElement, bundle: Bundle): Player {
     originalDispose();
   };
   return player;
+}
+
+/** Somebody signed in, as the site answers. */
+export type Account = { id: string; handle: string; displayName: string };
+
+/**
+ * Who is signed in, and a line of the page for it: a way to sign in with X, or who it is and a way out. On a site
+ * that has no signing in (or cannot be asked) there is no line, and nobody is signed in.
+ */
+export async function account(): Promise<{ user: Account | null; line: HTMLElement | null }> {
+  const answer = await api("GET", "/auth/me").catch(() => null);
+  if (answer?.status !== 200 || answer.body.signIn === false) return { user: null, line: null };
+  const user = (answer.body.user as Account | null) ?? null;
+  const line = el("p", "sh-hint sh-account");
+  line.id = "account";
+  if (!user) {
+    const go = el("a", "sh-button", t("signIn"));
+    go.id = "sign-in";
+    // Back to this very page afterwards.
+    go.href = `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search)}`;
+    line.append(go, " ", t("signInNote"));
+    return { user, line };
+  }
+  const who = el("a", "", `@${user.handle}`);
+  who.href = `https://x.com/${user.handle}`;
+  who.target = "_blank";
+  who.rel = "noopener";
+  const out = el("button", "sh-button sh-quiet", t("signOut"));
+  out.id = "sign-out";
+  out.onclick = async () => {
+    await api("POST", "/auth/logout").catch(() => null);
+    location.reload();
+  };
+  line.append(`${t("signedIn")} `, who, " ", out);
+  return { user, line };
 }

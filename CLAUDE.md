@@ -142,7 +142,13 @@ Consequences that span files:
   and kept nowhere; the browser gets a cookie of this site's own (`__Host-mg_session`, its hash kept), and `userOf` tells
   the rest of the service who a request is from. What is somebody's is kept under `users.id`, never under a handle: a
   handle changes, and one given up goes to its new holder. Without `X_CLIENT_ID` and a database a site says it has no
-  signing in. Nothing asks for it yet: sharing and the boards still go by the key a browser holds.
+  signing in. Somebody signed in shares with no key (`share()` in `share/api.ts`): the game is kept under `u:<users.id>`,
+  its maker is `@handle` as the handle is now (`handleNow`), and its one address is `/games/<handle>/<id>`
+  (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 301 — `/p/<id>`, a handle
+  given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
+  (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
+  shares that way until it can sign somebody in. The make page shows who is signed in (`account` in
+  `playground/share.ts`). The boards still go by the key.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

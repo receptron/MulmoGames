@@ -1,6 +1,6 @@
 // Making a game with an assistant: a request to copy, a place to paste the answer, the game checked and played at
 // once, and a button that shares it. `?from=<id>` starts from a game somebody shared.
-import { api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Bundle } from "./share.ts";
+import { account, api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Account, type Bundle } from "./share.ts";
 import type { Player } from "../src/player.ts";
 
 const page = document.getElementById("page")!;
@@ -23,6 +23,12 @@ const home = el("a", "", "MulmoGames");
 home.href = "/";
 heading.append(home, ` · ${t("make")}`);
 page.append(heading, el("p", "sh-lead", t("makeLead")));
+// Who is signed in, where the site has signing in: what they share is theirs by who they are, with no key.
+let signedIn: Account | null = null;
+const accountAt = el("div");
+page.append(accountAt);
+/** The key this browser shares with: none for somebody signed in. */
+const sharingKey = () => (signedIn ? null : heldKey());
 
 // ── 1. The request ──
 page.append(el("h2", "", t("step1")));
@@ -136,7 +142,12 @@ check.onclick = () => void tryOut();
 share.onclick = async () => {
   if (!current) return;
   share.disabled = true;
-  const answer = await api("POST", "/games", { ...current, ...(name.value.trim() ? { name: name.value.trim() } : {}), ...(from ? { from } : {}) }, heldKey());
+  const answer = await api(
+    "POST",
+    "/games",
+    { ...current, ...(name.value.trim() ? { name: name.value.trim() } : {}), ...(from ? { from } : {}) },
+    sharingKey(),
+  );
   share.disabled = false;
   if (answer.status !== 201) {
     const box = el("div", "sh-problems", String(answer.body.error ?? answer.status));
@@ -170,8 +181,8 @@ const mine = el("div");
 mine.id = "mine";
 page.append(mine);
 async function listMine(): Promise<void> {
-  const key = heldKey();
-  if (!key) return;
+  const key = sharingKey();
+  if (!key && !signedIn) return;
   const answer = await api("GET", "/owner", undefined, key).catch(() => null);
   const games = answer?.status === 200 ? (answer.body.games as { id: string; title: string }[]) : [];
   if (typeof answer?.body.name === "string") {
@@ -205,6 +216,9 @@ async function start(): Promise<void> {
     }
   }
   showRequest();
+  const who = await account();
+  signedIn = who.user;
+  if (who.line) accountAt.append(who.line);
   void listMine();
 }
 void start();
