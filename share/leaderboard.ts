@@ -263,10 +263,14 @@ export async function boards(request: Request, env: Env, parts: string[]): Promi
   if (parts[0] === "players" && parts.length === 2 && method === "DELETE") {
     // The keeper's: a name that should not stand goes, with every score under it.
     if (!isAdmin(request, env)) return refused(403, "not allowed");
-    const player = await db
-      .prepare("SELECT owner_id FROM players WHERE plain = ?")
-      .bind(plain(decodeURIComponent(parts[1]!)))
-      .first<{ owner_id: string }>();
+    // A name as a board shows it: one somebody chose, or "@handle" — whoever is signed in under that handle now.
+    const name = decodeURIComponent(parts[1]!);
+    const player = name.startsWith("@")
+      ? await db
+          .prepare("SELECT p.owner_id FROM players p JOIN users u ON p.owner_id = 'u:' || u.id WHERE u.handle_lower = ?")
+          .bind(name.slice(1).toLowerCase())
+          .first<{ owner_id: string }>()
+      : await db.prepare("SELECT owner_id FROM players WHERE plain = ?").bind(plain(name)).first<{ owner_id: string }>();
     if (!player) return refused(404, "nobody has that name");
     await db.prepare("DELETE FROM runs WHERE owner_id = ?").bind(player.owner_id).run();
     await db.prepare("DELETE FROM players WHERE owner_id = ?").bind(player.owner_id).run();

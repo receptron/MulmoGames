@@ -76,7 +76,8 @@ export function boardOf(game: string): Board | undefined {
       return { score: answer.score, name: answer.name, ...(answer.daily ? { daily: answer.daily } : {}), all: answer.all };
     },
     async signOut() {
-      await fetch("/api/auth/logout", { method: "POST" });
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error(`the site answered ${response.status}`);
       // Who is signed in is asked afresh by the next board.
       known = undefined;
     },

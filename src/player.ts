@@ -102,7 +102,7 @@ export type Listed = {
 export type Board = {
   list(board: { level: number; daily?: string; limit?: number }): Promise<Listed | null>;
   post(run: { level: number; daily?: string; seed?: number; log: Packed; name?: string }): Promise<Posted | { error: string }>;
-  /** Ends being signed in, where the site has signing in. */
+  /** Ends being signed in, where the site has signing in; fails (rejects) when it could not be done. */
   signOut?(): Promise<void>;
 };
 
@@ -738,10 +738,21 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const out = el("button", "gs-signout", "Sign out");
       out.onclick = async () => {
         out.disabled = true;
-        await board.signOut!().catch(() => undefined);
+        const done = await board.signOut!().then(
+          () => true,
+          () => false,
+        );
+        out.disabled = false;
+        // Not signed out (the site could not be reached, or said no): they still are, and the way out is still here.
+        if (!done) return void (out.textContent = "Sign out (try again)");
         out.remove();
+        // Who plays next is asked of the site afresh, and no board is shown until it has answered: the one kept was
+        // made for somebody signed in.
         signedInHere = false;
         playerName = null;
+        signInAt = undefined;
+        boardThere = null;
+        boardBox = null;
         boardAsked = false;
       };
       node.append(out);

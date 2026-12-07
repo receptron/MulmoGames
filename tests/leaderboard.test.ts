@@ -436,6 +436,12 @@ describe("the boards for somebody signed in", () => {
     (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET blocked = 1").run();
     expect((await as("POST", "/api/scores", sent(run))).status).toBe(403);
     expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.of).toBe(0);
+    // The keeper takes a signed-in player off the boards by the name the boards show.
+    (env.SCORES as ReturnType<typeof database>).raw.prepare("UPDATE users SET blocked = 0").run();
+    expect((await as("POST", "/api/scores", sent(run))).status).toBe(201);
+    expect((await ask("DELETE", "/api/players/%40nobody_here", undefined, "keeper-of-the-site")).status).toBe(404);
+    expect((await ask("DELETE", "/api/players/%40sato_k", undefined, "keeper-of-the-site")).status).toBe(200);
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`)).body.of).toBe(0);
     // With a key, as ever: a name is chosen and a key told.
     const keyed = await ask("POST", "/api/scores", sent(run, { name: "Lark" }));
     expect(keyed.body).toMatchObject({ name: "Lark", key: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
