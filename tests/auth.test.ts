@@ -257,6 +257,14 @@ describe("signing in with X", () => {
     expect((await one.signIn("code-odd")).status).toBe(502);
     accounts["code-odd"] = { id: "3003", username: "a name with spaces", name: "x" };
     expect((await one.signIn("code-odd")).status).toBe(502);
+    // X cannot be reached at all: the same answer, not an error of this site's, and the cookie of the way out goes.
+    const reach = env.outside!;
+    env.outside = async () => {
+      throw new TypeError("fetch failed");
+    };
+    expect((await one.signIn("code-sato")).status).toBe(502);
+    expect(one.jar.has("__Host-mg_oauth")).toBe(false);
+    env.outside = reach;
     expect(await one.me()).toBeNull();
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 0 });
 
@@ -380,7 +388,7 @@ describe("sharing a game as somebody signed in", () => {
     // Written another way — the old address, another's handle, another case — it is sent on, with what was asked.
     for (const other of [`/p/${id}`, `/games/somebody/${id}`, `/games/sato_k/${id}`]) {
       const sent = await page(`${other}?seed=5`);
-      expect([sent.status, sent.headers.get("location")]).toEqual([301, `/games/Sato_K/${id}?seed=5`]);
+      expect([sent.status, sent.headers.get("location")]).toEqual([302, `/games/Sato_K/${id}?seed=5`]);
     }
     // They rename at X and sign in again: the game moves with them, and the old address still finds it.
     accounts["code-sato"] = { ...accounts["code-sato"]!, username: "sato_new" };

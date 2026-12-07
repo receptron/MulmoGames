@@ -144,7 +144,7 @@ Consequences that span files:
   handle changes, and one given up goes to its new holder. Without `X_CLIENT_ID` and a database a site says it has no
   signing in. Somebody signed in shares with no key (`share()` in `share/api.ts`): the game is kept under `u:<users.id>`,
   its maker is `@handle` as the handle is now (`handleNow`), and its one address is `/games/<handle>/<id>`
-  (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 301 — `/p/<id>`, a handle
+  (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 302 — `/p/<id>`, a handle
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
   (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
   shares that way until it can sign somebody in. The make page shows who is signed in (`account` in
@@ -155,6 +155,13 @@ Consequences that span files:
   to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
   left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
   boards, and sends no key for them. A name and a key still work on the boards as before.
+- **Points are a ledger, and a play earns them only by being played again** (`share/points.ts`,
+  `migrations/0003_points.sql`). `MILESTONES` says what each of the site's own games gives points for: `daily` (today's
+  board, once a day; `beats: "first"` asks for more than `targetOf` — what always taking the first move scores on that
+  day's board, the same for everybody, shown on the board as `Listed.target`) and `once` (the first play that ends
+  with a variable so high). `award` is called by `post` for somebody signed in alone, writes an `earn_achievement` row
+  under a `source_key` the table lets in once, and sets `users.player_points` to the ledger added up. A day that is
+  past and a free play earn nothing. `creator_points` is the other purse, for Phase 3; nothing spends either yet.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

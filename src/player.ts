@@ -79,7 +79,7 @@ export type PlayerOptions = {
 /** Where a player stands on a board, among how many, with their best there; `improved` when this play is that best. */
 export type Standing = { rank: number; of: number; best: number; improved: boolean };
 /** What the site says of a play sent to it: the score it found by playing it again, and where that stands. */
-export type Posted = { score: number; name: string; daily?: Standing; all: Standing };
+export type Posted = { score: number; name: string; daily?: Standing; all: Standing; points?: { earned: number; total: number } };
 /** A board as it is shown: its first places, and the asker's own name and place when the site knows them. */
 /**
  * A name on it may have an address of its own (`link`: who that is, elsewhere), and where the site has signing in
@@ -89,8 +89,12 @@ export type Listed = {
   of: number;
   top: { rank: number; name: string; score: number; link?: string }[];
   name?: string;
+  /** The address of the asker's own name, when it has one. */
+  link?: string;
   you?: { rank: number; score: number };
   signIn?: string;
+  /** The score a play on this board must pass today to earn the day's point, where the site gives one. */
+  target?: number;
   /** The asker is signed in on the site (their name is theirs by that, not by anything this browser keeps). */
   signedIn?: boolean;
 };
@@ -673,13 +677,17 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const submit = el("button", "gs-button gs-post", "Post score");
     form.append(name, submit);
     const again = el("button", "gs-button gs-post gs-again", "Try again");
+    const aim = el("div", "gs-board-target");
     const showTop = (listed: Listed | null) => {
       list.replaceChildren();
       if (!listed) return;
+      // The day's target, where there is one: said plainly, whoever is asking.
+      aim.textContent = listed.target === undefined ? "" : `Today's target: more than ${listed.target}`;
+      if (listed.target !== undefined && !aim.isConnected) list.before(aim);
       const rows = listed.top.slice(0, TOP_SHOWN).map((row) => ({ ...row, you: listed.you?.rank === row.rank && listed.name === row.name }));
       // Their own place under the first few, when it is further down.
       if (listed.you && listed.name && !rows.some((row) => row.you))
-        rows.push({ rank: listed.you.rank, name: listed.name, score: listed.you.score, you: true });
+        rows.push({ rank: listed.you.rank, name: listed.name, score: listed.you.score, you: true, ...(listed.link ? { link: listed.link } : {}) });
       for (const row of rows) {
         const item = el("li", `gs-top-row${row.you ? " gs-you" : ""}`);
         // A name with an address of its own (who that is, elsewhere) is a link to it: always opened apart, as text.
@@ -730,7 +738,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       playerName = posted.name;
       form.remove();
       note.classList.remove("gs-refused");
-      note.textContent = [...(posted.daily ? [place("today", posted.daily)] : []), place("all time", posted.all)].join(" · ");
+      note.textContent = [
+        ...(posted.daily ? [place("today", posted.daily)] : []),
+        place("all time", posted.all),
+        // What the play earned, and what they have in all.
+        ...(posted.points?.earned ? [`+${posted.points.earned} pt (${posted.points.total} in all)`] : []),
+      ].join(" · ");
       // What the site made of the play, for a check of the page to read.
       root.dataset.rank = JSON.stringify(posted);
       await refresh();

@@ -4,6 +4,7 @@ import { readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { handle, type Env } from "../share/api.ts";
 import { MOST_RUNS_A_DAY, MOST_RUN_BYTES } from "../share/leaderboard.ts";
+import { award, targetOf } from "../share/points.ts";
 import { ranked } from "../share/ranked.ts";
 import { RANKED } from "../share/ranked-ids.ts";
 import { MOST_INPUTS, load, verify } from "../share/replay.ts";
@@ -46,7 +47,8 @@ const ask = async (method: string, path: string, body?: unknown, key?: string, i
   );
   return { status: response.status, body: (await response.json()) as any };
 };
-const daily = (from = 0) => played(game.daily!.level, dailySeed("pebble-pop", TODAY), from);
+const YESTERDAY = "2026-12-07";
+const daily = (from = 0, day = TODAY) => played(game.daily!.level, dailySeed("pebble-pop", day), from);
 const sent = (run: { log: GameEvent[] }, more: Record<string, unknown> = {}) => ({ game: "pebble-pop", daily: TODAY, log: pack(run.log), ...more });
 
 beforeEach(() => {
@@ -80,6 +82,8 @@ describe("playing a play again", () => {
       seed: dailySeed("pebble-pop", TODAY),
       score: run.score,
       inputs: run.log.length,
+      // What the play ended with, for the milestones a game gives points for.
+      vars: expect.objectContaining({ score: run.score }),
     });
     const free = played(2, 77);
     expect(verify(ranked["pebble-pop"]!, { level: 2, seed: 77, log: free.log }, NOW)).toMatchObject({ level: 2, daily: "", seed: 77, score: free.score });
@@ -445,5 +449,91 @@ describe("the boards for somebody signed in", () => {
     // With a key, as ever: a name is chosen and a key told.
     const keyed = await ask("POST", "/api/scores", sent(run, { name: "Lark" }));
     expect(keyed.body).toMatchObject({ name: "Lark", key: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
+  });
+});
+
+describe("points for playing", () => {
+  const here = "https://example.test";
+  const db = () => (env.SCORES as ReturnType<typeof database>).raw;
+  const signedIn = async (id: string, named: string, token: string) => {
+    const at = new Date(NOW).toISOString();
+    db()
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, named, named.toLowerCase(), named, at, at);
+    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("hex");
+    db()
+      .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .run(hash, id, NOW / 1000 + 86_400, at);
+    return async (method: string, path: string, body?: unknown) => {
+      const response = await handle(
+        new Request(`${here}${path}`, {
+          method,
+          headers: { cookie: `__Host-mg_session=${token}`, origin: here },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+        env,
+      );
+      return { status: response.status, body: (await response.json()) as any };
+    };
+  };
+
+  test("today's board has a target, the same for everybody: a play that passes it earns the day's point, once", async () => {
+    const as = await signedIn("user000000000001", "Sato_K", "t".repeat(40));
+    const board = await ask("GET", `/api/scores/pebble-pop?level=0&daily=${TODAY}`);
+    const target = targetOf(ranked["pebble-pop"]!, TODAY)!;
+    expect(target).toBeGreaterThan(0);
+    expect(board.body.target).toBe(target);
+    // Not on a day that is past, nor on a board that is nobody's day.
+    expect((await ask("GET", `/api/scores/pebble-pop?level=0&daily=${YESTERDAY}`)).body.target).toBeUndefined();
+    expect((await ask("GET", "/api/scores/pebble-pop?level=0")).body.target).toBeUndefined();
+
+    // A play that does not pass the target earns nothing.
+    const plays = Array.from({ length: 12 }, (_, from) => daily(from));
+    const short = plays.find((play) => play.score <= target)!;
+    const better = plays.find((play) => play.score > target)!;
+    expect((await as("POST", "/api/scores", sent(short))).body.points).toEqual({ earned: 0, total: 0, for: [] });
+    expect((await as("POST", "/api/scores", sent(better))).body.points).toEqual({ earned: 1, total: 1, for: [`daily:${TODAY}`] });
+    // Sent again, and bettered: the day's point is earned once.
+    expect((await as("POST", "/api/scores", sent(better))).body.points).toEqual({ earned: 0, total: 1, for: [] });
+    expect(db().prepare("SELECT user_id, bucket, kind, source_key, delta, status FROM point_ledger").all()).toEqual([
+      {
+        user_id: "user000000000001",
+        bucket: "player",
+        kind: "earn_achievement",
+        source_key: `achieve:pebble-pop:daily:${TODAY}:user000000000001`,
+        delta: 1,
+        status: "confirmed",
+      },
+    ]);
+    expect(db().prepare("SELECT player_points, creator_points FROM users").get()).toEqual({ player_points: 1, creator_points: 0 });
+  });
+
+  test("yesterday's board and a free play earn nothing, and neither does anybody who is not signed in", async () => {
+    const as = await signedIn("user000000000001", "Sato_K", "t".repeat(40));
+    expect((await as("POST", "/api/scores", { ...sent(daily(1, YESTERDAY)), daily: YESTERDAY })).body.points).toEqual({ earned: 0, total: 0, for: [] });
+    expect((await as("POST", "/api/scores", { game: "pebble-pop", level: 2, seed: 77, log: pack(played(2, 77).log) })).body.points).toEqual({
+      earned: 0,
+      total: 0,
+      for: [],
+    });
+    const target = targetOf(ranked["pebble-pop"]!, TODAY)!;
+    const better = Array.from({ length: 12 }, (_, from) => daily(from)).find((play) => play.score > target)!;
+    const keyed = await ask("POST", "/api/scores", sent(better, { name: "Lark" }));
+    expect(keyed.status).toBe(201);
+    expect(keyed.body.points).toBeUndefined();
+    expect(db().prepare("SELECT COUNT(*) AS n FROM point_ledger").get()).toEqual({ n: 0 });
+  });
+
+  test("a milestone of a game is earned by the first play that ends with it, and never again", async () => {
+    const at = new Date(NOW).toISOString();
+    db()
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES ('user000000000001', 'a', 'a', 'A', ?, ?)")
+      .run(at, at);
+    const run = { level: 0, daily: "", seed: 1, score: 9000, inputs: 10, vars: { best: 1024 } };
+    const give = (vars: Record<string, unknown>) =>
+      award(env.SCORES!, "user000000000001", ranked["grove-doubles"]!, { ...run, vars }, TODAY, at, () => crypto.randomUUID().slice(0, 16));
+    expect(await give({ best: 1024 })).toEqual({ earned: 0, total: 0, for: [] });
+    expect(await give({ best: 2048 })).toEqual({ earned: 5, total: 5, for: ["stone-2048"] });
+    expect(await give({ best: 4096 })).toEqual({ earned: 0, total: 5, for: [] });
   });
 });

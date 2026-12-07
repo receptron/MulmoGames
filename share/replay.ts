@@ -32,7 +32,7 @@ export function load(bundle: Bundle): Loaded {
 /** What was sent of a play. */
 export type Run = { level?: unknown; daily?: unknown; seed?: unknown; log?: unknown };
 /** A play that was played again and stands: where it was, what it scored, and how it is kept. */
-export type Verified = { level: number; daily: string; seed: number | null; score: number; inputs: number };
+export type Verified = { level: number; daily: string; seed: number | null; score: number; inputs: number; vars: Record<string, unknown> };
 
 const DAY = 86_400_000;
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value);
@@ -87,5 +87,5 @@ export function verify(bundle: Bundle, run: Run, now: number, clock: () => numbe
   if (!state.outcome) return "the play has not ended";
   const score = bestOf(game, state);
   if (score === null) return "the play ended without a score";
-  return { level, daily, seed: seed ?? null, score, inputs: log.length };
+  return { level, daily, seed: seed ?? null, score, inputs: log.length, vars: state.vars };
 }

@@ -52,7 +52,7 @@ const HEADERS = {
 /**
  * Serves /p/<id> and /games/<handle>/<id> with dynamic OGP tags when the shared game exists, or the base player page
  * otherwise. A game has one address: /games/<handle>/<id> under the handle its maker has now if they were signed in
- * when they shared it, /p/<id> if not — any other way of writing it is sent on to that one (301), so an address under
+ * when they shared it, /p/<id> if not — any other way of writing it is sent on to that one (302: the one address follows a handle, so where it leads today may lead back tomorrow), so an address under
  * a handle given up still finds the game, and says whose it is today.
  */
 export async function renderPlayPage(request: Request, env: OgpEnv, rawId: string): Promise<Response> {
@@ -65,7 +65,7 @@ export async function renderPlayPage(request: Request, env: OgpEnv, rawId: strin
     const { path, ...shared } = await asNow(env, JSON.parse(kept) as Shared);
     const url = new URL(request.url);
     if (url.pathname !== path)
-      return new Response(null, { status: 301, headers: { location: `${path}${url.search}`, "cache-control": "no-store", "x-robots-tag": "noindex" } });
+      return new Response(null, { status: 302, headers: { location: `${path}${url.search}`, "cache-control": "no-store", "x-robots-tag": "noindex" } });
     return new Response(injectOgp(base, shared, `${url.origin}${path}`), { status: 200, headers: HEADERS });
   } catch {
     return new Response(base, { status: 200, headers: HEADERS });
