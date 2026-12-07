@@ -22,8 +22,9 @@ export function gameIds(folder: string, only?: string[]): string[] {
 /** The module's code: imports of exactly the files of the games named, and the list made of them. */
 export function gamesModule(folder: string, ids: string[]): string {
   const imports: string[] = [];
+  // A path as an import writes one: forward slashes on every system (Windows resolves with backslashes).
   const named = (path: string, query = ""): string => {
-    imports.push(`import f${imports.length} from ${JSON.stringify(path + query)};`);
+    imports.push(`import f${imports.length} from ${JSON.stringify(path.replaceAll("\\", "/") + query)};`);
     return `f${imports.length - 1}`;
   };
   const files = (dir: string, wanted: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((name) => wanted.test(name)) : []).sort();
