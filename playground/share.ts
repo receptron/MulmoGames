@@ -273,10 +273,13 @@ export async function account(): Promise<{ user: Account | null; line: HTMLEleme
     line.append(go, " ", t("signInNote"));
     return { user, line };
   }
-  const who = el("a", "", `@${user.handle}`);
-  who.href = `https://x.com/${user.handle}`;
-  who.target = "_blank";
-  who.rel = "noopener";
+  // (No handle: theirs went to another account, and signing in again gives them their present one.)
+  const who = el(user.handle ? "a" : "span", "", user.handle ? `@${user.handle}` : user.displayName);
+  if (who instanceof HTMLAnchorElement) {
+    who.href = `https://x.com/${user.handle}`;
+    who.target = "_blank";
+    who.rel = "noopener";
+  }
   const out = el("button", "sh-button sh-quiet", t("signOut"));
   out.id = "sign-out";
   out.onclick = async () => {

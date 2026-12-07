@@ -138,9 +138,18 @@ function bundleOf(body: unknown): { game: Record<string, unknown>; levels: unkno
 }
 
 /** What the page that plays a game is given: everything kept but whose it is. */
-/** The handle, as it is now, of whoever signed in and shared a game; null for a game shared with a key. */
-export const handleNow = async (env: Env, shared: Shared): Promise<string | null> =>
-  shared.owner.startsWith("u:") ? handleOf(env.SCORES, shared.owner.slice(2)) : null;
+/**
+ * A shared game with its maker and its address as they are now. One shared with a key is as it was kept, at /p/<id>.
+ * One shared by somebody signed in is theirs under the handle they have today, at /games/<handle>/<id> — and while
+ * they have none (it went to another account, and they have not signed in since) it names nobody, at /p/<id>: the
+ * handle it was shared under is somebody else's now.
+ */
+export async function asNow(env: Env, shared: Shared): Promise<Shared & { path: string }> {
+  if (!shared.owner.startsWith("u:")) return { ...shared, path: `/p/${shared.id}` };
+  const handle = await handleOf(env.SCORES, shared.owner.slice(2));
+  const rest = Object.fromEntries(Object.entries(shared).filter(([name]) => name !== "author")) as Omit<Shared, "author">;
+  return handle ? { ...rest, author: `@${handle}`, path: `/games/${handle}/${shared.id}` } : { ...rest, path: `/p/${shared.id}` };
+}
 
 const shown = (shared: Shared): Omit<Shared, "owner"> =>
   Object.fromEntries(Object.entries(shared).filter(([name]) => name !== "owner")) as Omit<Shared, "owner">;
@@ -196,9 +205,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
           ? await signAssetUrls(url.origin, env.ASSET_SECRET, `g/${shared.id}`, shared.assets)
           : undefined;
       // A game of somebody signed in is theirs under the handle they have now, at the address that says so.
-      const handle = await handleNow(env, shared);
-      const theirs = handle ? { author: `@${handle}`, path: `/games/${handle}/${shared.id}` } : {};
-      return json({ ...shown(shared), ...theirs, ...(assetUrls ? { assets: assetUrls } : {}) });
+      return json({ ...shown(await asNow(env, shared)), ...(assetUrls ? { assets: assetUrls } : {}) });
     }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
@@ -251,7 +258,11 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   const owner: Owner = kept ? (JSON.parse(kept) as Owner) : { games: [] };
   // Somebody signed in is known by their handle, as it is now: no name is chosen, and none that can be chosen
   // begins with "@".
-  if (user) owner.name = `@${user.handle}`;
+  // (Somebody whose handle went to another account, until they sign in again, shares as nobody in particular.)
+  if (user) {
+    if (user.handle) owner.name = `@${user.handle}`;
+    else delete owner.name;
+  }
   if (player && !owner.name) {
     const taken = await store.get(`n:${plain(player.name)}`);
     if (!taken || taken === ownerId) {
@@ -312,7 +323,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   return json(
     {
       id,
-      path: user ? `/games/${user.handle}/${id}` : `/p/${id}`,
+      path: user?.handle ? `/games/${user.handle}/${id}` : `/p/${id}`,
       title: shared.title,
       ...(owner.name ? { author: owner.name } : {}),
       ...(assetUrls ? { assets: assetUrls } : {}),
@@ -358,7 +369,8 @@ async function mine(request: Request, store: Store, env: Env): Promise<Response>
   const kept = key ? await store.get(`o:${await hashed(key)}`) : user ? await store.get(`o:u:${user.id}`) : null;
   if (!kept && !user) return refused(403, "that key is not known here");
   // Somebody signed in who has shared nothing yet has an empty list, under their handle as it is now.
-  const owner = { ...(kept ? (JSON.parse(kept) as Owner) : { games: [] }), ...(user ? { name: `@${user.handle}` } : {}) };
+  const record = kept ? (JSON.parse(kept) as Owner) : { games: [] };
+  const owner: Owner = user ? { games: record.games, ...(user.handle ? { name: `@${user.handle}` } : {}) } : record;
   const games = [];
   for (const id of owner.games) {
     const game = await store.get(`g:${id}`);

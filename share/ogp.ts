@@ -1,7 +1,7 @@
 // Standalone page renderer for /p/<id>: serves the player HTML with per-game Open Graph and
 // Twitter Card meta tags so shared links show the work's title, creator, and summary on X, LINE,
 // Slack and other messengers, while keeping the page unlisted (noindex) and isolated (COOP/COEP).
-import { handleNow, type Env, type Shared } from "./api.ts";
+import { asNow, type Env, type Shared } from "./api.ts";
 
 export type OgpEnv = Env & { page: () => Promise<string> };
 
@@ -62,13 +62,11 @@ export async function renderPlayPage(request: Request, env: OgpEnv, rawId: strin
   const kept = await env.GAMES.get(`g:${id}`);
   if (!kept) return new Response(base, { status: 200, headers: HEADERS });
   try {
-    const shared = JSON.parse(kept) as Shared;
+    const { path, ...shared } = await asNow(env, JSON.parse(kept) as Shared);
     const url = new URL(request.url);
-    const handle = await handleNow(env, shared);
-    const path = handle ? `/games/${handle}/${id}` : `/p/${id}`;
     if (url.pathname !== path)
       return new Response(null, { status: 301, headers: { location: `${path}${url.search}`, "cache-control": "no-store", "x-robots-tag": "noindex" } });
-    return new Response(injectOgp(base, handle ? { ...shared, author: `@${handle}` } : shared, `${url.origin}${path}`), { status: 200, headers: HEADERS });
+    return new Response(injectOgp(base, shared, `${url.origin}${path}`), { status: 200, headers: HEADERS });
   } catch {
     return new Response(base, { status: 200, headers: HEADERS });
   }

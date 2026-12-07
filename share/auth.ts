@@ -62,16 +62,23 @@ const redirect = (to: string, cookies: string[] = []): Response => {
 };
 
 type Row = { id: string; handle: string; display_name: string; avatar_url: string | null };
-const shown = (row: Row): User => ({ id: row.id, handle: row.handle, displayName: row.display_name, avatarUrl: row.avatar_url });
+// Somebody without a handle at the moment is told an empty one: the stand-in is nothing to show.
+const shown = (row: Row): User => ({ id: row.id, handle: shownHandle(row.handle) ?? "", displayName: row.display_name, avatarUrl: row.avatar_url });
 /** Somebody signed in, as the service knows them: `blocked` when whoever runs the site has set them aside. */
 export type Member = User & { blocked: boolean };
 
 /** Whether a request was made by a page of this site. A cookie goes with a request from any page; this does not. */
 export const fromHere = (request: Request): boolean => request.headers.get("origin") === new URL(request.url).origin;
 
-/** The handle a user has now, by their id; null for nobody. */
+/**
+ * A handle as it may be shown and written in an address: null for the stand-in ("!…") of somebody whose X handle
+ * went to another account and who has not signed in since — it is no handle, and it holds their id.
+ */
+export const shownHandle = (handle: string | null | undefined): string | null => (handle && !handle.startsWith("!") ? handle : null);
+
+/** The handle a user has now, by their id; null for nobody, and for somebody with none at the moment. */
 export const handleOf = async (db: Database | undefined, id: string): Promise<string | null> =>
-  db ? ((await db.prepare("SELECT handle FROM users WHERE id = ?").bind(id).first<{ handle: string }>())?.handle ?? null) : null;
+  db ? shownHandle((await db.prepare("SELECT handle FROM users WHERE id = ?").bind(id).first<{ handle: string }>())?.handle) : null;
 
 /** Who a request is from, by its cookie, with when their term ends; null for anybody not signed in. */
 async function signedIn(request: Request, db: Database | undefined, now: number): Promise<{ user: Member; token: string; expires: number } | null> {

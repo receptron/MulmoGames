@@ -170,7 +170,7 @@ describe("signing in with X", () => {
     expect(lark).toMatchObject({ handle: "SATO_k" });
     expect(lark.id).not.toBe(first.id);
     // Sato, not yet signed in again, is still Sato — under no X handle — and their browser is still signed in.
-    expect(await one.me()).toMatchObject({ id: first.id, handle: `!${first.id}` });
+    expect(await one.me()).toMatchObject({ id: first.id, handle: "" });
     await browser().signIn("code-sato");
     expect(await one.me()).toMatchObject({ id: first.id, handle: "sato_new" });
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 2 });
@@ -389,10 +389,36 @@ describe("sharing a game as somebody signed in", () => {
     expect(await (await page(`/games/sato_new/${id}`)).text()).toContain("by @sato_new");
     expect(await (await browser().ask("GET", `/api/games/${id}`)).json()).toMatchObject({ author: "@sato_new", path: `/games/sato_new/${id}` });
 
+    // Their handle goes to another account before they sign in again: the game names nobody and is at /p/ — never
+    // under the stand-in that holds their id, and not under a handle that is somebody else's now.
+    accounts["code-lark"] = { id: "2002", username: "Sato_New", name: "Lark" };
+    await browser().signIn("code-lark");
+    const user = (await one.me())!;
+    expect(user.handle).toBe("");
+    const nobodys = (await (await browser().ask("GET", `/api/games/${id}`)).json()) as Record<string, unknown>;
+    expect(nobodys).toMatchObject({ path: `/p/${id}` });
+    expect(nobodys.author).toBeUndefined();
+    expect((await page(`/games/Sato_New/${id}`)).headers.get("location")).toBe(`/p/${id}`);
+    const plainPage = await (await page(`/p/${id}`)).text();
+    expect(plainPage).not.toContain(user.id);
+    expect(plainPage).not.toContain("@");
+    // What they share meanwhile is nobody's in particular, and still theirs to list and take down.
+    const meanwhile = (await (await one.ask("POST", "/api/games", here, bundle())).json()) as { id: string; path: string; author?: string };
+    expect(meanwhile).toMatchObject({ path: `/p/${meanwhile.id}` });
+    expect(meanwhile.author).toBeUndefined();
+    expect(JSON.stringify(await (await one.ask("GET", "/api/owner")).json())).not.toContain(user.id);
+    // Signed in again under a handle of their own, everything is theirs by name once more.
+    accounts["code-sato"] = { ...accounts["code-sato"]!, username: "sato_third" };
+    await browser().signIn("code-sato");
+    expect(await (await browser().ask("GET", `/api/games/${meanwhile.id}`)).json()).toMatchObject({
+      author: "@sato_third",
+      path: `/games/sato_third/${meanwhile.id}`,
+    });
+
     // A game shared with a key is at /p/, and nowhere under a handle.
     const keyed = (await (await browser().ask("POST", "/api/games", {}, bundle())).json()) as { id: string };
     expect((await page(`/p/${keyed.id}`)).status).toBe(200);
-    expect((await page(`/games/Sato_K/${keyed.id}`)).headers.get("location")).toBe(`/p/${keyed.id}`);
+    expect((await page(`/games/sato_third/${keyed.id}`)).headers.get("location")).toBe(`/p/${keyed.id}`);
     // No such game: the page itself, which says so.
     expect((await page("/games/Sato_K/Nope12345678")).status).toBe(200);
   });
