@@ -128,9 +128,11 @@ Consequences that span files:
   rare — candidates, to be played by somebody before any is added. Neither puzzle is on the site's boards yet.
 - **Two sites are built from this repository** (`LEADERBOARD_PLAN.md`, sections 10 and 11). The whole site
   (`wrangler.toml`, `playground/dist`, mulmogames.pages.dev) holds every game, making and sharing, and the MCP server. The
-  site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: the games named in
-  `playground/featured.json` and no file of any other, the one page that plays them, and `/api` for the boards of scores
-  alone (`featured/functions`). Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
+  site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: on its front page
+  the games named in `playground/featured.json` and no file of any other; the pages for making, sharing and playing what
+  people make (`/make`, `/p/<id>`, `/games/<handle>/<id>`, `/admin`); and the whole of `/api` (`featured/functions`, the
+  same service, with the same KV namespace of shared games as the whole site — a game shared at either is found at
+  both). It has no MCP server and no view for an assistant's conversation. Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
   imports of exactly the games a build holds. `featured/` has a `package.json` only because Cloudflare's tools take the
   nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
   settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
