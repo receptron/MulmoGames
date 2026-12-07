@@ -155,6 +155,13 @@ Consequences that span files:
   to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
   left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
   boards, and sends no key for them. A name and a key still work on the boards as before.
+- **Points are a ledger, and a play earns them only by being played again** (`share/points.ts`,
+  `migrations/0003_points.sql`). `MILESTONES` says what each of the site's own games gives points for: `daily` (today's
+  board, once a day; `beats: "first"` asks for more than `targetOf` — what always taking the first move scores on that
+  day's board, the same for everybody, shown on the board as `Listed.target`) and `once` (the first play that ends
+  with a variable so high). `award` is called by `post` for somebody signed in alone, writes an `earn_achievement` row
+  under a `source_key` the table lets in once, and sets `users.player_points` to the ledger added up. A day that is
+  past and a free play earn nothing. `creator_points` is the other purse, for Phase 3; nothing spends either yet.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

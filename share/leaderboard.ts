@@ -5,6 +5,7 @@
 // D1 has as they are, and the tests give it SQLite (migrations/ holds the tables).
 import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, type Env } from "./api.ts";
 import { fromHere, userOf } from "./auth.ts";
+import { award, targetOf } from "./points.ts";
 import { load, verify, type Bundle, type Run } from "./replay.ts";
 
 /** The part of a D1 database this needs. */
@@ -166,7 +167,19 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   // A day's play counts on the day's board and on the board of all time.
   const daily = run.daily ? await enter(db, way, boardOf(game, run.level, run.daily), owner, run, log, at) : undefined;
   const all = await enter(db, way, boardOf(game, run.level, ""), owner, run, log, at);
-  return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given || user ? {} : { key }) }, 201);
+  // What the play earned: for somebody signed in alone, since points are a user's.
+  const points = user ? await award(db, user.id, bundle, run, at.slice(0, 10), at, () => drawn(16)) : null;
+  return json(
+    {
+      score: run.score,
+      name,
+      ...(daily ? { daily: { date: run.daily, ...daily } } : {}),
+      all,
+      ...(points ? { points } : {}),
+      ...(given || user ? {} : { key }),
+    },
+    201,
+  );
 }
 
 async function top(request: Request, env: Env, db: Database, games: Record<string, Bundle>, game: string): Promise<Response> {
@@ -197,6 +210,7 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
   const player = owner ? await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>() : null;
   // Somebody signed in is their handle as it is now, before their first score and after a change of it.
   const name = user ? (user.handle ? `@${user.handle}` : undefined) : (player?.name ?? (owner ? await sharedName(env, owner) : undefined));
+  const target = daily && daily === new Date().toISOString().slice(0, 10) ? targetOf(games[game]!, daily) : null;
   const mine = player
     ? await db
         .prepare("SELECT id, metric, created_at FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ? AND owner_id = ?")
@@ -212,6 +226,8 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
     // Their name: the one their scores stand under, or the one they share games under and a first score will take.
     ...(name ? { name } : {}),
     ...(mine ? { you: { rank: (await standing(db, way, board, mine)).rank, score: mine.metric } } : {}),
+    // Today's board, where the day has a target: the score a play must pass to earn the day's point.
+    ...(target !== null ? { target } : {}),
   });
 }
 

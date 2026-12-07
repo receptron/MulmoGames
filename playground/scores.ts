@@ -84,7 +84,13 @@ export function boardOf(game: string): Board | undefined {
       if (!response.ok || answer.error) return { error: answer.error ?? `the site answered ${response.status}`, ...(nameless() ? { askName: true } : {}) };
       if (answer.key) hold(answer.key);
       // The key goes no further than this browser's keeping: the shell is told the score and the places.
-      return { score: answer.score, name: answer.name, ...(answer.daily ? { daily: answer.daily } : {}), all: answer.all };
+      return {
+        score: answer.score,
+        name: answer.name,
+        ...(answer.daily ? { daily: answer.daily } : {}),
+        all: answer.all,
+        ...(answer.points ? { points: answer.points } : {}),
+      };
     },
     async signOut() {
       const response = await fetch("/api/auth/logout", { method: "POST" });

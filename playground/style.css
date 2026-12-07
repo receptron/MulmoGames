@@ -926,6 +926,11 @@ body.playing {
   color: inherit;
   opacity: 0.8;
 }
+.gs-board-target {
+  margin: 2px 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
 .gs-signout {
   display: block;
   margin: 4px 0 0;
