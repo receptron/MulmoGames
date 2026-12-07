@@ -221,6 +221,7 @@ export function checkNames(game: Game): Problem[] {
     checkTemplate(outcome.message, `outcomes.${i}.message`, []);
   });
   if (game.best !== undefined) checkExpr(game.best, "best", []);
+  if (game.share !== undefined) checkTemplate(game.share, "share", []);
   game.levelChecks?.forEach((check, i) => checkExpr(check.check, `levelChecks.${i}.check`, []));
   game.hud?.forEach((item, i) => {
     checkExpr(item.value, `hud.${i}.value`, []);

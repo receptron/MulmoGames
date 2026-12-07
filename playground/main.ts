@@ -39,15 +39,31 @@ function close(): void {
 }
 
 // `?seed=…` in the address deals the first play of the game opened with the page from that seed (a game with
-// `random: "fresh"`): a deal to hand to someone, and what a test of such a game starts from.
-const seedAsked = /^-?\d+$/.test(new URLSearchParams(location.search).get("seed") ?? "") ? Number(new URLSearchParams(location.search).get("seed")) : undefined;
-let seedUsed = false;
+// `random: "fresh"`): a deal to hand to someone, and what a test of such a game starts from. `?level=3` opens its third
+// level, and `?daily` its board of the day. These are of the game the page was opened with, not of the next one picked.
+const query = new URLSearchParams(location.search);
+const whole = (name: string) => (/^-?\d+$/.test(query.get(name) ?? "") ? Number(query.get(name)) : undefined);
+const seedAsked = whole("seed");
+const levelAsked = whole("level");
+const dailyAsked = query.has("daily");
+let askedUsed = false;
 
 function open(entry: Entry): void {
   player?.dispose();
-  const seed = seedUsed ? undefined : seedAsked;
-  seedUsed = true;
-  player = mountGame(stage, entry.game, entry.levels, 0, (src) => assetUrls[entry.folder + src], { onExit: close, ...(seed === undefined ? {} : { seed }) });
+  const first = !askedUsed;
+  askedUsed = true;
+  const startAt = first && levelAsked !== undefined && levelAsked >= 1 && levelAsked <= entry.levels.length ? levelAsked - 1 : 0;
+  // Where somebody else finds the same board: today's, or the one dealt from a seed.
+  const address = (play: { daily: boolean; level: number; seed?: number }) => {
+    const search = play.daily ? "?daily" : play.seed === undefined ? "" : `?seed=${play.seed}${play.level > 0 ? `&level=${play.level + 1}` : ""}`;
+    return `${location.origin}${location.pathname}${search}#${entry.game.id}`;
+  };
+  player = mountGame(stage, entry.game, entry.levels, startAt, (src) => assetUrls[entry.folder + src], {
+    onExit: close,
+    address,
+    ...(first && dailyAsked ? { daily: true } : {}),
+    ...(first && seedAsked !== undefined ? { seed: seedAsked } : {}),
+  });
   document.body.classList.add("playing");
   script.textContent = JSON.stringify(entry.doc, null, 2);
   [...nav.children].forEach((button, i) => button.classList.toggle("active", entries[i] === entry));

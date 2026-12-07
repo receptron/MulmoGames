@@ -157,6 +157,13 @@ export function loadGame(doc: unknown): Game {
   problems.push(...soundProblems(game.sounds));
   // What is spoken is YomiScript, read by its own parser, and cast from voices the synthesizer has.
   problems.push(...voiceProblems(game));
+  // A board of the day is the play's seed chosen by the date: the game must deal from that seed.
+  if (game.daily !== undefined && game.random !== "fresh")
+    problems.push({
+      path: "daily",
+      message:
+        "a board of the day is dealt from the play's seed: the game needs `random: 'fresh'` (and a level that deals from it, such as one with `generate` and no `seed`)",
+    });
   knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
   if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)
     problems.push({ path: "theme.fog.far", message: `'far' (${game.theme.fog.far}) must be further than 'near' (${game.theme.fog.near})` });
@@ -756,6 +763,11 @@ export function bestOf(game: Game, state: GameState): number | null {
   if (game.best === undefined) return null;
   const value = evalExpr(viewCtx(game, state), game.best, {});
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** What a player hands on of this play (the game's `share`, filled from the state), or null when the game has none. */
+export function shareOf(game: Game, state: GameState): string | null {
+  return game.share === undefined ? null : fill(viewCtx(game, state), game.share, {});
 }
 
 /** The HUD read-outs that are there now, with their current values. */
