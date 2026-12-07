@@ -32,8 +32,20 @@ const cookieOf = (request: Request, name: string): string | undefined => {
 // `__Host-`: sent only to this host, only over https, for every path. Never readable by a page's script.
 const cookie = (name: string, value: string, seconds: number): string => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 
-/** Where to go after signing in: a path of this site, or the front page. Never another site. */
-export const nextOf = (asked: string | null): string => (asked && /^\/(?![/\\])[^\\\s]*$/.test(asked) && asked.length <= 512 ? asked : "/");
+/**
+ * Where to go after signing in: a path of this site, or the front page. Never another site — and written as an
+ * address is on the wire (letters of other scripts as %…), since it goes out in a header.
+ */
+export function nextOf(asked: string | null): string {
+  // eslint-disable-next-line no-control-regex -- a control character is exactly what is being turned away
+  if (!asked || asked.length > 512 || !/^\/(?![/\\])/.test(asked) || /[\\\u0000-\u0020\u007f]/.test(asked)) return "/";
+  try {
+    const to = new URL(asked, "https://here.invalid");
+    return to.origin === "https://here.invalid" ? `${to.pathname}${to.search}${to.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}
 
 const base64url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes))

@@ -142,7 +142,8 @@ describe("signing in with X", () => {
 
   test("an app registered without a secret says who it is in the body", async () => {
     delete env.X_CLIENT_SECRET;
-    await browser().signIn("code-sato");
+    // (And a way back to an address with letters of another script is a redirect like any other.)
+    expect((await browser().signIn("code-sato", "/?q=日本")).headers.get("location")).toBe("/?q=%E6%97%A5%E6%9C%AC");
     expect(new URLSearchParams(String(asked[0]!.init!.body)).get("client_id")).toBe("client-id");
     expect(new Headers(asked[0]!.init!.headers).has("authorization")).toBe(false);
   });
@@ -264,6 +265,9 @@ describe("signing in with X", () => {
 
   test("after signing in the way leads to a path of this site, never to another site", () => {
     expect(nextOf("/games/sato/abc?x=1#top")).toBe("/games/sato/abc?x=1#top");
+    // Letters of other scripts go out as an address writes them: a header holds nothing else.
+    expect(nextOf("/?q=日本#面")).toBe("/?q=%E6%97%A5%E6%9C%AC#%E9%9D%A2");
+    expect(nextOf("/a\u0007b")).toBe("/");
     for (const elsewhere of [null, "", "https://elsewhere.test/", "//elsewhere.test", "/\\elsewhere.test", "games", "/a b", `/${"a".repeat(600)}`])
       expect(nextOf(elsewhere)).toBe("/");
   });
