@@ -533,10 +533,10 @@
   resolved "https://registry.yarnpkg.com/@yomiscript/core/-/core-0.1.5.tgz#08b50da955e5e35da2b746d4dcb5b3f09443a9ad"
   integrity sha512-9k/q/lDkuqkoeX3vROeCDfHZKHDeIX48mgkgZqiccPx6SVSsNUQrJDahywKd4vl2kwiosECf/5JPGpoV9V+0ig==
 
-"@yomiscript/kokoro@0.1.4":
-  version "0.1.4"
-  resolved "https://registry.yarnpkg.com/@yomiscript/kokoro/-/kokoro-0.1.4.tgz#e5d3ac842d7e53b9a44f51a60e952c03275ce5e1"
-  integrity sha512-5Xcfos4YsxhNpINKSiPBPmEend3nczeNOJ66M3mdbC6iYiNmjPjkiLda+0105YHloot9ocPbYvLWFEhvXS0LGg==
+"@yomiscript/kokoro@0.1.5":
+  version "0.1.5"
+  resolved "https://registry.yarnpkg.com/@yomiscript/kokoro/-/kokoro-0.1.5.tgz#e91281bef60d39074a6f5688a83bbbce7ce4027b"
+  integrity sha512-9snf28fMfMCV+4icCzBid+jsNI1CeP+oAo97D8ALjfmSnoJvZYIOGxazDr4qGjobGIxQq24+/Ga4aU3DloxuoA==
   dependencies:
     "@yomiscript/core" "^0.1.2"
     onnxruntime-common "1.31.1"

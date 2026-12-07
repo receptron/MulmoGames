@@ -775,9 +775,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // Voice on or off: only a game with spoken lines has it. On unless the player turned it off; the model that
   // speaks is fetched when the game is first touched, and the button shows how far that is.
   const heard = () => {
-    const { state, progress, said, left, of } = voicing();
-    // For an automated check: how the voice stands, and how many lines it has said.
+    const { state, progress, said, left, of, by } = voicing();
+    // For an automated check: how the voice stands, what makes it, and how many lines it has said.
     root.dataset.voice = state;
+    if (by) root.dataset.voiceBy = by;
     root.dataset.said = String(said);
     return { state, progress, left, of };
   };

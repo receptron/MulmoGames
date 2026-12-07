@@ -42,11 +42,14 @@ const tell = () => {
   for (const told of [...voiceWatchers]) told();
 };
 let said = 0;
+/** What makes the speech here, once known: the graphics processor ("webgpu") or the plain way ("wasm"). */
+let by = "";
 /**
  * How the voice stands, how much of the model has arrived (0 to 1), how many lines have been said so far, and how
  * many are still to be made of how many asked for since the maker was last idle.
  */
-export const voicing = (): { state: Voicing; progress: number; said: number; left: number; of: number } => ({
+export const voicing = (): { state: Voicing; progress: number; said: number; left: number; of: number; by: string } => ({
+  by,
   state: voiceOff() ? "off" : state,
   progress,
   said,
@@ -55,7 +58,7 @@ export const voicing = (): { state: Voicing; progress: number; said: number; lef
 });
 
 type Speech = { samples: Float32Array; rate: number };
-type Answer = { id?: number; samples?: Float32Array; rate?: number; error?: string; progress?: number };
+type Answer = { by?: string; id?: number; samples?: Float32Array; rate?: number; error?: string; progress?: number };
 /** Lines already made, the latest last: a line read again is not made again. */
 const MOST_KEPT = 256;
 const kept = new Map<string, Speech>();
@@ -84,6 +87,7 @@ function maker(): Worker | null {
     worker.onmessage = (event: MessageEvent<Answer>) => {
       const answer = event.data;
       if (answer.progress !== undefined) {
+        if (answer.by) by = answer.by;
         progress = answer.progress;
         if (answer.progress >= 1 && state === "loading") state = "ready";
         return tell();

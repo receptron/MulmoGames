@@ -3,10 +3,7 @@
 // { id, yomi, voice }, it answers { id, samples, rate } or { id, error }; while the model is on its way it tells
 // how far ({ progress }). { id, first } moves a line still waiting to the head of the queue;
 // { drop } forgets every line still waiting.
-import { Engine, KOKORO_MODELS_URL, KokoroKatarite, W16, type Ort } from "@yomiscript/kokoro";
-import * as ort from "onnxruntime-web/wasm";
-import mjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
-import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
+import { Engine, KOKORO_MODELS_URL, KokoroKatarite, W16, WEBGPU_DEC, type Ort } from "@yomiscript/kokoro";
 
 type Asked = { id: number; yomi: string; voice: string } | { id: number; first: true } | { drop: true };
 const scope = self as unknown as {
@@ -82,15 +79,68 @@ async function load(path: string): Promise<ArrayBuffer> {
   return body(response, part);
 }
 
+/** Whether this browser has a graphics processor the synthesizer may use: its largest part is then several times faster. */
+async function graphics(): Promise<boolean> {
+  try {
+    const gpu = (navigator as unknown as { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
+    return gpu !== undefined && (await gpu.requestAdapter()) !== null;
+  } catch {
+    return false;
+  }
+}
+
+type Runtime = { env: { wasm: { wasmPaths?: unknown; wasmBinary?: unknown; numThreads?: number } } };
+/** The runtime that uses the graphics processor, or the plain one: only the one used is fetched. */
+async function runtime(fast: boolean): Promise<{ ort: Runtime; wasm: string; mjs: string }> {
+  if (fast) {
+    const [ort, wasm, mjs] = await Promise.all([
+      import("onnxruntime-web/webgpu"),
+      import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url"),
+      import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url"),
+    ]);
+    return { ort, wasm: wasm.default, mjs: mjs.default };
+  }
+  const [ort, wasm, mjs] = await Promise.all([
+    import("onnxruntime-web/wasm"),
+    import("onnxruntime-web/ort-wasm-simd-threaded.wasm?url"),
+    import("onnxruntime-web/ort-wasm-simd-threaded.mjs?url"),
+  ]);
+  return { ort, wasm: wasm.default, mjs: mjs.default };
+}
+
+/**
+ * The runtime's own code, from its file. The one that uses the graphics processor is larger than a host of pages may
+ * serve in one file, so a build packs it (playground/vite.config.ts): it is known by its first bytes and unpacked here.
+ */
+async function code(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`the synthesizer's runtime: ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  const head = new Uint8Array(bytes, 0, 2);
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
+async function engineOf(fast: boolean): Promise<Engine> {
+  const { ort, wasm, mjs } = await runtime(fast);
+  // Its own threads start from its own file: left to find it, they would start from this one.
+  if (fast) {
+    ort.env.wasm.wasmBinary = await code(wasm);
+    ort.env.wasm.wasmPaths = { mjs };
+  } else ort.env.wasm.wasmPaths = { wasm, mjs };
+  // More threads need a page isolated from other origins, which a game inside somebody's page is not.
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  return new Engine(ort as unknown as Ort, load).init(fast ? { suffix: W16, executionProviders: WEBGPU_DEC } : { suffix: W16 });
+}
+
 let speaker: Promise<KokoroKatarite> | undefined;
 const ready = (): Promise<KokoroKatarite> =>
   (speaker ??= (async () => {
-    // Its own threads start from its own file: left to find it, they would start from this one.
-    ort.env.wasm.wasmPaths = { wasm, mjs };
-    // More threads need a page isolated from other origins, which a game inside somebody's page is not.
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-    const engine = await new Engine(ort as unknown as Ort, load).init({ suffix: W16 });
-    scope.postMessage({ progress: 1 });
+    const fast = await graphics();
+    // A graphics processor that turns out not to run the model leaves the plain way, as before.
+    let by = fast ? "webgpu" : "wasm";
+    const engine = await (fast ? engineOf(true).catch(() => ((by = "wasm"), engineOf(false))) : engineOf(false));
+    scope.postMessage({ progress: 1, by });
     return new KokoroKatarite(engine);
   })());
 
