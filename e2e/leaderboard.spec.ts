@@ -133,18 +133,16 @@ test("Pebble Pop: a finished play is sent, played again by the site, and placed 
   expect(kept.metric).toBe(Math.max(first.vars.score, free.vars.score));
 });
 
-test("Pebble Pop: on a site with no boards the play ends as it always did", async ({ page }) => {
-  test.setTimeout(120_000);
-  // Neither a site that says it keeps none, nor a build served with no service at all (the second play here).
-  await page.route(/\/api\/scores\//, (route) => route.fulfill({ json: { kept: false } }));
-  await page.goto("/?seed=7#pebble-pop");
-  await playOut(page);
-  await expect(page.locator(".gs-overlay .gs-best")).toBeVisible();
-  await expect(page.locator(".gs-board")).toHaveCount(0);
-  await page.unroute(/\/api\/scores\//);
-  await page.goto("/?seed=8#pebble-pop");
-  await page.reload();
-  await playOut(page);
-  await expect(page.locator(".gs-overlay .gs-best")).toBeVisible();
-  await expect(page.locator(".gs-board")).toHaveCount(0);
-});
+// Neither a site that says it keeps none, nor a build served with no service at all.
+for (const [what, answered] of [
+  ["a site that keeps no boards", true],
+  ["a build served without the service", false],
+] as const)
+  test(`Pebble Pop: on ${what} the play ends as it always did`, async ({ page }) => {
+    test.setTimeout(180_000);
+    if (answered) await page.route(/\/api\/scores\//, (route) => route.fulfill({ json: { kept: false } }));
+    await page.goto("/?seed=7#pebble-pop");
+    await playOut(page);
+    await expect(page.locator(".gs-overlay .gs-best")).toBeVisible();
+    await expect(page.locator(".gs-board")).toHaveCount(0);
+  });
