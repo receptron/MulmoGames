@@ -9,6 +9,7 @@ import {
   referencedAssets,
   serveAsset,
   signAssetUrls,
+  signPreviewUrls,
   uploadFromUrl,
   type Bucket,
   type BucketObject,
@@ -164,5 +165,26 @@ describe("game sharing promotes only referenced assets and cleans them up on tak
   test("rejects promoting missing or expired draft assets", async () => {
     const { bucket } = memoryBucket();
     expect(await promoteAssets(bucket, "Game12345678", ["Missing12345"])).toMatch(/not found or has expired/);
+  });
+
+  test("resolves parent-game assets when previewing a remix after draft expiry", async () => {
+    const { bucket } = memoryBucket();
+    const okFetch: typeof fetch = async () => new Response(PNG_BYTES, { status: 200, headers: { "content-type": "image/png" } });
+    const uploaded = await uploadFromUrl(bucket, "https://sdmntpreastus3.oaiusercontent.com/files/remix.png", okFetch);
+    expect(typeof uploaded).toBe("object");
+    if (typeof uploaded === "string") return;
+
+    const promoted = await promoteAssets(bucket, "Parent123456", [uploaded.id]);
+    expect(promoted).toEqual([uploaded.id]);
+    // Simulate 24h draft expiry
+    await bucket.delete(`draft/${uploaded.id}`);
+
+    const withoutParent = await signPreviewUrls(bucket, "https://games.example", "sec", [uploaded.id], undefined, 2000);
+    expect(withoutParent).toEqual({});
+
+    const withParent = await signPreviewUrls(bucket, "https://games.example", "sec", [uploaded.id], "Parent123456", 2000);
+    expect(withParent[uploaded.asset]).toContain(`/api/assets/g/Parent123456/${uploaded.id}`);
+    const served = await serveAsset(new Request(withParent[uploaded.asset]!), bucket, "sec", ["assets", "g", "Parent123456", uploaded.id], 2000);
+    expect(served.status).toBe(200);
   });
 });

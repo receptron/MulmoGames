@@ -72,7 +72,15 @@ const TOOLS = [
     title: "Play a game here",
     description:
       "Shows a game to the user, playable in the conversation. Nothing is kept or published. A game with problems is not shown: they are returned instead.",
-    inputSchema: { type: "object", properties: bundle, required: ["game", "levels"], additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...bundle,
+        from: { type: "string", description: "If remixing a shared game whose images you kept, its id so those images load in the preview." },
+      },
+      required: ["game", "levels"],
+      additionalProperties: false,
+    },
     annotations: reads,
     _meta: { ...shows, "openai/toolInvocation/invoking": "Setting up the game", "openai/toolInvocation/invoked": "Game ready" },
   },
@@ -237,8 +245,9 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     if (!checked.ok) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(checked.problems)}`);
     const title = titleOf(game);
     const refs = referencedAssets(game);
+    const fromId = typeof args.from === "string" && args.from ? args.from : undefined;
     const assetUrls =
-      refs.length > 0 && env.ASSETS_BUCKET && env.ASSET_SECRET ? await signPreviewUrls(env.ASSETS_BUCKET, origin, env.ASSET_SECRET, refs) : undefined;
+      refs.length > 0 && env.ASSETS_BUCKET && env.ASSET_SECRET ? await signPreviewUrls(env.ASSETS_BUCKET, origin, env.ASSET_SECRET, refs, fromId) : undefined;
     return text(
       `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published; share_game does that if they ask.`,
       {

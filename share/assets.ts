@@ -201,13 +201,21 @@ export async function signPreviewUrls(
   origin: string,
   secret: string,
   assetIds: string[],
+  fromGameId?: string,
   nowSec = Math.floor(Date.now() / 1000),
 ): Promise<Record<string, string>> {
-  const existing: string[] = [];
+  const draftIds: string[] = [];
+  const parentIds: string[] = [];
+  const safeFrom = fromGameId && /^[A-Za-z0-9_-]+$/.test(fromGameId) ? fromGameId : undefined;
   for (const id of assetIds) {
-    if (await bucket.get(`draft/${id}`)) existing.push(id);
+    if (await bucket.get(`draft/${id}`)) draftIds.push(id);
+    else if (safeFrom && (await bucket.get(`games/${safeFrom}/${id}`))) parentIds.push(id);
   }
-  return signAssetUrls(origin, secret, "draft", existing, nowSec);
+  const [draftUrls, parentUrls] = await Promise.all([
+    draftIds.length > 0 ? signAssetUrls(origin, secret, "draft", draftIds, nowSec) : Promise.resolve<Record<string, string>>({}),
+    parentIds.length > 0 && safeFrom ? signAssetUrls(origin, secret, `g/${safeFrom}`, parentIds, nowSec) : Promise.resolve<Record<string, string>>({}),
+  ]);
+  return { ...parentUrls, ...draftUrls };
 }
 
 /** Serves GET /api/assets/draft/<id> or GET /api/assets/g/<gameId>/<id> after checking HMAC signature and expiry. */
