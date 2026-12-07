@@ -653,6 +653,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     name.setAttribute("aria-label", "Your name on the board");
     const submit = el("button", "gs-button gs-post", "Post score");
     form.append(name, submit);
+    const again = el("button", "gs-button gs-post gs-again", "Try again");
     const showTop = (listed: Listed | null) => {
       list.replaceChildren();
       if (!listed) return;
@@ -673,9 +674,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       submit.disabled = true;
       const posted = await board.post({ ...run, ...(asName ? { name: asName } : {}) }).catch(() => ({ error: "The board could not be reached." }));
       submit.disabled = false;
+      again.remove();
       if ("error" in posted) {
         note.textContent = posted.error;
         note.classList.add("gs-refused");
+        // Sent by itself (the name is known) and not taken: the same play can be sent again from here.
+        if (!form.isConnected) node.append(again);
         return;
       }
       playerName = posted.name;
@@ -686,6 +690,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       root.dataset.rank = JSON.stringify(posted);
       await refresh();
     };
+    again.onclick = () => void post();
     form.onsubmit = (event) => {
       event.preventDefault();
       if (name.value.trim()) void post(name.value.trim());

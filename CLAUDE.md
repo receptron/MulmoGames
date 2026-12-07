@@ -113,7 +113,7 @@ Consequences that span files:
   player's best on each board (a day's play counts on the day's board and the board of all time; a better play alone
   replaces it) in a D1 database bound as `SCORES` (`migrations/`; `tests/sqlite.ts` gives the tests and the browser test
   SQLite behind the same calls), under a name chosen with the first score and the key the browser already holds for
-  sharing. `share/ranked.ts` lists the games it keeps boards of, with their documents, and `share/ranked-ids.ts` their
+  sharing (one person, one name in both: a key or a name first known to either is taken by the other). `share/ranked.ts` lists the games it keeps boards of, with their documents, and `share/ranked-ids.ts` their
   ids for the page; without `SCORES` the service says it keeps none and the shell shows no board (asked when the first play ends, not before). The shell is given the boards
   as `PlayerOptions.board` (`playground/scores.ts`): it knows no address and holds no key; it writes what the site
   answered to `data-rank`. Anything that changes how a bundled ranked game plays invalidates the plays kept of it.

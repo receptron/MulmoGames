@@ -96,6 +96,18 @@ test("Pebble Pop: a finished play is sent, played again by the site, and placed 
   await expect(board.locator(".gs-top-row")).toHaveText([`1Lark${first.vars.score + 1}`, `2Rozu${first.vars.score}`]);
   expect(sent[1]).toMatchObject({ status: 201, body: { daily: { improved: false } } });
 
+  // The site out of reach for a moment: the play is not lost. It is sent again from where it stands.
+  let down = true;
+  await page.route(/\/api\/scores$/, (route) => (down ? route.abort() : route.fallback()));
+  await page.locator(".gs-overlay").getByRole("button", { name: "Play again", exact: true }).click();
+  await playOut(page);
+  await expect(board.locator(".gs-board-note")).toHaveText("The board could not be reached.");
+  down = false;
+  await board.getByRole("button", { name: "Try again" }).click();
+  await expect(board.locator(".gs-board-note")).toHaveText("#2 of 2 today · #1 of 1 all time");
+  await expect(board.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  expect(sent).toHaveLength(3);
+
   // A score claimed without its play is not taken, from this page or any other.
   const lied = await page.evaluate(
     async ([date, held]) => {

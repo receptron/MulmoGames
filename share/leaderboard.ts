@@ -21,6 +21,19 @@ export const MOST_RUN_BYTES = 256_000;
 export const MOST_RUNS_A_DAY = 300;
 export const MOST_SHOWN = 50;
 
+/** The player a key's hash belongs to on the boards, where there are boards and they are known there. */
+export const playerOf = async (db: Database | undefined, owner: string): Promise<{ name: string } | null> =>
+  (await db?.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>()) ?? null;
+/** Whose a name is on the boards (the hash of their key), by the name as it is compared; null when nobody's. */
+export const namedPlayer = async (db: Database | undefined, plainName: string): Promise<string | null> =>
+  (await db?.prepare("SELECT owner_id FROM players WHERE plain = ?").bind(plainName).first<{ owner_id: string }>())?.owner_id ?? null;
+
+/** The name somebody already shares games under with this key, where games are shared here: theirs on the boards too. */
+async function sharedName(env: Env, owner: string): Promise<string | undefined> {
+  const kept = await env.GAMES?.get(`o:${owner}`);
+  return kept ? (JSON.parse(kept) as { name?: string }).name : undefined;
+}
+
 type Place = { rank: number; of: number; best: number; improved: boolean };
 type Row = { id: string; name: string; metric: number; created_at: string };
 
@@ -98,7 +111,8 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const key = given ?? drawn(32);
   const owner = await hashed(key);
   const player = await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>();
-  let name = player?.name;
+  // Whoever shares games under a name has that name here, whatever is typed: one person, one name.
+  let name = player?.name ?? (await sharedName(env, owner));
   if (name === undefined) {
     // A name is chosen once, with the first score, and is theirs alone from then on.
     if (typeof body.name !== "string" || !body.name.trim()) return refused(400, "a score is kept under a name: choose one", { field: "name" });
@@ -130,7 +144,7 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given ? {} : { key }) }, 201);
 }
 
-async function top(request: Request, db: Database, games: Record<string, Bundle>, game: string): Promise<Response> {
+async function top(request: Request, env: Env, db: Database, games: Record<string, Bundle>, game: string): Promise<Response> {
   if (!Object.hasOwn(games, game)) return refused(404, "no scores are kept of that game");
   const asked = new URL(request.url).searchParams;
   const level = Number(asked.get("level") ?? 0);
@@ -154,6 +168,7 @@ async function top(request: Request, db: Database, games: Record<string, Bundle>
   const key = keyOf(request);
   const owner = key ? await hashed(key) : undefined;
   const player = owner ? await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>() : null;
+  const name = player?.name ?? (owner ? await sharedName(env, owner) : undefined);
   const mine = player
     ? await db
         .prepare("SELECT id, metric, created_at FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ? AND owner_id = ?")
@@ -166,7 +181,8 @@ async function top(request: Request, db: Database, games: Record<string, Bundle>
     ...(daily ? { daily } : {}),
     of: count?.n ?? 0,
     top: rows.results.map((row, at) => ({ rank: at + 1, name: row.name, score: row.metric, run: row.id, at: row.created_at })),
-    ...(player ? { name: player.name } : {}),
+    // Their name: the one their scores stand under, or the one they share games under and a first score will take.
+    ...(name ? { name } : {}),
     ...(mine ? { you: { rank: (await standing(db, board, mine)).rank, score: mine.metric } } : {}),
   });
 }
@@ -214,7 +230,7 @@ export async function boards(request: Request, env: Env, parts: string[]): Promi
   if (!db && method === "GET" && parts[0] === "scores") return json({ kept: false });
   if (!db) return refused(503, "scores are not kept on this site yet");
   if (parts[0] === "scores" && parts.length === 1 && method === "POST") return post(request, env, db, games);
-  if (parts[0] === "scores" && parts.length === 2 && method === "GET") return top(request, db, games, parts[1]!);
+  if (parts[0] === "scores" && parts.length === 2 && method === "GET") return top(request, env, db, games, parts[1]!);
   if (parts[0] === "runs" && parts.length === 2 && method === "GET") return kept(db, parts[1]!);
   if (parts[0] === "players" && parts.length === 2 && method === "DELETE") {
     // The keeper's: a name that should not stand goes, with every score under it.

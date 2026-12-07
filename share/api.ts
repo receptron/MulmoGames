@@ -5,7 +5,7 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
-import { boards, type Database } from "./leaderboard.ts";
+import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
 /** The part of a Cloudflare KV namespace this needs. */
@@ -164,7 +164,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
 
-    if (parts[0] === "games" && parts.length === 1 && method === "POST") return await share(request, store);
+    if (parts[0] === "games" && parts.length === 1 && method === "POST") return await share(request, store, env);
     if (parts[0] === "games" && parts.length === 2 && method === "GET") {
       const kept = await store.get(`g:${parts[1]}`);
       return kept ? json(shown(JSON.parse(kept) as Shared)) : refused(404, "there is no game at this address: it was never made, or it has been taken down");
@@ -195,7 +195,7 @@ function same(one: string, other: string): boolean {
 }
 export const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
 
-async function share(request: Request, store: Store): Promise<Response> {
+async function share(request: Request, store: Store, env: Env): Promise<Response> {
   const body = (await read(request)) as { name?: unknown; from?: unknown };
   const bundle = bundleOf(body);
   if (typeof bundle === "string") return refused(400, bundle);
@@ -210,8 +210,17 @@ async function share(request: Request, store: Store): Promise<Response> {
   const key = given ?? drawn(32);
   const ownerId = await hashed(key);
   const kept = await store.get(`o:${ownerId}`);
-  if (given && !kept) return refused(403, "that key is not known here");
+  // A key first held for a score on the boards is the same person's here, under the same name.
+  const player = given && !kept ? await playerOf(env.SCORES, ownerId) : null;
+  if (given && !kept && !player) return refused(403, "that key is not known here");
   const owner: Owner = kept ? (JSON.parse(kept) as Owner) : { games: [] };
+  if (player && !owner.name) {
+    const taken = await store.get(`n:${plain(player.name)}`);
+    if (!taken || taken === ownerId) {
+      await store.put(`n:${plain(player.name)}`, ownerId);
+      owner.name = player.name;
+    }
+  }
 
   // A name is chosen once, and is theirs alone from then on.
   if (!owner.name && typeof body.name === "string" && body.name.trim()) {
@@ -219,7 +228,10 @@ async function share(request: Request, store: Store): Promise<Response> {
     const problem = nameProblem(name);
     if (problem) return refused(400, problem, { field: "name" });
     const taken = await store.get(`n:${plain(name)}`);
-    if (taken && taken !== ownerId) return refused(409, "somebody already has that name: choose another", { field: "name" });
+    // A name somebody's scores stand under is theirs here too.
+    const scored = await namedPlayer(env.SCORES, plain(name));
+    if ((taken && taken !== ownerId) || (scored && scored !== ownerId))
+      return refused(409, "somebody already has that name: choose another", { field: "name" });
     await store.put(`n:${plain(name)}`, ownerId);
     owner.name = name;
   }

@@ -10,6 +10,7 @@ import { MOST_INPUTS, load, verify } from "../share/replay.ts";
 import { dailySeed } from "../src/daily.ts";
 import { bestOf, dispatch, startLevel, type GameEvent } from "../src/index.ts";
 import { pack, unpack } from "../src/replay.ts";
+import { game as sample, levels as sampleLevels } from "./helpers.ts";
 import { database } from "./sqlite.ts";
 
 const NOW = Date.parse("2026-12-08T10:00:00Z");
@@ -209,6 +210,36 @@ describe("the boards", () => {
     expect((await ask("POST", "/api/scores", sent(run, { name: "Maker" }), held)).body).toMatchObject({ name: "Maker" });
     // The name chosen first stays: a second is not taken in its place.
     expect((await ask("POST", "/api/scores", sent(run, { name: "Other" }), held)).body.name).toBe("Maker");
+  });
+
+  test("the key and the name of the boards are the same person's where games are shared", async () => {
+    const kept = new Map<string, string>();
+    env.GAMES = {
+      get: async (key) => kept.get(key) ?? null,
+      put: async (key, value) => void kept.set(key, value),
+      delete: async (key) => void kept.delete(key),
+      list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })) }),
+    };
+    const lantern = { game: JSON.parse(JSON.stringify(sample("lantern-keeper"))), levels: sampleLevels(sample("lantern-keeper")).slice(0, 1) };
+    const scored = await ask("POST", "/api/scores", sent(daily(), { name: "Sato" }));
+    // The key a first score gave shares a game, under the name the score stands under.
+    const shared = await ask("POST", "/api/games", lantern, scored.body.key);
+    expect(shared).toMatchObject({ status: 201, body: { author: "Sato" } });
+    expect(shared.body.key).toBeUndefined();
+    expect((await ask("GET", "/api/owner", undefined, scored.body.key)).body).toMatchObject({ name: "Sato", games: [{ id: shared.body.id }] });
+    // Nobody else takes that name by sharing a game, and a key known nowhere is still unknown.
+    expect(await ask("POST", "/api/games", { ...lantern, name: "sato" })).toMatchObject({ status: 409, body: { field: "name" } });
+    expect((await ask("POST", "/api/games", lantern, "b".repeat(32))).status).toBe(403);
+    // And a name first taken by sharing a game is not another's on the boards.
+    const maker = await ask("POST", "/api/games", { ...lantern, name: "Lark" });
+    expect(await ask("POST", "/api/scores", sent(daily(), { name: "Lark" }))).toMatchObject({ status: 409, body: { field: "name" } });
+    // Its holder is told the name before any score, and has it on the boards whatever name is sent, or none.
+    expect((await ask("GET", "/api/scores/pebble-pop", undefined, maker.body.key)).body).toMatchObject({ name: "Lark", of: 1 });
+    expect((await ask("POST", "/api/scores", sent(daily(), { name: "Somebody Else" }), maker.body.key)).body).toMatchObject({ name: "Lark" });
+    expect(
+      (await ask("POST", "/api/scores", { ...sent(daily(), { name: "Somebody Else" }), daily: undefined, level: 0, seed: 1, log: pack(played(0, 1).log) }))
+        .status,
+    ).toBe(201);
   });
 
   test("what is asked wrongly is told so", async () => {
