@@ -1,0 +1,66 @@
+// Standalone page renderer for /p/<id>: serves the player HTML with per-game Open Graph and
+// Twitter Card meta tags so shared links show the work's title, creator, and summary on X, LINE,
+// Slack and other messengers, while keeping the page unlisted (noindex) and isolated (COOP/COEP).
+import type { Env, Shared } from "./api.ts";
+
+export type OgpEnv = Env & { page: () => Promise<string> };
+
+const escapeHtml = (text: string): string =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+const summaryOf = (shared: Shared): string => {
+  const raw = (shared.game as { description?: unknown } | null)?.description;
+  const desc = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
+  if (desc) {
+    const by = shared.author ? ` — by ${shared.author}` : "";
+    return `${desc.slice(0, 160)}${by}`;
+  }
+  return shared.author
+    ? `Play "${shared.title}" by ${shared.author} in your browser — made with MulmoGames.`
+    : `Play "${shared.title}" in your browser — made with MulmoGames.`;
+};
+
+/** Injects escaped title, Open Graph and Twitter Card tags into the standalone player HTML. */
+export function injectOgp(html: string, shared: Shared, url: string): string {
+  const title = shared.title.trim() || "A game";
+  const ogTitle = shared.author ? `${title} — by ${shared.author}` : title;
+  const pageTitle = `${title} — MulmoGames`;
+  const description = summaryOf(shared);
+  const tags = [
+    `    <meta name="description" content="${escapeHtml(description)}" />`,
+    `    <meta property="og:type" content="website" />`,
+    `    <meta property="og:site_name" content="MulmoGames" />`,
+    `    <meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
+    `    <meta property="og:description" content="${escapeHtml(description)}" />`,
+    `    <meta property="og:url" content="${escapeHtml(url)}" />`,
+    `    <meta name="twitter:card" content="summary" />`,
+    `    <meta name="twitter:title" content="${escapeHtml(ogTitle)}" />`,
+    `    <meta name="twitter:description" content="${escapeHtml(description)}" />`,
+  ].join("\n");
+  const withTitle = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`);
+  return withTitle.includes("</head>") ? withTitle.replace("</head>", `${tags}\n  </head>`) : withTitle;
+}
+
+const HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "x-robots-tag": "noindex",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-embedder-policy": "require-corp",
+};
+
+/** Serves /p/<id> with dynamic OGP tags when the shared game exists, or the base player page otherwise. */
+export async function renderPlayPage(request: Request, env: OgpEnv, rawId: string): Promise<Response> {
+  const base = await env.page();
+  const id = rawId.replace(/[^A-Za-z0-9]/g, "");
+  if (!id || !env.GAMES) return new Response(base, { status: 200, headers: HEADERS });
+  const kept = await env.GAMES.get(`g:${id}`);
+  if (!kept) return new Response(base, { status: 200, headers: HEADERS });
+  try {
+    const shared = JSON.parse(kept) as Shared;
+    const origin = new URL(request.url).origin;
+    return new Response(injectOgp(base, shared, `${origin}/p/${id}`), { status: 200, headers: HEADERS });
+  } catch {
+    return new Response(base, { status: 200, headers: HEADERS });
+  }
+}

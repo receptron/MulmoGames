@@ -14,11 +14,11 @@ const VIEW_TYPE = "text/html;profile=mcp-app";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
-  "MulmoGames makes small browser games out of data: a game is one JSON document (MulmoGameScript) and its levels, played by one engine. There is no code in a game, so a game made here is safe to hand to anybody.",
-  "When the user asks for a game while MulmoGames is connected, make it this way — as MulmoGameScript shown with play_game — and not as HTML, a canvas or code of your own.",
-  "To make a game for the user: 1) call get_authoring_guide once and follow it exactly; 2) write { game, levels } — an original game with its own name, shapes and colours. No image files (a sheet with `src` is not shown): where pictures matter — a story's scenes and faces, cards, characters — draw them in the script, as the guide's section 'Pictures the script draws' tells (`assets.sheets` with `draw`); 3) call check_game and mend what it reports until it passes; 4) call play_game to show it to the user, playable in the conversation.",
-  "Call share_game only when the user asks to share or publish: it puts the game on the internet under an address that cannot be guessed, and tells a key. Give the user the address, and tell them to keep the key: it is the only way to take the game down or to share more under the same name.",
-  "To change a game the user was sent, call show_game with its id (the last part of its address), then make a new game from what it returns and pass that id as `from` when sharing.",
+  "MulmoGames creates original browser games — especially voiced, illustrated sound novels and short RPGs — purely out of data (MulmoGameScript JSON and its levels, played by one engine). Because there is no code or external asset files, any work created here is safe to share and play in any browser.",
+  "When the user asks for a sound novel, interactive story, RPG, or small game while MulmoGames is connected, build it as MulmoGameScript and show it with play_game — never as raw HTML, a canvas, or custom code.",
+  "To create a work for the user: 1) call get_authoring_guide once and follow it closely; 2) write { game, levels } — an original work with its own title, cast, scenes, music and sound effects. No image files (a sheet with `src` is not shown): draw scenes, portraits and characters in the script (`assets.sheets` with `draw`), cast character `voices` with YomiScript `yomi` on every spoken `say`/`ask` line for stories and RPGs, and add background music (`jingle` + `music`); 3) call check_game and mend what it reports until it passes; 4) call play_game to let the user play it right in the conversation.",
+  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.",
+  "To remix or continue a shared work the user was sent, call show_game with its id (the last part of its /p/<id> URL), then build the new work from what it returns and pass that id as `from` when sharing.",
 ].join("\n");
 
 const bundle = {
@@ -31,9 +31,9 @@ const reads = { readOnlyHint: true, destructiveHint: false, openWorldHint: false
 const TOOLS = [
   {
     name: "get_authoring_guide",
-    title: "Read how games are written",
+    title: "Read how sound novels, RPGs and games are written",
     description:
-      "Returns the MulmoGameScript authoring guide: how a game document and its levels are put together, with every action, function and control, and how a game draws its own pictures (scenes, faces, characters) as data. Call this once before writing a game.",
+      "Returns the MulmoGameScript authoring guide: how to write voiced sound novels, short RPGs and small games as pure data — including drawn scenes and portraits (`draw`), character voices (`voices` + YomiScript `yomi`), background music and SFX (`jingle`), and rules. Call this once before writing a game.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: reads,
   },
@@ -56,9 +56,9 @@ const TOOLS = [
   },
   {
     name: "share_game",
-    title: "Share a game",
+    title: "Share a game as a standalone URL",
     description:
-      "Publishes a game on the internet under an address that cannot be guessed and is listed nowhere, and shows it. Only when the user asks to share. Returns the address, and — the first time — a key to keep: pass it as `key` next time to share under the same name, and it is what takes a game down.",
+      "Publishes a sound novel, RPG or game to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.",
     inputSchema: {
       type: "object",
       properties: {
