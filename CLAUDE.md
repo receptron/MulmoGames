@@ -119,6 +119,13 @@ Consequences that span files:
   ids for the page; without `SCORES` the service says it keeps none and the shell shows no board (asked when the first play ends, not before). The shell is given the boards
   as `PlayerOptions.board` (`playground/scores.ts`): it knows no address and holds no key; it writes what the site
   answered to `data-rank`. Anything that changes how a bundled ranked game plays invalidates the plays kept of it.
+- **A best may be the lowest** (`bestIs: "lowest"`: the moves a puzzle was solved in; Lantern Keeper and Mosaic Drop). Then
+  only a play that was won is measured (`bestOf` gives null for any other end), the shell keeps the fewest, and a board
+  runs the other way (`betters` in the engine; `wayOf` in `share/leaderboard.ts`). Undo stays in such a game: the log
+  sent is the solution that remained, and its length is what is counted. `node scripts/rate-levels.ts <id>` says of each
+  level the fewest moves, how many shortest ways there are and how many first moves begin one;
+  `node scripts/make-levels.ts <id>` draws maps by chance from a seed and keeps the ones whose shortest way is long and
+  rare — candidates, to be played by somebody before any is added. Neither puzzle is on the site's boards yet.
 - **Two sites are built from this repository** (`LEADERBOARD_PLAN.md`, sections 10 and 11). The whole site
   (`wrangler.toml`, `playground/dist`, mulmogames.pages.dev) holds every game, making and sharing, and the MCP server. The
   site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: the games named in

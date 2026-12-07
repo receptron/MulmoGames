@@ -229,6 +229,22 @@ test("Lantern Keeper: keys move the keeper, undo steps back, winning leads to th
   expect(await summary(page)).toMatchObject({ level: 1, vars: { moves: 0 }, outcome: null });
 });
 
+test("Lantern Keeper: the fewest moves a level was solved in are the best kept, and a longer way does not replace them", async ({ page }) => {
+  await open(page, "lantern-keeper", "Lantern Keeper");
+  // A way round first: a step on and a step back, then the two that solve it.
+  for (const key of ["ArrowRight", "ArrowLeft", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+  await expect(page.locator(".gs-result")).toHaveText("Level complete");
+  await expect(page.locator(".gs-overlay .gs-best")).toHaveText("New best: 4");
+  await page.keyboard.press("r");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".gs-overlay .gs-best")).toHaveText("New best: 2");
+  expect((await page.locator(".gs-player").getAttribute("data-share"))!.split("\n")[1]).toBe("Every lantern lit in 2 moves (1 pushes)");
+  await page.keyboard.press("r");
+  for (const key of ["ArrowRight", "ArrowLeft", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+  await expect(page.locator(".gs-overlay .gs-best")).toHaveText("Best: 2");
+});
+
 test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the play ends with a best kept", async ({ page }) => {
   // A whole play, click by click: longer than the other tests.
   test.setTimeout(90_000);

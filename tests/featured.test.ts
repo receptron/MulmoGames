@@ -30,10 +30,30 @@ describe("the games a build holds", () => {
     expect(code).toContain('"assets/sprites.png": f');
     expect(imported.some((path) => path.endsWith("/games/pebble-pop/assets/sprites.png?url"))).toBe(true);
     expect(gamesModule(folder, gameIds(folder))).toContain("/games/lantern-keeper/game.json");
+    // Levels being tried are in a build only when it is given their folder.
+    expect(code).not.toContain("/candidates/");
+    expect(gamesModule(folder, ["lantern-keeper"])).not.toContain("/candidates/");
+    expect(gamesModule(folder, ["lantern-keeper"], fileURLToPath(new URL("../candidates", import.meta.url)))).toContain("/candidates/lantern-keeper/01.json");
   });
 
   test("every game shown there with a board of scores is one the service keeps a board of", () => {
     // What competes there is what is finished: the two lists are kept together.
     expect([...featured].sort()).toEqual([...RANKED].sort());
+  });
+});
+
+describe("levels being tried (candidates/)", () => {
+  test("each is a level its game takes", async () => {
+    const { readdirSync } = await import("node:fs");
+    const { loadLevel, startLevel } = await import("../src/index.ts");
+    const { game } = await import("./helpers.ts");
+    const root = fileURLToPath(new URL("../candidates", import.meta.url));
+    for (const id of readdirSync(root).filter((name) => !name.startsWith("."))) {
+      const of = game(id);
+      for (const name of readdirSync(`${root}/${id}`)) {
+        const level = loadLevel(of, JSON.parse(readFileSync(`${root}/${id}/${name}`, "utf8")));
+        expect(startLevel(of, level).outcome, `${id}/${name}`).toBeNull();
+      }
+    }
   });
 });

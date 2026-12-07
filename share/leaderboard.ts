@@ -4,7 +4,7 @@
 // Like the rest of the service this has no Cloudflare in it: it asks a database through the few calls below, which
 // D1 has as they are, and the tests give it SQLite (migrations/ holds the tables).
 import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, type Env } from "./api.ts";
-import { verify, type Bundle, type Run } from "./replay.ts";
+import { load, verify, type Bundle, type Run } from "./replay.ts";
 
 /** The part of a D1 database this needs. */
 export type Statement = {
@@ -41,10 +41,13 @@ const boardOf = (game: string, level: number, daily: string) => [game, level, da
 
 /** Where a play stands on a board, and among how many: the same score made earlier is ahead. */
 type Stood = { id: string; metric: number; created_at: string };
-async function standing(db: Database, board: readonly [string, number, string], run: Stood): Promise<{ rank: number; of: number }> {
+/** Which way a game's boards run: the SQL for "better than", and for the best first. Never anything a request wrote. */
+type Way = { better: ">" | "<"; first: "DESC" | "ASC" };
+const wayOf = (bundle: Bundle): Way => (load(bundle).game.bestIs === "lowest" ? { better: "<", first: "ASC" } : { better: ">", first: "DESC" });
+async function standing(db: Database, way: Way, board: readonly [string, number, string], run: Stood): Promise<{ rank: number; of: number }> {
   const where = "game_id = ? AND level_idx = ? AND daily_key = ?";
   const ahead = await db
-    .prepare(`SELECT COUNT(*) AS n FROM runs WHERE ${where} AND (metric > ? OR (metric = ? AND (created_at < ? OR (created_at = ? AND id < ?))))`)
+    .prepare(`SELECT COUNT(*) AS n FROM runs WHERE ${where} AND (metric ${way.better} ? OR (metric = ? AND (created_at < ? OR (created_at = ? AND id < ?))))`)
     .bind(...board, run.metric, run.metric, run.created_at, run.created_at, run.id)
     .first<{ n: number }>();
   const all = await db
@@ -57,6 +60,7 @@ async function standing(db: Database, board: readonly [string, number, string], 
 /** Keeps a play on a board if it is its player's best there, and says where they stand. */
 async function enter(
   db: Database,
+  way: Way,
   board: readonly [string, number, string],
   owner: string,
   run: { score: number; seed: number | null; inputs: number },
@@ -72,7 +76,7 @@ async function enter(
        ON CONFLICT (game_id, level_idx, daily_key, owner_id) DO UPDATE SET
          id = excluded.id, metric = excluded.metric, seed = excluded.seed, inputs = excluded.inputs,
          replay = excluded.replay, created_at = excluded.created_at
-       WHERE excluded.metric > runs.metric`,
+       WHERE excluded.metric ${way.better} runs.metric`,
     )
     .bind(id, ...board, owner, run.score, run.seed, run.inputs, log, at)
     .run();
@@ -81,7 +85,7 @@ async function enter(
     .bind(...board, owner)
     .first<Stood>();
   const stood = kept ?? { id, metric: run.score, created_at: at };
-  return { ...(await standing(db, board, stood)), best: stood.metric, improved: stood.id === id };
+  return { ...(await standing(db, way, board, stood)), best: stood.metric, improved: stood.id === id };
 }
 
 /** How often one address has sent a play today. The address is not kept: its hash is, and yesterday's are forgotten. */
@@ -100,6 +104,7 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const bundle = typeof body.game === "string" && Object.hasOwn(games, body.game) ? games[body.game] : undefined;
   if (!bundle) return refused(404, "no scores are kept of that game");
   const game = body.game as string;
+  const way = wayOf(bundle);
 
   const now = Date.now();
   const at = new Date(now).toISOString();
@@ -139,8 +144,8 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   }
   const log = JSON.stringify(body.log);
   // A day's play counts on the day's board and on the board of all time.
-  const daily = run.daily ? await enter(db, boardOf(game, run.level, run.daily), owner, run, log, at) : undefined;
-  const all = await enter(db, boardOf(game, run.level, ""), owner, run, log, at);
+  const daily = run.daily ? await enter(db, way, boardOf(game, run.level, run.daily), owner, run, log, at) : undefined;
+  const all = await enter(db, way, boardOf(game, run.level, ""), owner, run, log, at);
   return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given ? {} : { key }) }, 201);
 }
 
@@ -153,10 +158,11 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
   if (daily && !/^\d{4}-\d{2}-\d{2}$/.test(daily)) return refused(400, '"daily" is a date, written 2026-12-06');
   const limit = Math.max(1, Math.min(MOST_SHOWN, Math.floor(Number(asked.get("limit") ?? 10)) || 10));
   const board = boardOf(game, level, daily);
+  const way = wayOf(games[game]!);
   const rows = await db
     .prepare(
       `SELECT r.id, p.name, r.metric, r.created_at FROM runs r JOIN players p ON p.owner_id = r.owner_id
-       WHERE r.game_id = ? AND r.level_idx = ? AND r.daily_key = ? ORDER BY r.metric DESC, r.created_at ASC, r.id ASC LIMIT ?`,
+       WHERE r.game_id = ? AND r.level_idx = ? AND r.daily_key = ? ORDER BY r.metric ${way.first}, r.created_at ASC, r.id ASC LIMIT ?`,
     )
     .bind(...board, limit)
     .all<Row>();
@@ -183,7 +189,7 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
     top: rows.results.map((row, at) => ({ rank: at + 1, name: row.name, score: row.metric, run: row.id, at: row.created_at })),
     // Their name: the one their scores stand under, or the one they share games under and a first score will take.
     ...(name ? { name } : {}),
-    ...(mine ? { you: { rank: (await standing(db, board, mine)).rank, score: mine.metric } } : {}),
+    ...(mine ? { you: { rank: (await standing(db, way, board, mine)).rank, score: mine.metric } } : {}),
   });
 }
 

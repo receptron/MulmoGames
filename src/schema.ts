@@ -633,6 +633,11 @@ export const gameSchema = z
      */
     best: expr.optional(),
     /**
+     * Which way `best` is better: 'highest' (a score; the default) or 'lowest' (the moves a puzzle was solved in).
+     * Where the lowest is best only a play that was won is measured: giving up early is not a short solution.
+     */
+    bestIs: z.enum(["highest", "lowest"]).optional(),
+    /**
      * A board of the day: the same for everyone, a new one each day (the date in UTC). The game must deal from the
      * play's seed (`random: 'fresh'`); the shell offers the day's board beside the free play, dealing `level` (counted
      * from 0) from a seed made of the game's id and the date, and numbers the days from `epoch`.

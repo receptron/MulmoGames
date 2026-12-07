@@ -758,11 +758,20 @@ export type HudItem = {
   turned?: true;
 };
 
-/** The number this play is measured by now (the game's `best`), or null when the game keeps none. */
+/**
+ * The number this play is measured by now (the game's `best`), or null when the game keeps none — and, where the
+ * lowest is best, when the play ended any other way than won.
+ */
 export function bestOf(game: Game, state: GameState): number | null {
   if (game.best === undefined) return null;
+  if (game.bestIs === "lowest" && state.outcome && state.outcome.result !== "win") return null;
   const value = evalExpr(viewCtx(game, state), game.best, {});
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Whether one measure of a play is better than another, the way this game counts (`bestIs`). */
+export function betters(game: Game, one: number, other: number): boolean {
+  return game.bestIs === "lowest" ? one < other : one > other;
 }
 
 /** What a player hands on of this play (the game's `share`, filled from the state), or null when the game has none. */

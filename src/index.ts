@@ -2,6 +2,7 @@ export {
   dispatch,
   hudValues,
   bestOf,
+  betters,
   loadGame,
   buttonsOf,
   lookingOf,

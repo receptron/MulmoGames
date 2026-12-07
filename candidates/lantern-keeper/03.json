@@ -1,0 +1,7 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "lantern-keeper",
+  "title": "Candidate 3",
+  "author": "MulmoGameScript",
+  "map": ["#######", "#..#..#", "##_.o.#", "#.o.#_#", "#.#.#.#", "#.....#", "#.#k..#", "#######"]
+}

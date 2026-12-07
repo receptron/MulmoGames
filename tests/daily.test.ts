@@ -65,7 +65,7 @@ describe("the board of the day", () => {
     }
     expect(state.vars.score).toBeGreaterThan(0);
     expect(shareOf(g, state)).toBe(`${state.vars.score} points — ${state.entities.length} left`);
-    expect(shareOf(game("lantern-keeper"), startLevel(game("lantern-keeper"), levels(game("lantern-keeper"))[0]!))).toBeNull();
+    expect(shareOf(game("harbour-fresco"), startLevel(game("harbour-fresco"), levels(game("harbour-fresco"))[0]!))).toBeNull();
   });
 
   test("a board of the day needs a game dealt from the play's seed, and a share line is checked like any text", () => {

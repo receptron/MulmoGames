@@ -36,9 +36,16 @@ const withoutMaking = (): Plugin => ({
 // the games of featured.json, the one page that plays them, and none of the pages about making and sharing.
 export default defineConfig(({ mode }) => {
   const featured = mode === "featured";
+  // `CANDIDATES=1 yarn dev` (or a build): levels being tried (candidates/<id>/) follow each game's own. Never the
+  // site that shows only what is finished.
+  const candidates = !featured && process.env.CANDIDATES ? { candidates: here("../candidates") } : {};
   return {
     appType: "mpa",
-    plugins: [packed(), games({ folder: here("../games"), ...(featured ? { featured: here("featured.json") } : {}) }), ...(featured ? [withoutMaking()] : [])],
+    plugins: [
+      packed(),
+      games({ folder: here("../games"), ...(featured ? { featured: here("featured.json") } : {}), ...candidates }),
+      ...(featured ? [withoutMaking()] : []),
+    ],
     worker: { format: "es", plugins: () => [packed()] },
     server: { headers: apart },
     preview: { headers: apart },
