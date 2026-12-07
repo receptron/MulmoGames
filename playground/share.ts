@@ -215,6 +215,31 @@ export function problemsOf(bundle: Bundle): string[] {
 export function playBundle(container: HTMLElement, bundle: Bundle): Player {
   const game = loadGame(bundle.game);
   const levels = bundle.levels.map((level) => loadLevel(game, level));
-  // Only server-signed same-origin image URLs supplied in `bundle.assets` are loaded; arbitrary external URLs stay blocked.
-  return mountGame(container, game, levels, 0, (src) => bundle.assets?.[src], {});
+  // Retain fetched server-signed assets as local blob URLs for the player's lifetime so long play sessions
+  // outlive the short-lived HMAC URLs, while arbitrary external URLs remain blocked.
+  const retained: Record<string, string> = {};
+  const createdUrls: string[] = [];
+  let disposed = false;
+  if (bundle.assets && typeof fetch === "function" && typeof URL.createObjectURL === "function") {
+    for (const [ref, url] of Object.entries(bundle.assets)) {
+      void fetch(url)
+        .then((res) => (res.ok ? res.blob() : null))
+        .then((blob) => {
+          if (!blob || disposed) return;
+          const objectUrl = URL.createObjectURL(blob);
+          createdUrls.push(objectUrl);
+          retained[ref] = objectUrl;
+        })
+        .catch(() => undefined);
+    }
+  }
+  const player = mountGame(container, game, levels, 0, (src) => retained[src] ?? bundle.assets?.[src], {});
+  const originalDispose = player.dispose.bind(player);
+  player.dispose = () => {
+    disposed = true;
+    for (const objectUrl of createdUrls) URL.revokeObjectURL(objectUrl);
+    createdUrls.length = 0;
+    originalDispose();
+  };
+  return player;
 }

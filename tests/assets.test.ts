@@ -105,7 +105,7 @@ describe("image asset validation and SSRF protection", () => {
     expect(ok.headers.get("x-robots-tag")).toBe("noindex");
 
     // Expired link or tampered signature is rejected with 403.
-    const expired = await serveAsset(new Request(url), bucket, secret, parts, now + 700);
+    const expired = await serveAsset(new Request(url), bucket, secret, parts, now + 3700);
     expect(expired.status).toBe(403);
     const tampered = await serveAsset(new Request(`${url}0`), bucket, secret, parts, now + 60);
     expect(tampered.status).toBe(403);
@@ -128,6 +128,8 @@ describe("game sharing promotes only referenced assets and cleans them up on tak
     doc.assets.sheets.orphan = { src: unused.asset, cell: 64 };
 
     expect(referencedAssets(doc)).toEqual([used.id]);
+    // A sheet referenced only inside a level's scene override is also collected.
+    expect(referencedAssets(doc, [{ scene: { ground: { texture: { sheet: "orphan" } } } }])).toEqual([used.id, unused.id]);
 
     const sharedRes = await handle(
       new Request("https://games.example/api/games", {

@@ -166,7 +166,7 @@ const FIRST = [
 ].join("\n");
 
 /** A word about pictures for a game that passed: one that has none, or has sheets that nothing shows. */
-function picturesOf(game: unknown): string {
+function picturesOf(game: unknown, levels: unknown = []): string {
   const sheets = ((game as { assets?: { sheets?: Record<string, { draw?: unknown; src?: unknown }> } } | null)?.assets?.sheets ?? {}) as Record<
     string,
     { draw?: unknown; src?: unknown }
@@ -176,7 +176,7 @@ function picturesOf(game: unknown): string {
   );
   if (usable.length === 0)
     return " Note: it has no images or drawn pictures, so it is shown as plain shapes and text. For a sound novel or RPG, generate consistent scene and portrait images and attach them with `upload_image` (or add `draw` sheets) and show them with a `sprite` or a `portrait`, then check again.";
-  const written = JSON.stringify(game);
+  const written = JSON.stringify([game, levels]);
   const unseen = usable.filter((sheet) => !written.includes(`"sheet":${JSON.stringify(sheet)}`));
   return unseen.length > 0
     ? ` Note: the sheet${unseen.length > 1 ? "s" : ""} ${unseen.join(", ")} ${unseen.length > 1 ? "are" : "is"} never shown: no view's \`sprite\`, and no \`portrait\`, names ${unseen.length > 1 ? "them" : "it"}.`
@@ -230,7 +230,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const checked = check({ game, levels });
     return checked.ok
       ? text(
-          `The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${picturesOf(game)}${voicesOf(game)}${musicOf(game)} Show it with play_game.`,
+          `The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${picturesOf(game, levels)}${voicesOf(game)}${musicOf(game)} Show it with play_game.`,
           {
             structuredContent: { ok: true, problems: [] },
           },
@@ -244,7 +244,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const checked = check({ game, levels }, true);
     if (!checked.ok) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(checked.problems)}`);
     const title = titleOf(game);
-    const refs = referencedAssets(game);
+    const refs = referencedAssets(game, levels);
     const fromId = typeof args.from === "string" && args.from ? args.from : undefined;
     const assetUrls =
       refs.length > 0 && env.ASSETS_BUCKET && env.ASSET_SECRET ? await signPreviewUrls(env.ASSETS_BUCKET, origin, env.ASSET_SECRET, refs, fromId) : undefined;

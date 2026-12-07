@@ -263,7 +263,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   }
 
   const id = drawn(12);
-  const refs = referencedAssets(bundle.game);
+  const refs = referencedAssets(bundle.game, bundle.levels);
   let promoted: string[] = [];
   if (refs.length > 0) {
     if (!env.ASSETS_BUCKET) return refused(503, "image assets are not set up on this site yet");

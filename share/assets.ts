@@ -21,7 +21,7 @@ export type Bucket = {
 export const MOST_ASSET_BYTES = 1_048_576;
 export const MOST_GAME_ASSETS = 12;
 export const MOST_GAME_ASSET_BYTES = 6 * 1_048_576;
-export const SIGN_TTL_SECONDS = 600;
+export const SIGN_TTL_SECONDS = 3600;
 export const MOST_UPLOADS_A_DAY = 60;
 
 export const ASSET_REF = /^asset:([A-Za-z0-9]{12})$/;
@@ -125,12 +125,12 @@ export async function uploadFromUrl(bucket: Bucket, rawUrl: string, fetcher: typ
 
 /**
  * Returns the deduplicated asset IDs from `game.assets.sheets.*.src` that are actually referenced
- * by a sprite, portrait, or texture (`"sheet":"<name>"`) somewhere in the game document.
+ * by a sprite, portrait, or scene texture (`"sheet":"<name>"`) anywhere in the game or its levels.
  */
-export function referencedAssets(game: unknown): string[] {
+export function referencedAssets(game: unknown, levels: unknown = []): string[] {
   const sheets = (game as { assets?: { sheets?: Record<string, { src?: unknown }> } } | null)?.assets?.sheets;
   if (!sheets || typeof sheets !== "object") return [];
-  const written = JSON.stringify(game);
+  const written = JSON.stringify([game, levels]);
   const ids = new Set<string>();
   for (const [name, sheet] of Object.entries(sheets)) {
     if (!sheet || typeof sheet.src !== "string") continue;
