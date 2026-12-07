@@ -34,6 +34,7 @@ describe("the conversation with a host", () => {
     expect(result.protocolVersion).toBe("2025-06-18");
     expect(result.serverInfo.name).toBe("mulmogames");
     expect(result.capabilities).toMatchObject({ tools: {}, resources: {} });
+    expect(result.instructions).toMatch(/sound novels?[\s\S]*RPG/i);
     expect(result.instructions).toMatch(/get_authoring_guide[\s\S]*check_game[\s\S]*play_game[\s\S]*share_game only when the user asks/);
     // A version it does not know is answered with one it does.
     expect((await rpc(env(), "initialize", { protocolVersion: "2099-01-01" })).result.protocolVersion).toBe("2025-11-25");
