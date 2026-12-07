@@ -9,3 +9,15 @@ compatibility_date = "2025-09-01"
 [[kv_namespaces]]
 binding = "GAMES"
 id = "676dc79031c348c89db41f90f72d94b4"
+
+# Where the boards of scores are kept (share/leaderboard.ts): a D1 database bound as SCORES, with the tables of
+# migrations/. Until one is bound here the site has no boards and says so; the games play as ever. To set one up:
+#   wrangler d1 create mulmogames-scores                      (prints the database_id to put below)
+#   wrangler d1 migrations apply mulmogames-scores --remote
+# For a try on this machine alone, any id will do: `wrangler d1 migrations apply mulmogames-scores --local`, then
+# `wrangler pages dev playground/dist`.
+# [[d1_databases]]
+# binding = "SCORES"
+# database_name = "mulmogames-scores"
+# database_id = "…"
+# migrations_dir = "migrations"

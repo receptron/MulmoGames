@@ -878,6 +878,79 @@ body.playing {
   word-break: break-all;
   user-select: all;
 }
+/* The site's board of scores, under a result: a place, the first few, and a name asked for once. */
+.gs-board {
+  margin: 10px auto 2px;
+  padding: 8px 12px 10px;
+  width: min(300px, 90%);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.32);
+  font-size: 14px;
+  text-align: left;
+}
+.gs-board-title {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.gs-board-note {
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.gs-board-note.gs-refused {
+  color: #f7768e;
+}
+.gs-board-name {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+.gs-name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+  font: inherit;
+  /* Smaller, and a phone zooms the page in when the box is touched. */
+  font-size: 16px;
+}
+.gs-board .gs-post {
+  margin: 0;
+  padding: 6px 12px;
+  min-height: 0;
+  font-size: 14px;
+}
+.gs-top {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.gs-top-row {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+}
+.gs-top-rank {
+  width: 2.2em;
+  text-align: right;
+  opacity: 0.7;
+}
+.gs-top-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-top-row.gs-you {
+  color: #e0af68;
+  font-weight: 700;
+}
 .gs-best.gs-beaten {
   color: #e0af68;
   font-weight: 700;

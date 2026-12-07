@@ -57,8 +57,11 @@ const coloursDrawn = (page: Page) =>
 
 let problems: string[];
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   problems = [];
+  // The build under test is served without the site's service. A game with a board of scores asks for it when a play
+  // ends (Pebble Pop): it is answered as a site that keeps none answers, and plays on (e2e/leaderboard.spec.ts has one).
+  await page.route(/\/api\/scores\//, (route) => route.fulfill({ json: { kept: false } }));
   page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`));
   page.on("console", (message) => {
     // The software GPU of a headless browser reports how fast it is ("GPU stall due to ReadPixels"); that says nothing about the page.

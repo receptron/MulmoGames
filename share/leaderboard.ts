@@ -1,0 +1,232 @@
+// The boards of scores: who ended a game's board with the most, today and of all time. A score is sent as the play
+// itself and played again here (share/replay.ts); what is kept is that play, so anybody's place can be checked again.
+//
+// Like the rest of the service this has no Cloudflare in it: it asks a database through the few calls below, which
+// D1 has as they are, and the tests give it SQLite (migrations/ holds the tables).
+import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, type Env } from "./api.ts";
+import { verify, type Bundle, type Run } from "./replay.ts";
+
+/** The part of a D1 database this needs. */
+export type Statement = {
+  bind(...values: unknown[]): Statement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
+};
+export type Database = { prepare(sql: string): Statement };
+
+/** A play as it is sent is at most this long. */
+export const MOST_RUN_BYTES = 256_000;
+/** Plays sent from one address in one day: each is played again here, which is work. */
+export const MOST_RUNS_A_DAY = 300;
+export const MOST_SHOWN = 50;
+
+type Place = { rank: number; of: number; best: number; improved: boolean };
+type Row = { id: string; name: string; metric: number; created_at: string };
+
+const boardOf = (game: string, level: number, daily: string) => [game, level, daily] as const;
+
+/** Where a play stands on a board, and among how many: the same score made earlier is ahead. */
+type Stood = { id: string; metric: number; created_at: string };
+async function standing(db: Database, board: readonly [string, number, string], run: Stood): Promise<{ rank: number; of: number }> {
+  const where = "game_id = ? AND level_idx = ? AND daily_key = ?";
+  const ahead = await db
+    .prepare(`SELECT COUNT(*) AS n FROM runs WHERE ${where} AND (metric > ? OR (metric = ? AND (created_at < ? OR (created_at = ? AND id < ?))))`)
+    .bind(...board, run.metric, run.metric, run.created_at, run.created_at, run.id)
+    .first<{ n: number }>();
+  const all = await db
+    .prepare(`SELECT COUNT(*) AS n FROM runs WHERE ${where}`)
+    .bind(...board)
+    .first<{ n: number }>();
+  return { rank: (ahead?.n ?? 0) + 1, of: all?.n ?? 0 };
+}
+
+/** Keeps a play on a board if it is its player's best there, and says where they stand. */
+async function enter(
+  db: Database,
+  board: readonly [string, number, string],
+  owner: string,
+  run: { score: number; seed: number | null; inputs: number },
+  log: string,
+  at: string,
+): Promise<Place> {
+  const id = drawn(12);
+  // One row for each player on each board; a new play takes its place only when it is better.
+  await db
+    .prepare(
+      `INSERT INTO runs (id, game_id, level_idx, daily_key, owner_id, metric, seed, inputs, replay, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (game_id, level_idx, daily_key, owner_id) DO UPDATE SET
+         id = excluded.id, metric = excluded.metric, seed = excluded.seed, inputs = excluded.inputs,
+         replay = excluded.replay, created_at = excluded.created_at
+       WHERE excluded.metric > runs.metric`,
+    )
+    .bind(id, ...board, owner, run.score, run.seed, run.inputs, log, at)
+    .run();
+  const kept = await db
+    .prepare("SELECT id, metric, created_at FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ? AND owner_id = ?")
+    .bind(...board, owner)
+    .first<Stood>();
+  const stood = kept ?? { id, metric: run.score, created_at: at };
+  return { ...(await standing(db, board, stood)), best: stood.metric, improved: stood.id === id };
+}
+
+/** How often one address has sent a play today. The address is not kept: its hash is, and yesterday's are forgotten. */
+async function sentToday(db: Database, request: Request, day: string): Promise<number> {
+  const key = (await hashed(`${day}:${request.headers.get("cf-connecting-ip") ?? "local"}`)).slice(0, 24);
+  await db.prepare("INSERT INTO sent (key, day, count) VALUES (?, ?, 1) ON CONFLICT (key) DO UPDATE SET count = count + 1").bind(key, day).run();
+  const count = (await db.prepare("SELECT count FROM sent WHERE key = ?").bind(key).first<{ count: number }>())?.count ?? 1;
+  if (count === 1) await db.prepare("DELETE FROM sent WHERE day < ?").bind(day).run();
+  return count;
+}
+
+async function post(request: Request, env: Env, db: Database, games: Record<string, Bundle>): Promise<Response> {
+  const text = await request.text();
+  if (text.length > MOST_RUN_BYTES) return refused(413, `a play is at most ${MOST_RUN_BYTES} characters when written down; this is ${text.length}`);
+  const body = JSON.parse(text) as Run & { game?: unknown; name?: unknown };
+  const bundle = typeof body.game === "string" && Object.hasOwn(games, body.game) ? games[body.game] : undefined;
+  if (!bundle) return refused(404, "no scores are kept of that game");
+  const game = body.game as string;
+
+  const now = Date.now();
+  const at = new Date(now).toISOString();
+  if ((await sentToday(db, request, at.slice(0, 10))) > MOST_RUNS_A_DAY) return refused(429, "that is enough plays from one place for one day: try tomorrow");
+
+  // Who it is: the key they hold, or a new one for somebody's first score. A key is 32 letters and digits.
+  const given = keyOf(request);
+  if (given !== undefined && !/^[A-Za-z0-9]{32}$/.test(given)) return refused(403, "that key is not known here");
+  const key = given ?? drawn(32);
+  const owner = await hashed(key);
+  const player = await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>();
+  let name = player?.name;
+  if (name === undefined) {
+    // A name is chosen once, with the first score, and is theirs alone from then on.
+    if (typeof body.name !== "string" || !body.name.trim()) return refused(400, "a score is kept under a name: choose one", { field: "name" });
+    name = body.name.normalize("NFKC").trim();
+    const problem = nameProblem(name);
+    if (problem) return refused(400, problem, { field: "name" });
+    const taken = await db.prepare("SELECT owner_id FROM players WHERE plain = ?").bind(plain(name)).first<{ owner_id: string }>();
+    // A name somebody shares games under is theirs here too.
+    const shared = await env.GAMES?.get(`n:${plain(name)}`);
+    if (taken || (shared && shared !== owner)) return refused(409, "somebody already has that name: choose another", { field: "name" });
+  }
+
+  // The play is played again here: the score is what it ends with, whatever was claimed.
+  const run = verify(bundle, body, now, Date.now);
+  if (typeof run === "string") return refused(422, `that play does not stand: ${run}`);
+
+  if (!player) {
+    try {
+      await db.prepare("INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?)").bind(owner, name, plain(name), at).run();
+    } catch {
+      // Two took the same name in the same moment: the table lets one in.
+      return refused(409, "somebody already has that name: choose another", { field: "name" });
+    }
+  }
+  const log = JSON.stringify(body.log);
+  // A day's play counts on the day's board and on the board of all time.
+  const daily = run.daily ? await enter(db, boardOf(game, run.level, run.daily), owner, run, log, at) : undefined;
+  const all = await enter(db, boardOf(game, run.level, ""), owner, run, log, at);
+  return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given ? {} : { key }) }, 201);
+}
+
+async function top(request: Request, db: Database, games: Record<string, Bundle>, game: string): Promise<Response> {
+  if (!Object.hasOwn(games, game)) return refused(404, "no scores are kept of that game");
+  const asked = new URL(request.url).searchParams;
+  const level = Number(asked.get("level") ?? 0);
+  const daily = asked.get("daily") ?? "";
+  if (!Number.isInteger(level) || level < 0 || level > 999) return refused(400, '"level" is a whole number, counted from 0');
+  if (daily && !/^\d{4}-\d{2}-\d{2}$/.test(daily)) return refused(400, '"daily" is a date, written 2026-12-06');
+  const limit = Math.max(1, Math.min(MOST_SHOWN, Math.floor(Number(asked.get("limit") ?? 10)) || 10));
+  const board = boardOf(game, level, daily);
+  const rows = await db
+    .prepare(
+      `SELECT r.id, p.name, r.metric, r.created_at FROM runs r JOIN players p ON p.owner_id = r.owner_id
+       WHERE r.game_id = ? AND r.level_idx = ? AND r.daily_key = ? ORDER BY r.metric DESC, r.created_at ASC, r.id ASC LIMIT ?`,
+    )
+    .bind(...board, limit)
+    .all<Row>();
+  const count = await db
+    .prepare("SELECT COUNT(*) AS n FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ?")
+    .bind(...board)
+    .first<{ n: number }>();
+  // Whoever asks with their key is told their own name and place, wherever on the board it is.
+  const key = keyOf(request);
+  const owner = key ? await hashed(key) : undefined;
+  const player = owner ? await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>() : null;
+  const mine = player
+    ? await db
+        .prepare("SELECT id, metric, created_at FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ? AND owner_id = ?")
+        .bind(...board, owner)
+        .first<Stood>()
+    : null;
+  return json({
+    game,
+    level,
+    ...(daily ? { daily } : {}),
+    of: count?.n ?? 0,
+    top: rows.results.map((row, at) => ({ rank: at + 1, name: row.name, score: row.metric, run: row.id, at: row.created_at })),
+    ...(player ? { name: player.name } : {}),
+    ...(mine ? { you: { rank: (await standing(db, board, mine)).rank, score: mine.metric } } : {}),
+  });
+}
+
+/** A play as it was kept: with the game, anybody can play it again and see the score it ends with. */
+async function kept(db: Database, id: string): Promise<Response> {
+  const row = await db
+    .prepare(
+      `SELECT r.id, r.game_id, r.level_idx, r.daily_key, r.metric, r.seed, r.replay, r.created_at, p.name
+       FROM runs r JOIN players p ON p.owner_id = r.owner_id WHERE r.id = ?`,
+    )
+    .bind(id)
+    .first<{
+      id: string;
+      game_id: string;
+      level_idx: number;
+      daily_key: string;
+      metric: number;
+      seed: number | null;
+      replay: string;
+      created_at: string;
+      name: string;
+    }>();
+  if (!row) return refused(404, "there is no play at this address: it was bettered, or it was never kept");
+  return json({
+    id: row.id,
+    game: row.game_id,
+    level: row.level_idx,
+    ...(row.daily_key ? { daily: row.daily_key } : {}),
+    ...(row.seed === null ? {} : { seed: row.seed }),
+    name: row.name,
+    score: row.metric,
+    at: row.created_at,
+    log: JSON.parse(row.replay) as unknown,
+  });
+}
+
+/** Answers what is asked of the boards: /api/scores, /api/runs/<id>, /api/players/<name>. */
+export async function boards(request: Request, env: Env, parts: string[]): Promise<Response> {
+  const db = env.SCORES;
+  const games = env.ranked ?? {};
+  const method = request.method;
+  // A site with no database has no boards: asked for one, it says so plainly (not as a failure — a page asks every time
+  // a play ends); sent a play, it cannot keep it.
+  if (!db && method === "GET" && parts[0] === "scores") return json({ kept: false });
+  if (!db) return refused(503, "scores are not kept on this site yet");
+  if (parts[0] === "scores" && parts.length === 1 && method === "POST") return post(request, env, db, games);
+  if (parts[0] === "scores" && parts.length === 2 && method === "GET") return top(request, db, games, parts[1]!);
+  if (parts[0] === "runs" && parts.length === 2 && method === "GET") return kept(db, parts[1]!);
+  if (parts[0] === "players" && parts.length === 2 && method === "DELETE") {
+    // The keeper's: a name that should not stand goes, with every score under it.
+    if (!isAdmin(request, env)) return refused(403, "not allowed");
+    const player = await db
+      .prepare("SELECT owner_id FROM players WHERE plain = ?")
+      .bind(plain(decodeURIComponent(parts[1]!)))
+      .first<{ owner_id: string }>();
+    if (!player) return refused(404, "nobody has that name");
+    await db.prepare("DELETE FROM runs WHERE owner_id = ?").bind(player.owner_id).run();
+    await db.prepare("DELETE FROM players WHERE owner_id = ?").bind(player.owner_id).run();
+    return json({ ok: true });
+  }
+  return refused(404, "no such thing here");
+}

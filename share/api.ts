@@ -5,6 +5,8 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
+import { boards, type Database } from "./leaderboard.ts";
+import type { Bundle } from "./replay.ts";
 
 /** The part of a Cloudflare KV namespace this needs. */
 export type Store = {
@@ -13,7 +15,11 @@ export type Store = {
   delete(key: string): Promise<void>;
   list(options: { prefix: string; limit?: number }): Promise<{ keys: { name: string }[] }>;
 };
-export type Env = { GAMES?: Store; ADMIN_TOKEN?: string };
+/**
+ * `SCORES` is the database the boards of scores are kept in (share/leaderboard.ts), and `ranked` the games they are
+ * kept of, by id: without either, the site has no boards and everything else works as before.
+ */
+export type Env = { GAMES?: Store; ADMIN_TOKEN?: string; SCORES?: Database; ranked?: Record<string, Bundle> };
 
 /** What is kept of a shared game. */
 export type Shared = {
@@ -55,29 +61,29 @@ const KEPT_NAMES = [
   "sony",
 ];
 
-const json = (body: unknown, status = 200): Response =>
+export const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
   });
-const refused = (status: number, error: string, more: Record<string, unknown> = {}): Response => json({ error, ...more }, status);
+export const refused = (status: number, error: string, more: Record<string, unknown> = {}): Response => json({ error, ...more }, status);
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 /** Letters drawn from the machine's own randomness: an address, or a key, that cannot be guessed. */
-function drawn(length: number): string {
+export function drawn(length: number): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
   let text = "";
   // Bytes that would favour some letters are passed over.
   for (const byte of bytes) if (byte < 248 && text.length < length) text += LETTERS[byte % 62];
   return text.length === length ? text : drawn(length);
 }
-async function hashed(text: string): Promise<string> {
+export async function hashed(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** A name as it is compared: 'Ｓａｔｏ' and 'sato' are one name. */
-const plain = (name: string): string =>
+export const plain = (name: string): string =>
   name
     .normalize("NFKC")
     .toLowerCase()
@@ -100,7 +106,7 @@ async function countedToday(store: Store, request: Request, what: string): Promi
   return count;
 }
 
-const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+export const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
 const titleOf = (game: unknown): string => {
   const title = (game as { title?: unknown } | null)?.title;
   return typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : "A game";
@@ -154,6 +160,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const method = request.method;
   try {
     if (parts[0] === "check" && method === "POST") return json(check(await read(request)));
+    if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
 
@@ -186,7 +193,7 @@ function same(one: string, other: string): boolean {
   for (let at = 0; at < one.length; at++) differs |= one.charCodeAt(at) ^ other.charCodeAt(at % Math.max(1, other.length));
   return differs === 0;
 }
-const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
+export const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
 
 async function share(request: Request, store: Store): Promise<Response> {
   const body = (await read(request)) as { name?: unknown; from?: unknown };

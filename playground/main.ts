@@ -1,6 +1,7 @@
 // The playground: every game under games/ and its levels, played by the one engine.
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
 import { mountGame, type Player } from "../src/player.ts";
+import { boardOf } from "./scores.ts";
 
 const gameDocs = import.meta.glob("../games/*/game.json", { eager: true, import: "default" });
 const levelDocs = import.meta.glob("../games/*/levels/*.json", { eager: true, import: "default" });
@@ -61,6 +62,8 @@ function open(entry: Entry): void {
   player = mountGame(stage, entry.game, entry.levels, startAt, (src) => assetUrls[entry.folder + src], {
     onExit: close,
     address,
+    // The site's boards of scores, for the games it keeps them of.
+    ...(boardOf(entry.game.id) ? { board: boardOf(entry.game.id)! } : {}),
     ...(first && dailyAsked ? { daily: true } : {}),
     ...(first && seedAsked !== undefined ? { seed: seedAsked } : {}),
   });
