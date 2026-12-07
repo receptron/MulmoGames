@@ -62,24 +62,40 @@ const redirect = (to: string, cookies: string[] = []): Response => {
 };
 
 type Row = { id: string; handle: string; display_name: string; avatar_url: string | null };
-const shown = (row: Row): User => ({ id: row.id, handle: row.handle, displayName: row.display_name, avatarUrl: row.avatar_url });
+// Somebody without a handle at the moment is told an empty one: the stand-in is nothing to show.
+const shown = (row: Row): User => ({ id: row.id, handle: shownHandle(row.handle) ?? "", displayName: row.display_name, avatarUrl: row.avatar_url });
+/** Somebody signed in, as the service knows them: `blocked` when whoever runs the site has set them aside. */
+export type Member = User & { blocked: boolean };
+
+/** Whether a request was made by a page of this site. A cookie goes with a request from any page; this does not. */
+export const fromHere = (request: Request): boolean => request.headers.get("origin") === new URL(request.url).origin;
+
+/**
+ * A handle as it may be shown and written in an address: null for the stand-in ("!…") of somebody whose X handle
+ * went to another account and who has not signed in since — it is no handle, and it holds their id.
+ */
+export const shownHandle = (handle: string | null | undefined): string | null => (handle && !handle.startsWith("!") ? handle : null);
+
+/** The handle a user has now, by their id; null for nobody, and for somebody with none at the moment. */
+export const handleOf = async (db: Database | undefined, id: string): Promise<string | null> =>
+  db ? shownHandle((await db.prepare("SELECT handle FROM users WHERE id = ?").bind(id).first<{ handle: string }>())?.handle) : null;
 
 /** Who a request is from, by its cookie, with when their term ends; null for anybody not signed in. */
-async function signedIn(request: Request, db: Database | undefined, now: number): Promise<{ user: User; token: string; expires: number } | null> {
+async function signedIn(request: Request, db: Database | undefined, now: number): Promise<{ user: Member; token: string; expires: number } | null> {
   const token = cookieOf(request, SESSION);
   if (!db || !token || !/^[A-Za-z0-9]{40}$/.test(token)) return null;
   const row = await db
     .prepare(
-      `SELECT u.id, u.handle, u.display_name, u.avatar_url, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
+      `SELECT u.id, u.handle, u.display_name, u.avatar_url, u.blocked, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
     .bind(await hashed(token), now)
-    .first<Row & { expires_at: number }>();
-  return row ? { user: shown(row), token, expires: row.expires_at } : null;
+    .first<Row & { expires_at: number; blocked: number }>();
+  return row ? { user: { ...shown(row), blocked: row.blocked !== 0 }, token, expires: row.expires_at } : null;
 }
 
 /** Who a request is from, for the rest of the service: null for anybody not signed in. */
-export const userOf = async (request: Request, env: Env): Promise<User | null> =>
+export const userOf = async (request: Request, env: Env): Promise<Member | null> =>
   (await signedIn(request, env.SCORES, Math.floor(Date.now() / 1000)))?.user ?? null;
 
 /** What X says of an account, when it is what it should be. */
@@ -151,7 +167,9 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
   // Whether anybody is signed in is asked by every page, on a site that has signing in and on one that has not.
   if (route === "GET me") {
     const here = await signedIn(request, db, now);
-    const answer = json({ user: here?.user ?? null, ...(db && env.X_CLIENT_ID ? {} : { signIn: false }) });
+    // A page is told who it is; whether they were set aside is the service's to know.
+    const user: User | null = here ? { id: here.user.id, handle: here.user.handle, displayName: here.user.displayName, avatarUrl: here.user.avatarUrl } : null;
+    const answer = json({ user, ...(db && env.X_CLIENT_ID ? {} : { signIn: false }) });
     if (here && here.expires - now < SESSION_SECONDS / 2) {
       await db!
         .prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")
@@ -163,7 +181,7 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
   }
   if (route === "POST logout") {
     // A cookie goes with a request from any page: this one must come from a page of this site.
-    if (request.headers.get("origin") !== url.origin) return refused(403, "not from this site");
+    if (!fromHere(request)) return refused(403, "not from this site");
     const token = cookieOf(request, SESSION);
     if (db && token)
       await db

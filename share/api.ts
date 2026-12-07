@@ -5,7 +5,7 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
-import { auth } from "./auth.ts";
+import { auth, fromHere, handleOf, userOf } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
@@ -138,6 +138,19 @@ function bundleOf(body: unknown): { game: Record<string, unknown>; levels: unkno
 }
 
 /** What the page that plays a game is given: everything kept but whose it is. */
+/**
+ * A shared game with its maker and its address as they are now. One shared with a key is as it was kept, at /p/<id>.
+ * One shared by somebody signed in is theirs under the handle they have today, at /games/<handle>/<id> — and while
+ * they have none (it went to another account, and they have not signed in since) it names nobody, at /p/<id>: the
+ * handle it was shared under is somebody else's now.
+ */
+export async function asNow(env: Env, shared: Shared): Promise<Shared & { path: string }> {
+  if (!shared.owner.startsWith("u:")) return { ...shared, path: `/p/${shared.id}` };
+  const handle = await handleOf(env.SCORES, shared.owner.slice(2));
+  const rest = Object.fromEntries(Object.entries(shared).filter(([name]) => name !== "author")) as Omit<Shared, "author">;
+  return handle ? { ...rest, author: `@${handle}`, path: `/games/${handle}/${shared.id}` } : { ...rest, path: `/p/${shared.id}` };
+}
+
 const shown = (shared: Shared): Omit<Shared, "owner"> =>
   Object.fromEntries(Object.entries(shared).filter(([name]) => name !== "owner")) as Omit<Shared, "owner">;
 
@@ -191,11 +204,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         shared.assets && shared.assets.length > 0 && env.ASSET_SECRET
           ? await signAssetUrls(url.origin, env.ASSET_SECRET, `g/${shared.id}`, shared.assets)
           : undefined;
-      return json({ ...shown(shared), ...(assetUrls ? { assets: assetUrls } : {}) });
+      // A game of somebody signed in is theirs under the handle they have now, at the address that says so.
+      return json({ ...shown(await asNow(env, shared)), ...(assetUrls ? { assets: assetUrls } : {}) });
     }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
-    if (parts[0] === "owner" && method === "GET") return await mine(request, store);
+    if (parts[0] === "owner" && method === "GET") return await mine(request, store, env);
     if (parts[0] === "reports" && method === "GET") return await reports(request, store, env);
     if (parts[0] === "reports" && parts.length === 2 && method === "DELETE") {
       if (!isAdmin(request, env)) return refused(403, "not allowed");
@@ -229,15 +243,26 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   if ((await countedToday(store, request, "share")) > MOST_SHARED_A_DAY)
     return refused(429, `at most ${MOST_SHARED_A_DAY} games a day are shared from one place: try tomorrow`);
 
-  // Whose it is: the key they hold, or a new one for somebody sharing for the first time.
+  // Whose it is: whoever is signed in (a page of this site, by its cookie), or the key they hold, or a new key for
+  // somebody sharing for the first time. A key that is sent says who it is whatever the cookie.
   const given = keyOf(request);
+  const user = given ? null : await userOf(request, env);
+  if (user && !fromHere(request)) return refused(403, "not from this site");
+  if (user?.blocked) return refused(403, "this account cannot share games here");
   const key = given ?? drawn(32);
-  const ownerId = await hashed(key);
+  const ownerId = user ? `u:${user.id}` : await hashed(key);
   const kept = await store.get(`o:${ownerId}`);
   // A key first held for a score on the boards is the same person's here, under the same name.
   const player = given && !kept ? await playerOf(env.SCORES, ownerId) : null;
   if (given && !kept && !player) return refused(403, "that key is not known here");
   const owner: Owner = kept ? (JSON.parse(kept) as Owner) : { games: [] };
+  // Somebody signed in is known by their handle, as it is now: no name is chosen, and none that can be chosen
+  // begins with "@".
+  // (Somebody whose handle went to another account, until they sign in again, shares as nobody in particular.)
+  if (user) {
+    if (user.handle) owner.name = `@${user.handle}`;
+    else delete owner.name;
+  }
   if (player && !owner.name) {
     const taken = await store.get(`n:${plain(player.name)}`);
     if (!taken || taken === ownerId) {
@@ -298,11 +323,12 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   return json(
     {
       id,
-      path: `/p/${id}`,
+      path: user?.handle ? `/games/${user.handle}/${id}` : `/p/${id}`,
       title: shared.title,
       ...(owner.name ? { author: owner.name } : {}),
       ...(assetUrls ? { assets: assetUrls } : {}),
-      ...(given ? {} : { key }),
+      // Somebody signed in needs no key: what they share is theirs by who they are.
+      ...(given || user ? {} : { key }),
     },
     201,
   );
@@ -313,7 +339,8 @@ async function takeDown(request: Request, store: Store, env: Env, id: string): P
   if (!kept) return refused(404, "there is no game at this address");
   const shared = JSON.parse(kept) as Shared;
   const key = keyOf(request);
-  const theirs = key !== undefined && (await hashed(key)) === shared.owner;
+  const user = key === undefined && fromHere(request) ? await userOf(request, env) : null;
+  const theirs = key !== undefined ? (await hashed(key)) === shared.owner : user !== null && shared.owner === `u:${user.id}`;
   if (!theirs && !isAdmin(request, env)) return refused(403, "only whoever shared a game can take it down");
   await store.delete(`g:${id}`);
   if (env.ASSETS_BUCKET) await deleteGameAssets(env.ASSETS_BUCKET, id, shared.assets);
@@ -336,11 +363,14 @@ async function report(request: Request, store: Store, id: string): Promise<Respo
   return json({ ok: true }, 201);
 }
 
-async function mine(request: Request, store: Store): Promise<Response> {
+async function mine(request: Request, store: Store, env: Env): Promise<Response> {
   const key = keyOf(request);
-  const kept = key ? await store.get(`o:${await hashed(key)}`) : null;
-  if (!kept) return refused(403, "that key is not known here");
-  const owner = JSON.parse(kept) as Owner;
+  const user = key ? null : await userOf(request, env);
+  const kept = key ? await store.get(`o:${await hashed(key)}`) : user ? await store.get(`o:u:${user.id}`) : null;
+  if (!kept && !user) return refused(403, "that key is not known here");
+  // Somebody signed in who has shared nothing yet has an empty list, under their handle as it is now.
+  const record = kept ? (JSON.parse(kept) as Owner) : { games: [] };
+  const owner: Owner = user ? { games: record.games, ...(user.handle ? { name: `@${user.handle}` } : {}) } : record;
   const games = [];
   for (const id of owner.games) {
     const game = await store.get(`g:${id}`);

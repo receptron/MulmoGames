@@ -1,7 +1,7 @@
 // Standalone page renderer for /p/<id>: serves the player HTML with per-game Open Graph and
 // Twitter Card meta tags so shared links show the work's title, creator, and summary on X, LINE,
 // Slack and other messengers, while keeping the page unlisted (noindex) and isolated (COOP/COEP).
-import type { Env, Shared } from "./api.ts";
+import { asNow, type Env, type Shared } from "./api.ts";
 
 export type OgpEnv = Env & { page: () => Promise<string> };
 
@@ -49,7 +49,12 @@ const HEADERS = {
   "cross-origin-embedder-policy": "require-corp",
 };
 
-/** Serves /p/<id> with dynamic OGP tags when the shared game exists, or the base player page otherwise. */
+/**
+ * Serves /p/<id> and /games/<handle>/<id> with dynamic OGP tags when the shared game exists, or the base player page
+ * otherwise. A game has one address: /games/<handle>/<id> under the handle its maker has now if they were signed in
+ * when they shared it, /p/<id> if not — any other way of writing it is sent on to that one (301), so an address under
+ * a handle given up still finds the game, and says whose it is today.
+ */
 export async function renderPlayPage(request: Request, env: OgpEnv, rawId: string): Promise<Response> {
   const base = await env.page();
   const id = rawId.replace(/[^A-Za-z0-9]/g, "");
@@ -57,9 +62,11 @@ export async function renderPlayPage(request: Request, env: OgpEnv, rawId: strin
   const kept = await env.GAMES.get(`g:${id}`);
   if (!kept) return new Response(base, { status: 200, headers: HEADERS });
   try {
-    const shared = JSON.parse(kept) as Shared;
-    const origin = new URL(request.url).origin;
-    return new Response(injectOgp(base, shared, `${origin}/p/${id}`), { status: 200, headers: HEADERS });
+    const { path, ...shared } = await asNow(env, JSON.parse(kept) as Shared);
+    const url = new URL(request.url);
+    if (url.pathname !== path)
+      return new Response(null, { status: 301, headers: { location: `${path}${url.search}`, "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    return new Response(injectOgp(base, shared, `${url.origin}${path}`), { status: 200, headers: HEADERS });
   } catch {
     return new Response(base, { status: 200, headers: HEADERS });
   }
