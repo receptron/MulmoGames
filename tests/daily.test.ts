@@ -2,7 +2,7 @@
 // begins from, and what a player hands on of a play that ended.
 import { describe, expect, test } from "vitest";
 import { dailySeed, dayCount, dayNumber, dayOf } from "../src/daily.ts";
-import { dispatch, loadGame, shareOf, startLevel } from "../src/engine.ts";
+import { bestOf, dispatch, loadGame, shareOf, startLevel } from "../src/engine.ts";
 import { MulmoGameScriptError } from "../src/types.ts";
 import { game, gameDoc, levels } from "./helpers.ts";
 
@@ -66,6 +66,14 @@ describe("the board of the day", () => {
     expect(state.vars.score).toBeGreaterThan(0);
     expect(shareOf(g, state)).toBe(`${state.vars.score} points — ${state.entities.length} left`);
     expect(shareOf(game("harbour-fresco"), startLevel(game("harbour-fresco"), levels(game("harbour-fresco"))[0]!))).toBeNull();
+    // Where the lowest is best, a play that ended without being won is not measured, and nothing is said of it.
+    const doc = gameDoc("lantern-keeper") as { outcomes: unknown[] };
+    const lost = loadGame({ ...doc, outcomes: [{ result: "lose", when: "moves >= 1", message: "Out of oil." }, ...doc.outcomes] });
+    const keeper = dispatch(lost, startLevel(lost, levels(lost)[0]!), { type: "input.move", dir: "right" }).state;
+    expect(keeper.outcome?.result).toBe("lose");
+    expect(shareOf(lost, keeper)).toBeNull();
+    expect(bestOf(lost, keeper)).toBeNull();
+    expect(shareOf(lost, startLevel(lost, levels(lost)[0]!))).toBe("Every lantern lit in 0 moves (0 pushes)");
   });
 
   test("a board of the day needs a game dealt from the play's seed, and a share line is checked like any text", () => {
