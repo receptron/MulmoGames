@@ -189,6 +189,21 @@ test("Pebble Pop: where the site has signing in, the board offers it, and somebo
   expect(sent[0]!.body.key).toBeUndefined();
   expect(await page.evaluate(() => window.localStorage.getItem("mulmogames.key"))).toBeNull();
   expect(raw.prepare("SELECT owner_id FROM players").all()).toEqual([{ owner_id: "u:user000000000001" }]);
+  // Signed out somewhere else (another tab) while this page still takes them to be signed in: the next play is not
+  // stuck — the site asks under what name, and the board asks them.
+  cookie = false;
+  await page.keyboard.press("r");
+  await playOut(page);
+  await expect(board.locator(".gs-name")).toBeVisible();
+  await expect(board.locator(".gs-board-note")).toHaveText("Put your score on the board:");
+  await expect(board.locator(".gs-signout")).toHaveCount(0);
+  expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
+  // Signed in again (the page loaded anew, as coming back from X loads it).
+  cookie = true;
+  await page.reload();
+  await playOut(page);
+  await expect(board.locator(".gs-top-row.gs-you")).toContainText("@hazel_x");
+
   // The way out is on the board too. While the site cannot be reached they are still signed in, and it says so.
   cookie = false;
   await page.route(/\/api\/auth\/logout/, (route) => route.abort());

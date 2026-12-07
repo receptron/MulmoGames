@@ -97,11 +97,12 @@ export type Listed = {
 /**
  * A site's boards of scores, as the shell asks them. The shell knows no address and holds no key: the page does.
  * `list` gives null where the site keeps no board; `post` sends a whole play — the board it was on and its inputs —
- * and never a score, and gives back words to show when the play or the name was not taken.
+ * and never a score, and gives back words to show when the play or the name was not taken (`askName`: the site
+ * knows no name for whoever this is now, and one is to be asked for).
  */
 export type Board = {
   list(board: { level: number; daily?: string; limit?: number }): Promise<Listed | null>;
-  post(run: { level: number; daily?: string; seed?: number; log: Packed; name?: string }): Promise<Posted | { error: string }>;
+  post(run: { level: number; daily?: string; seed?: number; log: Packed; name?: string }): Promise<Posted | { error: string; askName?: boolean }>;
   /** Ends being signed in, where the site has signing in; fails (rejects) when it could not be done. */
   signOut?(): Promise<void>;
 };
@@ -701,6 +702,16 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       submit.disabled = false;
       again.remove();
       if ("error" in posted) {
+        // Sent by itself, and the site knows no name for them after all (they were signed in, and are not now): the
+        // box for a name, as for anybody new.
+        if ("askName" in posted && posted.askName && !form.isConnected) {
+          playerName = null;
+          signedInHere = false;
+          node.querySelector(".gs-signout")?.remove();
+          note.textContent = "Put your score on the board:";
+          node.append(form);
+          return;
+        }
         note.textContent = posted.error;
         note.classList.add("gs-refused");
         // Sent by itself (the name is known) and not taken: the same play can be sent again from here.

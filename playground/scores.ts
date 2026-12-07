@@ -64,13 +64,24 @@ export function boardOf(game: string): Board | undefined {
       return { ...listed, top: listed.top.map(linked), ...(canSignIn ? { signIn: signInFromHere() } : {}), ...(signedIn ? { signedIn } : {}) };
     },
     async post(run) {
-      const response = await fetch("/api/scores", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(await headers()) },
-        body: JSON.stringify({ game, ...run }),
-      });
-      const answer = (await response.json().catch(() => ({ error: `the site answered ${response.status}` }))) as Posted & { key?: string; error?: string };
-      if (!response.ok || answer.error) return { error: answer.error ?? `the site answered ${response.status}` };
+      type Answer = Posted & { key?: string; error?: string; field?: string };
+      const send = async (): Promise<{ response: Response; answer: Answer }> => {
+        const response = await fetch("/api/scores", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(await headers()) },
+          body: JSON.stringify({ game, ...run }),
+        });
+        return { response, answer: (await response.json().catch(() => ({ error: `the site answered ${response.status}` }))) as Answer };
+      };
+      let { response, answer } = await send();
+      // "Under what name?", asked of somebody this page took to be signed in: they have signed out elsewhere since
+      // (another tab, a term that ended). Who they are is asked afresh, and the play sent as whoever they are now.
+      const nameless = () => response.status === 400 && answer.field === "name" && run.name === undefined;
+      if (nameless() && (await account()).signedIn) {
+        known = undefined;
+        ({ response, answer } = await send());
+      }
+      if (!response.ok || answer.error) return { error: answer.error ?? `the site answered ${response.status}`, ...(nameless() ? { askName: true } : {}) };
       if (answer.key) hold(answer.key);
       // The key goes no further than this browser's keeping: the shell is told the score and the places.
       return { score: answer.score, name: answer.name, ...(answer.daily ? { daily: answer.daily } : {}), all: answer.all };
