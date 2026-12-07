@@ -133,6 +133,112 @@ test("Pebble Pop: a finished play is sent, played again by the site, and placed 
   expect(kept.metric).toBe(Math.max(first.vars.score, free.vars.score));
 });
 
+/** A site with signing in. Signed in or not is the cookie of a term: here the test stands where the browser's cookie jar would. */
+async function signing(page: Page) {
+  await site(page);
+  env.X_CLIENT_ID = "client-id";
+  const raw = (env.SCORES as ReturnType<typeof database>).raw;
+  const token = "s".repeat(40);
+  const jar = { cookie: false };
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const headers = { ...request.headers(), ...(jar.cookie ? { cookie: `__Host-mg_session=${token}` } : {}) };
+    const response = await handle(new Request(request.url(), { method: request.method(), headers, ...(body === null ? {} : { body }) }), env);
+    const text = await response.text();
+    if (request.method() === "POST") sent.push({ status: response.status, body: JSON.parse(text) });
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: text });
+  });
+  /** They sign in (the way to X and back is the service's own test). */
+  const signIn = async () => {
+    const at = new Date().toISOString();
+    raw
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run("user000000000001", "hazel_x", "hazel_x", "Hazel", at, at);
+    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))).toString("hex");
+    raw.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(hash, "user000000000001", 4_102_444_800, at);
+    jar.cookie = true;
+  };
+  return { raw, jar, signIn };
+}
+// What the board shows once the site has answered a play: a loaded machine takes its time over playing it again.
+const SLOW = { timeout: 60_000 };
+
+test("Pebble Pop: where the site has signing in, the board offers it, and the way back is to the game that is open", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signing(page);
+  await page.goto("/?seed=7#pebble-pop");
+  await playOut(page);
+  const board = page.locator(".gs-overlay .gs-board");
+  // Not signed in: a name can be typed as ever, and there is the other way, back to this very board afterwards.
+  await expect(board.locator(".gs-name")).toBeVisible(SLOW);
+  await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23pebble-pop");
+  expect(sent).toHaveLength(0);
+  // Another game opened from the list, with no page loaded anew: the way back is to that game.
+  await page.locator("#games button", { hasText: "Grove Doubles" }).click();
+  await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
+  for (let n = 0; n < 400 && (await summary(page)).outcome === null; n++)
+    await page.keyboard.press(["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"][n % 4]!);
+  expect((await summary(page)).outcome?.result).toBe("end");
+  await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23grove-doubles", SLOW);
+});
+
+test("Pebble Pop: somebody signed in stands under their handle with no name asked, and the way out is on the board", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { raw, jar, signIn } = await signing(page);
+  await signIn();
+  await page.goto("/?seed=7#pebble-pop");
+  const end = await playOut(page);
+  const board = page.locator(".gs-overlay .gs-board");
+  await expect(board.locator(".gs-board-note")).toHaveText("#1 of 1 all time", SLOW);
+  await expect(board.locator(".gs-name")).toHaveCount(0);
+  await expect(board.locator(".gs-signin")).toHaveCount(0);
+  await expect(board.locator(".gs-top-row.gs-you")).toHaveText(`1@hazel_x${end.vars.score}`);
+  await expect(board.locator("a.gs-top-name")).toHaveAttribute("href", "https://x.com/hazel_x");
+  expect(sent).toEqual([{ status: 201, body: expect.objectContaining({ name: "@hazel_x", score: end.vars.score }) }]);
+  // No key is told or kept for them.
+  expect(sent[0]!.body.key).toBeUndefined();
+  expect(await page.evaluate(() => window.localStorage.getItem("mulmogames.key"))).toBeNull();
+  expect(raw.prepare("SELECT owner_id FROM players").all()).toEqual([{ owner_id: "u:user000000000001" }]);
+
+  // The way out is on the board too. While the site cannot be reached they are still signed in, and it says so.
+  await page.route(/\/api\/auth\/logout/, (route) => route.abort());
+  await board.locator(".gs-signout").click();
+  await expect(board.locator(".gs-signout")).toHaveText("Sign out (try again)");
+  await page.unroute(/\/api\/auth\/logout/);
+  // Reached: the term ends, and the score stays.
+  await board.locator(".gs-signout").click();
+  await expect(board.locator(".gs-signout")).toHaveCount(0);
+  jar.cookie = false;
+  expect(raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
+  expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
+  // The next play asks who it is afresh: a name to type, and the way in again — not the board made for them.
+  await page.keyboard.press("r");
+  await playOut(page);
+  await expect(board.locator(".gs-name")).toBeVisible(SLOW);
+  await expect(board.locator(".gs-signin")).toBeVisible();
+  await expect(board.locator(".gs-signout")).toHaveCount(0);
+});
+
+test("Pebble Pop: signed out somewhere else, the next play is not stuck: the board asks who it is", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { raw, jar, signIn } = await signing(page);
+  await signIn();
+  await page.goto("/?seed=7#pebble-pop");
+  await playOut(page);
+  const board = page.locator(".gs-overlay .gs-board");
+  await expect(board.locator(".gs-top-row.gs-you")).toContainText("@hazel_x", SLOW);
+  // Another tab signs out while this page still takes them to be signed in.
+  jar.cookie = false;
+  await page.keyboard.press("r");
+  await playOut(page);
+  await expect(board.locator(".gs-name")).toBeVisible(SLOW);
+  await expect(board.locator(".gs-board-note")).toHaveText("Put your score on the board:");
+  await expect(board.locator(".gs-signin")).toBeVisible(SLOW);
+  await expect(board.locator(".gs-signout")).toHaveCount(0);
+  expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
+});
+
 // Neither a site that says it keeps none, nor a build served with no service at all.
 for (const [what, answered] of [
   ["a site that keeps no boards", true],

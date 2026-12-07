@@ -4,6 +4,7 @@
 // Like the rest of the service this has no Cloudflare in it: it asks a database through the few calls below, which
 // D1 has as they are, and the tests give it SQLite (migrations/ holds the tables).
 import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, type Env } from "./api.ts";
+import { fromHere, userOf } from "./auth.ts";
 import { load, verify, type Bundle, type Run } from "./replay.ts";
 
 /** The part of a D1 database this needs. */
@@ -41,6 +42,11 @@ const boardOf = (game: string, level: number, daily: string) => [game, level, da
 
 /** Where a play stands on a board, and among how many: the same score made earlier is ahead. */
 type Stood = { id: string; metric: number; created_at: string };
+// Whose a play is, as a board shows it. A player with a key is the name they chose. Somebody signed in is their
+// handle as it is now, read where the sign-in keeps it — so a board follows a change of handle by itself — and
+// nobody by name ("—") while they have none: it went to another account, and they have not signed in since.
+const WHOSE = "JOIN players p ON p.owner_id = r.owner_id LEFT JOIN users u ON r.owner_id = 'u:' || u.id";
+const NAMED = "CASE WHEN u.id IS NULL THEN p.name WHEN substr(u.handle, 1, 1) = '!' THEN '—' ELSE '@' || u.handle END";
 /** Which way a game's boards run: the SQL for "better than", and for the best first. Never anything a request wrote. */
 type Way = { better: ">" | "<"; first: "DESC" | "ASC" };
 const wayOf = (bundle: Bundle): Way => (load(bundle).game.bestIs === "lowest" ? { better: "<", first: "ASC" } : { better: ">", first: "DESC" });
@@ -110,14 +116,21 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const at = new Date(now).toISOString();
   if ((await sentToday(db, request, at.slice(0, 10))) > MOST_RUNS_A_DAY) return refused(429, "that is enough plays from one place for one day: try tomorrow");
 
-  // Who it is: the key they hold, or a new one for somebody's first score. A key is 32 letters and digits.
+  // Who it is: whoever is signed in (a page of this site, by its cookie), or the key they hold, or a new key for
+  // somebody's first score. A key is 32 letters and digits, and one that is sent says who it is whatever the cookie.
   const given = keyOf(request);
   if (given !== undefined && !/^[A-Za-z0-9]{32}$/.test(given)) return refused(403, "that key is not known here");
+  const user = given === undefined ? await userOf(request, env) : null;
+  if (user && !fromHere(request)) return refused(403, "not from this site");
+  if (user?.blocked) return refused(403, "this account cannot post scores here");
+  // Their handle went to another account, and they have not signed in since: there is no name to stand under.
+  if (user && !user.handle) return refused(403, "sign in again: a score stands under your X name as it is now");
   const key = given ?? drawn(32);
-  const owner = await hashed(key);
+  const owner = user ? `u:${user.id}` : await hashed(key);
   const player = await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>();
-  // Whoever shares games under a name has that name here, whatever is typed: one person, one name.
-  let name = player?.name ?? (await sharedName(env, owner));
+  // Somebody signed in stands under their handle, as it is now. Whoever shares games under a name has that name
+  // here, whatever is typed: one person, one name.
+  let name = user ? `@${user.handle}` : (player?.name ?? (await sharedName(env, owner)));
   if (name === undefined) {
     // A name is chosen once, with the first score, and is theirs alone from then on.
     if (typeof body.name !== "string" || !body.name.trim()) return refused(400, "a score is kept under a name: choose one", { field: "name" });
@@ -134,7 +147,14 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const run = verify(bundle, body, now, Date.now);
   if (typeof run === "string") return refused(422, `that play does not stand: ${run}`);
 
-  if (!player) {
+  if (user) {
+    // Their row says only that they play: the name a board shows is their handle as it is now, read from `users`.
+    // (`plain` is what makes a chosen name one player's; no chosen name is written like this.)
+    await db
+      .prepare("INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (owner_id) DO NOTHING")
+      .bind(owner, name, owner, at)
+      .run();
+  } else if (!player) {
     try {
       await db.prepare("INSERT INTO players (owner_id, name, plain, created_at) VALUES (?, ?, ?, ?)").bind(owner, name, plain(name), at).run();
     } catch {
@@ -146,7 +166,7 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   // A day's play counts on the day's board and on the board of all time.
   const daily = run.daily ? await enter(db, way, boardOf(game, run.level, run.daily), owner, run, log, at) : undefined;
   const all = await enter(db, way, boardOf(game, run.level, ""), owner, run, log, at);
-  return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given ? {} : { key }) }, 201);
+  return json({ score: run.score, name, ...(daily ? { daily: { date: run.daily, ...daily } } : {}), all, ...(given || user ? {} : { key }) }, 201);
 }
 
 async function top(request: Request, env: Env, db: Database, games: Record<string, Bundle>, game: string): Promise<Response> {
@@ -161,7 +181,7 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
   const way = wayOf(games[game]!);
   const rows = await db
     .prepare(
-      `SELECT r.id, p.name, r.metric, r.created_at FROM runs r JOIN players p ON p.owner_id = r.owner_id
+      `SELECT r.id, ${NAMED} AS name, r.metric, r.created_at FROM runs r ${WHOSE}
        WHERE r.game_id = ? AND r.level_idx = ? AND r.daily_key = ? ORDER BY r.metric ${way.first}, r.created_at ASC, r.id ASC LIMIT ?`,
     )
     .bind(...board, limit)
@@ -172,9 +192,11 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
     .first<{ n: number }>();
   // Whoever asks with their key is told their own name and place, wherever on the board it is.
   const key = keyOf(request);
-  const owner = key ? await hashed(key) : undefined;
+  const user = key ? null : await userOf(request, env);
+  const owner = key ? await hashed(key) : user ? `u:${user.id}` : undefined;
   const player = owner ? await db.prepare("SELECT name FROM players WHERE owner_id = ?").bind(owner).first<{ name: string }>() : null;
-  const name = player?.name ?? (owner ? await sharedName(env, owner) : undefined);
+  // Somebody signed in is their handle as it is now, before their first score and after a change of it.
+  const name = user ? (user.handle ? `@${user.handle}` : undefined) : (player?.name ?? (owner ? await sharedName(env, owner) : undefined));
   const mine = player
     ? await db
         .prepare("SELECT id, metric, created_at FROM runs WHERE game_id = ? AND level_idx = ? AND daily_key = ? AND owner_id = ?")
@@ -197,8 +219,8 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
 async function kept(db: Database, id: string): Promise<Response> {
   const row = await db
     .prepare(
-      `SELECT r.id, r.game_id, r.level_idx, r.daily_key, r.metric, r.seed, r.replay, r.created_at, p.name
-       FROM runs r JOIN players p ON p.owner_id = r.owner_id WHERE r.id = ?`,
+      `SELECT r.id, r.game_id, r.level_idx, r.daily_key, r.metric, r.seed, r.replay, r.created_at, ${NAMED} AS name
+       FROM runs r ${WHOSE} WHERE r.id = ?`,
     )
     .bind(id)
     .first<{
@@ -241,10 +263,14 @@ export async function boards(request: Request, env: Env, parts: string[]): Promi
   if (parts[0] === "players" && parts.length === 2 && method === "DELETE") {
     // The keeper's: a name that should not stand goes, with every score under it.
     if (!isAdmin(request, env)) return refused(403, "not allowed");
-    const player = await db
-      .prepare("SELECT owner_id FROM players WHERE plain = ?")
-      .bind(plain(decodeURIComponent(parts[1]!)))
-      .first<{ owner_id: string }>();
+    // A name as a board shows it: one somebody chose, or "@handle" — whoever is signed in under that handle now.
+    const name = decodeURIComponent(parts[1]!);
+    const player = name.startsWith("@")
+      ? await db
+          .prepare("SELECT p.owner_id FROM players p JOIN users u ON p.owner_id = 'u:' || u.id WHERE u.handle_lower = ?")
+          .bind(name.slice(1).toLowerCase())
+          .first<{ owner_id: string }>()
+      : await db.prepare("SELECT owner_id FROM players WHERE plain = ?").bind(plain(name)).first<{ owner_id: string }>();
     if (!player) return refused(404, "nobody has that name");
     await db.prepare("DELETE FROM runs WHERE owner_id = ?").bind(player.owner_id).run();
     await db.prepare("DELETE FROM players WHERE owner_id = ?").bind(player.owner_id).run();

@@ -148,7 +148,13 @@ Consequences that span files:
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
   (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
   shares that way until it can sign somebody in. The make page shows who is signed in (`account` in
-  `playground/share.ts`). The boards still go by the key.
+  `playground/share.ts`). On the boards too (`post` in `share/leaderboard.ts`): somebody signed in stands under
+  `@handle` with no name asked and no key told (`players.owner_id` is `u:<users.id>`; the name a board shows is read
+  from `users` every time, so it follows the handle by itself, and a handle that changed hands leaves the earlier
+  scores under no name), a name on a board that is a handle is a link
+  to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
+  left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
+  boards, and sends no key for them. A name and a key still work on the boards as before.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in
