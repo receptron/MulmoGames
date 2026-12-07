@@ -764,7 +764,7 @@ export type HudItem = {
  */
 export function bestOf(game: Game, state: GameState): number | null {
   if (game.best === undefined) return null;
-  if (game.bestIs === "lowest" && state.outcome && state.outcome.result !== "win") return null;
+  if (unmeasured(game, state)) return null;
   const value = evalExpr(viewCtx(game, state), game.best, {});
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -774,9 +774,15 @@ export function betters(game: Game, one: number, other: number): boolean {
   return game.bestIs === "lowest" ? one < other : one > other;
 }
 
-/** What a player hands on of this play (the game's `share`, filled from the state), or null when the game has none. */
+/** Where the lowest is best, a play that ended any other way than won is not measured, and nothing is said of it. */
+const unmeasured = (game: Game, state: GameState): boolean => game.bestIs === "lowest" && state.outcome !== null && state.outcome.result !== "win";
+
+/**
+ * What a player hands on of this play (the game's `share`, filled from the state), or null when the game has none —
+ * and when the play is one that is not measured ("solved in 3 moves" is not said of a puzzle given up).
+ */
 export function shareOf(game: Game, state: GameState): string | null {
-  return game.share === undefined ? null : fill(viewCtx(game, state), game.share, {});
+  return game.share === undefined || unmeasured(game, state) ? null : fill(viewCtx(game, state), game.share, {});
 }
 
 /** The HUD read-outs that are there now, with their current values. */

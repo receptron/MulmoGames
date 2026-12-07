@@ -52,9 +52,10 @@ export function games(options: { folder: string; featured?: string; candidates?:
     load: (id) => (id === RESOLVED ? gamesModule(options.folder, gameIds(options.folder, only()), options.candidates) : undefined),
     // A game, a level or a picture added or taken away while the playground is being worked on: the list is made again.
     configureServer(server) {
-      server.watcher.add(options.folder);
+      const watched = [options.folder, ...(options.candidates ? [options.candidates] : [])];
+      server.watcher.add(watched);
       const again = (path: string) => {
-        if (!path.startsWith(options.folder)) return;
+        if (!watched.some((folder) => path.startsWith(folder))) return;
         const module = server.moduleGraph.getModuleById(RESOLVED);
         if (module) server.moduleGraph.invalidateModule(module);
         server.ws.send({ type: "full-reload" });
