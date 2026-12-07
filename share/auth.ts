@@ -89,32 +89,43 @@ function accountOf(body: unknown): Account | null {
   };
 }
 
-/** The user an X account is: made on their first sign-in, and brought up to date (the handle too) on every other. */
+/**
+ * The user an X account is: made on their first sign-in, and brought up to date (the handle too) on every other.
+ * Two browsers may sign the same new account in at one moment, and there is no holding the database between
+ * statements, so the order is what makes it safe: a user is made under a handle nobody can have, the account is
+ * claimed for it only if nobody claimed it meanwhile, and whoever holds the claim is the user — a user made in vain
+ * is taken away again. Only then is the handle given.
+ */
 async function userFor(db: Database, account: Account, at: string): Promise<string> {
   const lower = account.handle.toLowerCase();
-  const known = await db.prepare("SELECT user_id FROM identities WHERE provider = 'x' AND provider_sub = ?").bind(account.sub).first<{ user_id: string }>();
-  const id = known?.user_id ?? drawn(16);
+  const claimed = () => db.prepare("SELECT user_id FROM identities WHERE provider = 'x' AND provider_sub = ?").bind(account.sub).first<{ user_id: string }>();
+  let id = (await claimed())?.user_id;
+  if (id === undefined) {
+    const made = drawn(16);
+    await db
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, avatar_url, created_at, updated_at) VALUES (?, '!' || ?, '!' || ?, ?, ?, ?, ?)")
+      .bind(made, made, made, account.name, account.avatar, at, at)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO identities (provider, provider_sub, provider_created_at, user_id, created_at) VALUES ('x', ?, ?, ?, ?)
+         ON CONFLICT (provider, provider_sub) DO NOTHING`,
+      )
+      .bind(account.sub, account.created, made, at)
+      .run();
+    id = (await claimed())!.user_id;
+    if (id !== made) await db.prepare("DELETE FROM users WHERE id = ?").bind(made).run();
+  }
   // X says whose a handle is now. Somebody who had it and gave it up keeps everything of theirs, under a handle that
   // is no X handle, until they sign in again and are given their present one.
   await db
     .prepare("UPDATE users SET handle = '!' || id, handle_lower = '!' || id, updated_at = ? WHERE handle_lower = ? AND id <> ?")
     .bind(at, lower, id)
     .run();
-  if (known) {
-    await db
-      .prepare("UPDATE users SET handle = ?, handle_lower = ?, display_name = ?, avatar_url = ?, updated_at = ? WHERE id = ?")
-      .bind(account.handle, lower, account.name, account.avatar, at, id)
-      .run();
-  } else {
-    await db
-      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, account.handle, lower, account.name, account.avatar, at, at)
-      .run();
-    await db
-      .prepare("INSERT INTO identities (provider, provider_sub, provider_created_at, user_id, created_at) VALUES ('x', ?, ?, ?, ?)")
-      .bind(account.sub, account.created, id, at)
-      .run();
-  }
+  await db
+    .prepare("UPDATE users SET handle = ?, handle_lower = ?, display_name = ?, avatar_url = ?, updated_at = ? WHERE id = ?")
+    .bind(account.handle, lower, account.name, account.avatar, at, id)
+    .run();
   return id;
 }
 

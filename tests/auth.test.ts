@@ -167,6 +167,40 @@ describe("signing in with X", () => {
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 3 });
   });
 
+  test("two browsers signing a new account in at one moment are one user", async () => {
+    // The second browser's whole sign-in happens just as the first is about to claim the account.
+    const real = db.prepare.bind(db);
+    let between = true;
+    const two = browser();
+    env.SCORES = {
+      prepare: (sql) => {
+        const statement = real(sql);
+        if (!between || !sql.includes("INSERT INTO identities")) return statement;
+        return {
+          ...statement,
+          bind: (...values) => {
+            const bound = statement.bind(...values);
+            return {
+              ...bound,
+              run: async () => {
+                between = false;
+                await two.signIn("code-sato");
+                return bound.run();
+              },
+            };
+          },
+        };
+      },
+    };
+    const one = browser();
+    expect((await one.signIn("code-sato")).status).toBe(302);
+    const [first, second] = [await one.me(), await two.me()];
+    expect(first).toMatchObject({ handle: "Sato_K" });
+    expect(second).toEqual(first);
+    expect(db.raw.prepare("SELECT id, handle FROM users").all()).toEqual([{ id: first!.id, handle: "Sato_K" }]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM identities").get()).toEqual({ n: 1 });
+  });
+
   test("a term ends thirty days after the browser was last seen, and is renewed past its half", async () => {
     const one = browser();
     await one.signIn("code-sato");
