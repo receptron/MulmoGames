@@ -1,6 +1,8 @@
-# The page that plays a game inside an assistant's conversation loads its scripts from here, from another origin.
+# The page that plays a game inside an assistant's conversation loads its scripts from here, from another origin —
+# one that may itself be kept apart from other origins, and then takes only what says it may be embedded.
 /assets/*
   Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
 # What users made is reached by its address only: it is not for search engines.
 /p/*
   X-Robots-Tag: noindex

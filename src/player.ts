@@ -2,7 +2,7 @@
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
 import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, padsOf, panelsOf, sceneOf, type HudItem, type Place } from "./engine.ts";
 import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
-import { hush, setVoiceOff, speak, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
+import { drop, hush, setVoiceOff, speak, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
 import { linesAhead, speaks, voiceOf } from "./voice.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
@@ -675,6 +675,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const send = (input: GameEvent) => {
     flush();
     touched = true;
+    // A message answered, or a play begun again: the line shown after it is another, even with the same words.
+    if (input.type === "input.confirm" || input.type === "input.choose" || input.type === "input.restart") saying = "";
     // Starting over a game that is dealt anew is a new deal, not the same cards again.
     if (input.type === "input.restart" && game.random === "fresh") return load(index);
     const before = session.state;
@@ -811,10 +813,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     voice.onclick = () => {
       setVoiceOff(!voiceOff());
       touched = true;
+      // Turned off, the lines still to be made were given up: turned on again, they are asked for anew.
+      ahead = "";
       say();
     };
     voiceWatchers.add(shown);
-    disposals.push(() => voiceWatchers.delete(shown), hush);
+    disposals.push(() => voiceWatchers.delete(shown), hush, drop);
     shown();
     corner.prepend(busy);
     corner.append(voice);

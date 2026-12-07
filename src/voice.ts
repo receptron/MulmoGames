@@ -59,7 +59,9 @@ export function yomiProblem(yomi: string, text?: string): string | null {
     const said = parse(yomi);
     const strange = said.sections.map((section) => section.lang).find((lang) => !(SPOKEN as readonly string[]).includes(lang.toLowerCase().split("-")[0]!));
     if (strange !== undefined) return `the voices speak ${SPOKEN.join(" and ")} (ja, en-US, en-GB); this line is tagged '${strange}'`;
-    if (text !== undefined && said.texts.length > 0 && squeezed(said.texts.join("")) !== squeezed(text))
+    if (text !== undefined && said.texts.length === 0)
+      return `a line's 'yomi' says which of its words each sound reads: follow each word's IPA with <t:…>, which joined give the 'text' (${JSON.stringify(text)})`;
+    if (text !== undefined && squeezed(said.texts.join("")) !== squeezed(text))
       return `the <t:…> of a line, joined, must give its 'text' exactly — they give ${JSON.stringify(said.texts.join(""))} for the text ${JSON.stringify(text)}`;
     return null;
   } catch (error) {

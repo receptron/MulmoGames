@@ -27,7 +27,10 @@ export function setVoiceOff(next: boolean): void {
   } catch {
     // A browser that keeps nothing: it holds for this visit.
   }
-  if (next) hush();
+  if (next) {
+    hush();
+    drop();
+  }
   tell();
 }
 
@@ -86,7 +89,14 @@ function maker(): Worker | null {
         return tell();
       }
       const found = [...asked].find(([, line]) => line.id === answer.id);
-      if (!found) return;
+      if (!found) {
+        // A line given up while it was being made: nobody waits for it, but it shows the maker works.
+        if (answer.samples && state === "loading") {
+          state = "ready";
+          tell();
+        }
+        return;
+      }
       const [key, line] = found;
       asked.delete(key);
       const speech = answer.samples && answer.rate ? { samples: answer.samples, rate: answer.rate } : null;
@@ -114,8 +124,11 @@ function maker(): Worker | null {
 
 const keyOf = (yomi: string, voice: string) => `${voice}\n${yomi}`;
 
-/** The speech of a line, made now or found made; null where there is no voice. */
-function make(yomi: string, voice: string): Promise<Speech | null> {
+/**
+ * The speech of a line, made now or found made; null where there is no voice. `first` is the line on the screen: if
+ * it was asked for before and still waits its turn, it goes before every other.
+ */
+function make(yomi: string, voice: string, first = false): Promise<Speech | null> {
   const key = keyOf(yomi, voice);
   const had = kept.get(key);
   if (had) {
@@ -135,6 +148,7 @@ function make(yomi: string, voice: string): Promise<Speech | null> {
     const line = asked.get(key);
     if (line) {
       line.waiting.push(resolve);
+      if (first) thread.postMessage({ id: line.id, first: true });
       return;
     }
     asked.set(key, { id: ++count, waiting: [resolve] });
@@ -158,6 +172,20 @@ export function warmAll(lines: { yomi: string; voice: string }[]): void {
     if (!kept.has(keyOf(line.yomi, line.voice)) && !asked.has(keyOf(line.yomi, line.voice))) void make(line.yomi, line.voice);
 }
 
+/**
+ * Gives up every line asked for and not yet made — the voice was turned off, or the game was left: the maker would
+ * otherwise go on through a whole story nobody listens to. The line it is in the middle of is finished and kept.
+ */
+export function drop(): void {
+  if (asked.size === 0) return;
+  worker?.postMessage({ drop: true });
+  const lines = [...asked.values()];
+  asked.clear();
+  wanted = 0;
+  for (const line of lines) for (const told of line.waiting) told(null);
+  tell();
+}
+
 let stopNow: (() => void) | null = null;
 let turn = 0;
 /** Stops what is being said, and forgets the line that was about to be. */
@@ -175,7 +203,7 @@ export function speak(yomi: string, voice: string, gain = 1): void {
   hush();
   if (voiceOff()) return;
   const mine = turn;
-  void make(yomi, voice).then((speech) => {
+  void make(yomi, voice, true).then((speech) => {
     if (!speech || mine !== turn || voiceOff()) return;
     stopNow = playSamples(speech.samples, speech.rate, gain);
     said++;

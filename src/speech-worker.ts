@@ -1,13 +1,14 @@
 // Makes speech of YomiScript off the page's own thread: Kokoro-82M run by onnxruntime-web. The model is fetched
 // once from the one place it is published and kept by the browser; a game cannot name another. Asked with
 // { id, yomi, voice }, it answers { id, samples, rate } or { id, error }; while the model is on its way it tells
-// how far ({ progress }).
+// how far ({ progress }). { id, first } moves a line still waiting to the head of the queue;
+// { drop } forgets every line still waiting.
 import { Engine, KOKORO_MODELS_URL, KokoroKatarite, W16, type Ort } from "@yomiscript/kokoro";
 import * as ort from "onnxruntime-web/wasm";
 import mjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
-type Asked = { id: number; yomi: string; voice: string };
+type Asked = { id: number; yomi: string; voice: string } | { id: number; first: true } | { drop: true };
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<Asked>) => void) | null;
   postMessage: (message: unknown, transfer?: Transferable[]) => void;
@@ -152,6 +153,17 @@ async function next(): Promise<void> {
 }
 
 scope.onmessage = (event) => {
-  waiting.push(event.data);
+  const asked = event.data;
+  if ("drop" in asked) {
+    waiting.length = 0;
+    return;
+  }
+  if ("first" in asked) {
+    // The line now on the screen, asked for earlier among many: next, whatever was asked since.
+    const at = waiting.findIndex((line) => line.id === asked.id);
+    if (at >= 0) waiting.push(...waiting.splice(at, 1));
+    return;
+  }
+  waiting.push(asked);
   void next();
 };

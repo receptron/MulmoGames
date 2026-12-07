@@ -54,6 +54,8 @@ describe("voices", () => {
     expect(problemsOf(saying({ text: "Hello world.", yomi: "hello world" })).join("\n")).toMatch(/rules\.\d+\.do\.0\.say\.yomi: not YomiScript/);
     expect(problemsOf(saying({ text: "Goodbye.", yomi: HELLO })).join("\n")).toMatch(/say\.yomi: the <t:…> of a line, joined, must give its 'text' exactly/);
     expect(problemsOf(saying({ text: "Bonjour.", yomi: "fr /bɔ̃ʒuʁ<t:Bonjour.> ↘/" })).join("\n")).toMatch(/the voices speak ja and en/);
+    // A line that names none of its words is not known to say what is shown.
+    expect(problemsOf(saying({ text: "Hello world.", yomi: "en-US /ˈhɛ.loʊ ˈwɝld ↘/" })).join("\n")).toMatch(/follow each word's IPA with <t:…>/);
     const long = `en-US /${"ˈhɛ.loʊ ".repeat(MOST_YOMI / 8 + 1)}↘/`;
     expect(problemsOf(saying({ text: "Hello.", yomi: long })).join("\n")).toMatch(new RegExp(`at most ${MOST_YOMI} characters`));
     // A line kept in `data` is checked like one in a rule.
