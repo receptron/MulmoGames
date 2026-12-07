@@ -257,13 +257,14 @@ test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the pla
   const taken = 48 - (await summary(page)).entities;
   expect(first).toBe(taken * (taken - 1));
   await expect(page.locator(".gs-place-top")).toContainText(`Score${first}`);
-  await page.getByRole("button", { name: "Undo (Z)" }).click();
-  await expect(page.locator(".gs-player")).toContainText("Pebbles48");
+  // A move is not taken back: there is no Undo, and Z changes nothing.
+  await expect(page.getByRole("button", { name: "Undo (Z)" })).toHaveCount(0);
+  await page.keyboard.press("z");
+  expect(Number((await summary(page)).vars.score)).toBe(first);
   expect(await coloursDrawn(page)).toBeGreaterThanOrEqual(4);
 
   // Played out: every cell is clicked until no cluster is left. Nothing is won or lost; the score is kept as the best.
-  // The end is looked for before every click: a click after it would land on the overlay, whose Undo takes the last
-  // move back.
+  // The end is looked for before every click: a click after it would land on the overlay.
   const over = async () => (await summary(page)).outcome !== null;
   const points: [number, number][] = [];
   for (let y = 5; y >= 0; y--) for (let x = 0; x < 8; x++) points.push(await cellPoint(page, x, y));
@@ -274,13 +275,10 @@ test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the pla
   const end = await summary(page);
   await expect(page.locator(".gs-overlay")).toContainText("Game over");
   await expect(page.locator(".gs-overlay")).toContainText(`${end.vars.score} points`);
-  // "New best", as a rule. A click already on its way when the play ended can land on the overlay's Undo; the play then
-  // ends a second time on the same score, which by then is simply the best.
+  // "New best", as a rule; simply the best if this score was already reached.
   await expect(page.locator(".gs-overlay .gs-best")).toHaveText(new RegExp(`^(New best|Best): ${end.vars.score}$`));
-  // The overlay covers the game's own Undo: the last move is taken back from the overlay, and the play goes on.
-  await page.getByRole("button", { name: "Undo last move" }).click();
-  await expect(page.locator(".gs-overlay")).toBeHidden();
-  expect((await summary(page)).outcome).toBeNull();
+  // The play is over for good: the overlay offers no way to take the last move back.
+  await expect(page.getByRole("button", { name: "Undo last move" })).toHaveCount(0);
   // R deals a new beach; the best stays.
   await page.keyboard.press("r");
   expect(await summary(page)).toMatchObject({ entities: 48, vars: { score: 0 }, outcome: null });
@@ -345,15 +343,17 @@ test("Stoneloft: a piece turns, slides and drops, and the next one arrives", asy
   await expect(page.getByRole("button", { name: "Drop (Space)" })).toBeVisible();
 });
 
-test("Grove Doubles: a key slides every stone, a new one appears, and undo takes the move back", async ({ page }) => {
+test("Grove Doubles: a key slides every stone, a new one appears, and no move is taken back", async ({ page }) => {
   await open(page, "grove-doubles", "Grove Doubles");
   expect(await summary(page)).toMatchObject({ entities: 2, vars: { moves: 0, best: 2 } });
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".gs-player")).toContainText("Moves1");
   expect((await summary(page)).entities).toBe(3);
+  // Scores are kept of this game: there is no Undo, and Z changes nothing.
+  await expect(page.getByRole("button", { name: "Undo (Z)" })).toHaveCount(0);
   await page.keyboard.press("z");
-  await expect(page.locator(".gs-player")).toContainText("Moves0");
-  expect((await summary(page)).entities).toBe(2);
+  await expect(page.locator(".gs-player")).toContainText("Moves1");
+  expect((await summary(page)).entities).toBe(3);
 });
 
 test("Harbour Fresco: a click slides a piece into the gap, and so does an arrow key", async ({ page }) => {
