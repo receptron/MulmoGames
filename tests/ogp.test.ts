@@ -59,6 +59,18 @@ describe("standalone /p/<id> OGP", () => {
     expect(html).toContain("A&amp;B &lt;C&gt;");
   });
 
+  test("preserves dollar-sign replacement sequences literally in title and description", () => {
+    const tricky = sample({
+      title: "Win $& or $100",
+      author: "A$'B",
+      game: { description: "Cost: $`50 and $$" },
+    });
+    const html = injectOgp(BASE, tricky, "https://games.example/p/AbCdEf123456");
+    expect(html).toContain("<title>Win $&amp; or $100 — MulmoGames</title>");
+    expect(html).toContain('<meta property="og:title" content="Win $&amp; or $100 — by A$&#39;B" />');
+    expect(html).toContain('<meta property="og:description" content="Cost: $`50 and $$ — by A$&#39;B" />');
+  });
+
   test("falls back cleanly to base play.html when the game is missing or unconfigured", async () => {
     const env: OgpEnv = { GAMES: memory(), page: async () => BASE };
     const missing = await renderPlayPage(new Request("https://games.example/p/Nope12345678"), env, "Nope12345678");

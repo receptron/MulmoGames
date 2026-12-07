@@ -37,8 +37,8 @@ export function injectOgp(html: string, shared: Shared, url: string): string {
     `    <meta name="twitter:title" content="${escapeHtml(ogTitle)}" />`,
     `    <meta name="twitter:description" content="${escapeHtml(description)}" />`,
   ].join("\n");
-  const withTitle = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`);
-  return withTitle.includes("</head>") ? withTitle.replace("</head>", `${tags}\n  </head>`) : withTitle;
+  const withTitle = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(pageTitle)}</title>`);
+  return withTitle.includes("</head>") ? withTitle.replace("</head>", () => `${tags}\n  </head>`) : withTitle;
 }
 
 const HEADERS = {
