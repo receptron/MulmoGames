@@ -92,7 +92,26 @@ test("a free play is handed on with the seed of its beach, and the address deals
 });
 
 test("a game without a board of the day has no Daily button", async ({ page }) => {
-  await page.goto("/#grove-doubles");
+  await page.goto("/#lantern-keeper");
   await expect(page.locator(".gs-player")).toBeVisible();
   await expect(page.locator(".gs-daily")).toHaveCount(0);
+});
+
+test("Grove Doubles: the grove of the day brings its stones the same way for everyone, and a free play another way", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-08T10:00:00Z"));
+  const slid = async (address: string) => {
+    await page.goto(address);
+    await page.reload();
+    await expect(page.locator(".gs-player")).toBeVisible();
+    for (const key of ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(key);
+    return summary(page);
+  };
+  const day = await slid("/?daily#grove-doubles");
+  expect(day).toMatchObject({ daily: "2026-12-08", dailyNumber: 8, seed: dailySeed("grove-doubles", "2026-12-08") });
+  // The same slides on the same day: the same stones, the same score.
+  expect((await slid("/?daily#grove-doubles")).vars).toEqual(day.vars);
+  await expect(page.locator(".gs-daily")).toHaveAttribute("aria-pressed", "true");
+  const free = await slid("/?seed=5#grove-doubles");
+  expect(free).toMatchObject({ seed: 5 });
+  expect(free.daily).toBeUndefined();
 });

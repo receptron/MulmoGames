@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "vite playground",
     "build:playground": "vite build playground",
+    "build:featured": "vite build playground --mode featured",
     "test": "vitest run",
     "e2e": "playwright test",
     "docs": "node scripts/make-docs.ts",

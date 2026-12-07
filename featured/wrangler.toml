@@ -1,0 +1,19 @@
+# The site that shows only what is finished (mulmogames.com): a second Cloudflare Pages project, built from the same
+# repository with the games of playground/featured.json alone, and the boards of scores. It has no pages for making
+# or sharing a game and no MCP server; the whole site (../wrangler.toml, mulmogames.pages.dev) keeps those.
+# Deployed by hand, from the repository's root:
+#   yarn build:featured && (cd featured && wrangler pages deploy)
+name = "mulmogames-com"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-09-01"
+
+# Where the boards of scores are kept (share/leaderboard.ts; the tables are ../migrations). To set it up, here:
+#   wrangler d1 create mulmogames-scores                      (prints the database_id to put below)
+#   wrangler d1 migrations apply mulmogames-scores --remote
+# For a try on this machine alone, any id will do: `wrangler d1 migrations apply mulmogames-scores --local`, then
+# `wrangler pages dev`.
+# [[d1_databases]]
+# binding = "SCORES"
+# database_name = "mulmogames-scores"
+# database_id = "…"
+# migrations_dir = "../migrations"

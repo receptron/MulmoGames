@@ -118,8 +118,31 @@ describe("the boards", () => {
   test("the games given to the service are the ones on disk, whole", () => {
     const folder = new URL("../games/pebble-pop/levels/", import.meta.url);
     expect(ranked["pebble-pop"]!.levels).toHaveLength(readdirSync(folder).length);
+    expect(ranked["grove-doubles"]!.levels).toHaveLength(readdirSync(new URL("../games/grove-doubles/levels/", import.meta.url)).length);
     // And the page offers a board for exactly those.
     expect([...RANKED].sort()).toEqual(Object.keys(ranked).sort());
+  });
+
+  test("Grove Doubles: a grove of the day played to its end stands, with the score its slides made; each game has its own boards", async () => {
+    const grove = load(ranked["grove-doubles"]!);
+    const seed = dailySeed("grove-doubles", TODAY);
+    let state = startLevel(grove.game, grove.levels[0]!, { seed });
+    const log: GameEvent[] = [];
+    // Whichever way moves something, in a fixed order of trying, until the grove is full and nothing matches.
+    while (!state.outcome) {
+      const input = ["left", "down", "right", "up"].map((dir) => ({ type: "input.move", dir })).find((tried) => dispatch(grove.game, state, tried).changed)!;
+      log.push(input);
+      state = dispatch(grove.game, state, input).state;
+    }
+    expect(state.outcome.result).toBe("end");
+    const score = bestOf(grove.game, state)!;
+    expect(score).toBeGreaterThan(0);
+    // Another day's stones come differently: the same slides do not make the same play.
+    expect(verify(ranked["grove-doubles"]!, { daily: "2026-12-07", log: pack(log) }, NOW)).not.toMatchObject({ score });
+    const posted = await ask("POST", "/api/scores", { game: "grove-doubles", daily: TODAY, log: pack(log), name: "Sato" });
+    expect(posted).toMatchObject({ status: 201, body: { score, daily: { rank: 1, of: 1 }, all: { rank: 1, of: 1 } } });
+    expect((await ask("GET", `/api/scores/grove-doubles?daily=${TODAY}`)).body.top).toMatchObject([{ name: "Sato", score }]);
+    expect((await ask("GET", `/api/scores/pebble-pop?daily=${TODAY}`)).body.of).toBe(0);
   });
 
   test("a first score takes a name and gives a key; the board shows it", async () => {

@@ -2,26 +2,15 @@
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
 import { mountGame, type Player } from "../src/player.ts";
 import { boardOf } from "./scores.ts";
+import { games } from "virtual:games";
 
-const gameDocs = import.meta.glob("../games/*/game.json", { eager: true, import: "default" });
-const levelDocs = import.meta.glob("../games/*/levels/*.json", { eager: true, import: "default" });
+type Entry = { game: Game; doc: unknown; levels: Level[]; assets: Record<string, string> };
 
-/** Every picture beside a game document, by its path, as the URL the build gave it. */
-const assetUrls = import.meta.glob("../games/*/assets/*.{png,webp,jpg,jpeg}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-
-type Entry = { game: Game; doc: unknown; levels: Level[]; folder: string };
-
-const entries: Entry[] = Object.entries(gameDocs)
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([path, doc]) => {
-    const game = loadGame(doc);
-    const folder = path.replace(/game\.json$/, "levels/");
-    const levels = Object.keys(levelDocs)
-      .filter((p) => p.startsWith(folder))
-      .sort()
-      .map((p) => loadLevel(game, levelDocs[p]));
-    return { game, doc, levels, folder: path.replace(/game\.json$/, "") };
-  });
+// The games this build holds (every one under games/, or the ones the finished site shows), in the order of their ids.
+const entries: Entry[] = games.map(({ doc, levels, assets }) => {
+  const game = loadGame(doc);
+  return { game, doc, levels: levels.map((level) => loadLevel(game, level)), assets };
+});
 
 const nav = document.getElementById("games")!;
 const stage = document.getElementById("stage")!;
@@ -59,7 +48,7 @@ function open(entry: Entry): void {
     const search = play.daily ? "?daily" : play.seed === undefined ? "" : `?seed=${play.seed}${play.level > 0 ? `&level=${play.level + 1}` : ""}`;
     return `${location.origin}${location.pathname}${search}#${entry.game.id}`;
   };
-  player = mountGame(stage, entry.game, entry.levels, startAt, (src) => assetUrls[entry.folder + src], {
+  player = mountGame(stage, entry.game, entry.levels, startAt, (src) => entry.assets[src], {
     onExit: close,
     address,
     // The site's boards of scores, for the games it keeps them of.
