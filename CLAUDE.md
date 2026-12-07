@@ -144,7 +144,7 @@ Consequences that span files:
   handle changes, and one given up goes to its new holder. Without `X_CLIENT_ID` and a database a site says it has no
   signing in. Somebody signed in shares with no key (`share()` in `share/api.ts`): the game is kept under `u:<users.id>`,
   its maker is `@handle` as the handle is now (`handleNow`), and its one address is `/games/<handle>/<id>`
-  (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 301 — `/p/<id>`, a handle
+  (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 302 — `/p/<id>`, a handle
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
   (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
   shares that way until it can sign somebody in. The make page shows who is signed in (`account` in

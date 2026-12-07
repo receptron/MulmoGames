@@ -194,7 +194,8 @@ async function listMine(): Promise<void> {
   for (const game of games) {
     const item = el("li");
     const link = el("a", "", game.title);
-    link.href = `/p/${game.id}`;
+    // Its one address, so nothing is sent on: under their handle for somebody signed in.
+    link.href = signedIn?.handle ? `/games/${signedIn.handle}/${game.id}` : `/p/${game.id}`;
     const down = el("button", "sh-button sh-quiet", t("takeDown"));
     down.onclick = async () => {
       if (!window.confirm(t("sure"))) return;

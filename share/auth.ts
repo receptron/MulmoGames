@@ -231,7 +231,11 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
       answer.headers.append("set-cookie", done);
       return answer;
     }
-    const outside = env.outside ?? fetch;
+    // X is asked with a limit of time, and X not answering is X not confirming: no error of ours, and the cookie of
+    // the sign-in that was begun goes all the same.
+    const asked = env.outside ?? fetch;
+    const outside = (address: string, init: RequestInit): Promise<Response | null> =>
+      asked(address, { ...init, signal: AbortSignal.timeout(8000) }).catch(() => null);
     const failed = (): Response => {
       const answer = refused(502, "X did not confirm the sign-in: try again");
       answer.headers.append("set-cookie", done);
@@ -252,12 +256,12 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
         ...(env.X_CLIENT_SECRET ? {} : { client_id: env.X_CLIENT_ID }),
       }).toString(),
     });
-    if (!exchange.ok) return failed();
+    if (!exchange?.ok) return failed();
     const token = ((await exchange.json().catch(() => null)) as { access_token?: unknown } | null)?.access_token;
     if (typeof token !== "string" || !token) return failed();
     // The one thing X's token is used for. It is kept nowhere.
     const me = await outside(ME, { headers: { authorization: `Bearer ${token}` } });
-    const account = me.ok ? accountOf(await me.json().catch(() => null)) : null;
+    const account = me?.ok ? accountOf(await me.json().catch(() => null)) : null;
     if (!account) return failed();
 
     const at = new Date(now * 1000).toISOString();

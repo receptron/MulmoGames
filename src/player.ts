@@ -89,6 +89,8 @@ export type Listed = {
   of: number;
   top: { rank: number; name: string; score: number; link?: string }[];
   name?: string;
+  /** The address of the asker's own name, when it has one. */
+  link?: string;
   you?: { rank: number; score: number };
   signIn?: string;
   /** The score a play on this board must pass today to earn the day's point, where the site gives one. */
@@ -685,7 +687,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const rows = listed.top.slice(0, TOP_SHOWN).map((row) => ({ ...row, you: listed.you?.rank === row.rank && listed.name === row.name }));
       // Their own place under the first few, when it is further down.
       if (listed.you && listed.name && !rows.some((row) => row.you))
-        rows.push({ rank: listed.you.rank, name: listed.name, score: listed.you.score, you: true });
+        rows.push({ rank: listed.you.rank, name: listed.name, score: listed.you.score, you: true, ...(listed.link ? { link: listed.link } : {}) });
       for (const row of rows) {
         const item = el("li", `gs-top-row${row.you ? " gs-you" : ""}`);
         // A name with an address of its own (who that is, elsewhere) is a link to it: always opened apart, as text.

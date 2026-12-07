@@ -61,7 +61,14 @@ export function boardOf(game: string): Board | undefined {
       if (!listed) return null;
       const { signedIn, canSignIn } = await account();
       if (first && signedIn && held()) listed = (await read({})) ?? listed;
-      return { ...listed, top: listed.top.map(linked), ...(canSignIn ? { signIn: signInFromHere() } : {}), ...(signedIn ? { signedIn } : {}) };
+      const own = listed.name ? linked({ name: listed.name }).link : undefined;
+      return {
+        ...listed,
+        top: listed.top.map(linked),
+        ...(own ? { link: own } : {}),
+        ...(canSignIn ? { signIn: signInFromHere() } : {}),
+        ...(signedIn ? { signedIn } : {}),
+      };
     },
     async post(run) {
       type Answer = Posted & { key?: string; error?: string; field?: string };
