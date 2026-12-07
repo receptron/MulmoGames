@@ -627,6 +627,27 @@ export const gameSchema = z
      * and shows it — nothing of that is in the state.
      */
     best: expr.optional(),
+    /**
+     * A board of the day: the same for everyone, a new one each day (the date in UTC). The game must deal from the
+     * play's seed (`random: 'fresh'`); the shell offers the day's board beside the free play, dealing `level` (counted
+     * from 0) from a seed made of the game's id and the date, and numbers the days from `epoch`.
+     */
+    daily: z
+      .object({
+        level: z.number().int().min(0).max(999).default(0),
+        epoch: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .default("2026-12-01"),
+      })
+      .strict()
+      .optional(),
+    /**
+     * What a player hands on of a play that ended: one or a few lines with {expressions} of the state at the end
+     * (`"{score} points, {count('pebble')} left"`). The shell offers it to copy or share, with the game's name and the
+     * address of the same board — nothing is sent anywhere.
+     */
+    share: template.optional(),
     levelChecks: z.array(z.object({ check: expr, message: z.string() }).strict()).optional(),
     /**
      * Read-outs above the board. With `bar`, the value is also drawn as a gauge filled to value / max.

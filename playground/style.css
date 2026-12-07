@@ -183,6 +183,24 @@ body.playing {
 .gs-voicing:empty {
   display: none;
 }
+/* The board of the day, on or off: lit while it is the one being played. */
+.gs-daily {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gs-daily.gs-on {
+  border-color: #e0af68;
+  color: #e0af68;
+  font-weight: 700;
+}
 /* Sound on or off: a note, struck through and dim when off. */
 .gs-sound,
 .gs-voice {
@@ -845,6 +863,20 @@ body.playing {
   font-size: 18px;
   font-variant-numeric: tabular-nums;
   color: #c0caf5;
+}
+/* A result's words where the browser would not copy them: shown, to be copied by hand. */
+.gs-shared {
+  margin: 8px auto 0;
+  padding: 8px 10px;
+  max-width: 90%;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
 }
 .gs-best.gs-beaten {
   color: #e0af68;

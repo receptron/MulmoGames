@@ -97,6 +97,14 @@ Consequences that span files:
 - **A play need not be won**: an outcome may be `"end"`, its `message` a template; `best` is what the shell keeps the
   highest of (localStorage); `generate` without a `seed` deals from the play's seed (Pebble Pop). `pop` shows words at a
   cell for a moment and leaves `dispatch` like a sound (`pops`), never state.
+- **A board of the day, and a result to hand on** (`LEADERBOARD_PLAN.md` is the brief; Pebble Pop is the first). A game
+  with `random: "fresh"` may have `daily: { level, epoch }`: the shell (`.gs-daily`, or `?daily` in the address) deals that
+  level from `dailySeed(game.id, date)` — the date in UTC, read by the shell alone; `src/daily.ts` is arithmetic on dates as
+  text, no clock — keeps the day's best apart, and writes `daily` and `dailyNumber` to `data-state`. `share` is a template
+  filled at the end (`shareOf`); the shell adds the game's name and the address of the same board (`PlayerOptions.address`;
+  `?seed=…&level=…` for a free play) and copies it or hands it to the device (`data-share` holds the words). Nothing is
+  sent anywhere yet: scores checked by a server are the next step. A browser test of it holds the page's clock still
+  (`page.clock.setFixedTime`).
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

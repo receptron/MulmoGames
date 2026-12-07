@@ -234,5 +234,10 @@
     "buttonShape": "pill"
   },
   "random": "fresh",
-  "best": "score"
+  "best": "score",
+  "daily": {
+    "level": 0,
+    "epoch": "2026-12-01"
+  },
+  "share": "{score} points — {count('pebble') == 0 ? 'beach cleared' : count('pebble') + ' left'}"
 }

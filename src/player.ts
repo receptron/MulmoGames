@@ -1,6 +1,21 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { bestOf, buttonsOf, cameraOf, carriedOf, hudValues, lookingOf, musicOf, padsOf, panelsOf, sceneOf, type HudItem, type Place } from "./engine.ts";
+import { dailySeed, dayNumber, dayOf } from "./daily.ts";
+import {
+  bestOf,
+  buttonsOf,
+  cameraOf,
+  carriedOf,
+  hudValues,
+  lookingOf,
+  musicOf,
+  padsOf,
+  panelsOf,
+  sceneOf,
+  shareOf,
+  type HudItem,
+  type Place,
+} from "./engine.ts";
 import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
 import { drop, hush, setVoiceOff, speak, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
 import { linesAhead, speaks, voiceOf } from "./voice.ts";
@@ -45,8 +60,17 @@ export type Player = { session: () => Session; dispose: () => void };
  * `onExit`: the host has somewhere to go back to (a list of games); the shell then shows a way back.
  * `seed`: the seed of the first play of a game with `random: 'fresh'`, in place of one picked by chance — a deal
  * handed to someone else, or one a test must know. Plays after the first are dealt by chance as ever.
+ * A game with `daily` also has a board of the day, the same for everyone: the shell deals it from the date (UTC), keeps
+ * the day's best apart, and offers the result to hand on (`share`). The clock is read here, never in the simulation.
  */
-export type PlayerOptions = { onExit?: () => void; seed?: number };
+export type PlayerOptions = {
+  onExit?: () => void;
+  seed?: number;
+  /** Begins with the board of the day, where the game has one (`daily`). */
+  daily?: boolean;
+  /** The address at which somebody else finds the same board — today's, or the one dealt from `seed` — for a result handed on. */
+  address?: (play: { daily: boolean; level: number; seed?: number }) => string | undefined;
+};
 
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
 export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0, assetUrl?: AssetUrl, options: PlayerOptions = {}): Player {
@@ -138,9 +162,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (pending.length === 0) refresh();
   };
   let index = startAt;
+  // The board of the day, where the game has one: the date (UTC) it is being played for, or null in a free play.
+  const daily = game.daily !== undefined && game.random === "fresh" && game.daily.level < levels.length ? game.daily : undefined;
+  const today = () => dayOf(Date.now());
+  let day: string | null = daily && options.daily ? today() : null;
+  if (day !== null) index = daily!.level;
   // A game with `random: 'fresh'` is dealt anew on every play; the seed stays with the session for a replay.
   let given = options.seed;
   const begin = (level: Level) => {
+    if (day !== null) return new Session(game, level, dailySeed(game.id, day));
     if (game.random !== "fresh" || level.seed !== undefined) return new Session(game, level);
     const seed = given ?? Math.floor(Math.random() * 0x100000000);
     return new Session(game, level, seed | 0);
@@ -251,7 +281,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   /** The box of each named pad: its cross, and the one button that may sit in the middle of it. */
   const stickNodes = new Map<string, HTMLElement>();
   // What a player ended with at best, kept by the browser for each level: never part of the state.
-  const bestKey = () => `mulmogamescript.best.${game.id}.${levels[index]!.title}`;
+  // The best of a day's board is that day's alone.
+  const bestKey = () => (day !== null ? `mulmogamescript.daily.${game.id}.${day}` : `mulmogamescript.best.${game.id}.${levels[index]!.title}`);
   const best = (): number | null => {
     if (game.best === undefined) return null;
     try {
@@ -516,6 +547,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       ...(game.camera?.chase ? { camera: cameraOf(game, session.state) } : {}),
       // The seed a play dealt anew began from: with it and the inputs, a check can run the same play without the page.
       ...(session.seed !== undefined ? { seed: session.seed } : {}),
+      // The board of the day being played, and which one it is counted from the game's first.
+      ...(day !== null ? { daily: day, dailyNumber: dayNumber(daily!.epoch, day) } : {}),
       ...(game.assets ? { sheets: renderer.loadedSheets } : {}),
       // How many entities are drawn as models, and how many pictures are laid on shapes: what a check of the page can count.
       ...(game.assets?.models ? { models: renderer.modelsDrawn, textures: renderer.texturesCut } : {}),
@@ -532,6 +565,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     music();
     const outcome = session.state.outcome;
     overlay.replaceChildren();
+    delete root.dataset.share;
     overlay.classList.toggle("gs-show", outcome !== null);
     if (outcome) {
       const beaten = record(session.state);
@@ -539,11 +573,22 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       overlay.append(
         el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : outcome.result === "end" ? "Game over" : "Try again"),
         // Which level it was, where there are several: the name of a puzzle's picture is part of having solved it.
-        ...(outcome.result === "win" && levels.length > 1 ? [el("div", "gs-level-name", levels[index]!.title)] : []),
+        ...(outcome.result === "win" && levels.length > 1 && day === null ? [el("div", "gs-level-name", levels[index]!.title)] : []),
+        ...(day !== null ? [el("div", "gs-level-name", dailyName())] : []),
         el("div", "gs-message", outcome.message),
       );
       const kept = best();
-      if (kept !== null) overlay.append(el("div", `gs-best${beaten ? " gs-beaten" : ""}`, beaten ? `New best: ${kept}` : `Best: ${kept}`));
+      if (kept !== null) {
+        const words = day !== null ? (beaten ? "Today's new best" : "Today's best") : beaten ? "New best" : "Best";
+        overlay.append(el("div", `gs-best${beaten ? " gs-beaten" : ""}`, `${words}: ${kept}`));
+      }
+      const told = handedOn();
+      if (told !== null) {
+        root.dataset.share = told;
+        const share = el("button", "gs-button gs-share", "Share result");
+        share.onclick = () => void handOn(told, share);
+        overlay.append(share);
+      }
       const action = el("button", "gs-button gs-primary", outcome.result === "win" && index + 1 < levels.length ? "Next level" : "Play again");
       action.onclick = () => (outcome.result === "win" && index + 1 < levels.length ? load(index + 1) : send({ type: "input.restart" }));
       overlay.append(action);
@@ -557,7 +602,39 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
   };
 
+  // The result of a play that ended, as a few lines to hand on: the game's name (and the day's number), what the game
+  // says of the play (`share`), and where the same board is found. Nothing is sent: it is copied, or given to the
+  // device's own way of sharing.
+  const dailyName = () => `Daily #${dayNumber(daily!.epoch, day!) ?? "–"}`;
+  const handedOn = (): string | null => {
+    const said = shareOf(game, session.state);
+    if (said === null) return null;
+    const where = options.address?.({ daily: day !== null, level: index, ...(day === null && session.seed !== undefined ? { seed: session.seed } : {}) });
+    const name = day !== null ? `${game.title} — ${dailyName()}` : levels.length > 1 ? `${game.title} — ${levels[index]!.title}` : game.title;
+    return [name, said, ...(where ? [where] : [])].join("\n");
+  };
+  const handOn = async (text: string, button: HTMLButtonElement) => {
+    const done = (words: string) => {
+      button.textContent = words;
+      window.setTimeout(() => (button.textContent = "Share result"), 1600);
+    };
+    try {
+      // A phone's own sheet of places to send it; elsewhere, the clipboard.
+      if (touch && navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        done("Copied");
+      }
+    } catch (error) {
+      // Put aside by the player: nothing to say. Refused by the browser: the words are shown, to copy by hand.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (!overlay.querySelector(".gs-shared")) button.after(el("pre", "gs-shared", text));
+    }
+  };
+
   const load = (next: number) => {
+    // A day's board opened again after midnight is the new day's.
+    if (day !== null) day = today();
     clearTimeout(timer);
     stopClock();
     stopWalking();
@@ -825,6 +902,32 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     corner.append(voice);
   }
   picker.onchange = () => load(Number(picker.value));
+  // The board of the day, on or off: beside the list of levels, which it stands in for while it is on.
+  if (daily) {
+    const button = el("button", "gs-daily", "Daily");
+    let free = index;
+    const shown = () => {
+      const on = day !== null;
+      button.setAttribute("aria-pressed", String(on));
+      button.classList.toggle("gs-on", on);
+      button.title = on ? `${dailyName()}: today's board, the same for everyone. Press for a free play.` : "Today's board, the same for everyone";
+      button.setAttribute("aria-label", on ? `${dailyName()}, on` : "Daily board, off");
+      picker.hidden = on || levels.length < 2;
+    };
+    button.onclick = () => {
+      if (day === null) {
+        free = index;
+        day = today();
+        load(daily.level);
+      } else {
+        day = null;
+        load(free);
+      }
+      shown();
+    };
+    shown();
+    corner.prepend(button);
+  }
 
   const typable = typedKeys(game.controls.typing);
   const onKey = (event: KeyboardEvent) => {
