@@ -226,6 +226,9 @@
       "message": "Every lantern is lit."
     }
   ],
+  "best": "moves",
+  "bestIs": "lowest",
+  "share": "Every lantern lit in {moves} moves ({pushes} pushes)",
   "levelChecks": [
     {
       "check": "count('keeper') == 1",

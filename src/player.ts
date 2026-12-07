@@ -3,6 +3,7 @@
 import { dailySeed, dayNumber, dayOf } from "./daily.ts";
 import {
   bestOf,
+  betters,
   buttonsOf,
   cameraOf,
   carriedOf,
@@ -317,7 +318,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (ended?.state === state) return ended.beaten;
     const reached = bestOf(game, state);
     const before = best();
-    const beaten = reached !== null && (before === null || reached > before);
+    const beaten = reached !== null && (before === null || betters(game, reached, before));
     if (beaten) {
       try {
         window.localStorage.setItem(bestKey(), String(reached));

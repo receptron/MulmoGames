@@ -2064,6 +2064,13 @@
         "boolean"
       ]
     },
+    "bestIs": {
+      "type": "string",
+      "enum": [
+        "highest",
+        "lowest"
+      ]
+    },
     "daily": {
       "type": "object",
       "properties": {

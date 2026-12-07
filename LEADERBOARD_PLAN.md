@@ -204,7 +204,7 @@ CREATE TABLE used_nonces (
 - **やり直し**: 日替わりは何度でも遊べ、その日の最高だけを残す（Undo のあるゲームなので 1 回限りにはしない）。
 - **日付**: UTC。
 
-### Step 2: D1 とリプレイ検証、Pebble Pop のランキング — 実装済み(D1 の作成と結び付けは未実施)
+### Step 2: D1 とリプレイ検証、Pebble Pop のランキング — 実装済み(D1 は Step 4 で作成)
 
 - [x] マイグレーション SQL(`migrations/0001_scores.sql`)と、`wrangler.toml` の D1 バインディング(手順つきのコメント。データベースを作ったら id を入れて有効にする)
 - [x] `share/replay.ts`(ヘッドレス再生による検証、上限つき)と `share/leaderboard.ts`(Cloudflare 非依存。テストは `node:sqlite`)
@@ -235,14 +235,14 @@ CREATE TABLE used_nonces (
 
 - **毎回ちがう盤になった**: これまでは同じ手なら毎回同じ石が出ていた。今は遊ぶたびに出方が変わり、日替わりでは全員同じ出方になる。
 - **終わり方**: 盤が埋まったときの結果を `lose` から `end` に変えた(見出しが「Try again」ではなく「Game over」になる)。
-- **Undo はそのまま**: 送られる入力列に Undo は残らないので、サーバーからは使ったかどうか分からない。Undo を何度でも使えばスコアはいくらでも伸ばせる(上限は入力 20,000 件)。競い合いとして気になるなら、日替わりでは Undo を出さない、という変更が要る(未決定)。
+- **Undo は外した(2026-12-07、決定)**: 送られる入力列に Undo は残らないので、サーバーからは使ったかどうか分からず、次に出るものを見て戻せばスコアをいくらでも伸ばせた。Grove Doubles と Pebble Pop の両方から、日替わりでも自由プレイでも Undo を無くした(Restart は残る)。
 
-### Step 4: `mulmogames.com` を開ける — コード側は実装済み(アカウント側は未実施)
+### Step 4: `mulmogames.com` を開ける — 公開済み(2026-12-07)
 
 - [x] 見せるゲームの一覧(`playground/featured.json`)と、それだけを入れるビルド(`yarn build:featured` → `featured/dist`)
 - [x] 2 つ目のサイトの設定と関数(`featured/wrangler.toml`、`featured/functions/api`: ランキングの API だけ)
-- [ ] Cloudflare Pages の新しいプロジェクトを作り、`mulmogames.com` をつなぐ(D1 はこちらに結び付ける)
-- [ ] Pebble Pop と Grove Doubles の 2 本で公開
+- [x] Cloudflare Pages の新しいプロジェクト(`mulmogames-com`)を作り、`mulmogames.com` をつないだ(D1 `mulmogames-scores` はこちらにだけ結び付けた)
+- [x] Pebble Pop と Grove Doubles の 2 本で公開
 
 実装で決めたこと:
 
@@ -251,19 +251,36 @@ CREATE TABLE used_nonces (
 - **フォルダ**: `featured/` に設定・関数・ビルド結果をまとめた。Cloudflare のツールは「いちばん近い `package.json`」をサイトの根とみなすので、`featured/package.json` を置いてある(無いと元のサイトの設定を読む)。
 - **一覧とランキング**: 見せるゲームとランキングを持つゲームは同じ一覧にそろえる(テストで確認)。
 
-残っている作業(アカウント側。`featured/` の中で実行する):
+行ったこと(アカウント側。`featured/` の中で実行した):
 
 1. `wrangler pages project create mulmogames-com --production-branch main`
-2. `wrangler d1 create mulmogames-scores` → 出た id を `featured/wrangler.toml` の D1 のブロックに入れて有効にする
+2. `wrangler d1 create mulmogames-scores` → 出た id を `featured/wrangler.toml` に入れた
 3. `wrangler d1 migrations apply mulmogames-scores --remote`
-4. リポジトリの根で `yarn build:featured`、続けて `featured/` で `wrangler pages deploy`
-5. Cloudflare のダッシュボードで、プロジェクト `mulmogames-com` に独自ドメイン `mulmogames.com` をつなぐ
-6. 管理者用の削除 API を使うなら `wrangler pages secret put ADMIN_TOKEN --project-name mulmogames-com`
+4. リポジトリの根で `yarn build:featured`、続けて `featured/` で `wrangler pages deploy --branch main`(更新のたびに同じ)
+5. Cloudflare のダッシュボードで、プロジェクト `mulmogames-com` に独自ドメイン `mulmogames.com` をつないだ
 
-### Step 5: 手数を競うパズル（面がそろえば）
+残っていること:
 
-- [ ] 生成器＋ソルバーで面を大量に作り、「最少手数が長い」「解き方が少ない」ものを選別
-- [ ] 選んだ面を遊んで確かめたうえで、Lantern Keeper と Mosaic Drop に面ごとの最少手数ランキングを付ける
+- 本番で実際にスコアを送って、名前と順位が付くところの確認(試験の記録を残さないよう、機械では送っていない)
+- `www.mulmogames.com` は未接続(使うなら同じ手順で足す)
+- 管理者用の削除 API を使うなら `wrangler pages secret put ADMIN_TOKEN --project-name mulmogames-com`
+
+### Step 5: 手数を競うパズル — 仕組みと候補の面まで実装済み(面は遊んで確かめる前)
+
+- [x] 「小さいほど良い」記録: `bestIs: "lowest"`。クリアしたプレイだけを数え、手元の自己ベストもランキングも少ない手数が上になる(`betters`、`share/leaderboard.ts` の `wayOf`)
+- [x] Lantern Keeper と Mosaic Drop に `best: "moves"`、`bestIs: "lowest"`、結果シェアの文を付けた(ランキング対象にはまだ入れていない)
+- [x] 面の評価(`node scripts/rate-levels.ts <id>`): 最少手数、最短解の数、最短解につながる初手の割合、調べた局面数
+- [x] 面の生成(`node scripts/make-levels.ts <id>`): シードから無作為に盤を作り、エンジンのソルバーで解いて、最短解が長く少ないものだけ残す
+- [x] 候補を 8 面ずつ `candidates/<id>/` に置いた。`CANDIDATES=1 yarn dev` で、各ゲームの面の後ろに並べて遊べる
+- [ ] 候補を遊んで確かめ、採る面を決めて名前を付け、ゲームに加える
+- [ ] 2 本を `playground/featured.json` と `share/ranked.ts` に加えて公開する
+
+実装で決めたこと:
+
+- **Undo は残す**: パズルでは Undo が無いと遊べない。送られるのは最後に残った解の入力列で、その長さが記録になる。Undo で試行錯誤しても記録は「見つけた解の手数」のままなので、スコア系の 2 本とは事情が違う。
+- **同じ手数は先着順**: ソルバーの最少手数に並べば全員が同点になり、早く出した人が上になる。
+- **既存の面の評価**: Lantern Keeper は最少 18〜43 手で最短解が 1〜10 通りと、すでに競える面が多い。Mosaic Drop は動かす順番を入れ替えられるため最短解の数が大きく出る(数千〜数十億通り)。初手の割合のほうが難しさを表す。
+- **候補の出来**: Lantern Keeper は 29〜36 手で最短解が 1〜3 通り。Mosaic Drop は 15〜25 手。機械的な選別だけなので、面白いかどうかは遊ばないと分からない。
 
 ### 後回し
 

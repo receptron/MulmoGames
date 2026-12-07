@@ -24,6 +24,7 @@ every field.
 | `rules` | `{ on, let?, when?, do }`: on an event, if the condition holds, run the actions. |
 | `outcomes` | `{ result: "win" | "lose" | "end", when, message }`, checked after every input. `end` is over without either: a game played again for a higher score. `message` may hold `{expressions}`. |
 | `best` | The number a play is measured by (`"score"`); the shell remembers the highest and shows it. |
+| `bestIs` | `"lowest"` where fewer is better (the moves a puzzle was solved in): then only a play that was won is measured. |
 | `daily` | `{ level?, epoch? }`: a board of the day, the same for everyone, dealt from the date. Needs `random: "fresh"`. |
 | `share` | What a player hands on of a play that ended: a line or two with `{expressions}` (`"{score} points"`). |
 | `levelChecks` | Conditions every level must meet when it starts. |

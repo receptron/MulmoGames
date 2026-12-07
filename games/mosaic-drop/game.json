@@ -200,6 +200,9 @@
       "message": "The mosaic is clear."
     }
   ],
+  "best": "moves",
+  "bestIs": "lowest",
+  "share": "Cleared in {moves} moves",
   "levelChecks": [
     {
       "check": "count('tile') >= 2",

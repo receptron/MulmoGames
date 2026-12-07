@@ -10,7 +10,8 @@ import { MOST_INPUTS, load, verify } from "../share/replay.ts";
 import { dailySeed } from "../src/daily.ts";
 import { bestOf, dispatch, startLevel, type GameEvent } from "../src/index.ts";
 import { pack, unpack } from "../src/replay.ts";
-import { game as sample, levels as sampleLevels } from "./helpers.ts";
+import { solve } from "../src/solve.ts";
+import { game as sample, levelDocs, gameDoc, levels as sampleLevels } from "./helpers.ts";
 import { database } from "./sqlite.ts";
 
 const NOW = Date.parse("2026-12-08T10:00:00Z");
@@ -298,5 +299,61 @@ describe("the boards", () => {
     expect((await ask("DELETE", "/api/players/Rude%20Name", undefined, "keeper-of-the-site")).status).toBe(200);
     expect((await ask("GET", "/api/scores/pebble-pop")).body).toMatchObject({ of: 0, top: [] });
     expect((await ask("DELETE", "/api/players/Rude%20Name", undefined, "keeper-of-the-site")).status).toBe(404);
+  });
+});
+
+describe("a board where the lowest is best (a puzzle's moves)", () => {
+  // Lantern Keeper is not on the site's boards yet: here it is given to the service as the site would give it.
+  const keeper = { game: gameDoc("lantern-keeper"), levels: levelDocs("lantern-keeper") };
+  const puzzle = load(keeper);
+  const start = () => startLevel(puzzle.game, puzzle.levels[0]!);
+  const short = solve(puzzle.game, start()).inputs;
+  /** A solution that begins with a step the shortest does not: longer by a move or more. */
+  const long = (() => {
+    for (const dir of ["left", "right", "up", "down"]) {
+      const step = { type: "input.move", dir };
+      const stepped = dispatch(puzzle.game, start(), step);
+      if (!stepped.changed) continue;
+      const rest = solve(puzzle.game, stepped.state);
+      if (rest.solved && rest.inputs.length + 1 > short.length) return [step, ...rest.inputs];
+    }
+    throw new Error("every first step is the shortest way");
+  })();
+  const moves = (log: GameEvent[]) => ({ game: "lantern-keeper", level: 0, log: pack(log) });
+  beforeEach(() => void (env = { SCORES: database(), ranked: { "lantern-keeper": keeper } }));
+
+  test("the play is measured in its moves, and only when it was won", () => {
+    expect(puzzle.game.bestIs).toBe("lowest");
+    // The way a best is better is said only of a game that has one.
+    expect(() => load({ game: { ...gameDoc("lantern-keeper"), best: undefined }, levels: [] })).toThrow(/bestIs/);
+    expect(verify(keeper, { level: 0, log: pack(short) }, NOW)).toMatchObject({ level: 0, daily: "", seed: null, score: short.length });
+    expect(verify(keeper, { level: 0, log: pack(long) }, NOW)).toMatchObject({ score: long.length });
+    expect(verify(keeper, { level: 0, log: pack(short.slice(0, -1)) }, NOW)).toMatch(/has not ended/);
+    // A puzzle is not dealt from a seed, and has no board of the day.
+    expect(verify(keeper, { level: 0, seed: 5, log: pack(short) }, NOW)).toMatch(/not dealt from a seed/);
+    expect(verify(keeper, { daily: TODAY, log: pack(short) }, NOW)).toMatch(/no board of the day/);
+  });
+
+  test("fewer moves stand ahead, a longer play does not replace a shorter, and a shorter one does", async () => {
+    const first = await ask("POST", "/api/scores", { ...moves(long), name: "Sato" });
+    expect(first.body).toMatchObject({ score: long.length, all: { rank: 1, of: 1, best: long.length, improved: true } });
+    vi.setSystemTime(NOW + 60_000);
+    const other = await ask("POST", "/api/scores", { ...moves(short), name: "Lark" });
+    expect(other.body.all).toMatchObject({ rank: 1, of: 2, best: short.length, improved: true });
+    // Lark's longer play afterwards changes nothing of theirs.
+    const worse = await ask("POST", "/api/scores", moves(long), other.body.key);
+    expect(worse.body).toMatchObject({ score: long.length, all: { rank: 1, of: 2, best: short.length, improved: false } });
+    let board = await ask("GET", "/api/scores/lantern-keeper?level=0", undefined, first.body.key);
+    expect(board.body.top.map((row: { name: string; score: number }) => [row.name, row.score])).toEqual([
+      ["Lark", short.length],
+      ["Sato", long.length],
+    ]);
+    expect(board.body.you).toEqual({ rank: 2, score: long.length });
+    // Sato finds the shortest way too: the same moves, made later, stand behind.
+    vi.setSystemTime(NOW + 120_000);
+    const better = await ask("POST", "/api/scores", moves(short), first.body.key);
+    expect(better.body.all).toMatchObject({ rank: 2, of: 2, best: short.length, improved: true });
+    board = await ask("GET", "/api/scores/lantern-keeper?level=0");
+    expect(board.body.top.map((row: { name: string }) => row.name)).toEqual(["Lark", "Sato"]);
   });
 });

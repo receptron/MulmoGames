@@ -19,8 +19,11 @@ export function gameIds(folder: string, only?: string[]): string[] {
   return all.filter((id) => only.includes(id));
 }
 
-/** The module's code: imports of exactly the files of the games named, and the list made of them. */
-export function gamesModule(folder: string, ids: string[]): string {
+/**
+ * The module's code: imports of exactly the files of the games named, and the list made of them. With `candidates`
+ * (a folder of `<id>/*.json`), a game's levels are followed by the ones there: levels being tried, not yet the game's.
+ */
+export function gamesModule(folder: string, ids: string[], candidates?: string): string {
   const imports: string[] = [];
   // A path as an import writes one: forward slashes on every system (Windows resolves with backslashes).
   const named = (path: string, query = ""): string => {
@@ -31,6 +34,7 @@ export function gamesModule(folder: string, ids: string[]): string {
   const games = ids.map((id) => {
     const at = resolve(folder, id);
     const levels = files(resolve(at, "levels"), /\.json$/).map((name) => named(resolve(at, "levels", name)));
+    if (candidates) levels.push(...files(resolve(candidates, id), /\.json$/).map((name) => named(resolve(candidates, id, name))));
     const assets = files(resolve(at, "assets"), PICTURE).map((name) => `${JSON.stringify(`assets/${name}`)}: ${named(resolve(at, "assets", name), "?url")}`);
     return `{ doc: ${named(resolve(at, "game.json"))}, levels: [${levels.join(", ")}], assets: { ${assets.join(", ")} } }`;
   });
@@ -40,12 +44,12 @@ export function gamesModule(folder: string, ids: string[]): string {
 const NAME = "virtual:games";
 const RESOLVED = `\0${NAME}`;
 
-export function games(options: { folder: string; featured?: string }): Plugin {
+export function games(options: { folder: string; featured?: string; candidates?: string }): Plugin {
   const only = () => (options.featured ? (JSON.parse(readFileSync(options.featured, "utf8")) as { games: string[] }).games : undefined);
   return {
     name: "games",
     resolveId: (id) => (id === NAME ? RESOLVED : undefined),
-    load: (id) => (id === RESOLVED ? gamesModule(options.folder, gameIds(options.folder, only())) : undefined),
+    load: (id) => (id === RESOLVED ? gamesModule(options.folder, gameIds(options.folder, only()), options.candidates) : undefined),
     // A game, a level or a picture added or taken away while the playground is being worked on: the list is made again.
     configureServer(server) {
       server.watcher.add(options.folder);

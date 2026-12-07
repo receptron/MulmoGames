@@ -1,0 +1,7 @@
+{
+  "format": "mulmogamescript-level/0",
+  "game": "mosaic-drop",
+  "title": "Candidate 1",
+  "author": "MulmoGameScript",
+  "map": ["#########", "#.......#", "#cb.....#", "#bab..c.#", "###a.##.#", "#########"]
+}
