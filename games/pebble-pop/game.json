@@ -3,7 +3,7 @@
   "id": "pebble-pop",
   "title": "Pebble Pop",
   "description": "Clear clusters of matching pebbles from a beach that is different every time. Bigger clusters score far more — a game to play again for a better score, not a row of levels to get through.",
-  "howToPlay": "Click or tap a pebble that touches another of the same colour to remove the whole cluster. Pebbles above fall, and empty columns close up. A cluster of n pebbles scores n × (n − 1), shown where you took it; clearing the whole beach adds 100. The play ends when no cluster is left: beat your best. Z takes a move back, R deals a new beach.",
+  "howToPlay": "Click or tap a pebble that touches another of the same colour to remove the whole cluster. Pebbles above fall, and empty columns close up. A cluster of n pebbles scores n × (n − 1), shown where you took it; clearing the whole beach adds 100. The play ends when no cluster is left: beat your best. R deals a new beach.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
@@ -17,7 +17,6 @@
     "pointer": {
       "on": "pebble"
     },
-    "undo": true,
     "restart": true,
     "tools": "bottom-right"
   },
@@ -159,14 +158,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    {
-      "on": "input.undo",
-      "do": [
-        {
-          "undo": true
         }
       ]
     },

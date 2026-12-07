@@ -91,7 +91,9 @@ describe("playing a play again", () => {
     expect(refusal({ daily: TODAY, log: run.log.slice(0, -1) })).toMatch(/not ended/);
     expect(refusal({ daily: TODAY, log: [run.log[0]!, run.log[0]!, run.log[0]!, ...run.log.slice(1)] })).toMatch(/input \d+: /);
     expect(refusal({ daily: TODAY, log: [{ type: "score.add", by: 1000 }, ...run.log] })).toMatch(/not something a player does/);
-    expect(refusal({ daily: TODAY, log: [run.log[0]!, { type: "input.undo" }, ...run.log] })).toMatch(/not part of a play/);
+    expect(refusal({ daily: TODAY, log: [run.log[0]!, { type: "input.restart" }, ...run.log] })).toMatch(/not part of a play/);
+    // Neither game can take a move back at all: there it is an input that does nothing.
+    expect(refusal({ daily: TODAY, log: [run.log[0]!, { type: "input.undo" }, ...run.log] })).toMatch(/does nothing/);
     expect(refusal({ daily: TODAY, log: [...run.log, run.log[0]!] })).toMatch(/already ended/);
     expect(refusal({ daily: TODAY, log: [] })).toMatch(/at least one/);
     // Another board's play: the same inputs on a beach dealt from another seed.

@@ -12,8 +12,8 @@ compatibility_date = "2025-09-01"
 #   wrangler d1 migrations apply mulmogames-scores --remote
 # For a try on this machine alone, any id will do: `wrangler d1 migrations apply mulmogames-scores --local`, then
 # `wrangler pages dev`.
-# [[d1_databases]]
-# binding = "SCORES"
-# database_name = "mulmogames-scores"
-# database_id = "…"
-# migrations_dir = "../migrations"
+[[d1_databases]]
+binding = "SCORES"
+database_name = "mulmogames-scores"
+database_id = "5962dd62-c3fe-4dc9-b74e-6a940aedb073"
+migrations_dir = "../migrations"

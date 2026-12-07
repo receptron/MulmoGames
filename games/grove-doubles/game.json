@@ -3,7 +3,7 @@
   "id": "grove-doubles",
   "title": "Grove Doubles",
   "description": "Slide every stone across the grove at once. Two stones of the same number become one of double. No levels and no end: how far can you grow it?",
-  "howToPlay": "Swipe (or use the arrow keys) to slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. There is no last stone: play on for as large a number and as high a score as you can, until the grove is full and nothing matches. The new stones come differently every time; the grove of the day (Daily) brings them the same way for everyone. Z takes a move back, R starts a new grove.",
+  "howToPlay": "Swipe (or use the arrow keys) to slide all the stones as far as they go. Two stones with the same number that meet become one stone of double the number. After every slide a new stone appears. There is no last stone: play on for as large a number and as high a score as you can, until the grove is full and nothing matches. The new stones come differently every time; the grove of the day (Daily) brings them the same way for everyone. R starts a new grove.",
   "kits": ["grid"],
   "assets": {
     "sheets": {
@@ -15,7 +15,6 @@
   },
   "controls": {
     "dpad": true,
-    "undo": true,
     "restart": true,
     "tools": "bottom-right"
   },
@@ -197,14 +196,6 @@
         },
         {
           "sound": "slide"
-        }
-      ]
-    },
-    {
-      "on": "input.undo",
-      "do": [
-        {
-          "undo": true
         }
       ]
     },
