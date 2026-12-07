@@ -5,6 +5,7 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
+import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
@@ -19,7 +20,14 @@ export type Store = {
  * `SCORES` is the database the boards of scores are kept in (share/leaderboard.ts), and `ranked` the games they are
  * kept of, by id: without either, the site has no boards and everything else works as before.
  */
-export type Env = { GAMES?: Store; ADMIN_TOKEN?: string; SCORES?: Database; ranked?: Record<string, Bundle> };
+export type Env = {
+  GAMES?: Store;
+  ADMIN_TOKEN?: string;
+  SCORES?: Database;
+  ranked?: Record<string, Bundle>;
+  ASSETS_BUCKET?: Bucket;
+  ASSET_SECRET?: string;
+};
 
 /** What is kept of a shared game. */
 export type Shared = {
@@ -31,6 +39,8 @@ export type Shared = {
   author?: string;
   /** The shared game this was made from. */
   from?: { id: string; title: string; author?: string };
+  /** Promoted R2 image asset IDs owned by this shared game. */
+  assets?: string[];
   created: string;
   /** Whose it is: the hash of their key. Never sent to a page. */
   owner: string;
@@ -98,7 +108,7 @@ export function nameProblem(name: string): string | undefined {
 }
 
 /** How often one address has done something today. The address itself is not kept: its hash is, for two days. */
-async function countedToday(store: Store, request: Request, what: string): Promise<number> {
+export async function countedToday(store: Store, request: Request, what: string): Promise<number> {
   const day = new Date().toISOString().slice(0, 10);
   const key = `l:${what}:${day}:${(await hashed(`${day}:${request.headers.get("cf-connecting-ip") ?? "local"}`)).slice(0, 24)}`;
   const count = Number((await store.get(key)) ?? 0) + 1;
@@ -160,6 +170,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const method = request.method;
   try {
     if (parts[0] === "check" && method === "POST") return json(check(await read(request)));
+    if (parts[0] === "assets" && method === "GET") return await serveAsset(request, env.ASSETS_BUCKET, env.ASSET_SECRET, parts);
     if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
@@ -167,7 +178,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "games" && parts.length === 1 && method === "POST") return await share(request, store, env);
     if (parts[0] === "games" && parts.length === 2 && method === "GET") {
       const kept = await store.get(`g:${parts[1]}`);
-      return kept ? json(shown(JSON.parse(kept) as Shared)) : refused(404, "there is no game at this address: it was never made, or it has been taken down");
+      if (!kept) return refused(404, "there is no game at this address: it was never made, or it has been taken down");
+      const shared = JSON.parse(kept) as Shared;
+      const assetUrls =
+        shared.assets && shared.assets.length > 0 && env.ASSET_SECRET
+          ? await signAssetUrls(url.origin, env.ASSET_SECRET, `g/${shared.id}`, shared.assets)
+          : undefined;
+      return json({ ...shown(shared), ...(assetUrls ? { assets: assetUrls } : {}) });
     }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
@@ -246,6 +263,14 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   }
 
   const id = drawn(12);
+  const refs = referencedAssets(bundle.game, bundle.levels);
+  let promoted: string[] = [];
+  if (refs.length > 0) {
+    if (!env.ASSETS_BUCKET) return refused(503, "image assets are not set up on this site yet");
+    const result = await promoteAssets(env.ASSETS_BUCKET, id, refs, from?.id);
+    if (typeof result === "string") return refused(422, result);
+    promoted = result;
+  }
   const shared: Shared = {
     id,
     game: bundle.game,
@@ -253,14 +278,27 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     title: titleOf(bundle.game),
     ...(owner.name ? { author: owner.name } : {}),
     ...(from ? { from } : {}),
+    ...(promoted.length > 0 ? { assets: promoted } : {}),
     created: new Date().toISOString(),
     owner: ownerId,
   };
   await store.put(`g:${id}`, JSON.stringify(shared));
   owner.games = [...owner.games, id].slice(-500);
   await store.put(`o:${ownerId}`, JSON.stringify(owner));
+  const assetUrls =
+    promoted.length > 0 && env.ASSET_SECRET ? await signAssetUrls(new URL(request.url).origin, env.ASSET_SECRET, `g/${id}`, promoted) : undefined;
   // The key is told once, when it is made: whoever holds it owns what was shared with it.
-  return json({ id, path: `/p/${id}`, title: shared.title, ...(owner.name ? { author: owner.name } : {}), ...(given ? {} : { key }) }, 201);
+  return json(
+    {
+      id,
+      path: `/p/${id}`,
+      title: shared.title,
+      ...(owner.name ? { author: owner.name } : {}),
+      ...(assetUrls ? { assets: assetUrls } : {}),
+      ...(given ? {} : { key }),
+    },
+    201,
+  );
 }
 
 async function takeDown(request: Request, store: Store, env: Env, id: string): Promise<Response> {
@@ -271,6 +309,7 @@ async function takeDown(request: Request, store: Store, env: Env, id: string): P
   const theirs = key !== undefined && (await hashed(key)) === shared.owner;
   if (!theirs && !isAdmin(request, env)) return refused(403, "only whoever shared a game can take it down");
   await store.delete(`g:${id}`);
+  if (env.ASSETS_BUCKET) await deleteGameAssets(env.ASSETS_BUCKET, id, shared.assets);
   const owner = await store.get(`o:${shared.owner}`);
   if (owner) {
     const record = JSON.parse(owner) as Owner;

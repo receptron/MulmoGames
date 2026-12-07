@@ -150,7 +150,7 @@
                 "properties": {
                   "src": {
                     "type": "string",
-                    "pattern": "^(?!\\/)(?!.*\\.\\.)[\\w./-]+\\.(png|webp|jpg|jpeg)$"
+                    "pattern": "^((?!\\/)(?!.*\\.\\.)[\\w./-]+\\.(png|webp|jpg|jpeg)|asset:[A-Za-z0-9]{12})$"
                   },
                   "cell": {
                     "anyOf": [

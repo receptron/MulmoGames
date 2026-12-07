@@ -71,7 +71,7 @@ describe("the conversation with a host", () => {
 describe("its tools", () => {
   test("each says whether it only reads, and those that show a game name the view", async () => {
     const { tools } = (await rpc(env(), "tools/list")).result;
-    expect(tools.map((t: any) => t.name)).toEqual(["get_authoring_guide", "check_game", "play_game", "share_game", "show_game"]);
+    expect(tools.map((t: any) => t.name)).toEqual(["get_authoring_guide", "upload_image", "check_game", "play_game", "share_game", "show_game"]);
     for (const t of tools) {
       expect(typeof t.annotations.readOnlyHint, t.name).toBe("boolean");
       expect(typeof t.annotations.destructiveHint, t.name).toBe("boolean");
@@ -79,8 +79,9 @@ describe("its tools", () => {
       expect(t.inputSchema.type).toBe("object");
     }
     const by = Object.fromEntries(tools.map((t: any) => [t.name, t]));
-    // Only sharing writes anything, and it writes to the internet.
-    expect(tools.filter((t: any) => !t.annotations.readOnlyHint).map((t: any) => t.name)).toEqual(["share_game"]);
+    // Only uploading an image and sharing write anything, and both talk to the internet.
+    expect(tools.filter((t: any) => !t.annotations.readOnlyHint).map((t: any) => t.name)).toEqual(["upload_image", "share_game"]);
+    expect(by.upload_image._meta["openai/fileParams"]).toEqual(["image"]);
     expect(by.share_game.annotations.openWorldHint).toBe(true);
     for (const name of ["play_game", "share_game", "show_game"]) expect(by[name]._meta.ui.resourceUri, name).toBe(VIEW);
     expect(by.check_game._meta).toBeUndefined();
@@ -118,14 +119,16 @@ describe("its tools", () => {
       delete archetype.view.sprite;
       for (const variant of archetype.view.states ?? []) delete variant.sprite;
     }
-    expect((await tool(e, "check_game", plain)).content[0].text).toMatch(/draws no pictures[\s\S]*`draw`/);
+    expect((await tool(e, "check_game", plain)).content[0].text).toMatch(/no images or drawn pictures[\s\S]*`upload_image`[\s\S]*`draw`/);
     const unseen = structuredClone(plain);
     unseen.game.assets = { sheets: { art: { cell: 64, draw: [[{ circle: [50, 50, 30], fill: "#f2d98a" }]] } } };
-    expect((await tool(e, "check_game", unseen)).content[0].text).toMatch(/drawn sheet art is never shown/);
+    expect((await tool(e, "check_game", unseen)).content[0].text).toMatch(/sheet art is never shown/);
     const seen = structuredClone(unseen);
     (Object.values(seen.game.archetypes)[0] as any).view.sprite = { sheet: "art", frames: 0 };
-    expect((await tool(e, "check_game", seen)).content[0].text).not.toMatch(/pictures|drawn sheet/);
-    expect((await tool(e, "get_authoring_guide", {})).content[0].text).toMatch(/^# Before you write[\s\S]*no image files/);
+    expect((await tool(e, "check_game", seen)).content[0].text).not.toMatch(/no images|is never shown/);
+    expect((await tool(e, "get_authoring_guide", {})).content[0].text).toMatch(
+      /^# Before you write[\s\S]*art style strictly consistent[\s\S]*characters strictly consistent/,
+    );
     const broken = bundle();
     broken.game.rules[0].do = [{ fly: {} }];
     const told = await tool(e, "check_game", broken);

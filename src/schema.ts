@@ -570,7 +570,12 @@ export const gameSchema = z
             z.union([
               z
                 .object({
-                  src: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)$/, "a relative path to a png, webp or jpg, without '..'"),
+                  src: z
+                    .string()
+                    .regex(
+                      /^((?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)|asset:[A-Za-z0-9]{12})$/,
+                      "a relative path to a png, webp or jpg (without '..'), or an uploaded asset reference like 'asset:AbCdEf123456'",
+                    ),
                   cell: cellSize,
                   /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
                   pixelated: z.boolean().optional(),
