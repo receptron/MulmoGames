@@ -366,8 +366,22 @@ export function storyProblems(game: unknown): string[] {
   };
   walk(first);
   for (const name of scenes) if (!reached.has(name)) problems.push(`data.story.${name}: nothing leads here from '${first}' — lead to it, or take it out`);
-  if (![...reached].some((name) => story[name]?.end !== null && story[name]?.end !== undefined))
+  // And from every scene the story comes to, it can come to an end: a way that only goes round holds the reader for ever.
+  const ends = new Set(scenes.filter((name) => story[name]?.end !== null && story[name]?.end !== undefined));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const name of scenes) {
+      if (ends.has(name) || !(leads.get(name) ?? []).some((to) => ends.has(to))) continue;
+      ends.add(name);
+      grew = true;
+    }
+  }
+  const endless = [...reached].filter((name) => !ends.has(name));
+  if (endless.length === reached.size)
     problems.push(`data.story: no scene that can be reached ends the story — give the last scenes "end": "<a name of data.endings>"`);
+  else
+    for (const name of endless)
+      problems.push(`data.story.${name}: no ending can be come to from here: the story only goes round — lead on to a scene with "end"`);
   return problems.map((problem) => `game: ${problem}`);
 }
 

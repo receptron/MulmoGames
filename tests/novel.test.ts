@@ -144,9 +144,20 @@ describe("the sound novel maker", () => {
     ]);
     expect(broken((story) => (story.kept.lines = []))[0]).toMatch(/data\.story\.kept\.lines: a scene has at least one line/);
     expect(broken((_, game) => (game.state.scene = "opening"))[0]).toMatch(/state\.scene: the story begins at 'opening', which is not a scene/);
-    expect(broken((story) => (story.kept.end = story.home.end = null) || (story.kept.next = story.home.next = [{ to: "start" }])).at(-1)).toMatch(
-      /no scene that can be reached ends the story/,
-    );
+    const round = broken((story) => {
+      for (const name of ["kept", "home"]) {
+        delete story[name].end;
+        story[name].next = [{ to: "start" }];
+      }
+    });
+    expect(round.at(-1)).toMatch(/no scene that can be reached ends the story/);
+    // One way that ends does not excuse another that only goes round.
+    expect(
+      broken((story) => {
+        delete story.home.end;
+        story.home.next = [{ to: "home" }];
+      }),
+    ).toEqual(['game: data.story.home: no ending can be come to from here: the story only goes round — lead on to a scene with "end"']);
 
     // The server refuses to show such a novel, and says why; the server for any game knows nothing of stories.
     const { game, levels } = template();
