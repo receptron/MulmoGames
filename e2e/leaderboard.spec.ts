@@ -218,7 +218,8 @@ test("Pebble Pop: somebody signed in stands under their handle with no name aske
 });
 
 test("Pebble Pop: signed out somewhere else, the next play is not stuck: the board asks who it is", async ({ page }) => {
-  test.setTimeout(180_000);
+  // Two whole plays: on a runner that draws without a graphics card each takes over a minute.
+  test.setTimeout(420_000);
   const { raw, jar, signIn } = await signing(page);
   await signIn();
   await page.goto("/?seed=7#pebble-pop");
