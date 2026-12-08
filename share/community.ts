@@ -305,15 +305,14 @@ export async function shelf(request: Request, env: Env, parts: string[]): Promis
     // A site with nowhere to keep it has an empty shelf.
     if (!db) return json({ games: [] });
     const all = isAdmin(request, env) && new URL(request.url).searchParams.has("all");
-    const rows = await db
-      .prepare(
-        `SELECT s.game_id, s.title, s.points, s.like_count, s.comment_count, s.hidden, s.listed_at, u.handle
+    const rows = await named(
+      db,
+      `SELECT s.game_id, s.title, s.points, s.like_count, s.comment_count, s.hidden, s.listed_at, u.handle
          FROM game_stats s JOIN users u ON u.id = s.owner_id
          WHERE s.listed_at IS NOT NULL AND s.points >= ?1 AND u.blocked = 0 AND (s.hidden = 0 OR ?2 = 1)
          ORDER BY s.points DESC, s.listed_at DESC, s.game_id ASC LIMIT ?3`,
-      )
-      .bind(HOMEPAGE_MIN_POINTS, all ? 1 : 0, SHELF_SHOWN)
-      .all<Listed>();
+      [HOMEPAGE_MIN_POINTS, all ? 1 : 0, SHELF_SHOWN],
+    ).all<Listed>();
     return json({
       games: rows.results.map((row) => {
         // Under the handle its maker has now; without one for the moment, by nobody in particular.
