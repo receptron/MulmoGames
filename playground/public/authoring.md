@@ -556,7 +556,9 @@ fog? }`, each as in `theme`, and `null` to take away what the theme has (`"ceili
 `maps` each map may have its own `scene` on top. Only looks: nothing of it is in the state.
 
 A level's `things` may lie between cells (`"at": [2.5, 1.5]`): a tile laid across the joint of others. A view's `width`
-makes a picture taller or shorter than its `size` (a sheet's `cell` may be `[w, h]`).
+makes a picture taller or shorter than its `size` (a sheet's `cell` may be `[w, h]`). A sheet that is a picture file (`src`) may say
+`grid: [columns, rows]` in place of `cell`: how many cells it is cut into, whatever its size in pixels — `[1, 1]` is the whole
+picture, as for a picture attached with upload_image, whose size is not known when the game is written.
 
 ## Sounds
 

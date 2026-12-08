@@ -559,7 +559,7 @@ export const gameSchema = z
       .optional(),
     /**
      * Pictures the views draw from. A sheet is one image cut into equal cells, `cell` pixels
-     * square or [width, height]; `src` is a path beside the game document. Or the script draws it: `draw` is a list of
+     * square or [width, height] (or `grid`: so many columns and rows); `src` is a path beside the game document. Or the script draws it: `draw` is a list of
      * cells, each a list of shapes — a picture that is data like the rest, and needs no file.
      */
     assets: z
@@ -576,11 +576,21 @@ export const gameSchema = z
                       /^((?!\/)(?!.*\.\.)[\w./-]+\.(png|webp|jpg|jpeg)|asset:[A-Za-z0-9]{12})$/,
                       "a relative path to a png, webp or jpg (without '..'), or an uploaded asset reference like 'asset:AbCdEf123456'",
                     ),
-                  cell: cellSize,
+                  /** How large one cell is, in the picture's pixels; or `grid` instead. */
+                  cell: cellSize.optional(),
+                  /**
+                   * In place of `cell`: how many cells the picture is cut into, [columns, rows], whatever its size in
+                   * pixels — a picture made elsewhere, whose size is not known when the game is written. [1, 1] is the
+                   * whole picture.
+                   */
+                  grid: z.tuple([z.number().int().min(1).max(16), z.number().int().min(1).max(16)]).optional(),
                   /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
                   pixelated: z.boolean().optional(),
                 })
-                .strict(),
+                .strict()
+                .refine((sheet) => (sheet.cell === undefined) !== (sheet.grid === undefined), {
+                  message: "a sheet says either `cell` (the pixels of one cell) or `grid` ([columns, rows] the picture is cut into), one of them",
+                }),
               z
                 .object({
                   /** The cells, in order: frame 0, frame 1, … Each is its shapes, the first at the back. */

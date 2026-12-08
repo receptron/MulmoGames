@@ -29,10 +29,17 @@ const wrong = (error: string, description: string, status = 400): Response => sa
 export const signsIn = (env: Env): boolean => Boolean(env.SCORES && env.X_CLIENT_ID);
 /** What the MCP server is called as a resource, and where a host reads about it. */
 export const resourceOf = (origin: string): string => `${origin}/mcp`;
-export const metadataOf = (origin: string): string => `${origin}/.well-known/oauth-protected-resource`;
+/**
+ * The makers under it (share/mcp.ts: `/mcp/novel`) are the same resource by other doors: a host connected to one asks
+ * for it by that address and is told about it there, and the token it gets is the site's MCP server's, good at each.
+ */
+const DOORS = ["/mcp", "/mcp/novel"];
+const isDoor = (origin: string, resource: string): boolean => DOORS.some((door) => resource.replace(/\/+$/, "") === `${origin}${door}`);
+export const metadataOf = (origin: string, door = "/mcp"): string =>
+  `${origin}/.well-known/oauth-protected-resource${door === "/mcp" || !DOORS.includes(door) ? "" : door}`;
 /** What a host is told when it must sign somebody in (RFC 6750; `resource_metadata` is RFC 9728's). */
-export const challenge = (origin: string, error?: string, description?: string): string =>
-  `Bearer resource_metadata="${metadataOf(origin)}", scope="${SCOPE}"${error ? `, error="${error}"` : ""}${description ? `, error_description="${description}"` : ""}`;
+export const challenge = (origin: string, error?: string, description?: string, door?: string): string =>
+  `Bearer resource_metadata="${metadataOf(origin, door)}", scope="${SCOPE}"${error ? `, error="${error}"` : ""}${description ? `, error_description="${description}"` : ""}`;
 
 /**
  * Who a call to the MCP server is from: somebody, nobody (no token was sent), or `"refused"` — a token that is not
@@ -165,9 +172,11 @@ export async function oauth(request: Request, env: Env): Promise<Response | null
   const route = `${request.method} ${path}`;
 
   // Where the MCP server's metadata is looked for: at its own path first, then at the root.
-  if (route === "GET /.well-known/oauth-protected-resource" || route === "GET /.well-known/oauth-protected-resource/mcp")
+  const door = DOORS.find((known) => route === `GET /.well-known/oauth-protected-resource${known}`);
+  if (route === "GET /.well-known/oauth-protected-resource" || door)
     return said({
-      resource: resourceOf(origin),
+      // A host checks that this is the address it is connected to.
+      resource: `${origin}${door ?? "/mcp"}`,
       authorization_servers: [origin],
       scopes_supported: [SCOPE],
       bearer_methods_supported: ["header"],
@@ -243,7 +252,7 @@ export async function oauth(request: Request, env: Env): Promise<Response | null
       if (q.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(asks)) return refuse("invalid_request", "PKCE with S256 is required");
       if (state !== null && state.length > MOST_ADDRESS) return refuse("invalid_request", "state is at most 512 characters");
       const resource = q.get("resource");
-      if (resource !== null && resource.replace(/\/+$/, "") !== resourceOf(origin) && resource.replace(/\/+$/, "") !== origin)
+      if (resource !== null && !isDoor(origin, resource) && resource.replace(/\/+$/, "") !== origin)
         return refuse("invalid_target", `the resource here is ${resourceOf(origin)}`);
       const id = drawn(32);
       await db.prepare("DELETE FROM oauth_requests WHERE expires_at <= ?").bind(now).run();
@@ -326,7 +335,7 @@ export async function oauth(request: Request, env: Env): Promise<Response | null
     )
       return wrong("invalid_grant", "the code is not known, was used, is past its time, or was not given to this client for this address");
     const resource = form.get("resource");
-    if (resource !== null && resource.replace(/\/+$/, "") !== resourceOf(origin) && resource.replace(/\/+$/, "") !== origin)
+    if (resource !== null && !isDoor(origin, resource) && resource.replace(/\/+$/, "") !== origin)
       return wrong("invalid_target", `the resource here is ${resourceOf(origin)}`);
     const token = `mgo_${drawn(48)}`;
     await db.prepare("DELETE FROM oauth_tokens WHERE expires_at <= ?").bind(now).run();
