@@ -1,6 +1,7 @@
 # The site that shows only what is finished (mulmogames.com): a second Cloudflare Pages project, built from the same
-# repository with the games of playground/featured.json alone, and the boards of scores. It has no pages for making
-# or sharing a game and no MCP server; the whole site (../wrangler.toml, mulmogames.pages.dev) keeps those.
+# repository with the games of playground/featured.json alone on its front page, the boards of scores, signing in,
+# and the pages for making and sharing a game. It has no MCP server; the whole site (../wrangler.toml,
+# mulmogames.pages.dev) keeps that.
 # Deployed by hand, from the repository's root:
 #   yarn build:featured && (cd featured && wrangler pages deploy)
 name = "mulmogames-com"
@@ -17,3 +18,15 @@ binding = "SCORES"
 database_name = "mulmogames-scores"
 database_id = "5962dd62-c3fe-4dc9-b74e-6a940aedb073"
 migrations_dir = "../migrations"
+
+# Where shared games are kept (share/api.ts): the same namespace as the whole site's (../wrangler.toml), so a game
+# shared at either is found at both.
+[[kv_namespaces]]
+binding = "GAMES"
+id = "676dc79031c348c89db41f90f72d94b4"
+
+# Pictures attached to shared games, and the secrets: as in ../wrangler.toml (ASSETS_BUCKET, ASSET_SECRET), and for
+# signing in with X (share/auth.ts) —
+#   wrangler pages secret put X_CLIENT_ID
+#   wrangler pages secret put X_CLIENT_SECRET
+# The address X sends people back to is https://mulmogames.com/api/auth/x/callback.

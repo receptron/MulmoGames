@@ -93,6 +93,8 @@ export type Listed = {
   link?: string;
   you?: { rank: number; score: number };
   signIn?: string;
+  /** A score here needs somebody signed in: `signIn` is the only way to one, and no name is typed. */
+  signInNeeded?: boolean;
   /** The score a play on this board must pass today to earn the day's point, where the site gives one. */
   target?: number;
   /** The asker is signed in on the site (their name is theirs by that, not by anything this browser keeps). */
@@ -658,6 +660,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   /** Where to go to sign in, when the site has it and the player has not. */
   let signInAt: string | undefined;
   let signedInHere = false;
+  let signInFirst = false;
   let boardBox: { state: GameState; node: HTMLElement } | null = null;
   const TOP_SHOWN = 5;
   const boardOf = (state: GameState): HTMLElement | null => {
@@ -706,7 +709,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (!signInAt || node.querySelector(".gs-signin")) return;
       const signIn = el("a", "gs-signin", "or sign in with X");
       signIn.href = signInAt;
-      form.after(signIn);
+      // Where a score needs somebody signed in, it is the one way: no name is typed, and the link is the button.
+      if (signInFirst) {
+        signIn.textContent = "Sign in with X";
+        signIn.classList.add("gs-button", "gs-post");
+        note.textContent = "Sign in to put your scores on the board:";
+        form.replaceWith(signIn);
+      } else form.after(signIn);
     };
     const place = (where: string, stood: Standing) => `#${stood.rank} of ${stood.of} ${where}`;
     const post = async (asName?: string) => {
@@ -725,7 +734,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           note.textContent = "Put your score on the board:";
           node.append(form);
           // The way back in, asked of the site as it is now.
-          signInAt = (await board.list({ ...on, limit: TOP_SHOWN }).catch(() => null))?.signIn;
+          const now = await board.list({ ...on, limit: TOP_SHOWN }).catch(() => null);
+          signInAt = now?.signIn;
+          signInFirst = now?.signInNeeded === true;
           offerSignIn();
           return;
         }
@@ -800,6 +811,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         playerName = listed?.name ?? null;
         signInAt = listed?.signIn;
         signedInHere = listed?.signedIn === true;
+        signInFirst = listed?.signInNeeded === true;
         if (boardThere && session.state.outcome) refresh(true);
       },
       () => (boardThere = false),

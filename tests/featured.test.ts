@@ -57,3 +57,19 @@ describe("levels being tried (candidates/)", () => {
     }
   });
 });
+
+// What people make is shared on the site that shows only what is finished too: it serves the same service and the
+// same pages for a shared game as the whole site, from the same store.
+describe("sharing on the finished site", () => {
+  const text = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  test("a shared game's addresses lead to the page that plays it, as on the whole site", () => {
+    expect(text("../playground/public-featured/_redirects")).toBe(text("../playground/public/_redirects"));
+    expect(text("../featured/functions/p/[id].ts")).toContain("functions/p/[id].ts");
+    expect(text("../featured/functions/games/[user]/[id].ts")).toContain("functions/games/[user]/[id].ts");
+  });
+  test("shared games are kept in the one namespace both sites are bound to", () => {
+    const bound = (toml: string) => /\[\[kv_namespaces\]\]\s*binding = "GAMES"\s*id = "([0-9a-f]{32})"/.exec(toml)?.[1];
+    expect(bound(text("../featured/wrangler.toml"))).toBeDefined();
+    expect(bound(text("../featured/wrangler.toml"))).toBe(bound(text("../wrangler.toml")));
+  });
+});

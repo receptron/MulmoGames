@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
@@ -25,15 +26,19 @@ const packed = (): Plugin => ({
 });
 
 const here = (path: string) => resolve(import.meta.dirname, path);
-
-// The words on the first page that lead to what the finished site does not have (making and sharing a game).
-const withoutMaking = (): Plugin => ({
-  name: "without-making",
-  transformIndexHtml: (html) => html.replace(/<!-- making -->[\s\S]*?<!-- \/making -->/g, ""),
+// The guide the make page hands to an AI is one file, written by `yarn docs` into the whole site's public folder: the
+// site that shows only what is finished is given the same one, not a copy to keep in step.
+const withGuide = (): Plugin => ({
+  name: "with-guide",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "authoring.md", source: readFileSync(here("public/authoring.md"), "utf8") });
+  },
 });
 
+// The words on the first page that lead to what the finished site does not have (making and sharing a game).
 // `--mode featured` builds the site that shows only what is finished (mulmogames.com; featured/ holds its settings):
-// the games of featured.json, the one page that plays them, and none of the pages about making and sharing.
+// the games of featured.json on its front page, and the pages for making, sharing and playing what people make —
+// all but the view an assistant's conversation shows, which belongs to the MCP server the whole site keeps.
 export default defineConfig(({ mode }) => {
   const featured = mode === "featured";
   // `CANDIDATES=1 yarn dev` (or a build): levels being tried (candidates/<id>/) follow each game's own. Never the
@@ -44,7 +49,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       packed(),
       games({ folder: here("../games"), ...(featured ? { featured: here("featured.json") } : {}), ...candidates }),
-      ...(featured ? [withoutMaking()] : []),
+      ...(featured ? [withGuide()] : []),
     ],
     worker: { format: "es", plugins: () => [packed()] },
     server: { headers: apart },
@@ -55,7 +60,9 @@ export default defineConfig(({ mode }) => {
       outDir: featured ? "../featured/dist" : "dist",
       emptyOutDir: true,
       rollupOptions: {
-        input: Object.fromEntries((featured ? ["index"] : ["index", "make", "play", "view", "admin"]).map((name) => [name, page(name)])),
+        input: Object.fromEntries(
+          (featured ? ["index", "make", "play", "admin"] : ["index", "make", "play", "view", "admin"]).map((name) => [name, page(name)]),
+        ),
       },
     },
   };

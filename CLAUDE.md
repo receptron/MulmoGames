@@ -128,9 +128,11 @@ Consequences that span files:
   rare — candidates, to be played by somebody before any is added. Neither puzzle is on the site's boards yet.
 - **Two sites are built from this repository** (`LEADERBOARD_PLAN.md`, sections 10 and 11). The whole site
   (`wrangler.toml`, `playground/dist`, mulmogames.pages.dev) holds every game, making and sharing, and the MCP server. The
-  site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: the games named in
-  `playground/featured.json` and no file of any other, the one page that plays them, and `/api` for the boards of scores
-  alone (`featured/functions`). Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
+  site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: on its front page
+  the games named in `playground/featured.json` and no file of any other; the pages for making, sharing and playing what
+  people make (`/make`, `/p/<id>`, `/games/<handle>/<id>`, `/admin`); and the whole of `/api` (`featured/functions`, the
+  same service, with the same KV namespace of shared games as the whole site — a game shared at either is found at
+  both). It has no MCP server and no view for an assistant's conversation. Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
   imports of exactly the games a build holds. `featured/` has a `package.json` only because Cloudflare's tools take the
   nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
   settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
@@ -146,15 +148,18 @@ Consequences that span files:
   its maker is `@handle` as the handle is now (`handleNow`), and its one address is `/games/<handle>/<id>`
   (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 302 — `/p/<id>`, a handle
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
-  (`fromHere`). A key that is sent still says who it is, and sharing with a key goes on as before — the MCP server
-  shares that way until it can sign somebody in. The make page shows who is signed in (`account` in
+  (`fromHere`). **Where a site has signing in, sharing a game and posting a score need
+  it** (`signInNeeded` in `share/api.ts`: 401 with `signIn: true` for anybody else, key or no key); a site without it
+  yet goes on with names and keys, so nothing stops before there is a way in. The MCP server alone still shares with a
+  key (`Env.byAssistant`, set by `share/mcp.ts` and by nothing a request carries) until it can sign somebody in, and
+  what was shared with a key is still its holder's to list and take down. The make page shows who is signed in (`account` in
   `playground/share.ts`). On the boards too (`post` in `share/leaderboard.ts`): somebody signed in stands under
   `@handle` with no name asked and no key told (`players.owner_id` is `u:<users.id>`; the name a board shows is read
   from `users` every time, so it follows the handle by itself, and a handle that changed hands leaves the earlier
   scores under no name), a name on a board that is a handle is a link
   to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
   left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
-  boards, and sends no key for them. A name and a key still work on the boards as before.
+  boards, and sends no key for them. Where signing in is needed the board has no box for a name: the link is the button (`Listed.signInNeeded`).
 - **Points are a ledger, and a play earns them only by being played again** (`share/points.ts`,
   `migrations/0003_points.sql`). `MILESTONES` says what each of the site's own games gives points for: `daily` (today's
   board, once a day; `beats: "first"` asks for more than `targetOf` — what always taking the first move scores on that

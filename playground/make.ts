@@ -220,6 +220,13 @@ async function start(): Promise<void> {
   const who = await account();
   signedIn = who.user;
   if (who.line) accountAt.append(who.line);
+  // A site with signing in shares for nobody else: until they are signed in there is nothing to press, and no name
+  // to choose (a game can still be checked and played here).
+  if (who.needed) {
+    // (The style sheet gives both a display of their own, which the hidden attribute would lose to.)
+    share.style.display = "none";
+    name.style.display = "none";
+  }
   void listMine();
 }
 void start();

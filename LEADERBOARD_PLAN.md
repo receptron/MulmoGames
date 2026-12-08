@@ -241,6 +241,7 @@ CREATE TABLE used_nonces (
 
 - [x] 見せるゲームの一覧(`playground/featured.json`)と、それだけを入れるビルド(`yarn build:featured` → `featured/dist`)
 - [x] 2 つ目のサイトの設定と関数(`featured/wrangler.toml`、`featured/functions/api`: ランキングの API だけ)
+  - その後(`AUTH_AND_URL_PLAN.md`):mulmogames.com でも作る・共有するページと `/api` の全部を出す(共有したゲームの置き場は両サイト共通の KV)。MCP サーバーは従来のサイトだけ。
 - [x] Cloudflare Pages の新しいプロジェクト(`mulmogames-com`)を作り、`mulmogames.com` をつないだ(D1 `mulmogames-scores` はこちらにだけ結び付けた)
 - [x] Pebble Pop と Grove Doubles の 2 本で公開
 

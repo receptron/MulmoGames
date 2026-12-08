@@ -33,7 +33,18 @@ export type Env = {
   X_CLIENT_SECRET?: string;
   /** How another site is asked (X, when somebody signs in). A test gives its own; the site uses `fetch`. */
   outside?: (input: string, init?: RequestInit) => Promise<Response>;
+  /**
+   * The call is the site's own MCP server's, for an assistant: it cannot sign anybody in yet (AUTH_AND_URL_PLAN.md,
+   * Phase 4), so it still shares with a key. Set by share/mcp.ts alone; nothing a request carries sets it.
+   */
+  byAssistant?: boolean;
 };
+
+/**
+ * Whether sharing a game and posting a score need somebody signed in: wherever the site has signing in. A site
+ * without it (none set up yet) goes on with names and keys, so nothing stops before there is a way in.
+ */
+export const signInNeeded = (env: Env): boolean => Boolean(env.SCORES && env.X_CLIENT_ID) && !env.byAssistant;
 
 /** What is kept of a shared game. */
 export type Shared = {
@@ -249,6 +260,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   const user = given ? null : await userOf(request, env);
   if (user && !fromHere(request)) return refused(403, "not from this site");
   if (user?.blocked) return refused(403, "this account cannot share games here");
+  if (!user && signInNeeded(env)) return refused(401, "sign in with X to share a game", { signIn: true });
   const key = given ?? drawn(32);
   const ownerId = user ? `u:${user.id}` : await hashed(key);
   const kept = await store.get(`o:${ownerId}`);

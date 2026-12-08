@@ -83,7 +83,7 @@ export function boardOf(game: string): Board | undefined {
       let { response, answer } = await send();
       // "Under what name?", asked of somebody this page took to be signed in: they have signed out elsewhere since
       // (another tab, a term that ended). Who they are is asked afresh, and the play sent as whoever they are now.
-      const nameless = () => response.status === 400 && answer.field === "name" && run.name === undefined;
+      const nameless = () => ((response.status === 400 && answer.field === "name") || response.status === 401) && run.name === undefined;
       if (nameless() && (await account()).signedIn) {
         known = undefined;
         ({ response, answer } = await send());

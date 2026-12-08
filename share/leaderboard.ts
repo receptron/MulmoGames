@@ -3,7 +3,7 @@
 //
 // Like the rest of the service this has no Cloudflare in it: it asks a database through the few calls below, which
 // D1 has as they are, and the tests give it SQLite (migrations/ holds the tables).
-import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, type Env } from "./api.ts";
+import { drawn, hashed, isAdmin, json, keyOf, nameProblem, plain, refused, signInNeeded, type Env } from "./api.ts";
 import { fromHere, userOf } from "./auth.ts";
 import { award, targetOf } from "./points.ts";
 import { load, verify, type Bundle, type Run } from "./replay.ts";
@@ -124,6 +124,7 @@ async function post(request: Request, env: Env, db: Database, games: Record<stri
   const user = given === undefined ? await userOf(request, env) : null;
   if (user && !fromHere(request)) return refused(403, "not from this site");
   if (user?.blocked) return refused(403, "this account cannot post scores here");
+  if (!user && signInNeeded(env)) return refused(401, "sign in with X to put a score on the board", { signIn: true });
   // Their handle went to another account, and they have not signed in since: there is no name to stand under.
   if (user && !user.handle) return refused(403, "sign in again: a score stands under your X name as it is now");
   const key = given ?? drawn(32);
@@ -228,6 +229,8 @@ async function top(request: Request, env: Env, db: Database, games: Record<strin
     ...(mine ? { you: { rank: (await standing(db, way, board, mine)).rank, score: mine.metric } } : {}),
     // Today's board, where the day has a target: the score a play must pass to earn the day's point.
     ...(target !== null ? { target } : {}),
+    // A score here needs somebody signed in: there is no name to type.
+    ...(signInNeeded(env) ? { signInNeeded: true } : {}),
   });
 }
 

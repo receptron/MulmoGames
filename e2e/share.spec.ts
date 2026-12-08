@@ -196,6 +196,13 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await page.click("#sign-out");
   await expect(page.locator("#sign-in")).toHaveAttribute("href", "/api/auth/x/start?next=%2Fmake%3Flang%3Den");
   expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
+  // A site with signing in shares for nobody else: a game can be checked and played, and there is nothing to share with.
+  await expect(page.locator("#account")).toContainText("Sign in to share");
+  await page.fill("#pasted", answered(bundle()));
+  await page.click("#check");
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#share")).toBeHidden();
+  await expect(page.locator("#name")).toBeHidden();
   expect(problems, "the pages reported problems").toEqual([]);
   expect(elsewhere, "nothing is asked of any other site").toEqual([]);
 });

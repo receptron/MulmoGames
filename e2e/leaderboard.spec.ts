@@ -164,14 +164,15 @@ async function signing(page: Page) {
 // What the board shows once the site has answered a play: a loaded machine takes its time over playing it again.
 const SLOW = { timeout: 60_000 };
 
-test("Pebble Pop: where the site has signing in, the board offers it, and the way back is to the game that is open", async ({ page }) => {
+test("Pebble Pop: where the site has signing in, a score is put on the board by signing in, and the way back is to the game that is open", async ({ page }) => {
   test.setTimeout(180_000);
   await signing(page);
   await page.goto("/?seed=7#pebble-pop");
   await playOut(page);
   const board = page.locator(".gs-overlay .gs-board");
-  // Not signed in: a name can be typed as ever, and there is the other way, back to this very board afterwards.
-  await expect(board.locator(".gs-name")).toBeVisible(SLOW);
+  // Not signed in: no name to type — the way in, and back to this very board afterwards.
+  await expect(board.locator(".gs-signin")).toHaveText("Sign in with X", SLOW);
+  await expect(board.locator(".gs-name")).toHaveCount(0);
   await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23pebble-pop");
   expect(sent).toHaveLength(0);
   // Another game opened from the list, with no page loaded anew: the way back is to that game.
@@ -212,10 +213,11 @@ test("Pebble Pop: somebody signed in stands under their handle with no name aske
   jar.cookie = false;
   expect(raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
   expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
-  // The next play asks who it is afresh: a name to type, and the way in again — not the board made for them.
+  // The next play asks who it is afresh: the way in again — not the board made for them.
   await page.keyboard.press("r");
   await playOut(page);
-  await expect(board.locator(".gs-name")).toBeVisible(SLOW);
+  await expect(board.locator(".gs-signin")).toHaveText("Sign in with X", SLOW);
+  await expect(board.locator(".gs-name")).toHaveCount(0);
   await expect(board.locator(".gs-signin")).toBeVisible();
   await expect(board.locator(".gs-signout")).toHaveCount(0);
 });
@@ -232,8 +234,9 @@ test("Pebble Pop: signed out somewhere else, the next play is not stuck: the boa
   jar.cookie = false;
   await page.keyboard.press("r");
   await playOut(page);
-  await expect(board.locator(".gs-name")).toBeVisible(SLOW);
-  await expect(board.locator(".gs-board-note")).toHaveText("Put your score on the board:");
+  await expect(board.locator(".gs-signin")).toHaveText("Sign in with X", SLOW);
+  await expect(board.locator(".gs-name")).toHaveCount(0);
+  await expect(board.locator(".gs-board-note")).toHaveText("Sign in to put your scores on the board:");
   await expect(board.locator(".gs-signin")).toBeVisible(SLOW);
   await expect(board.locator(".gs-signout")).toHaveCount(0);
   expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });

@@ -31,7 +31,7 @@ const WORDS = {
     signIn: "Sign in with X",
     signOut: "Sign out",
     signedIn: "Signed in as",
-    signInNote: "Signed in, what you share is yours under your X name, at an address of your own — and no key to keep.",
+    signInFirst: "Sign in to share: what you share is yours under your X name, at an address of your own.",
     takeDown: "Take down",
     sure: "Take this game down? Its address will stop working.",
     by: "by",
@@ -87,7 +87,7 @@ const WORDS = {
     signIn: "X でログイン",
     signOut: "ログアウト",
     signedIn: "ログイン中:",
-    signInNote: "ログインすると、シェアしたゲームは X の名前であなたのものになり、あなた専用のアドレスで公開されます。鍵を保存する必要もありません。",
+    signInFirst: "シェアするには X でログインしてください。シェアしたゲームは X の名前であなたのものになり、あなた専用のアドレスで公開されます。",
     takeDown: "取り下げる",
     sure: "このゲームを取り下げますか。アドレスは使えなくなります。",
     by: "作:",
@@ -259,9 +259,9 @@ export type Account = { id: string; handle: string; displayName: string };
  * Who is signed in, and a line of the page for it: a way to sign in with X, or who it is and a way out. On a site
  * that has no signing in (or cannot be asked) there is no line, and nobody is signed in.
  */
-export async function account(): Promise<{ user: Account | null; line: HTMLElement | null }> {
+export async function account(): Promise<{ user: Account | null; line: HTMLElement | null; needed: boolean }> {
   const answer = await api("GET", "/auth/me").catch(() => null);
-  if (answer?.status !== 200 || answer.body.signIn === false) return { user: null, line: null };
+  if (answer?.status !== 200 || answer.body.signIn === false) return { user: null, line: null, needed: false };
   const user = (answer.body.user as Account | null) ?? null;
   const line = el("p", "sh-hint sh-account");
   line.id = "account";
@@ -270,8 +270,9 @@ export async function account(): Promise<{ user: Account | null; line: HTMLEleme
     go.id = "sign-in";
     // Back to this very page afterwards.
     go.href = `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search)}`;
-    line.append(go, " ", t("signInNote"));
-    return { user, line };
+    // A site with signing in shares for nobody else.
+    line.append(go, " ", t("signInFirst"));
+    return { user, line, needed: true };
   }
   // (No handle: theirs went to another account, and signing in again gives them their present one.)
   const who = el(user.handle ? "a" : "span", "", user.handle ? `@${user.handle}` : user.displayName);
@@ -287,5 +288,5 @@ export async function account(): Promise<{ user: Account | null; line: HTMLEleme
     location.reload();
   };
   line.append(`${t("signedIn")} `, who, " ", out);
-  return { user, line };
+  return { user, line, needed: false };
 }

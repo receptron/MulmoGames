@@ -3,3 +3,12 @@
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+# What users made is reached by its address only: it is not for search engines.
+/p/*
+  X-Robots-Tag: noindex
+/games/*
+  X-Robots-Tag: noindex
+/play
+  X-Robots-Tag: noindex
+/admin
+  X-Robots-Tag: noindex

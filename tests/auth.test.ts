@@ -359,21 +359,39 @@ describe("sharing a game as somebody signed in", () => {
     expect(await (await one.ask("GET", "/api/auth/me")).json()).toEqual({ user: expect.not.objectContaining({ blocked: expect.anything() }) });
   });
 
-  test("sharing with a key goes on as before, signed in or not, and no chosen name can look like a handle", async () => {
+  test("where the site has signing in, a game is shared by somebody signed in and nobody else", async () => {
+    // Nobody in particular, and a key: both are asked to sign in. (A key that is sent says who it is whatever the cookie.)
     const anybody = await browser().ask("POST", "/api/games", {}, { ...bundle(), name: "Sato" });
-    const made = (await anybody.json()) as { id: string; path: string; key: string };
-    expect(made).toMatchObject({ path: `/p/${made.id}`, author: "Sato" });
-    expect(made.key).toMatch(/^[A-Za-z0-9]{32}$/);
-    // A key that is sent says who it is, whatever the cookie.
+    expect([anybody.status, await anybody.json()]).toEqual([401, expect.objectContaining({ signIn: true })]);
     const one = browser();
     await one.signIn("code-sato");
-    const again = (await (await one.ask("POST", "/api/games", { ...here, authorization: `Bearer ${made.key}` }, bundle())).json()) as {
-      path: string;
-      author: string;
-    };
-    expect(again).toMatchObject({ author: "Sato" });
-    expect(again.path).toMatch(/^\/p\//);
-    expect((await browser().ask("POST", "/api/games", {}, { ...bundle(), name: "@Sato_K" })).status).toBe(400);
+    const key = "k".repeat(32);
+    expect((await one.ask("POST", "/api/games", { ...here, authorization: `Bearer ${key}` }, bundle())).status).toBe(401);
+    expect((await one.ask("POST", "/api/games", here, bundle())).status).toBe(201);
+
+    // The site's own MCP server cannot sign anybody in yet: for an assistant a game is still shared with a key.
+    const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle(), name: "Sato" }) }), {
+      ...env,
+      byAssistant: true,
+    });
+    const made = (await assisted.json()) as { id: string; path: string; key: string; author: string };
+    expect(made).toMatchObject({ path: `/p/${made.id}`, author: "Sato" });
+    expect(made.key).toMatch(/^[A-Za-z0-9]{32}$/);
+    // What was shared with a key is still its holder's to list and to take down, here as anywhere.
+    const held = { authorization: `Bearer ${made.key}` };
+    expect(await (await browser().ask("GET", "/api/owner", held)).json()).toMatchObject({ games: [expect.objectContaining({ id: made.id })] });
+    expect((await browser().ask("DELETE", `/api/games/${made.id}`, held)).status).toBe(200);
+    // No chosen name can look like a handle.
+    const named = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle(), name: "@Sato_K" }) }), {
+      ...env,
+      byAssistant: true,
+    });
+    expect(named.status).toBe(400);
+
+    // A site with no signing in yet goes on with names and keys: nothing stops before there is a way in.
+    delete env.X_CLIENT_ID;
+    const before = await browser().ask("POST", "/api/games", {}, { ...bundle(), name: "Lark" });
+    expect([before.status, await before.json()]).toEqual([201, expect.objectContaining({ author: "Lark", key: expect.any(String) })]);
   });
 
   test("a game has one address: under the handle its maker has now, or /p/ if it was shared with a key", async () => {
@@ -424,7 +442,11 @@ describe("sharing a game as somebody signed in", () => {
     });
 
     // A game shared with a key is at /p/, and nowhere under a handle.
-    const keyed = (await (await browser().ask("POST", "/api/games", {}, bundle())).json()) as { id: string };
+    const keyed = (await (
+      await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, byAssistant: true })
+    ).json()) as {
+      id: string;
+    };
     expect((await page(`/p/${keyed.id}`)).status).toBe(200);
     expect((await page(`/games/sato_third/${keyed.id}`)).headers.get("location")).toBe(`/p/${keyed.id}`);
     // No such game: the page itself, which says so.
