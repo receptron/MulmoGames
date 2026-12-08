@@ -74,6 +74,8 @@ test.beforeEach(async ({ page }) => {
     if (!request.url().startsWith("https://huggingface.co/receptron/yomiscript-kokoro/")) problems.push(`request failed: ${request.url()}`);
   });
   page.on("response", (response) => {
+    // The voice asks the site for its model first (share/voice.ts), and here there is no service behind the pages.
+    if (response.status() === 404 && new URL(response.url()).pathname.startsWith("/api/voice/")) return;
     if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
   });
 });
