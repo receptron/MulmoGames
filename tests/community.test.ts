@@ -514,6 +514,8 @@ describe("reports, and what the keeper does about them", () => {
     expect(await queue()).toHaveLength(1);
     await maker("DELETE", `/api/games/${three}`);
     expect(await queue()).toEqual([]);
+    // And nobody reports it afterwards.
+    expect((await people[1]!("POST", "/api/reports", { targetType: "comment", targetId: said, reason: "harassment" })).status).toBe(404);
   });
 
   test("the most reported is first however many reports there are, and a site with no way in says so", async () => {

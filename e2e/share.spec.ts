@@ -206,6 +206,11 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#comment")).toHaveValue("river ");
+  // Nor is a key pressed on one of the dialog's buttons: Enter on Close closes it, and Space is not the game's.
+  await page.locator("#talk .sh-row button:not(#post-comment)").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#talk")).not.toHaveAttribute("open", "");
+  await page.click("#comments");
   expect(await page.locator(".gs-player").getAttribute("data-state")).toBe(before);
   await page.fill("#comment", "Lovely <img src=x onerror=alert(1)> lanterns");
   await page.click("#post-comment");

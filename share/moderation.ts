@@ -46,10 +46,12 @@ async function report(request: Request, env: Env, db: Database): Promise<Respons
   const detail = typeof said.detail === "string" ? said.detail.normalize("NFC").trim() : "";
   if ([...detail].length > MOST_DETAIL) return refused(400, `"detail" is at most ${MOST_DETAIL} characters`, { field: "detail" });
   // It is there to be reported.
-  const there =
-    said.targetType === "game"
-      ? Boolean(await env.GAMES?.get(`g:${said.targetId}`))
-      : Boolean(await db.prepare("SELECT 1 AS n FROM comments WHERE id = ? AND deleted_at IS NULL").bind(said.targetId).first());
+  // (A comment is there while its game is: one left behind by a game taken down is nobody's to deal with.)
+  const on =
+    said.targetType === "comment"
+      ? await db.prepare("SELECT game_id FROM comments WHERE id = ? AND deleted_at IS NULL").bind(said.targetId).first<{ game_id: string }>()
+      : null;
+  const there = Boolean(await env.GAMES?.get(`g:${said.targetType === "game" ? said.targetId : (on?.game_id ?? "")}`));
   if (!there) return refused(404, "there is no such thing to report: it was never there, or it is gone");
   const now = Date.now();
   // One a person a thing (said again, it is the report they made), and so many a day: let in and written at once.

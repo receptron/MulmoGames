@@ -1152,6 +1152,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       at instanceof HTMLInputElement ||
       at instanceof HTMLTextAreaElement ||
       (at instanceof HTMLElement && at.isContentEditable);
+    // Nor is anything pressed inside a dialog the page has opened over the game: its Enter is its button's.
+    if (at instanceof Element && at.closest("dialog[open]")) return;
     if (event.metaKey || event.ctrlKey || event.altKey || writing) return;
     if (session.state.messages.length > 0 && event.key !== "r") {
       stopWalking();
