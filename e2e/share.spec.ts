@@ -4,7 +4,9 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { handle, type Env, type Store } from "../share/api.ts";
-import { serve, VIEW } from "../share/mcp.ts";
+import { NOVEL, serve, VIEW } from "../share/mcp.ts";
+import { TEMPLATE } from "../share/novel.ts";
+import { voiceFile } from "../share/voice.ts";
 import { database } from "../tests/sqlite.ts";
 
 function memory(): Store & { kept: Map<string, string> } {
@@ -370,47 +372,26 @@ test("a shared game's pictures are drawn by its own script, with nothing fetched
   expect(elsewhere).toEqual([]);
 });
 
-test("inside an assistant's conversation: the MCP server's view is handed a game and plays it", async ({ page, baseURL }) => {
-  // The host's half of MCP Apps, as the specification has it: the view in a frame of another origin, under the
-  // content security policy made from what the resource declares, spoken to in JSON-RPC over postMessage.
-  const rpc = async (method: string, params: unknown) => {
-    const response = await serve(new Request(`${baseURL}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), mcpEnv());
-    return ((await response.json()) as { result: any }).result;
-  };
-  await page.goto("/admin");
-  const listed = await rpc("tools/list", {});
-  const tool = listed.tools.find((t: any) => t.name === "share_game");
-  expect(tool._meta.ui.resourceUri).toBe(VIEW);
-  const resource = (await rpc("resources/read", { uri: VIEW })).contents[0];
-  expect(resource.mimeType).toBe("text/html;profile=mcp-app");
-  const { resourceDomains, connectDomains } = resource._meta.ui.csp;
-  expect(resourceDomains).toEqual([baseURL]);
-  const res = resourceDomains.join(" ");
-  const policy = [
+/** The policy a host makes of what a view declares, as the specification writes it out. */
+const policyOf = (csp: { resourceDomains: string[]; connectDomains: string[]; frameDomains?: string[] }): string => {
+  const res = csp.resourceDomains.join(" ");
+  return [
     "default-src 'none'",
     `script-src 'self' 'unsafe-inline' ${res}`,
     `style-src 'self' 'unsafe-inline' ${res}`,
-    `connect-src 'self' ${connectDomains.join(" ")}`,
+    `connect-src 'self' ${csp.connectDomains.join(" ")}`,
     `img-src 'self' data: ${res}`,
     `font-src 'self' ${res}`,
     `media-src 'self' data: ${res}`,
-    "frame-src 'none'",
+    `frame-src ${csp.frameDomains?.join(" ") || "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
   ].join("; ");
-  // Another origin, as a host gives a view — though on this machine too, since a page from elsewhere may not ask it.
-  const elsewhereOrigin = baseURL!.replace("localhost", "127.0.0.1");
-  await page.route(`${elsewhereOrigin}/__view`, (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": policy }, body: resource.text }),
-  );
+};
 
-  const args = { ...bundle(), name: "Hazel" };
-  const result = await rpc("tools/call", { name: "share_game", arguments: args });
-  expect(result.isError).toBeUndefined();
-  expect(result.content[0].text).toMatch(/is shared at http.*\/p\/[A-Za-z0-9]{12}/);
-  expect(JSON.stringify(result.structuredContent), "the model is not handed the documents again").not.toContain("rules");
-
-  await page.evaluate(
+/** The host's half: the view in a frame, told what the tool was asked and what it answered; what the view says is kept in `seen`. */
+const hosted = (page: Page, args: unknown, result: unknown, at: string): Promise<void> =>
+  page.evaluate(
     ({ args, result, at }) => {
       const seen = ((window as any).seen = [] as any[]);
       const frame = document.createElement("iframe");
@@ -445,8 +426,37 @@ test("inside an assistant's conversation: the MCP server's view is handed a game
       frame.src = at;
       document.body.replaceChildren(frame);
     },
-    { args, result, at: `${elsewhereOrigin}/__view` },
+    { args, result, at },
   );
+
+test("inside an assistant's conversation: the MCP server's view is handed a game and plays it", async ({ page, baseURL }) => {
+  // The host's half of MCP Apps, as the specification has it: the view in a frame of another origin, under the
+  // content security policy made from what the resource declares, spoken to in JSON-RPC over postMessage.
+  const rpc = async (method: string, params: unknown) => {
+    const response = await serve(new Request(`${baseURL}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), mcpEnv());
+    return ((await response.json()) as { result: any }).result;
+  };
+  await page.goto("/admin");
+  const listed = await rpc("tools/list", {});
+  const tool = listed.tools.find((t: any) => t.name === "share_game");
+  expect(tool._meta.ui.resourceUri).toBe(VIEW);
+  const resource = (await rpc("resources/read", { uri: VIEW })).contents[0];
+  expect(resource.mimeType).toBe("text/html;profile=mcp-app");
+  expect(resource._meta.ui.csp.resourceDomains).toEqual([baseURL]);
+  const policy = policyOf(resource._meta.ui.csp);
+  // Another origin, as a host gives a view — though on this machine too, since a page from elsewhere may not ask it.
+  const elsewhereOrigin = baseURL!.replace("localhost", "127.0.0.1");
+  await page.route(`${elsewhereOrigin}/__view`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": policy }, body: resource.text }),
+  );
+
+  const args = { ...bundle(), name: "Hazel" };
+  const result = await rpc("tools/call", { name: "share_game", arguments: args });
+  expect(result.isError).toBeUndefined();
+  expect(result.content[0].text).toMatch(/is shared at http.*\/p\/[A-Za-z0-9]{12}/);
+  expect(JSON.stringify(result.structuredContent), "the model is not handed the documents again").not.toContain("rules");
+
+  await hosted(page, args, result, `${elsewhereOrigin}/__view`);
 
   const view = page.frameLocator("#view");
   await expect(view.locator(".gs-player[data-state]")).toHaveCount(1);
@@ -468,6 +478,55 @@ test("inside an assistant's conversation: the MCP server's view is handed a game
   await expect.poll(async () => (await seen()).find((m) => m.method === "ui/open-link")?.params.url).toBe(result.structuredContent.address);
   expect((await seen()).some((m) => m.method === "ui/notifications/size-changed")).toBe(true);
   expect(problems, "the view reported problems under the host's policy").toEqual([]);
+});
+
+test("inside an assistant's conversation a story's voice is made in a frame of the site's own, from the model the site hands on", async ({ page, baseURL }) => {
+  // Under the specification's policy a view may start no thread from another origin's file and run no synthesizer:
+  // the one frame it declared is the site's page that does, and that page asks the site alone for the model.
+  const rpc = async (method: string, params: unknown) => {
+    const response = await serve(
+      new Request(`${baseURL}/mcp/novel`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }),
+      mcpEnv(),
+      NOVEL,
+    );
+    return ((await response.json()) as { result: any }).result;
+  };
+  const resource = (await rpc("resources/read", { uri: VIEW })).contents[0];
+  expect(resource._meta.ui.csp.frameDomains).toEqual([baseURL]);
+  expect(resource._meta["openai/widgetCSP"].frame_domains).toEqual([baseURL]);
+  const elsewhereOrigin = baseURL!.replace("localhost", "127.0.0.1");
+  await page.route(`${elsewhereOrigin}/__view`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": policyOf(resource._meta.ui.csp) }, body: resource.text }),
+  );
+  await page.route(`${baseURL}/voice`, async (route) => route.fulfill({ status: 200, contentType: "text/html", body: await file("/voice.html") }));
+  // The model is not fetched in a test: what is handed on here is not one, and the story is played without a voice.
+  const parts: string[] = [];
+  await page.route(/\/api\/voice\//, async (route) => {
+    const response = await voiceFile(new Request(route.request().url()), async () => new Response(new Uint8Array([0, 1, 2, 3])));
+    parts.push(`${new URL(route.request().frame().url()).pathname} ${new URL(route.request().url()).pathname}`);
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
+  });
+  await page.goto("/admin");
+  const args = JSON.parse(JSON.stringify({ game: TEMPLATE.game, levels: TEMPLATE.levels }));
+  const result = await rpc("tools/call", { name: "play_game", arguments: args });
+  expect(result.isError).toBeUndefined();
+  await hosted(page, args, result, `${elsewhereOrigin}/__view`);
+
+  const view = page.frameLocator("#view");
+  const player = view.locator(".gs-player[data-state]");
+  await expect(player).toHaveCount(1);
+  const line = () => view.locator(".gs-text").first().textContent();
+  // A touch begins the voice: the view's own thread is refused, and the site's page in a frame asks the site.
+  await view.locator(".gs-canvas").click();
+  await page.keyboard.press("Enter");
+  await expect(player).toHaveAttribute("data-voice-via", "frame");
+  await expect.poll(() => parts).toContain("/voice /api/voice/models/enc_w16.onnx");
+  expect(elsewhere.filter((address) => !address.startsWith(elsewhereOrigin))).toEqual([]);
+  // What it was handed is no model: the story has no voice this time, says so, and is read on all the same.
+  await expect(player).toHaveAttribute("data-voice", "failed");
+  const before = await line();
+  await page.keyboard.press("Enter");
+  await expect.poll(line).not.toBe(before);
 });
 
 test("a game enough people liked is on the front page's shelf, and the keeper keeps one off it", async ({ page }) => {

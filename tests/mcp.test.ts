@@ -208,7 +208,7 @@ describe("the view", () => {
     expect(contents[0].text).toContain('src="https://games.example/assets/view-abc.js"');
     expect(contents[0].text).toContain('href="https://games.example/assets/view.css"');
     expect(contents[0]._meta.ui).toEqual({
-      csp: { resourceDomains: ["https://games.example"], connectDomains: ["https://games.example"] },
+      csp: { resourceDomains: ["https://games.example"], connectDomains: ["https://games.example"], frameDomains: ["https://games.example"] },
       prefersBorder: true,
     });
     expect(contents[0]._meta["openai/widgetDomain"]).toBe("https://games.example");

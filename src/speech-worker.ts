@@ -1,5 +1,6 @@
 // Makes speech of YomiScript off the page's own thread: Kokoro-82M run by onnxruntime-web. The model is fetched
-// once from the one place it is published and kept by the browser; a game cannot name another. Asked with
+// once — from the site this file came from, which hands it on (share/voice.ts), or from the one place it is published
+// where there is no such site behind the page — and kept by the browser; a game cannot name another. Asked with
 // { id, yomi, voice }, it answers { id, samples, rate } or { id, error }; while the model is on its way it tells
 // how far ({ progress }). { id, first } moves a line still waiting to the head of the queue;
 // { drop } forgets every line still waiting.
@@ -16,6 +17,13 @@ const FILE = /^(models\/(enc|f0n|dec)_w16\.onnx|voices\/[a-z]{2}_[a-z]+\.bin)$/;
 /** About how much the model's three parts weigh, in bytes: what the progress is measured against. */
 const WEIGHT = 163_350_030;
 const KEPT = "mulmogames-kokoro-v1";
+/**
+ * This site's own address for the model. A game inside an assistant's conversation may ask no other, and this file
+ * may have been started from a page of another origin (src/speech.ts), so everything is asked for by where this
+ * file is, never by where the page is.
+ */
+const HERE = new URL(/* @vite-ignore */ "/api/voice/", import.meta.url).href;
+const here = (path: string): string => new URL(path, import.meta.url).href;
 
 let fetched = 0;
 let told = 0;
@@ -67,7 +75,11 @@ async function load(path: string): Promise<ArrayBuffer> {
   })();
   const had = await kept?.match(url);
   if (had) return body(had, part);
-  const response = await fetch(url);
+  // The site first; where it has no such address (a page served with nothing behind it), the place it is published.
+  const response = await fetch(HERE + path).then(
+    (answer) => (answer.ok ? answer : fetch(url)),
+    () => fetch(url),
+  );
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   if (kept) {
     try {
@@ -98,14 +110,14 @@ async function runtime(fast: boolean): Promise<{ ort: Runtime; wasm: string; mjs
       import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url"),
       import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url"),
     ]);
-    return { ort, wasm: wasm.default, mjs: mjs.default };
+    return { ort, wasm: here(wasm.default), mjs: here(mjs.default) };
   }
   const [ort, wasm, mjs] = await Promise.all([
     import("onnxruntime-web/wasm"),
     import("onnxruntime-web/ort-wasm-simd-threaded.wasm?url"),
     import("onnxruntime-web/ort-wasm-simd-threaded.mjs?url"),
   ]);
-  return { ort, wasm: wasm.default, mjs: mjs.default };
+  return { ort, wasm: here(wasm.default), mjs: here(mjs.default) };
 }
 
 /**
