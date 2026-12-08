@@ -361,6 +361,27 @@ describe("the MCP server, with somebody signed in through the host", () => {
     }
     const token = await tokenFor();
     expect((await mcp("tools/list", {}, token)).status).toBe(200);
+    // Good at the MCP server it was got for alone: another address that keeps the same tables turns it away, and
+    // a code got at one address is not traded at another.
+    const elsewhere = await serve(
+      new Request("https://another.test/mcp", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      }),
+      env,
+    );
+    expect(elsewhere.status).toBe(401);
+    const { client, code } = await allowed();
+    const traded = await oauth(
+      new Request("https://another.test/oauth/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: client, redirect_uri: HOST, code_verifier: VERIFIER }).toString(),
+      }),
+      env,
+    );
+    expect(((await traded!.json()) as { error: string }).error).toBe("invalid_grant");
     db.raw.exec("UPDATE users SET blocked = 1");
     const blocked = await result(await mcp("tools/call", { name: "share_game", arguments: bundle() }, token));
     expect(blocked.isError).toBe(true);

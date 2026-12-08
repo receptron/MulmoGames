@@ -27,6 +27,7 @@ CREATE TABLE oauth_codes (
   user_id        TEXT NOT NULL REFERENCES users(id),
   redirect_uri   TEXT NOT NULL,
   code_challenge TEXT NOT NULL,
+  resource       TEXT NOT NULL,           -- the MCP server it is for: the site's own, as the site was reached
   expires_at     INTEGER NOT NULL
 );
 
@@ -35,6 +36,7 @@ CREATE TABLE oauth_tokens (
   token_hash TEXT PRIMARY KEY,
   client_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
+  resource   TEXT NOT NULL,               -- good at this MCP server alone, though another site keeps the same tables
   expires_at INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );

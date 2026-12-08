@@ -47,9 +47,10 @@ export async function bearer(request: Request, env: Env): Promise<Member | null 
   const row = await db
     .prepare(
       `SELECT u.id, u.handle, u.display_name, u.avatar_url, u.blocked FROM oauth_tokens t JOIN users u ON u.id = t.user_id
-       WHERE t.token_hash = ? AND t.expires_at > ?`,
+       WHERE t.token_hash = ? AND t.expires_at > ? AND t.resource = ?`,
     )
-    .bind(await hashed(sent), Math.floor(Date.now() / 1000))
+    // (For this MCP server: a token got at another address that keeps the same tables is not one of this one's.)
+    .bind(await hashed(sent), Math.floor(Date.now() / 1000), resourceOf(new URL(request.url).origin))
     .first<{ id: string; handle: string; display_name: string; avatar_url: string | null; blocked: number }>();
   if (!row) return "refused";
   return {
@@ -291,8 +292,8 @@ export async function oauth(request: Request, env: Env): Promise<Response | null
     const code = drawn(48);
     await db.prepare("DELETE FROM oauth_codes WHERE expires_at <= ?").bind(now).run();
     await db
-      .prepare("INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(await hashed(code), asked.client_id, user.id, asked.redirect_uri, asked.code_challenge, now + CODE_SECONDS)
+      .prepare("INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, resource, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(await hashed(code), asked.client_id, user.id, asked.redirect_uri, asked.code_challenge, resourceOf(origin), now + CODE_SECONDS)
       .run();
     return back(asked.redirect_uri, origin, asked.state, { code });
   }
@@ -312,11 +313,12 @@ export async function oauth(request: Request, env: Env): Promise<Response | null
     if (!/^[A-Za-z0-9]{48}$/.test(code) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return wrong("invalid_grant", "the code or its verifier is not one");
     // A code is good once: it is gone whether or not the rest holds.
     const kept = await db
-      .prepare("DELETE FROM oauth_codes WHERE code_hash = ? RETURNING client_id, user_id, redirect_uri, code_challenge, expires_at")
+      .prepare("DELETE FROM oauth_codes WHERE code_hash = ? RETURNING client_id, user_id, redirect_uri, code_challenge, resource, expires_at")
       .bind(await hashed(code))
-      .first<{ client_id: string; user_id: string; redirect_uri: string; code_challenge: string; expires_at: number }>();
+      .first<{ client_id: string; user_id: string; redirect_uri: string; code_challenge: string; resource: string; expires_at: number }>();
     if (
       !kept ||
+      kept.resource !== resourceOf(origin) ||
       kept.expires_at <= now ||
       kept.client_id !== form.get("client_id") ||
       kept.redirect_uri !== form.get("redirect_uri") ||
@@ -329,8 +331,8 @@ export async function oauth(request: Request, env: Env): Promise<Response | null
     const token = `mgo_${drawn(48)}`;
     await db.prepare("DELETE FROM oauth_tokens WHERE expires_at <= ?").bind(now).run();
     await db
-      .prepare("INSERT INTO oauth_tokens (token_hash, client_id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
-      .bind(await hashed(token), kept.client_id, kept.user_id, now + TOKEN_SECONDS, new Date(now * 1000).toISOString())
+      .prepare("INSERT INTO oauth_tokens (token_hash, client_id, user_id, resource, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(await hashed(token), kept.client_id, kept.user_id, kept.resource, now + TOKEN_SECONDS, new Date(now * 1000).toISOString())
       .run();
     return said({ access_token: token, token_type: "Bearer", expires_in: TOKEN_SECONDS, scope: SCOPE });
   }
