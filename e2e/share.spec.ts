@@ -464,3 +464,67 @@ test("inside an assistant's conversation: the MCP server's view is handed a game
   expect((await seen()).some((m) => m.method === "ui/notifications/size-changed")).toBe(true);
   expect(problems, "the view reported problems under the host's policy").toEqual([]);
 });
+
+test("a game enough people liked is on the front page's shelf, and the keeper keeps one off it", async ({ page }) => {
+  // A maker signed in shares a game; ten others like it (written as the service keeps them).
+  const db = database();
+  const at = new Date().toISOString();
+  const person = (id: string, name: string) => {
+    db.raw
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, name, name, name, at, at);
+    db.raw
+      .prepare("INSERT INTO identities (provider, provider_sub, provider_created_at, user_id, created_at) VALUES ('x', ?, '2015-01-01T00:00:00.000Z', ?, ?)")
+      .run(`x-${id}`, id, at);
+    const token = id.padEnd(40, "t");
+    db.raw
+      .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .run(createHash("sha256").update(token).digest("hex"), id, 4_102_444_800, at);
+    return (path: string, body: unknown) =>
+      handle(
+        new Request(`http://site.test${path}`, {
+          method: "POST",
+          headers: { cookie: `__Host-mg_session=${token}`, origin: "http://site.test" },
+          body: JSON.stringify(body),
+        }),
+        env,
+      );
+  };
+  const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id", ADMIN_TOKEN: TOKEN };
+  const { id } = (await (await person("maker00000000001", "hazel_x")("/api/games", bundle())).json()) as { id: string };
+  for (let n = 0; n < 10; n++) await person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`)(`/api/games/${id}/like`, { liked: true });
+
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const response = await handle(
+      new Request(request.url(), { method: request.method(), headers: request.headers(), ...(body === null ? {} : { body }) }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  await page.route(/^https?:\/\/[^/]+\/games\/[^/]+\/[A-Za-z0-9]+(\?[^#]*)?$/, async (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: await file("/play.html") }),
+  );
+  await page.goto("/");
+  const shelved = page.locator("#community a");
+  await expect(shelved).toHaveCount(1);
+  await expect(shelved).toHaveText("Lantern Keeperby @hazel_x · ♥ 10");
+  await expect(shelved).toHaveAttribute("href", `/games/hazel_x/${id}`);
+  // It is played on its own page, where it says whose it is.
+  await shelved.click();
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#like")).toHaveText("♡ 10");
+
+  // The keeper keeps it off the shelf: the front page has no shelf at all, and the game's address still works.
+  await page.goto("/admin");
+  await page.fill("#token", TOKEN);
+  await page.click("#load-shelf");
+  await expect(page.locator("#shelf li")).toContainText("Lantern Keeper by @hazel_x · 10 points");
+  await page.click("#shelf button");
+  await expect(page.locator("#shelf li")).toContainText("kept off");
+  await page.goto("/");
+  await expect(page.locator("#games button").first()).toBeVisible();
+  await expect(page.locator("#community")).toBeHidden();
+  expect(problems, "the pages reported problems").toEqual([]);
+});

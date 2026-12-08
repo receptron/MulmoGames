@@ -179,6 +179,12 @@ Consequences that span files:
   again from the likes, comments and ledger every time. The play page shows a heart and a dialog of comments
   (`talk` in `playground/play.ts`), every word as text and no picture of anybody's fetched; a site with no database
   says it keeps none and the page shows neither.
+- **A shared game is listed nowhere until enough people liked it** — then it is on the shelf of the front page
+  (`shelf` in `share/community.ts`; `GET /api/community/games`, `#community` filled by `playground/main.ts`): while its
+  points are at least `HOMEPAGE_MIN_POINTS`, its maker is not set aside, and the keeper has not kept it off (`POST
+/api/community/games/<id>/hidden`, from `/admin`). That is the one list of shared games there is; a game below it is
+  still reached by its address only. Served by vite alone the question gets an empty shelf (`withoutService` in the
+  vite config), so a front page with no service behind it asks without failing.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

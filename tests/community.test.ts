@@ -329,3 +329,79 @@ describe("what a game has earned", () => {
     expect(points("maker00000000001")).toBe(HOMEPAGE_MIN_POINTS - 1);
   });
 });
+
+describe("the shelf of the front page", () => {
+  const shelf = async (key?: string, all = false) =>
+    (await anybody("GET", `/api/community/games${all ? "?all" : ""}`, undefined, key)).body.games as Record<string, unknown>[];
+  const liked = async (id: string, by: number, from = 0) => {
+    for (let n = from; n < from + by; n++)
+      await person(`f${id.slice(0, 4)}${String(n).padStart(11, "0")}`, `fan_${id.slice(0, 4)}_${n}`)("POST", `/api/games/${id}/like`, { liked: true });
+  };
+
+  test("a game is listed nowhere until enough people liked it; then it is there, the most liked first, under its maker's handle", async () => {
+    const maker = person("maker00000000001", "Maker_X");
+    const one = (await maker("POST", "/api/games", bundle())).body.id as string;
+    const two = (await maker("POST", "/api/games", bundle())).body.id as string;
+    await liked(one, HOMEPAGE_MIN_POINTS - 1);
+    expect(await shelf()).toEqual([]);
+    await liked(one, 1, HOMEPAGE_MIN_POINTS - 1);
+    expect(await shelf()).toEqual([
+      {
+        id: one,
+        title: "Lantern Keeper",
+        author: "@Maker_X",
+        path: `/games/Maker_X/${one}`,
+        points: HOMEPAGE_MIN_POINTS,
+        likeCount: HOMEPAGE_MIN_POINTS,
+        commentCount: 0,
+      },
+    ]);
+    await liked(two, HOMEPAGE_MIN_POINTS + 2);
+    expect((await shelf()).map((game) => game.id)).toEqual([two, one]);
+    // A like taken back, and it is under what the shelf asks: off it, until it is there again.
+    const first = `f${one.slice(0, 4)}${"0".repeat(11)}`;
+    const token = first.padEnd(40, "t");
+    await handle(
+      new Request(`${SITE}/api/games/${one}/like`, {
+        method: "POST",
+        headers: { cookie: `__Host-mg_session=${token}`, origin: SITE },
+        body: JSON.stringify({ liked: false }),
+      }),
+      env,
+    );
+    expect((await shelf()).map((game) => game.id)).toEqual([two]);
+    // Its maker without a handle for the moment: by nobody in particular, at /p/. Set aside: not on the shelf.
+    db.raw.prepare("UPDATE users SET handle = '!' || id, handle_lower = '!' || id WHERE id = 'maker00000000001'").run();
+    expect(await shelf()).toEqual([expect.objectContaining({ id: two, path: `/p/${two}` })]);
+    expect((await shelf())[0]).not.toHaveProperty("author");
+    db.raw.prepare("UPDATE users SET blocked = 1 WHERE id = 'maker00000000001'").run();
+    expect(await shelf()).toEqual([]);
+  });
+
+  test("the keeper takes a game off the shelf and puts it back; its address goes on working", async () => {
+    const maker = person("maker00000000001", "maker");
+    const id = (await maker("POST", "/api/games", bundle())).body.id as string;
+    await liked(id, HOMEPAGE_MIN_POINTS);
+    const hide = (hidden: unknown, key?: string) => anybody("POST", `/api/community/games/${id}/hidden`, { hidden }, key);
+    expect((await hide(true)).status).toBe(403);
+    expect((await maker("POST", `/api/community/games/${id}/hidden`, { hidden: true })).status).toBe(403);
+    expect((await hide("yes", "keeper-of-the-site")).status).toBe(400);
+    expect((await anybody("POST", "/api/community/games/Nope12345678/hidden", { hidden: true }, "keeper-of-the-site")).status).toBe(404);
+    expect((await hide(true, "keeper-of-the-site")).body).toEqual({ ok: true, hidden: true });
+    expect(await shelf()).toEqual([]);
+    // Nobody but the keeper sees what is kept off, whatever they ask.
+    expect(await shelf(undefined, true)).toEqual([]);
+    expect(await shelf("keeper-of-the-site", true)).toEqual([expect.objectContaining({ id, hidden: true })]);
+    expect((await anybody("GET", `/api/games/${id}`)).status).toBe(200);
+    await hide(false, "keeper-of-the-site");
+    expect((await shelf()).map((game) => game.id)).toEqual([id]);
+    // Taken down, it is gone from the shelf with everything else.
+    await maker("DELETE", `/api/games/${id}`);
+    expect(await shelf()).toEqual([]);
+  });
+
+  test("a site with nowhere to keep one has an empty shelf", async () => {
+    delete env.SCORES;
+    expect(await anybody("GET", "/api/community/games")).toEqual({ status: 200, body: { games: [] } });
+  });
+});

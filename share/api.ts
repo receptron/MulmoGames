@@ -7,7 +7,7 @@
 import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
-import { community, forget } from "./community.ts";
+import { community, forget, shelf } from "./community.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
@@ -204,6 +204,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "assets" && method === "GET") return await serveAsset(request, env.ASSETS_BUCKET, env.ASSET_SECRET, parts);
     if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     if (parts[0] === "auth") return await auth(request, env, parts);
+    if (parts[0] === "community" && parts[1] === "games") return await shelf(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
 
