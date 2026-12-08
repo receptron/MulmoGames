@@ -1230,7 +1230,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (by) root.dataset.voiceBy = by;
     if (via) root.dataset.voiceVia = via;
     root.dataset.said = String(said);
-    return { state, progress, left, of };
+    return { state, progress, left, of, by };
   };
   if (voiced) {
     const voice = el("button", "gs-voice");
@@ -1239,12 +1239,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const busy = el("span", "gs-voicing");
     busy.setAttribute("role", "status");
     const shown = () => {
-      const { state, progress, left, of } = heard();
+      const { state, progress, left, of, by } = heard();
+      // Which makes them is said too: on a graphics processor a line takes a moment, without one several seconds.
+      const how = by === "webgpu" ? " (GPU)" : by === "wasm" ? " (CPU)" : "";
       busy.textContent =
         state === "loading" && progress < 1
           ? `Loading model… ${Math.round(progress * 100)}%`
           : (state === "loading" || state === "ready") && left > 0
-            ? `Generating voices… ${Math.max(0, of - left)}/${of}`
+            ? `Generating voices… ${Math.max(0, of - left)}/${of}${how}`
             : "";
       const label =
         state === "off"
