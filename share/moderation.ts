@@ -11,6 +11,9 @@ export const MOST_DETAIL = 300;
 export const MOST_REPORTS_A_DAY_EACH = 20;
 /** So many people's open reports keep a game off the shelf until the keeper has looked. */
 export const REPORTS_THAT_HIDE = 3;
+/** How much of the queue the keeper is shown at once: so many things, and so many of the reports of each. */
+export const QUEUE_SHOWN = 100;
+export const SAID_SHOWN = 20;
 /** Whether a game is kept off the shelf by the reports open against it: a condition on `game_stats s`, for a query. */
 export const NOT_MUCH_REPORTED = `(SELECT COUNT(*) FROM reports r WHERE r.target_type = 'game' AND r.target_id = s.game_id AND r.status = 'open') < ${REPORTS_THAT_HIDE}`;
 
@@ -19,6 +22,14 @@ const DAY = 86_400_000;
 /** The thing reports were about has been dealt with (taken down, deleted): they are closed as acted on. */
 export async function resolved(db: Database | undefined, type: "game" | "comment", id: string): Promise<void> {
   await db?.prepare("UPDATE reports SET status = 'actioned' WHERE target_type = ? AND target_id = ? AND status = 'open'").bind(type, id).run();
+  // A game that is gone takes what was said on it along: nothing is left there for the keeper to delete.
+  if (type === "game")
+    await db
+      ?.prepare(
+        "UPDATE reports SET status = 'actioned' WHERE target_type = 'comment' AND status = 'open' AND target_id IN (SELECT id FROM comments WHERE game_id = ?)",
+      )
+      .bind(id)
+      .run();
 }
 
 async function report(request: Request, env: Env, db: Database): Promise<Response> {
@@ -76,38 +87,46 @@ type Person = { handle: string; blocked: number };
 
 /** What is reported and not yet looked at, gathered by what it is about, the most reported first. */
 async function queue(env: Env, db: Database): Promise<Response> {
-  const rows = await db
+  // Counted by what they are about first, so that the most reported is first however many reports there are; then
+  // what was said of each of those.
+  const targets = await db
     .prepare(
-      `SELECT r.target_type, r.target_id, r.reason, r.detail, r.created_at, u.handle FROM reports r JOIN users u ON u.id = r.reporter_user_id
-       WHERE r.status = 'open' ORDER BY r.created_at ASC LIMIT 1000`,
+      `SELECT target_type, target_id, COUNT(*) AS n FROM reports WHERE status = 'open'
+       GROUP BY target_type, target_id ORDER BY n DESC, MIN(created_at) ASC LIMIT ?`,
     )
-    .all<Open>();
-  const about = new Map<
-    string,
-    { targetType: "game" | "comment"; targetId: string; reports: { reason: string; detail: string | null; at: string; by: string | null }[] }
-  >();
-  for (const row of rows.results) {
-    const key = `${row.target_type}:${row.target_id}`;
-    const found = about.get(key) ?? { targetType: row.target_type, targetId: row.target_id, reports: [] };
-    found.reports.push({ reason: row.reason, detail: row.detail, at: row.created_at, by: shownHandle(row.handle) });
-    about.set(key, found);
+    .bind(QUEUE_SHOWN)
+    .all<{ target_type: "game" | "comment"; target_id: string; n: number }>();
+  const about = [];
+  for (const target of targets.results) {
+    const rows = await db
+      .prepare(
+        `SELECT r.target_type, r.target_id, r.reason, r.detail, r.created_at, u.handle FROM reports r JOIN users u ON u.id = r.reporter_user_id
+         WHERE r.status = 'open' AND r.target_type = ? AND r.target_id = ? ORDER BY r.created_at ASC LIMIT ?`,
+      )
+      .bind(target.target_type, target.target_id, SAID_SHOWN)
+      .all<Open>();
+    about.push({
+      targetType: target.target_type,
+      targetId: target.target_id,
+      open: target.n,
+      reports: rows.results.map((row) => ({ reason: row.reason, detail: row.detail, at: row.created_at, by: shownHandle(row.handle) })),
+    });
   }
   const person = async (id: string): Promise<{ userId: string; handle: string | null; blocked: boolean } | null> => {
     const found = await db.prepare("SELECT handle, blocked FROM users WHERE id = ?").bind(id).first<Person>();
     return found ? { userId: id, handle: shownHandle(found.handle), blocked: found.blocked === 1 } : null;
   };
   const listed = [];
-  for (const one of [...about.values()].sort((a, b) => b.reports.length - a.reports.length)) {
+  for (const one of about) {
     if (one.targetType === "game") {
       const kept = await env.GAMES?.get(`g:${one.targetId}`);
       const shared = kept ? (JSON.parse(kept) as Shared) : null;
       const maker = shared?.owner.startsWith("u:") ? await person(shared.owner.slice(2)) : null;
       listed.push({
         ...one,
-        open: one.reports.length,
         game: shared ? { id: shared.id, title: shared.title, path: `/p/${shared.id}`, ...(shared.author && !maker ? { author: shared.author } : {}) } : null,
         maker,
-        hidesFromShelf: one.reports.length >= REPORTS_THAT_HIDE,
+        hidesFromShelf: one.open >= REPORTS_THAT_HIDE,
       });
     } else {
       const said = await db
@@ -118,7 +137,6 @@ async function queue(env: Env, db: Database): Promise<Response> {
         .first<Said>();
       listed.push({
         ...one,
-        open: one.reports.length,
         comment: said ? { id: said.id, gameId: said.game_id, body: said.body, path: `/p/${said.game_id}` } : null,
         maker: said ? { userId: said.user_id, handle: shownHandle(said.handle), blocked: said.blocked === 1 } : null,
       });

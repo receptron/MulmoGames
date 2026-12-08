@@ -113,7 +113,8 @@ async function talk(): Promise<void> {
   // A site that keeps none (no database) answers otherwise: the page is as it was.
   if (first?.status !== 200 || !Array.isArray(first.body.comments)) return;
   let state = first.body as Talk;
-  community = true;
+  // Reports by somebody signed in, where there is a way to sign in; a site without one reports as it always did.
+  community = first.body.signIn === true;
   const signIn = (): HTMLAnchorElement => {
     const go = el("a", "sh-button sh-main", t("signInToTalk"));
     go.id = "talk-sign-in";

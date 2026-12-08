@@ -76,7 +76,7 @@ describe("likes", () => {
     const maker = person("maker00000000001", "maker");
     const fan = person("fan0000000000001", "fan");
     const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
-    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toEqual({ likeCount: 0, likedByMe: false, commentCount: 0, comments: [] });
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toEqual({ likeCount: 0, likedByMe: false, commentCount: 0, comments: [], signIn: true });
 
     expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
     expect(points("maker00000000001")).toBe(LIKE_POINTS);
@@ -506,6 +506,33 @@ describe("reports, and what the keeper does about them", () => {
     expect((await anybody("DELETE", `/api/games/${one}`, undefined, KEEPER)).status).toBe(200);
     expect(await queue()).toEqual([]);
     expect(db.raw.prepare("SELECT status, COUNT(*) AS n FROM reports GROUP BY status").all()).toEqual([{ status: "actioned", n: 4 }]);
+    // A game taken down takes the reports of what was said on it along: there is nothing left to delete there.
+    const three = ((await maker("POST", "/api/games", bundle())).body as { id: string }).id;
+    later(COMMENT_EVERY_SECONDS);
+    const said = (await writer("POST", `/api/games/${three}/comments`, { body: "more of the same" })).body.id as string;
+    await people[0]!("POST", "/api/reports", { targetType: "comment", targetId: said, reason: "harassment" });
+    expect(await queue()).toHaveLength(1);
+    await maker("DELETE", `/api/games/${three}`);
+    expect(await queue()).toEqual([]);
+  });
+
+  test("the most reported is first however many reports there are, and a site with no way in says so", async () => {
+    const maker = person("maker00000000001", "maker");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const other = ((await maker("POST", "/api/games", bundle())).body as { id: string }).id;
+    // Many old reports of many things, written as they are kept, and then two of one game.
+    const at = new Date(NOW - 3_600_000).toISOString();
+    for (let n = 0; n < 150; n++)
+      db.raw
+        .prepare("INSERT INTO reports (id, target_type, target_id, reporter_user_id, reason, created_at) VALUES (?, 'game', ?, 'maker00000000001', 'spam', ?)")
+        .run(`old${n}`, `Gone${String(n).padStart(8, "0")}`, at);
+    for (const one of fans(2)) await one("POST", "/api/reports", { targetType: "game", targetId: id, reason: "spam" });
+    const listed = await queue();
+    expect(listed).toHaveLength(100);
+    expect(listed[0]).toMatchObject({ targetId: id, open: 2 });
+    // No way to sign in here: a page is told, and goes on reporting as it did before.
+    delete env.X_CLIENT_ID;
+    expect((await anybody("GET", `/api/games/${other}/comments`)).body.signIn).toBe(false);
   });
 
   test("somebody set aside shares, likes, says and reports nothing, and nothing of theirs is on the shelf — until let back", async () => {

@@ -215,7 +215,9 @@ export async function community(request: Request, env: Env, store: Store, parts:
   const now = Date.now();
   const at = new Date(now).toISOString();
 
-  if (parts[2] === "comments" && parts.length === 3 && method === "GET") return json(await read(db, shared, user?.id ?? null, admin));
+  // (`signIn`: whether there is a way in here at all — a page offers one, and reports that need one, only then.)
+  if (parts[2] === "comments" && parts.length === 3 && method === "GET")
+    return json({ ...(await read(db, shared, user?.id ?? null, admin)), signIn: Boolean(env.X_CLIENT_ID) });
 
   // Everything else changes something: by somebody signed in, from a page of this site (or by the keeper).
   if (!user && !admin) return refused(401, "sign in with X to like and comment", { signIn: true });
