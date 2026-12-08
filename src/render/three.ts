@@ -217,7 +217,7 @@ export class GridRenderer {
     for (const [name, sheet] of Object.entries(game.assets?.sheets ?? {})) {
       if ("draw" in sheet) continue;
       const url = assetUrl?.(sheet.src);
-      if (url) this.loadSheet(name, url, cellOf(sheet), sheet.pixelated === true);
+      if (url) this.loadSheet(name, url, sheet.grid ? { grid: sheet.grid } : { cell: cellOf({ cell: sheet.cell! }) }, sheet.pixelated === true);
     }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     // Pictures the script draws are there from the start: nothing is fetched for them.
@@ -386,7 +386,8 @@ export class GridRenderer {
     return texture;
   }
 
-  private loadSheet(name: string, url: string, [cellW, cellH]: [number, number], pixelated: boolean): void {
+  /** A sheet is cut by the pixels of a cell, or into so many columns and rows of whatever size the picture turns out to be. */
+  private loadSheet(name: string, url: string, cut: { cell: [number, number] } | { grid: [number, number] }, pixelated: boolean): void {
     new THREE.TextureLoader().load(url, (texture) => {
       if (this.disposed) return texture.dispose();
       const image = texture.image as { width: number; height: number };
@@ -399,12 +400,10 @@ export class GridRenderer {
         this.smoothed(texture);
       }
       texture.colorSpace = THREE.SRGBColorSpace;
-      this.sheets.set(name, {
-        texture,
-        columns: Math.max(1, Math.floor(image.width / cellW)),
-        rows: Math.max(1, Math.floor(image.height / cellH)),
-        cell: [cellW, cellH],
-      });
+      const [columns, rows] =
+        "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
+      const cell: [number, number] = "grid" in cut ? [Math.max(1, Math.floor(image.width / columns)), Math.max(1, Math.floor(image.height / rows))] : cut.cell;
+      this.sheets.set(name, { texture, columns, rows, cell });
       // Redraw what is on screen, now with pictures.
       for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
       if (this.shown) {

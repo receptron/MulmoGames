@@ -282,6 +282,17 @@ Consequences that span files:
   kept; an address of the internet is counted by its hash. `e2e/share.spec.ts` runs the service inside the test and
   plays the host's half of MCP Apps under the content security policy the view declares. `wrangler pages dev` reads
   `.env` into the functions' environment locally: never print that environment.
+- **A maker is the MCP server for one kind of work** (`Maker` in `share/mcp.ts`; `MAKERS`): the same tools and the same
+  view, with its own name, instructions, guide, words for each tool, and a check of its own on top of the general one.
+  `/mcp` is for any game; `/mcp/novel` (`share/novel.ts`, `functions/mcp/novel.ts`) is the Sound Novel Maker — its guide
+  is a whole working novel to copy (`TEMPLATE`: Foghorn Night's engine with the endings, a line's sound and face moved
+  into data; `tests/novel.test.ts` reads it to every ending) and three sections cut out of the whole guide, and
+  `storyProblems` reads the story's table (`data.story`) for what playing a few steps cannot find: a way to no scene, a
+  scene never reached, no ending, a picture, voice or sound that is not there. A new maker is a `Maker`, a function
+  under `functions/mcp/` (and `featured/functions/mcp/`) and a door in `share/oauth.ts` (`DOORS`: a host is told the
+  resource is the address it is connected to; the token is the site's, good at every door).
+- **A picture file is cut by `cell` (pixels) or by `grid: [columns, rows]`**, one of the two: a picture attached with
+  `upload_image` has whatever size its maker gave it, and a cell of at most 1024 pixels could not hold one.
 - **A script can draw its own pictures**: a sheet in `assets.sheets` is an image file (`src`) or `draw` — a list of cells,
   each a list of shapes (`rect`, `circle`, `ellipse`, `polygon`, `line`, `path` as SVG writes one, `text`) in a cell 100
   units wide, with flat or shaded fills. `src/render/draw.ts` paints them on a canvas that the renderer uses as it uses a

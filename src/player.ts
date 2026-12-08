@@ -426,9 +426,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const face = (portrait: { sheet: string; frame: number }): HTMLElement | null => {
     const sheet = game.assets?.sheets[portrait.sheet];
     if (!sheet) return null;
-    const [cw, ch] = cellOf(sheet);
     const side = 72;
     if ("draw" in sheet) {
+      const [cw, ch] = cellOf(sheet);
       // A face the script draws: drawn here again at the size it is shown, sharp on any screen.
       const shapes = sheet.draw[portrait.frame];
       if (!shapes) return null;
@@ -445,10 +445,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (!url) return null;
     const node = el("div", "gs-face");
     node.style.width = `${side}px`;
-    node.style.height = `${(side * ch) / cw}px`;
+    // A sheet cut into a grid has cells of whatever the picture gives: how tall a face is, is known once it has loaded.
+    const given = sheet.grid ? null : cellOf({ cell: sheet.cell! });
+    if (given) node.style.height = `${(side * given[1]) / given[0]}px`;
     const place = (size: { width: number; height: number }) => {
-      const columns = Math.max(1, Math.round(size.width / cw));
+      const [cw, ch] = given ?? [size.width / sheet.grid![0], size.height / sheet.grid![1]];
+      const columns = sheet.grid ? sheet.grid[0] : Math.max(1, Math.round(size.width / cw));
       const scale = side / cw;
+      node.style.height = `${ch * scale}px`;
       node.style.backgroundImage = `url("${url}")`;
       node.style.backgroundSize = `${size.width * scale}px ${size.height * scale}px`;
       node.style.backgroundPosition = `-${(portrait.frame % columns) * side}px -${Math.floor(portrait.frame / columns) * ch * scale}px`;

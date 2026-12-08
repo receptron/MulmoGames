@@ -206,6 +206,10 @@ A game is data, so one that a stranger made is safe to open. The site has three 
 - **`/mcp`** — the same for an assistant itself, as an MCP server: it reads the guide, writes a game, has it checked
   (`check_game`), shows it to be played **inside the conversation** (`play_game`, an MCP Apps view) and shares it when
   asked (`share_game`). Add `https://<site>/mcp` as a custom MCP server in ChatGPT or Claude (no sign-in).
+- **`/mcp/novel`** — the Sound Novel Maker: the same server for one kind of work. An assistant connected to it is told
+  only how a sound novel is made — a whole one to copy, whose story is a table of scenes, lines, choices and endings —
+  and its story is checked as a story (a choice that leads nowhere, a scene nothing reaches). Add
+  `https://<site>/mcp/novel` in place of `/mcp` for an assistant that should make sound novels.
 
 A shared game is played with no picture fetched for it and its words only ever shown as text: it asks nothing of any
 other site. The service is `share/` (plain request-and-response code, tested with a Map), run on Cloudflare Pages by

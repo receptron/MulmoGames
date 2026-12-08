@@ -468,6 +468,15 @@ describe("sprites", () => {
     expect(problems.map((p) => p.path)).toEqual(expect.arrayContaining(["archetypes.hero.view.sprite.by", "archetypes.wall.view.sprite.frames"]));
   });
 
+  test("a picture is cut by the pixels of a cell or into so many columns and rows, one of the two", () => {
+    const cut = (sheet: object) => broken((d) => (d.assets.sheets.hero = { src: d.assets.sheets.hero.src, ...sheet })).map((p) => `${p.path}: ${p.message}`);
+    expect(cut({ grid: [4, 4] })).toEqual([]);
+    expect(cut({ cell: 128, grid: [4, 4] })[0]).toMatch(/^assets\.sheets\.hero: a sheet says either `cell` .* or `grid`/);
+    expect(cut({})[0]).toMatch(/either `cell` .* or `grid`/);
+    expect(cut({ grid: [0, 1] })[0]).toMatch(/^assets\.sheets\.hero\.grid/);
+    expect(cut({ grid: [17, 1] })[0]).toMatch(/^assets\.sheets\.hero\.grid/);
+  });
+
   test("a sheet cannot point outside the game's folder", () => {
     expect(broken((d) => (d.assets.sheets.hero.src = "../glowroot/assets/hero.png")).map((p) => p.path)).toEqual(["assets.sheets.hero.src"]);
   });
@@ -478,7 +487,7 @@ describe("sprites", () => {
       const png = readFileSync(join(import.meta.dirname, "..", "games", g.id, sheet.src));
       const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
       const cell = typeof sheet.cell === "number" ? [sheet.cell, sheet.cell] : sheet.cell;
-      const cells = Math.floor(width / cell[0]!) * Math.floor(height / cell[1]!);
+      const cells = cell ? Math.floor(width / cell[0]!) * Math.floor(height / cell[1]!) : sheet.grid![0] * sheet.grid![1];
       const used = Object.values(g.archetypes)
         .flatMap((a) => [a.view.sprite, ...(a.view.states ?? []).map((v) => v.sprite)])
         .filter((s) => s?.sheet === name)

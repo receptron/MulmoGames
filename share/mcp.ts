@@ -7,6 +7,7 @@
 import { check, countedToday, handle, type Env, type Shared } from "./api.ts";
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
+import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
 
 /** What this needs beyond the store: the guide a model writes games from, and the page that plays one in a conversation. */
 export type McpEnv = Env & { guide: () => Promise<string>; view: () => Promise<string> };
@@ -127,21 +128,47 @@ const TOOLS = [
 ];
 
 /**
+ * A maker: the same server and the same tools, for one kind of work — what it tells an assistant it is, how it says
+ * that work is written, and what it looks for in one beyond what any game is checked for. The first is for any game;
+ * each of the others has an address of its own under /mcp (`/mcp/novel`), so that a host is connected to the one it
+ * wants and is told about nothing else.
+ */
+export type Maker = {
+  /** Where it is served: what a host is told the resource is called. */
+  path: string;
+  server: { name: string; title: string };
+  /** What is made here, as the tools say it: "a sound novel, RPG or game". */
+  work: string;
+  instructions: string;
+  /** What each tool says of itself here, where that is not what it says for any game. */
+  tools: Record<string, { title?: string; description?: string }>;
+  /** The guide an assistant writes from, made of the whole one. */
+  guide: (whole: string) => string;
+  /** What is wrong with a work of this kind that the general check does not find. */
+  problems: (game: unknown, levels: unknown) => string[];
+  /** A word more about a work that passed. */
+  notes: (game: unknown, levels: unknown) => string;
+  /** What the view is, told to a host that asks. */
+  view: string;
+};
+
+/**
  * The tools as a site that signs an assistant in offers them: sharing asks for nobody's name and no key — who shares
  * is whoever signed in — and each tool says whether it needs that (where a host reads it: beside the tool's name, and
  * in its `_meta`).
  */
-function toolsOf(env: Env): unknown[] {
-  if (!signsIn(env)) return TOOLS;
-  return TOOLS.map((tool) => {
+function toolsOf(env: Env, maker: Maker): unknown[] {
+  // A maker of one kind of work says of each tool what it is for there; what a tool takes is the same.
+  const told = TOOLS.map((tool) => ({ ...tool, ...maker.tools[tool.name] }));
+  if (!signsIn(env)) return told;
+  return told.map((tool) => {
     const schemes = tool.name === "share_game" ? [{ type: "oauth2", scopes: [SCOPE] }] : [{ type: "noauth" }];
     const meta = { ...("_meta" in tool ? tool._meta : {}), securitySchemes: schemes };
     if (tool.name !== "share_game") return { ...tool, securitySchemes: schemes, _meta: meta };
     const properties = Object.fromEntries(Object.entries(tool.inputSchema.properties).filter(([field]) => field !== "name" && field !== "key"));
     return {
       ...tool,
-      description:
-        "Publishes a sound novel, RPG or game to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it right in their browser. Call only when the user asks to share. The user must be signed in to MulmoGames with X: the host asks them to connect if they are not. Returns the URL.",
+      description: `Publishes ${maker.work} to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it right in their browser. Call only when the user asks to share. The user must be signed in to MulmoGames with X: the host asks them to connect if they are not. Returns the URL.`,
       inputSchema: { ...tool.inputSchema, properties },
       securitySchemes: schemes,
       _meta: meta,
@@ -238,10 +265,70 @@ function musicOf(game: unknown): string {
     : "";
 }
 
-async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request): Promise<ToolResult> {
+/** The first maker: any game, with stories and role-playing games put first. */
+export const GENERAL: Maker = {
+  path: "/mcp",
+  server: { name: "mulmogames", title: "MulmoGames" },
+  work: "a sound novel, RPG or game",
+  instructions: INSTRUCTIONS,
+  tools: {},
+  guide: (whole) => `${FIRST}\n\n${whole}`,
+  problems: () => [],
+  notes: (game, levels) => `${picturesOf(game, levels)}${voicesOf(game)}${musicOf(game)}`,
+  view: "A small game, shown ready to play: the user plays it with the keyboard, the mouse or a finger.",
+};
+
+/** The sound novel maker (share/novel.ts): one kind of work, one template, and a check of the story's own table. */
+export const NOVEL: Maker = {
+  path: "/mcp/novel",
+  server: { name: "mulmogames-novel", title: "MulmoGames Sound Novel Maker" },
+  work: "a sound novel",
+  instructions: [NOVEL_INSTRUCTIONS, SHARING, INSTRUCTIONS.split("\n").at(-1)!].join("\n"),
+  tools: {
+    get_authoring_guide: {
+      title: "Read how a sound novel is written",
+      description:
+        "Returns the sound novel guide: a complete, working sound novel to copy (its story is a table of scenes, lines, choices and endings), how the pictures are generated and attached, how each line is given a voice (`voices` + YomiScript `yomi`), and how music and sound effects are written. Call this once before writing a novel.",
+    },
+    upload_image: {
+      title: "Attach a generated picture",
+      description:
+        'Attaches a generated picture for a sound novel — a place (one landscape picture) or the faces (one square picture of four portraits in a 2×2 grid) — as PNG, JPEG or WebP, up to 1 MB. Returns a reference (e.g. "asset:AbCdEf123456") to put in `assets.sheets.<name>.src` with `"grid": [1, 1]` (a place) or `[2, 2]` (the faces). A picture not used by a novel that is shared is gone after 24 hours.',
+    },
+    check_game: {
+      title: "Check a sound novel",
+      description:
+        "Checks a sound novel without showing or keeping it: that it loads and plays, and that its story holds together — every choice leads to a scene, every scene is reached, every path comes to an ending, every picture, voice and sound named is there. Returns the problems, each with where it is and what is allowed there. Call it after writing or changing the novel, and mend it until there are none.",
+    },
+    play_game: {
+      title: "Read the sound novel here",
+      description:
+        "Shows the sound novel to the user, ready to read and hear in the conversation. Nothing is kept or published. A novel with problems is not shown: they are returned instead.",
+    },
+    share_game: {
+      title: "Share the sound novel as a standalone URL",
+      description:
+        "Publishes the sound novel to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can read it right in their browser. Call only when the user asks to share. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.",
+    },
+    show_game: {
+      title: "Open a shared sound novel",
+      description:
+        "Opens a work somebody shared, by its id (the last part of its address), shows it, and returns its documents so that a new novel can be made from it.",
+    },
+  },
+  guide: novelGuide,
+  problems: (game) => storyProblems(game),
+  notes: (game, levels) => `${picturesOf(game, levels)}${storyNotes(game)}${musicOf(game)}`,
+  view: "A sound novel, shown ready to read: the user taps to read on, hears the lines, and chooses where the story goes.",
+};
+
+/** The makers there are, by where each is served. */
+export const MAKERS: Maker[] = [GENERAL, NOVEL];
+
+async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request, maker: Maker): Promise<ToolResult> {
   const origin = new URL(request.url).origin;
   const { game, levels } = args;
-  if (name === "get_authoring_guide") return text(`${FIRST}\n\n${await env.guide()}`);
+  if (name === "get_authoring_guide") return text(maker.guide(await env.guide()));
   if (name === "upload_image") {
     if (!env.ASSETS_BUCKET) return failed("Image uploads are not set up on this site yet. Use script-drawn `draw` sheets instead.");
     if (env.GAMES && (await countedToday(env.GAMES, request, "upload")) > MOST_UPLOADS_A_DAY)
@@ -257,10 +344,13 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     );
   }
   if (name === "check_game") {
-    const checked = check({ game, levels });
+    const loaded = check({ game, levels });
+    // What a maker finds comes first: it says where a story is broken, which playing it only stumbles over.
+    const more = maker.problems(game, levels);
+    const checked = more.length > 0 ? { ok: false as const, problems: [...more, ...(loaded.ok ? [] : loaded.problems)], won: false } : loaded;
     return checked.ok
       ? text(
-          `The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${picturesOf(game, levels)}${voicesOf(game)}${musicOf(game)} Show it with play_game.`,
+          `The game loads and plays without a problem${checked.won ? ", and its first level can be won" : ""}.${maker.notes(game, levels)} Show it with play_game.`,
           {
             structuredContent: { ok: true, problems: [] },
           },
@@ -271,8 +361,9 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
   }
   if (name === "play_game") {
     // Lightly: that it loads, starts and plays a few steps. Whether it can be won is check_game's to find, and costly.
-    const checked = check({ game, levels }, true);
-    if (!checked.ok) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(checked.problems)}`);
+    const loaded = check({ game, levels }, true);
+    const problems = [...maker.problems(game, levels), ...(loaded.ok ? [] : loaded.problems)];
+    if (problems.length > 0) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(problems)}`);
     const title = titleOf(game);
     const refs = referencedAssets(game, levels);
     const fromId = typeof args.from === "string" && args.from ? args.from : undefined;
@@ -295,7 +386,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
         "Not shared yet: the user needs to sign in to MulmoGames with X first. Ask them to connect MulmoGames (the host shows the way), then share again.",
         {
           isError: true,
-          _meta: { "mcp/www_authenticate": [challenge(origin, "insufficient_scope", "Sign in to MulmoGames with X to share this game")] },
+          _meta: { "mcp/www_authenticate": [challenge(origin, "insufficient_scope", "Sign in to MulmoGames with X to share this game", maker.path)] },
         },
       );
     const made = await api(
@@ -369,7 +460,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
   throw new RangeError(`there is no tool called ${name}`);
 }
 
-async function answer(message: Rpc, env: McpEnv, request: Request): Promise<unknown> {
+async function answer(message: Rpc, env: McpEnv, request: Request, maker: Maker): Promise<unknown> {
   const origin = new URL(request.url).origin;
   const params = message.params ?? {};
   switch (message.method) {
@@ -378,17 +469,17 @@ async function answer(message: Rpc, env: McpEnv, request: Request): Promise<unkn
       return {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
-        serverInfo: { name: "mulmogames", title: "MulmoGames", version: "1.0.0" },
-        instructions: signsIn(env) ? INSTRUCTIONS.replace(SHARING, SHARING_SIGNED_IN) : INSTRUCTIONS,
+        serverInfo: { ...maker.server, version: "1.0.0" },
+        instructions: signsIn(env) ? maker.instructions.replace(SHARING, SHARING_SIGNED_IN) : maker.instructions,
       };
     }
     case "ping":
       return {};
     case "tools/list":
-      return { tools: toolsOf(env) };
+      return { tools: toolsOf(env, maker) };
     case "tools/call":
       try {
-        return await call(String(params.name), (params.arguments ?? {}) as Record<string, unknown>, env, request);
+        return await call(String(params.name), (params.arguments ?? {}) as Record<string, unknown>, env, request, maker);
       } catch (error) {
         if (error instanceof RangeError) throw error;
         return failed("Something went wrong here while doing that. Try again.");
@@ -410,7 +501,7 @@ async function answer(message: Rpc, env: McpEnv, request: Request): Promise<unkn
         "openai/widgetCSP": { resource_domains: [origin], connect_domains: [origin] },
         "openai/widgetDomain": origin,
         "openai/widgetPrefersBorder": true,
-        "openai/widgetDescription": "A small game, shown ready to play: the user plays it with the keyboard, the mouse or a finger.",
+        "openai/widgetDescription": maker.view,
       };
       return { contents: [{ uri: VIEW, mimeType: VIEW_TYPE, text: html, _meta: { ui, ...legacy } }] };
     }
@@ -431,19 +522,19 @@ const sent = (body: unknown, status = 200): Response =>
     headers: { ...(body === null ? {} : { "content-type": "application/json" }), "cache-control": "no-store", ...CORS },
   });
 
-async function one(message: Rpc, env: McpEnv, request: Request): Promise<unknown | undefined> {
+async function one(message: Rpc, env: McpEnv, request: Request, maker: Maker): Promise<unknown | undefined> {
   // A notification is not answered.
   if (message.id === undefined || message.id === null) return undefined;
   try {
-    return { jsonrpc: "2.0", id: message.id, result: await answer(message, env, request) };
+    return { jsonrpc: "2.0", id: message.id, result: await answer(message, env, request, maker) };
   } catch (error) {
     const code = error instanceof TypeError ? -32601 : error instanceof RangeError ? -32602 : -32603;
     return { jsonrpc: "2.0", id: message.id, error: { code, message: error instanceof Error && code !== -32603 ? error.message : "internal error" } };
   }
 }
 
-/** Answers one request at /mcp. */
-export async function serve(request: Request, given: McpEnv): Promise<Response> {
+/** Answers one request at /mcp — or, with another maker, at that maker's own address under it. */
+export async function serve(request: Request, given: McpEnv, maker: Maker = GENERAL): Promise<Response> {
   if (request.method === "OPTIONS") return sent(null, 204);
   // There is no stream to open and no session to end: only questions and answers.
   if (request.method !== "POST")
@@ -467,7 +558,7 @@ export async function serve(request: Request, given: McpEnv): Promise<Response> 
         headers: {
           "content-type": "application/json",
           "cache-control": "no-store",
-          "www-authenticate": challenge(origin, "invalid_token", "The access token is not known here or has expired"),
+          "www-authenticate": challenge(origin, "invalid_token", "The access token is not known here or has expired", maker.path),
           ...CORS,
           "access-control-expose-headers": "mcp-session-id, www-authenticate",
         },
@@ -478,9 +569,9 @@ export async function serve(request: Request, given: McpEnv): Promise<Response> 
   delete env.asUser;
   if (who) env.asUser = who;
   if (Array.isArray(body)) {
-    const answers = (await Promise.all(body.map((message) => one(message as Rpc, env, request)))).filter((given) => given !== undefined);
+    const answers = (await Promise.all(body.map((message) => one(message as Rpc, env, request, maker)))).filter((given) => given !== undefined);
     return answers.length > 0 ? sent(answers) : sent(null, 202);
   }
-  const answered = await one(body as Rpc, env, request);
+  const answered = await one(body as Rpc, env, request, maker);
   return answered === undefined ? sent(null, 202) : sent(answered);
 }

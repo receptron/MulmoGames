@@ -1,0 +1,206 @@
+// The sound novel maker at /mcp/novel: what it tells a host it is, the novel it gives to be copied — which must itself
+// load, be read to every ending and pass its own check — and what it finds wrong in a story's table.
+import { describe, expect, test } from "vitest";
+import { check, type Store } from "../share/api.ts";
+import { MAKERS, NOVEL, serve, type McpEnv } from "../share/mcp.ts";
+import { isNovel, novelGuide, storyNotes, storyProblems, TEMPLATE } from "../share/novel.ts";
+import { oauth } from "../share/oauth.ts";
+import { dispatch, loadGame, loadLevel, startLevel, type GameState } from "../src/index.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { database } from "./sqlite.ts";
+
+function memory(): Store {
+  const kept = new Map<string, string>();
+  return {
+    get: async (key) => kept.get(key) ?? null,
+    put: async (key, value) => void kept.set(key, value),
+    delete: async (key) => void kept.delete(key),
+    list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })) }),
+  };
+}
+const WHOLE = readFileSync(join(import.meta.dirname, "..", "docs", "AUTHORING.md"), "utf8");
+const env = (): McpEnv => ({ GAMES: memory(), guide: async () => WHOLE, view: async () => "<!doctype html><html><body></body></html>" });
+const rpc = async (e: McpEnv, method: string, params: unknown = {}, address = "https://games.example/mcp/novel") => {
+  const response = await serve(new Request(address, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), e, NOVEL);
+  return ((await response.json()) as { result: any }).result;
+};
+const tool = (e: McpEnv, name: string, args: unknown) => rpc(e, "tools/call", { name, arguments: args });
+const template = (): { game: any; levels: any[] } => JSON.parse(JSON.stringify(TEMPLATE));
+
+/** Reads a novel to its end, taking the choice with each label in turn; says how it ended. */
+function read(bundle: { game: unknown; levels: unknown[] }, picks: string[]): GameState {
+  const game = loadGame(bundle.game);
+  let state = startLevel(game, loadLevel(game, bundle.levels[0]));
+  const left = [...picks];
+  for (let i = 0; i < 200 && !state.outcome; i++) {
+    const message = state.messages[0];
+    if (!message) throw new Error("the story stopped with nothing to read");
+    const index = message.choices ? message.choices.findIndex((choice) => choice.label === left[0]) : -1;
+    if (message.choices && index < 0) throw new Error(`no choice '${left[0]}' among ${message.choices.map((choice) => choice.label).join(", ")}`);
+    if (message.choices) left.shift();
+    const next = dispatch(game, state, message.choices ? { type: "input.choose", index } : { type: "input.confirm" });
+    if (next.error) throw new Error(next.error);
+    state = next.state;
+  }
+  return state;
+}
+
+describe("the sound novel maker", () => {
+  test("it says it makes sound novels, and every tool says what it is for a novel", async () => {
+    const said = await rpc(env(), "initialize", { protocolVersion: "2025-06-18" });
+    expect(said.serverInfo).toMatchObject({ name: "mulmogames-novel", title: "MulmoGames Sound Novel Maker" });
+    expect(said.instructions).toMatch(/Sound Novel Maker[\s\S]*get_authoring_guide[\s\S]*upload_image[\s\S]*2×2[\s\S]*check_game[\s\S]*play_game/);
+    expect(said.instructions).toMatch(/share_game only when the user asks/);
+    expect(said.instructions).not.toMatch(/RPG/);
+    const { tools } = await rpc(env(), "tools/list");
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_authoring_guide", "upload_image", "check_game", "play_game", "share_game", "show_game"]);
+    for (const t of tools) expect(`${t.title} ${t.description}`).toMatch(/novel/i);
+    // What a tool takes, and how a host is to treat it, is as at /mcp.
+    expect(tools[1]._meta).toEqual({ "openai/fileParams": ["image"] });
+    expect(tools[3]._meta["openai/outputTemplate"]).toBeDefined();
+    expect(MAKERS.map((maker) => maker.path)).toEqual(["/mcp", "/mcp/novel"]);
+  });
+
+  test("its guide is a novel to copy and the parts of the whole guide a novel draws on, and nothing of other games", async () => {
+    const guide = (await tool(env(), "get_authoring_guide", {})).content[0].text as string;
+    expect(guide).toBe(novelGuide(WHOLE));
+    expect(guide).toMatch(/^# Writing a sound novel/);
+    expect(guide).toContain(JSON.stringify(TEMPLATE.game));
+    for (const heading of ["## Lines that are spoken", "## Pictures the script draws", "## Sounds"]) expect(guide).toContain(`\n${heading}\n`);
+    expect(guide).toMatch(/How YomiScript is written/);
+    expect(guide).toMatch(/\| `foghorn` \|/);
+    expect(guide).not.toMatch(/Kit `physics`|## Camera|## Two players at once/);
+    expect(guide.length).toBeLessThan(WHOLE.length / 2);
+  });
+
+  test("the novel it gives to be copied loads, passes its own check and is read to each of its endings", async () => {
+    expect(check(template())).toMatchObject({ ok: true });
+    expect(isNovel(TEMPLATE.game)).toBe(true);
+    expect(storyProblems(TEMPLATE.game)).toEqual([]);
+    expect(storyNotes(TEMPLATE.game)).toBe("");
+    const kept = read(template(), ["Walk out to the lamp", "Take it"]);
+    expect(kept.outcome).toMatchObject({ result: "end", message: expect.stringMatching(/^Ending 1/) });
+    expect(kept.vars.flags).toEqual(["letter"]);
+    expect(read(template(), ["Walk out to the lamp", "Refuse"]).outcome?.message).toMatch(/^Ending 2/);
+    expect(read(template(), ["Go home"]).outcome?.message).toMatch(/^Ending 2/);
+    // A line is said in its speaker's voice with its face, the narrator's with none, and one line may have another face.
+    const game = loadGame(template().game);
+    let state = startLevel(game, loadLevel(game, template().levels[0]));
+    expect(state.messages[0]).toMatchObject({ text: "The last ferry left an hour ago.", voice: "narrator" });
+    expect(state.messages[0]).not.toHaveProperty("who");
+    expect(state.messages[0]).not.toHaveProperty("portrait");
+    const second = dispatch(game, state, { type: "input.confirm" });
+    expect(second.sounds).toContain("knock");
+    state = second.state;
+    expect(state.messages[0]).toMatchObject({ who: "Mira", voice: "Mira", portrait: { sheet: "faces", frame: 0 } });
+    expect(state.vars.mood).toBe("calm");
+    state = dispatch(game, dispatch(game, state, { type: "input.confirm" }).state, { type: "input.choose", index: 0 }).state;
+    expect(state.vars.mood).toBe("tense");
+    expect(state.entities.find((entity) => entity.type === "backdrop")?.c.picture).toBe("lamp");
+    state = dispatch(game, state, { type: "input.confirm" }).state;
+    expect(state.messages[0]).toMatchObject({ who: "Old Tam", portrait: { sheet: "faces", frame: 2 } });
+    // Shown through the server: checked, and its pictures named for the view.
+    const shown = await tool(env(), "play_game", template());
+    expect(shown.isError).toBeUndefined();
+    expect(shown._meta.play.title).toBe("The Lamp on the Pier");
+    expect((await tool(env(), "check_game", template())).content[0].text).toMatch(/loads and plays without a problem\. Show it with play_game\.$/);
+  });
+
+  test("a story that does not hold together is told where: a way to nowhere, a scene never reached, a missing picture, voice or ending", async () => {
+    const broken = (change: (story: any, game: any) => void): string[] => {
+      const { game } = template();
+      change(game.data.story, game);
+      return storyProblems(game);
+    };
+    expect(broken((story) => (story.start.choices[0].to = "peir"))).toEqual([
+      "game: data.story.start.choices[0].to: leads to 'peir', which is not a scene — scenes: start, pier, walk, kept, home",
+      "game: data.story.pier: nothing leads here from 'start' — lead to it, or take it out",
+    ]);
+    expect(broken((story) => delete story.walk.next)[0]).toMatch(
+      /data\.story\.walk: a scene goes on in exactly one way — choices, next, or end — and this one has none/,
+    );
+    expect(broken((story) => (story.kept.choices = [{ label: "Again", to: "start" }]))[0]).toMatch(/exactly one way.*has choices, end/);
+    expect(broken((story) => (story.walk.next = [{ needs: "letter", to: "kept" }]))).toEqual([
+      "game: data.story.walk.next: the last entry has no 'needs' — it is where the story goes when no other fits",
+      "game: data.story.home: nothing leads here from 'start' — lead to it, or take it out",
+    ]);
+    expect(broken((story) => (story.pier.choices = story.pier.choices.map((c: object) => ({ ...c, needs: "key" }))))[0]).toMatch(
+      /every choice asks for a flag/,
+    );
+    expect(broken((story) => (story.home.end = "lost"))).toEqual(["game: data.story.home.end: 'lost' has no words in data.endings — endings: kept, home"]);
+    expect(broken((story) => (story.pier.bg = "cellar"))[0]).toMatch(
+      /data\.story\.pier\.bg: 'cellar' must be a sheet in assets\.sheets with a state of its own.*sheets: harbor, lamp, faces/,
+    );
+    // A sheet alone is not shown: the backdrop needs a state for it.
+    expect(broken((_, game) => game.archetypes.backdrop.view.states.pop())).toHaveLength(2);
+    expect(broken((story) => (story.start.music = "storm"))).toEqual([
+      "game: data.story.start.music: 'storm' is not a sound of the game — sounds: calm, tense, knock",
+    ]);
+    expect(broken((story) => (story.start.lines[1].sound = "bang"))[0]).toMatch(/lines\[1\]\.sound: 'bang' is not a sound/);
+    expect(broken((story) => (story.start.lines[1].who = "Mirra"))).toEqual([
+      "game: data.story.start.lines[1].who: 'Mirra' has no voice — cast in voices: narrator, Mira, Old Tam",
+      "game: data.story.start.lines[1].who: 'Mirra' has no face in data.faces — give a frame of the 'faces' sheet, or null for none",
+    ]);
+    expect(broken((story) => (story.kept.lines = []))[0]).toMatch(/data\.story\.kept\.lines: a scene has at least one line/);
+    expect(broken((_, game) => (game.state.scene = "opening"))[0]).toMatch(/state\.scene: the story begins at 'opening', which is not a scene/);
+    expect(broken((story) => (story.kept.end = story.home.end = null) || (story.kept.next = story.home.next = [{ to: "start" }])).at(-1)).toMatch(
+      /no scene that can be reached ends the story/,
+    );
+
+    // The server refuses to show such a novel, and says why; the server for any game knows nothing of stories.
+    const { game, levels } = template();
+    game.data.story.start.choices[0].to = "peir";
+    const checked = await tool(env(), "check_game", { game, levels });
+    expect(checked.structuredContent.ok).toBe(false);
+    expect(checked.content[0].text).toMatch(/leads to 'peir'/);
+    const shown = await tool(env(), "play_game", { game, levels });
+    expect(shown.isError).toBe(true);
+    expect(shown.content[0].text).toMatch(/was not shown[\s\S]*leads to 'peir'/);
+    const general = await serve(
+      new Request("https://games.example/mcp", {
+        method: "POST",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_game", arguments: { game, levels } } }),
+      }),
+      env(),
+    );
+    // (It stumbles over it, without the word for what is wrong.)
+    expect(((await general.json()) as { result: any }).result.content[0].text).not.toMatch(/peir/);
+  });
+
+  test("a novel that passes is told what it lacks: lines not spoken, a single ending; and a game that is no novel is told so", async () => {
+    const { game, levels } = template();
+    delete game.data.story.start.lines[0].yomi;
+    game.data.story.home.end = "kept";
+    delete game.data.endings.home;
+    const text = (await tool(env(), "check_game", { game, levels })).content[0].text as string;
+    expect(text).toMatch(/1 of its 7 lines have no `yomi`/);
+    expect(text).toMatch(/it has one ending/);
+    const other = template();
+    other.game.data.tale = other.game.data.story;
+    other.game = JSON.parse(JSON.stringify(other.game).replaceAll("data.story", "data.tale"));
+    delete other.game.data.story;
+    expect(isNovel(other.game)).toBe(false);
+    expect((await tool(env(), "check_game", other)).content[0].text).toMatch(/not built on the sound novel template/);
+  });
+
+  test("a host signing somebody in is told about the address it is connected to, and its token is good at both", async () => {
+    const db = database();
+    const signing = { SCORES: db, X_CLIENT_ID: "client", X_CLIENT_SECRET: "secret", GAMES: memory() };
+    const about = async (path: string) => (await (await oauth(new Request(`https://games.example${path}`), signing))!.json()) as { resource: string };
+    expect((await about("/.well-known/oauth-protected-resource/mcp/novel")).resource).toBe("https://games.example/mcp/novel");
+    expect((await about("/.well-known/oauth-protected-resource/mcp")).resource).toBe("https://games.example/mcp");
+    expect((await about("/.well-known/oauth-protected-resource")).resource).toBe("https://games.example/mcp");
+    // Sharing with nobody signed in sends the host to this maker's own metadata.
+    const shared = await tool({ ...env(), ...signing }, "share_game", template());
+    expect(shared.isError).toBe(true);
+    expect(shared._meta["mcp/www_authenticate"][0]).toContain('resource_metadata="https://games.example/.well-known/oauth-protected-resource/mcp/novel"');
+    const refused = await serve(
+      new Request("https://games.example/mcp/novel", { method: "POST", headers: { authorization: "Bearer mgo_unknown" }, body: "{}" }),
+      { ...env(), ...signing },
+      NOVEL,
+    );
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource/mcp/novel");
+  });
+});

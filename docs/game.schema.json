@@ -179,13 +179,30 @@
                       }
                     ]
                   },
+                  "grid": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 16
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 16
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
                   "pixelated": {
                     "type": "boolean"
                   }
                 },
                 "required": [
-                  "src",
-                  "cell"
+                  "src"
                 ],
                 "additionalProperties": false
               },
