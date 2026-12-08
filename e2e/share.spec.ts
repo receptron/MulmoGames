@@ -206,6 +206,11 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#comment")).toHaveValue("river ");
+  // Nor is a key pressed on one of the dialog's buttons: Enter on Close closes it, and Space is not the game's.
+  await page.locator("#talk .sh-row button:not(#post-comment)").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#talk")).not.toHaveAttribute("open", "");
+  await page.click("#comments");
   expect(await page.locator(".gs-player").getAttribute("data-state")).toBe(before);
   await page.fill("#comment", "Lovely <img src=x onerror=alert(1)> lanterns");
   await page.click("#post-comment");
@@ -515,6 +520,61 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
   await shelved.click();
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#like")).toHaveText("♡ 10");
+
+  // Somebody signed in reports it, with a reason chosen and a few words; and reports a comment on it.
+  const fan = "fan0000000000000".padEnd(40, "t");
+  await person("talker0000000001", "talker")(`/api/games/${id}/comments`, { body: "something unkind" });
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const response = await handle(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: { ...request.headers(), cookie: `__Host-mg_session=${fan}` },
+        ...(body === null ? {} : { body }),
+      }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  await page.reload();
+  await page.click("#report");
+  await page.selectOption("#report-reason", "copyright");
+  await page.fill("#report-detail", "the same as another game");
+  await page.click("#send-report");
+  await expect(page.locator("#report-dialog")).toContainText("Thank you");
+  await expect(page.locator("#report-dialog")).toHaveCount(0);
+  await page.click("#comments");
+  await page.click(".sh-comment button");
+  await page.selectOption("#report-reason", "harassment");
+  await page.click("#send-report");
+  await expect(page.locator("#report-dialog")).toContainText("Thank you");
+  expect(db.raw.prepare("SELECT target_type, reason, detail FROM reports ORDER BY rowid").all()).toEqual([
+    { target_type: "game", reason: "copyright", detail: "the same as another game" },
+    { target_type: "comment", reason: "harassment", detail: null },
+  ]);
+
+  // The keeper sees both, what was said of each, and deals with them: the comment deleted, its writer set aside.
+  await page.goto("/admin");
+  await page.fill("#token", TOKEN);
+  await page.click("#load-queue");
+  await expect(page.locator("#queue li")).toHaveCount(2);
+  const comment = page.locator("#queue li", { hasText: "A comment" });
+  await expect(comment).toContainText("something unkind");
+  await expect(comment).toContainText("harassment — @fan_0");
+  await comment.getByRole("button", { name: "Delete the comment" }).click();
+  await expect(page.locator("#queue li")).toHaveCount(1);
+  await expect(page.locator("#queue li")).toContainText("copyright: the same as another game");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.locator("#queue li").getByRole("button", { name: "Set them aside" }).click();
+  await expect(page.locator("#queue li")).toContainText("(set aside)");
+  await page.locator("#queue li").getByRole("button", { name: "Let them back" }).click();
+  await page.locator("#queue li").getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.locator("#queue")).toContainText("Nothing is waiting.");
+  expect(db.raw.prepare("SELECT status, COUNT(*) AS n FROM reports GROUP BY status ORDER BY status").all()).toEqual([
+    { status: "actioned", n: 1 },
+    { status: "dismissed", n: 1 },
+  ]);
 
   // The keeper keeps it off the shelf: the front page has no shelf at all, and the game's address still works.
   await page.goto("/admin");

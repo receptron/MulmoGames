@@ -81,3 +81,77 @@ async function showShelf(): Promise<void> {
   );
 }
 loadShelf.onclick = () => void showShelf();
+
+// What somebody signed in reported (share/moderation.ts): gathered by what it is about, the most reported first.
+type Reported = {
+  targetType: "game" | "comment";
+  targetId: string;
+  open: number;
+  reports: { reason: string; detail: string | null; at: string; by: string | null }[];
+  game?: { id: string; title: string; path: string; author?: string } | null;
+  comment?: { id: string; gameId: string; body: string; path: string } | null;
+  maker: { userId: string; handle: string | null; blocked: boolean } | null;
+  hidesFromShelf?: boolean;
+};
+const queueList = el("ul", "sh-list");
+queueList.id = "queue";
+const loadQueue = el("button", "sh-button sh-main", "Show what was reported");
+loadQueue.id = "load-queue";
+const queueRow = el("div", "sh-row");
+queueRow.append(loadQueue);
+page.append(el("h1", "", "Reported by people signed in"), queueRow, queueList);
+async function showQueue(): Promise<void> {
+  const answer = await api("GET", "/admin/reports", undefined, token.value);
+  if (answer.status !== 200) return queueList.replaceChildren(el("li", "", String(answer.body.error ?? answer.status)));
+  const reported = answer.body.reports as Reported[];
+  if (reported.length === 0) return queueList.replaceChildren(el("li", "", "Nothing is waiting."));
+  const act = (label: string, quiet: boolean, what: () => Promise<unknown>, sure?: string) => {
+    const button = el("button", `sh-button${quiet ? " sh-quiet" : ""}`, label);
+    button.onclick = async () => {
+      if (sure && !window.confirm(sure)) return;
+      await what();
+      void showQueue();
+    };
+    return button;
+  };
+  queueList.replaceChildren(
+    ...reported.map((one) => {
+      const item = el("li");
+      const about = el("div");
+      const path = one.game?.path ?? one.comment?.path;
+      const link = el(path ? "a" : "span", "", one.game?.title ?? (one.comment ? "A comment" : "(gone)"));
+      if (link instanceof HTMLAnchorElement && path) {
+        link.href = path;
+        link.target = "_blank";
+        link.rel = "noopener";
+      }
+      const who = one.maker ? ` by ${one.maker.handle ? `@${one.maker.handle}` : "somebody without a handle"}${one.maker.blocked ? " (set aside)" : ""}` : "";
+      about.append(link, `${who} · ${one.open} ${one.open === 1 ? "report" : "reports"}${one.hidesFromShelf ? " · kept off the shelf meanwhile" : ""}`);
+      // What somebody wrote is shown as the text it is.
+      if (one.comment) about.append(el("div", "sh-comment-body", one.comment.body));
+      for (const said of one.reports)
+        about.append(
+          el("div", "sh-hint", `${said.reason}${said.detail ? `: ${said.detail}` : ""} — ${said.by ? `@${said.by}` : "somebody"}, ${said.at.slice(0, 10)}`),
+        );
+      item.append(about);
+      item.append(act("Dismiss", true, () => api("POST", "/admin/reports/dismiss", { targetType: one.targetType, targetId: one.targetId }, token.value)));
+      if (one.game)
+        item.append(act("Take the game down", false, () => api("DELETE", `/games/${one.game!.id}`, undefined, token.value), `Take down "${one.game.title}"?`));
+      if (one.comment)
+        item.append(act("Delete the comment", false, () => api("DELETE", `/games/${one.comment!.gameId}/comments/${one.comment!.id}`, undefined, token.value)));
+      if (one.maker) {
+        const { userId, blocked } = one.maker;
+        item.append(
+          act(
+            blocked ? "Let them back" : "Set them aside",
+            false,
+            () => api("POST", "/admin/users/blocked", { userId, blocked: !blocked }, token.value),
+            blocked ? undefined : "Set this person aside? They will share, like, say and post nothing.",
+          ),
+        );
+      }
+      return item;
+    }),
+  );
+}
+loadQueue.onclick = () => void showQueue();
