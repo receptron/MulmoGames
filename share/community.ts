@@ -6,7 +6,7 @@
 // and a comment deleted add a row that takes the points back. What a maker has is the ledger added up.
 import { fromHere, shownHandle, userOf } from "./auth.ts";
 import { drawn, isAdmin, json, refused, type Env, type Shared, type Store } from "./api.ts";
-import type { Database } from "./leaderboard.ts";
+import type { Database, Statement } from "./leaderboard.ts";
 
 export const LIKE_POINTS = 1;
 export const COMMENT_POINTS = 2;
@@ -20,6 +20,20 @@ export const YOUNG_DAYS = 30;
 export const HOMEPAGE_MIN_POINTS = 10;
 
 const DAY = 86_400_000;
+
+/**
+ * A statement that names its values by number (`?3`), so that one can be said in several places: written out with
+ * plain `?`s and the values in the order they are met, which is all that every database the service runs on takes
+ * (D1 takes numbers; the SQLite of the oldest Node the tests run on does not).
+ */
+function named(db: Database, sql: string, values: unknown[]): Statement {
+  const met: unknown[] = [];
+  const plain = sql.replace(/\?(\d+)/g, (_, number: string) => {
+    met.push(values[Number(number) - 1]);
+    return "?";
+  });
+  return db.prepare(plain).bind(...met);
+}
 
 /** The maker of a game, when it is somebody signed in's. */
 const makerOf = (shared: Shared): string | null => (shared.owner.startsWith("u:") ? shared.owner.slice(2) : null);
@@ -47,28 +61,23 @@ async function settle(db: Database, shared: Shared, at: string): Promise<void> {
     .prepare("INSERT INTO game_stats (game_id, owner_id, title, published_at) VALUES (?, ?, ?, ?) ON CONFLICT (game_id) DO NOTHING")
     .bind(shared.id, maker, shared.title, shared.created)
     .run();
-  await db
-    .prepare(
-      `UPDATE game_stats SET
+  await named(
+    db,
+    `UPDATE game_stats SET
          like_count = (SELECT COUNT(*) FROM likes WHERE game_id = ?1),
          comment_count = (SELECT COUNT(*) FROM comments WHERE game_id = ?1 AND deleted_at IS NULL),
          points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE game_id = ?1 AND bucket = 'creator' AND status <> 'void')
        WHERE game_id = ?1`,
-    )
-    .bind(shared.id)
-    .run();
+    [shared.id],
+  ).run();
   // The first time its points reach what the front page asks is remembered; it is not forgotten if they fall.
-  await db
-    .prepare("UPDATE game_stats SET listed_at = ?2 WHERE game_id = ?1 AND listed_at IS NULL AND points >= ?3")
-    .bind(shared.id, at, HOMEPAGE_MIN_POINTS)
-    .run();
-  await db
-    .prepare(
-      `UPDATE users SET creator_points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE user_id = ?1 AND bucket = 'creator' AND status <> 'void')
+  await named(db, "UPDATE game_stats SET listed_at = ?2 WHERE game_id = ?1 AND listed_at IS NULL AND points >= ?3", [shared.id, at, HOMEPAGE_MIN_POINTS]).run();
+  await named(
+    db,
+    `UPDATE users SET creator_points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE user_id = ?1 AND bucket = 'creator' AND status <> 'void')
        WHERE id = ?1`,
-    )
-    .bind(maker)
-    .run();
+    [maker],
+  ).run();
 }
 
 /**
@@ -88,9 +97,9 @@ async function reconcile(db: Database, shared: Shared, actor: string, what: "lik
     what === "like"
       ? "EXISTS (SELECT 1 FROM likes WHERE game_id = ?4 AND user_id = ?3)"
       : "EXISTS (SELECT 1 FROM comments WHERE game_id = ?4 AND user_id = ?3 AND deleted_at IS NULL)";
-  await db
-    .prepare(
-      `INSERT INTO point_ledger (id, user_id, bucket, actor_id, game_id, kind, source_key, delta, status, created_at)
+  await named(
+    db,
+    `INSERT INTO point_ledger (id, user_id, bucket, actor_id, game_id, kind, source_key, delta, status, created_at)
        SELECT ?1, ?2, 'creator', ?3, ?4, CASE WHEN d.want > d.have THEN ?5 ELSE ?6 END, ?7, d.want - d.have,
               CASE WHEN d.want > d.have THEN ?8
                    ELSE COALESCE((SELECT status FROM point_ledger WHERE source_key = ?7 AND delta > 0 ORDER BY rowid DESC LIMIT 1), 'void') END,
@@ -98,8 +107,7 @@ async function reconcile(db: Database, shared: Shared, actor: string, what: "lik
        FROM (SELECT (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE source_key = ?7) AS have,
                     CASE WHEN ${stands} THEN ?10 ELSE 0 END AS want) d
        WHERE d.want <> d.have`,
-    )
-    .bind(
+    [
       drawn(16),
       maker,
       actor,
@@ -110,8 +118,8 @@ async function reconcile(db: Database, shared: Shared, actor: string, what: "lik
       (await trusted(db, actor, now)) ? "pending" : "void",
       new Date(now).toISOString(),
       what === "like" ? LIKE_POINTS : COMMENT_POINTS,
-    )
-    .run();
+    ],
+  ).run();
 }
 
 /**
@@ -123,13 +131,12 @@ export async function forget(db: Database | undefined, shared: Shared): Promise<
   if (!db || !maker) return;
   await db.prepare("UPDATE point_ledger SET status = 'void' WHERE game_id = ? AND bucket = 'creator' AND status = 'pending'").bind(shared.id).run();
   await db.prepare("DELETE FROM game_stats WHERE game_id = ?").bind(shared.id).run();
-  await db
-    .prepare(
-      `UPDATE users SET creator_points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE user_id = ?1 AND bucket = 'creator' AND status <> 'void')
+  await named(
+    db,
+    `UPDATE users SET creator_points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE user_id = ?1 AND bucket = 'creator' AND status <> 'void')
        WHERE id = ?1`,
-    )
-    .bind(maker)
-    .run();
+    [maker],
+  ).run();
 }
 
 /**
@@ -232,16 +239,15 @@ export async function community(request: Request, env: Env, store: Store, parts:
     // so often, and so many a day.
     const id = drawn(12);
     const soon = new Date(now - COMMENT_EVERY_SECONDS * 1000).toISOString();
-    const written = await db
-      .prepare(
-        `INSERT INTO comments (id, game_id, user_id, body, created_at)
+    const written = await named(
+      db,
+      `INSERT INTO comments (id, game_id, user_id, body, created_at)
          SELECT ?1, ?2, ?3, ?4, ?5
          WHERE NOT EXISTS (SELECT 1 FROM comments WHERE user_id = ?3 AND created_at > ?6)
            AND (SELECT COUNT(*) FROM comments WHERE user_id = ?3 AND created_at >= ?7) < ?8
          RETURNING id`,
-      )
-      .bind(id, shared.id, user.id, said.words, at, soon, new Date(now - DAY).toISOString(), MOST_COMMENTS_A_DAY)
-      .first();
+      [id, shared.id, user.id, said.words, at, soon, new Date(now - DAY).toISOString(), MOST_COMMENTS_A_DAY],
+    ).first();
     if (!written) {
       const recent = await db.prepare("SELECT 1 AS n FROM comments WHERE user_id = ? AND created_at > ?").bind(user.id, soon).first();
       return refused(
