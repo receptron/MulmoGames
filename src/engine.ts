@@ -159,12 +159,23 @@ export function loadGame(doc: unknown): Game {
   problems.push(...voiceProblems(game));
   // A board of the day is the play's seed chosen by the date: the game must deal from that seed — unless its days
   // are its levels as they are drawn, each in its turn.
-  if (game.daily !== undefined && game.daily.levels !== "each" && game.random !== "fresh")
+  if (game.daily !== undefined && game.daily.levels !== "each" && game.daily.secret === undefined && game.random !== "fresh")
     problems.push({
       path: "daily",
       message:
         "a board of the day is dealt from the play's seed: the game needs `random: 'fresh'` (and a level that deals from it, such as one with `generate` and no `seed`) — or `daily: { levels: 'each' }`, where the day's board is one of the levels as they are drawn",
     });
+  // A day held by the site: its secret is a text of the game's own data, put in a variable the game has.
+  if (game.daily?.secret) {
+    const { var: named, from } = game.daily.secret;
+    const texts = (game.data as Record<string, unknown> | undefined)?.[from];
+    if (typeof game.state?.[named] !== "string")
+      problems.push({ path: "daily.secret.var", message: `\`${named}\` is not a text in \`state\`: the day's secret is put in a variable that holds a text` });
+    if (!Array.isArray(texts) || texts.length === 0 || texts.some((text) => typeof text !== "string" || text === ""))
+      problems.push({ path: "daily.secret.from", message: `\`data.${from}\` is not a list of texts: the day's secret is chosen from one` });
+    if (game.daily.levels === "each") problems.push({ path: "daily.secret", message: "a day with a secret is one level (`level`), not `levels: 'each'`" });
+    if (game.clock) problems.push({ path: "daily.secret", message: "a game with a clock cannot be held by the site: every tick would be sent to it" });
+  }
   knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
   if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)
     problems.push({ path: "theme.fog.far", message: `'far' (${game.theme.fog.far}) must be further than 'near' (${game.theme.fog.near})` });

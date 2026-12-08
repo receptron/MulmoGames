@@ -1201,3 +1201,9 @@ a.gs-top-name:hover {
   font-size: 12px;
   opacity: 0.7;
 }
+/* A day the site holds is played once: said where a play would be offered again. */
+.gs-once {
+  margin-top: 8px;
+  font-size: 14px;
+  opacity: 0.8;
+}

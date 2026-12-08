@@ -39,6 +39,11 @@ const withoutService = (): Plugin => {
       response.setHeader("content-type", "application/json; charset=utf-8");
       response.end('{"games":[]}');
     });
+    // And no day is held (share/held.ts): a game whose day has a secret then has no day, and says nothing of it.
+    server.middlewares.use("/api/daily", (_request, response) => {
+      response.setHeader("content-type", "application/json; charset=utf-8");
+      response.end('{"held":false}');
+    });
   };
   return { name: "without-service", configureServer: answer, configurePreviewServer: answer };
 };

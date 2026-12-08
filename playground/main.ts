@@ -1,6 +1,7 @@
 // The playground: every game under games/ and its levels, played by the one engine.
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
 import { mountGame, type Player } from "../src/player.ts";
+import { heldOf } from "./held.ts";
 import { boardOf } from "./scores.ts";
 import { games } from "virtual:games";
 
@@ -53,6 +54,8 @@ function open(entry: Entry): void {
     address,
     // The site's boards of scores, for the games it keeps them of.
     ...(boardOf(entry.game.id) ? { board: boardOf(entry.game.id)! } : {}),
+    // The day of a game whose day has a secret is played by the site, where the site holds days.
+    ...(entry.game.daily?.secret ? { held: heldOf(entry.game.id) } : {}),
     ...(first && dailyAsked ? { daily: true } : {}),
     ...(first && seedAsked !== undefined ? { seed: seedAsked } : {}),
   });

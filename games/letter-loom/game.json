@@ -9415,6 +9415,15 @@
       "message": "The loom is full."
     }
   ],
+  "daily": {
+    "level": 0,
+    "epoch": "2026-12-08",
+    "secret": {
+      "var": "answer",
+      "from": "words"
+    }
+  },
+  "share": "{solved == 1 ? 'Woven in ' + (row + 1) + ' of ' + tries : 'Not woven in ' + tries}",
   "levelChecks": [
     {
       "check": "length(answer) == count('slot', it.pos.y == 0) && length(answer) >= 2",

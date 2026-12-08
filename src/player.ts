@@ -74,6 +74,21 @@ export type PlayerOptions = {
   address?: (play: { daily: boolean; level: number; seed?: number }) => string | undefined;
   /** The boards of scores the page's site keeps of this game, where it keeps any: the shell sends each finished play. */
   board?: Board;
+  /** The day's play of a game whose day has a secret (`daily.secret`), where the page's site holds it: without, no day. */
+  held?: Held;
+};
+
+/** What the site answered an input of a play it holds: the state as a page may have it, and what the input raised. */
+export type HeldAnswer = { state: GameState; changed: boolean; sounds: string[]; toasts: string[]; shake: number; points?: { earned: number; total: number } };
+/**
+ * A day's play held by the page's site, as the shell asks it. The shell has no play of its own then: every input is
+ * sent, and the state shown is the one that comes back — without the secret until the play has ended. `open` gives
+ * the asker's play of today as it stands, where to sign in if nobody is signed in, or null where the site holds none.
+ * A refusal says why; with `day`, the day asked for is over (the page was left open past midnight).
+ */
+export type Held = {
+  open(): Promise<{ day: string; state: GameState } | { signIn: string } | null>;
+  send(day: string, input: GameEvent): Promise<HeldAnswer | { error: string; day?: string; state?: GameState }>;
 };
 
 /** Where a player stands on a board, among how many, with their best there; `improved` when this play is that best. */
@@ -205,16 +220,28 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   let index = startAt;
   // The board of the day, where the game has one: the date (UTC) it is being played for, or null in a free play.
   // It is one level dealt anew from the day's seed, or (`levels: "each"`) the levels as they are drawn, each in its turn.
+  // Or (`secret`) one level played by the page's site, an input at a time: then there is a day only where a site holds it.
   const dealt = game.random === "fresh";
-  const daily =
-    game.daily !== undefined && (game.daily.levels === "each" || (dealt && game.daily.level < levels.length)) && levels.length > 0 ? game.daily : undefined;
+  const heldDay = game.daily?.secret !== undefined;
+  const dayThere = (plan: NonNullable<Game["daily"]>): boolean =>
+    heldDay ? options.held !== undefined && plan.level < levels.length : plan.levels === "each" || (dealt && plan.level < levels.length);
+  const daily = game.daily !== undefined && levels.length > 0 && dayThere(game.daily) ? game.daily : undefined;
+  /** The held play of the day as the site last told it. */
+  let heldState: GameState | null = null;
   const today = () => dayOf(Date.now());
   const levelOf = (date: string) => dailyLevel(daily!, levels.length, date);
-  let day: string | null = daily && options.daily ? today() : null;
+  // (A held day is begun when the site has said how it stands: below, with its button.)
+  let day: string | null = daily && options.daily && !heldDay ? today() : null;
   if (day !== null) index = levelOf(day);
   // A game with `random: 'fresh'` is dealt anew on every play; the seed stays with the session for a replay.
   let given = options.seed;
   const begin = (level: Level) => {
+    if (day !== null && heldDay) {
+      // Nothing is played here: the session only carries the state the site told.
+      const carried = new Session(game, level);
+      carried.state = heldState!;
+      return carried;
+    }
     if (day !== null && dealt) return new Session(game, level, dailySeed(game.id, day));
     if (game.random !== "fresh" || level.seed !== undefined) return new Session(game, level);
     const seed = given ?? Math.floor(Math.random() * 0x100000000);
@@ -642,10 +669,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const onward = outcome.result === "win" && day === null && index + 1 < levels.length;
       const action = el("button", "gs-button gs-primary", onward ? "Next level" : "Play again");
       action.onclick = () => (onward ? load(index + 1) : send({ type: "input.restart" }));
-      overlay.append(action);
+      // A day the site holds is played once: there is nothing to press but the way out of it.
+      const once = heldDay && day !== null;
+      overlay.append(once ? el("div", "gs-once", "One play a day — tomorrow's is another.") : action);
       // The overlay covers the game's own Undo, wherever the game put it: the last move can be taken back from here,
       // by a finger as well as by a key.
-      if (game.controls.undo) {
+      if (game.controls.undo && !once) {
         const back = el("button", "gs-button gs-takeback", "Undo last move");
         back.onclick = () => send({ type: "input.undo" });
         overlay.append(back);
@@ -853,7 +882,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const load = (next: number) => {
     // A day's board opened again after midnight is the new day's.
-    if (day !== null) {
+    if (day !== null && !heldDay) {
       day = today();
       next = levelOf(day);
     }
@@ -971,11 +1000,49 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     canvas.focus();
   };
 
+  // A play the site holds: each input is sent in its turn, and what comes back is what is shown.
+  let asking: Promise<void> = Promise.resolve();
+  let gone = false;
+  const sendHeld = (input: GameEvent) => {
+    // The one play there is: nothing is taken back, and it is not begun again.
+    if (input.type === "input.restart" || input.type === "input.undo") return;
+    const of = day!;
+    asking = asking.then(async () => {
+      if (gone || day !== of || session.state.outcome) return;
+      const answer = await options
+        .held!.send(of, input)
+        .catch(() => ({ error: "The site could not be reached." }) as { error: string; day?: string; state?: GameState });
+      if (gone || day !== of) return;
+      if ("error" in answer) {
+        // Past midnight the day asked for is over: today's is begun.
+        if (answer.day !== undefined) return enterDay();
+        if (answer.state) {
+          heldState = session.state = answer.state;
+          refresh();
+        }
+        return notify([answer.error]);
+      }
+      heldState = session.state = answer.state;
+      const earned =
+        answer.points && answer.points.earned > 0
+          ? [`+${answer.points.earned} ${answer.points.earned === 1 ? "point" : "points"} — ${answer.points.total} in all`]
+          : [];
+      notify([...answer.toasts, ...earned]);
+      if (answer.shake > 0) renderer.shake(answer.shake);
+      sound(answer.sounds, 0);
+      if (answer.changed) refresh();
+      else music();
+    });
+  };
+  /** Begins the day's held play as the site says it stands; where there is none to begin, says so by its answer. */
+  let enterDay: () => Promise<void> = async () => undefined;
+
   const send = (input: GameEvent) => {
     flush();
     touched = true;
     // A message answered, or a play begun again: the line shown after it is another, even with the same words.
     if (input.type === "input.confirm" || input.type === "input.choose" || input.type === "input.restart") saying = "";
+    if (heldDay && day !== null) return sendHeld(input);
     // Starting over a game that is dealt anew is a new deal, not the same cards again.
     if (input.type === "input.restart" && game.random === "fresh") return load(index);
     const before = session.state;
@@ -1124,8 +1191,50 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     corner.append(voice);
   }
   picker.onchange = () => load(Number(picker.value));
-  // The board of the day, on or off: beside the list of levels, which it stands in for while it is on.
-  if (daily) {
+  // A day the site holds: its button is there once the site has said it holds one, and leads to signing in for
+  // anybody it does not know — the day's play is somebody's.
+  if (daily && heldDay) {
+    const button = el("button", "gs-daily", "Daily");
+    button.hidden = true;
+    let free = index;
+    let signIn: string | null = null;
+    const shown = () => {
+      const on = day !== null;
+      button.setAttribute("aria-pressed", String(on));
+      button.classList.toggle("gs-on", on);
+      button.textContent = signIn === null ? "Daily" : "Daily: sign in";
+      button.title =
+        signIn !== null
+          ? "Today's, the same for everyone, is played signed in: one play a day"
+          : on
+            ? `${dailyName()}: today's, the same for everyone, played once. Press for a free play.`
+            : "Today's, the same for everyone: one play a day";
+      picker.hidden = on || levels.length < 2;
+    };
+    const took = (play: Awaited<ReturnType<Held["open"]>>, begin: boolean) => {
+      if (gone) return;
+      button.hidden = play === null;
+      signIn = play !== null && "signIn" in play ? play.signIn : null;
+      if (play !== null && !("signIn" in play) && begin) {
+        if (day === null) free = index;
+        heldState = play.state;
+        day = play.day;
+        load(daily.level);
+      }
+      shown();
+    };
+    const asked = () => options.held!.open().catch(() => null);
+    enterDay = async () => took(await asked(), true);
+    button.onclick = () => {
+      if (signIn !== null) return window.location.assign(signIn);
+      if (day === null) return void enterDay();
+      day = null;
+      load(free);
+      shown();
+    };
+    corner.prepend(button);
+    void asked().then((play) => took(play, options.daily === true));
+  } else if (daily) {
     const button = el("button", "gs-daily", "Daily");
     let free = index;
     const shown = () => {
@@ -1466,6 +1575,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   return {
     session: () => session,
     dispose: () => {
+      gone = true;
       measured.disconnect();
       clearTimeout(timer);
       stopClock();

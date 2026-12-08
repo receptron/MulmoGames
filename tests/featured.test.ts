@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { gameIds, gamesModule } from "../playground/games-plugin.ts";
+import { heldGames } from "../share/held-games.ts";
 import { RANKED } from "../share/ranked-ids.ts";
 
 const folder = fileURLToPath(new URL("../games", import.meta.url));
@@ -36,9 +37,9 @@ describe("the games a build holds", () => {
     expect(gamesModule(folder, ["lantern-keeper"], fileURLToPath(new URL("../candidates", import.meta.url)))).toContain("/candidates/lantern-keeper/01.json");
   });
 
-  test("every game shown there with a board of scores is one the service keeps a board of", () => {
-    // What competes there is what is finished: the two lists are kept together.
-    expect([...featured].sort()).toEqual([...RANKED].sort());
+  test("every game shown there is one the service keeps a board of, or whose day it holds", () => {
+    // What competes there is what is finished: the lists are kept together.
+    expect([...featured].sort()).toEqual([...RANKED, ...Object.keys(heldGames)].sort());
   });
 });
 

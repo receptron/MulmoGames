@@ -143,7 +143,8 @@ Consequences that span files:
   imports of exactly the games a build holds. `featured/` has a `package.json` only because Cloudflare's tools take the
   nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
   settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
-  Grove Doubles, Lantern Keeper, Mosaic Drop and Pebble Pop are shown there, each with a board of the day and boards of scores.
+  Grove Doubles, Lantern Keeper, Mosaic Drop and Pebble Pop are shown there, each with a board of the day and boards of
+  scores, and Letter Loom, whose word of the day the site holds.
 - **Signing in is with X, and only says who somebody is** (`AUTH_AND_URL_PLAN.md` is the brief; Phase 1 is begun).
   `share/auth.ts` is `/api/auth/*` — the authorization-code flow with PKCE (`x/start`, `x/callback`), `me`, `logout` — as a
   function from a Request and the D1 database (`migrations/0002_auth.sql`: `users`, `identities`, `sessions`), with X
@@ -179,6 +180,16 @@ Consequences that span files:
   `/games/<handle>/<id>`, no key asked or told (`toolsOf` drops `name` and `key` and declares `securitySchemes`). A
   token not ours or past its time is a 401 with `WWW-Authenticate`. A site with no signing in has none of this and its
   MCP server goes on with keys. The functions are `functions/oauth/` and `functions/.well-known/`.
+- **A day with a secret is played by the site, not by the page** (`share/held.ts`, `migrations/0007_daily.sql`; Letter
+  Loom's word of the day). `daily: { level, secret: { var, from } }`: the site begins `level` with `var` set to one of
+  the texts of `data[from]`, chosen by `HMAC(DAILY_SECRET or X_CLIENT_SECRET, game and day)`, keeps the play as the
+  engine's state (`daily_attempts`, one a person a day), and answers `GET|POST /api/daily/<game>` — each input played
+  there, the state sent back with `var` emptied until the play has ended (`told`). Somebody signed in alone; the play
+  won earns the day's point (`grant` in `share/points.ts`); nothing is taken back or begun again. The shell has no
+  play of its own then (`PlayerOptions.held`, `playground/held.ts`: `sendHeld` queues each input and shows what comes
+  back), its Daily button is there once the site says it holds the day and is the way to sign in for anybody else. With
+  nobody holding it — the whole site, a shared game, the MCP view — the game has no day and plays its levels as drawn:
+  what a guest practises on is never the day's word. The games held are `share/held-games.ts`; a game with a clock cannot be.
 - **Points are a ledger, and a play earns them only by being played again** (`share/points.ts`,
   `migrations/0003_points.sql`). `MILESTONES` says what each of the site's own games gives points for: `daily` (today's
   board, once a day; `beats: "first"` asks for more than `targetOf` — what always taking the first move scores on that

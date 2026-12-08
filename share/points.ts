@@ -75,9 +75,24 @@ export async function award(
     const value = run.vars[one.var];
     if (typeof value === "number" && value >= one.atLeast) reached.push({ id: one.id, points: one.points });
   }
+  return grant(db, userId, game.id, reached, at, draw);
+}
+
+/**
+ * Writes what somebody reached into the ledger — each thing once, whoever asks twice — and says what was new and what
+ * they have in all. For a play the site has played itself: by playing it again (above), or by holding it (share/held.ts).
+ */
+export async function grant(
+  db: Database,
+  userId: string,
+  gameId: string,
+  reached: { id: string; points: number }[],
+  at: string,
+  draw: () => string,
+): Promise<Earned> {
   const earned: { id: string; points: number }[] = [];
   for (const one of reached) {
-    const source = `achieve:${game.id}:${one.id}:${userId}`;
+    const source = `achieve:${gameId}:${one.id}:${userId}`;
     const before = await db.prepare("SELECT id FROM point_ledger WHERE source_key = ? AND kind = 'earn_achievement'").bind(source).first();
     if (before) continue;
     const id = draw();
@@ -86,7 +101,7 @@ export async function award(
         `INSERT INTO point_ledger (id, user_id, bucket, game_id, kind, source_key, delta, status, created_at)
          VALUES (?, ?, 'player', ?, 'earn_achievement', ?, ?, 'confirmed', ?) ON CONFLICT DO NOTHING`,
       )
-      .bind(id, userId, game.id, source, one.points, at)
+      .bind(id, userId, gameId, source, one.points, at)
       .run();
     // Two sent in the same moment: the row that is there says which of them earned it.
     const mine = await db.prepare("SELECT id FROM point_ledger WHERE source_key = ? AND kind = 'earn_achievement'").bind(source).first<{ id: string }>();
