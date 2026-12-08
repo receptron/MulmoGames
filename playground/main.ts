@@ -245,7 +245,10 @@ function close(): void {
   player = undefined;
   document.body.classList.remove("playing");
   [...nav.children].forEach((button) => button.classList.remove("active"));
-  history.replaceState(null, "", location.pathname);
+  const params = new URLSearchParams(location.search);
+  params.delete("daily");
+  const search = params.toString();
+  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}`);
   void refreshStatus();
 }
 
@@ -299,15 +302,40 @@ function open(entry: Entry, opts?: { daily?: boolean }): void {
       }
     : undefined;
 
+  const rawBoard = boardOf(entry.game.id);
+  const board = rawBoard
+    ? {
+        ...rawBoard,
+        async post(run: Parameters<typeof rawBoard.post>[0]) {
+          const res = await rawBoard.post(run);
+          if (!("error" in res) && res.points) {
+            status.playerPoints = res.points.total;
+            if (run.daily && (res.points.earned > 0 || status.completed[entry.game.id])) {
+              markLocalDaily(run.daily, entry.game.id);
+              status.completed[entry.game.id] = true;
+            }
+            if (entry.game.id === "grove-doubles" && res.points.earned > 0) status.milestones["grove-doubles"] = true;
+          }
+          return res;
+        },
+      }
+    : undefined;
+
+  const params = new URLSearchParams(location.search);
+  if (opts?.daily === true) params.set("daily", "");
+  else if (opts?.daily === false) params.delete("daily");
+  const nextSearch = params.toString().replace(/=(?=&|$)/g, "");
+  history.replaceState(null, "", `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}#${entry.game.id}`);
+
   player = mountGame(stage, entry.game, entry.levels, startAt, (src) => entry.assets[src], {
     onExit: close,
     icon: gameIcon(entry.game.id, "game-icon gs-header-icon"),
     address,
-    ...(boardOf(entry.game.id) ? { board: boardOf(entry.game.id)! } : {}),
+    ...(board ? { board } : {}),
     ...(entry.game.daily?.secret ? { held: heldOf(entry.game.id) } : {}),
     ...(onDailyClear ? { onDailyClear } : {}),
     onCleared: ({ daily, won }) => {
-      if (daily && won) {
+      if (daily && (won || (!status.signedIn && entry.game.id === "pebble-pop"))) {
         markLocalDaily(daily, entry.game.id);
         status.completed[entry.game.id] = true;
         if (!status.signedIn) status.streak = localStreak(status.date);
@@ -320,7 +348,6 @@ function open(entry: Entry, opts?: { daily?: boolean }): void {
   document.body.classList.add("playing");
   script.textContent = JSON.stringify(entry.doc, null, 2);
   [...nav.children].forEach((button, i) => button.classList.toggle("active", entries[i] === entry));
-  history.replaceState(null, "", `#${entry.game.id}`);
 }
 
 for (const entry of entries) {
