@@ -115,7 +115,8 @@ describe("the sound novel maker", () => {
     };
     expect(broken((story) => (story.start.choices[0].to = "peir"))).toEqual([
       "game: data.story.start.choices[0].to: leads to 'peir', which is not a scene — scenes: start, pier, walk, kept, home",
-      "game: data.story.pier: nothing leads here from 'start' — lead to it, or take it out",
+      "game: data.story.pier: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.kept: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
     ]);
     expect(broken((story) => delete story.walk.next)[0]).toMatch(
       /data\.story\.walk: a scene goes on in exactly one way — choices, next, or end — and this one has none/,
@@ -123,11 +124,12 @@ describe("the sound novel maker", () => {
     expect(broken((story) => (story.kept.choices = [{ label: "Again", to: "start" }]))[0]).toMatch(/exactly one way.*has choices, end/);
     expect(broken((story) => (story.walk.next = [{ needs: "letter", to: "kept" }]))).toEqual([
       "game: data.story.walk.next: the last entry has no 'needs' — it is where the story goes when no other fits",
-      "game: data.story.home: nothing leads here from 'start' — lead to it, or take it out",
+      "game: data.story.home: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
     ]);
-    expect(broken((story) => (story.pier.choices = story.pier.choices.map((c: object) => ({ ...c, needs: "key" }))))[0]).toMatch(
-      /every choice asks for a flag/,
-    );
+    expect(broken((story) => (story.pier.choices = story.pier.choices.map((c: object) => ({ ...c, needs: "key" }))))).toEqual([
+      "game: data.story.kept: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.pier.choices: a reader is offered none of these, and the story stops — leave one choice that is always there",
+    ]);
     expect(broken((story) => (story.home.end = "lost"))).toEqual(["game: data.story.home.end: 'lost' has no words in data.endings — endings: kept, home"]);
     expect(broken((story) => (story.pier.bg = "cellar"))[0]).toMatch(
       /data\.story\.pier\.bg: 'cellar' must be a sheet in assets\.sheets with a state of its own.*sheets: harbor, lamp, faces/,
@@ -144,20 +146,42 @@ describe("the sound novel maker", () => {
     ]);
     expect(broken((story) => (story.kept.lines = []))[0]).toMatch(/data\.story\.kept\.lines: a scene has at least one line/);
     expect(broken((_, game) => (game.state.scene = "opening"))[0]).toMatch(/state\.scene: the story begins at 'opening', which is not a scene/);
-    const round = broken((story) => {
+    const never = broken((story) => {
       for (const name of ["kept", "home"]) {
         delete story[name].end;
         story[name].next = [{ to: "start" }];
       }
     });
-    expect(round.at(-1)).toMatch(/no scene that can be reached ends the story/);
-    // One way that ends does not excuse another that only goes round.
+    expect(never.at(-1)).toMatch(/no scene that can be reached ends the story/);
+    // One way that ends does not excuse another that only goes round: said of every scene on the way into it.
+    const round = (...names: string[]) =>
+      names.map((name) => `game: data.story.${name}: a reader here can come to no ending: the story only goes round — lead on to a scene with "end"`);
     expect(
       broken((story) => {
         delete story.home.end;
         story.home.next = [{ to: "home" }];
       }),
-    ).toEqual(['game: data.story.home: no ending can be come to from here: the story only goes round — lead on to a scene with "end"']);
+    ).toEqual(round("walk", "home"));
+    // A way out that asks for a flag nobody can have is no way out.
+    expect(
+      broken((story) => {
+        delete story.home.end;
+        story.home.next = [{ needs: "impossible", to: "kept" }, { to: "home" }];
+      }),
+    ).toEqual(round("walk", "home"));
+    // A scene only a flag leads to is not reached where the flag is never given.
+    expect(broken((story) => delete story.pier.choices[0].flag)).toEqual([
+      "game: data.story.kept: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+    ]);
+    // A choice offered only to a reader without a flag, to one who has it.
+    expect(
+      broken((story) => {
+        story.kept.choices = [{ label: "Read it", to: "home", lacks: "letter" }];
+        delete story.kept.end;
+      }),
+    ).toEqual([
+      "game: data.story.kept.choices: a reader (having chosen letter) is offered none of these, and the story stops — leave one choice that is always there",
+    ]);
 
     // The server refuses to show such a novel, and says why; the server for any game knows nothing of stories.
     const { game, levels } = template();

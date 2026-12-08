@@ -270,6 +270,9 @@ const record = (value: unknown): Json | null => (typeof value === "object" && va
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const named = (value: unknown): value is string => typeof value === "string" && value !== "";
 
+/** The most places of a story (a scene, and the flags had there) that are read to see where it can go. */
+const MOST_PLACES = 20_000;
+
 /** The story table of a game built on the template, or null where a game is not: then nothing here is said of it. */
 function storyOf(game: unknown): { story: Record<string, Json>; first: string; data: Json; doc: Json } | null {
   const doc = record(game);
@@ -341,9 +344,6 @@ export function storyProblems(game: unknown): string[] {
         if (!chosen || !named(chosen.label)) problems.push(`${at}.choices[${i}]: a choice is { label, to, flag?, needs?, lacks? }`);
         go(`${at}.choices[${i}].to`, chosen?.to);
       });
-      // Choices that ask for a flag may all be hidden: one must ask for none, or nothing is offered and the story stops.
-      if (choices.length > 0 && choices.every((choice) => record(choice)?.needs !== undefined || record(choice)?.lacks !== undefined))
-        problems.push(`${at}.choices: every choice asks for a flag (needs / lacks), so there may be none to offer — leave one that is always there`);
       if (choices.length > 6) problems.push(`${at}.choices: at most 6 choices`);
     }
     if (scene.next !== null && scene.next !== undefined) {
@@ -357,31 +357,92 @@ export function storyProblems(game: unknown): string[] {
     leads.set(name, to);
   }
 
-  // Every scene is somewhere the story can come to.
-  const reached = new Set<string>();
-  const walk = (name: string): void => {
-    if (reached.has(name) || !Object.hasOwn(story, name)) return;
-    reached.add(name);
-    (leads.get(name) ?? []).forEach(walk);
-  };
-  walk(first);
-  for (const name of scenes) if (!reached.has(name)) problems.push(`data.story.${name}: nothing leads here from '${first}' — lead to it, or take it out`);
-  // And from every scene the story comes to, it can come to an end: a way that only goes round holds the reader for ever.
-  const ends = new Set(scenes.filter((name) => story[name]?.end !== null && story[name]?.end !== undefined));
+  // The story is read every way it can be read. A place in it is a scene and the flags the reader has by then: what is
+  // offered and where a scene leads on depend on them, so a way that looks open on the page may never be.
+  type Place = { scene: string; flags: string[]; to: string[]; ends: boolean; stuck: boolean };
+  const places = new Map<string, Place>();
+  const keyOf = (scene: string, flags: string[]): string => [scene, ...[...flags].sort()].join("\n");
+  const waiting: { scene: string; flags: string[] }[] = [{ scene: first, flags: [] }];
+  let whole = true;
+  while (waiting.length > 0) {
+    const { scene: name, flags } = waiting.pop()!;
+    const scene = story[name];
+    if (!scene || !Object.hasOwn(story, name) || places.has(keyOf(name, flags))) continue;
+    if (places.size >= MOST_PLACES) {
+      whole = false;
+      break;
+    }
+    const has = (flag: unknown): boolean => named(flag) && flags.includes(flag);
+    const asks = (flag: unknown): boolean => flag !== null && flag !== undefined;
+    const place: Place = { scene: name, flags, to: [], ends: asks(scene.end), stuck: false };
+    places.set(keyOf(name, flags), place);
+    const go = (to: unknown, flag?: unknown): void => {
+      if (!named(to) || !Object.hasOwn(story, to)) return;
+      const held = named(flag) && !flags.includes(flag) ? [...flags, flag] : flags;
+      place.to.push(keyOf(to, held));
+      waiting.push({ scene: to, flags: held });
+    };
+    // As the template's `tell` goes on: the choices a reader with these flags is offered, or the first `next` that fits.
+    if (asks(scene.choices)) {
+      for (const choice of list(scene.choices).map(record))
+        if (choice && (!asks(choice.needs) || has(choice.needs)) && (!asks(choice.lacks) || !has(choice.lacks))) go(choice.to, choice.flag);
+      place.stuck = place.to.length === 0;
+    } else if (!place.ends) {
+      const way = list(scene.next)
+        .map(record)
+        .find((entry) => entry && (!asks(entry.needs) || has(entry.needs)));
+      if (way) go(way.to);
+      // (None fits: the last entry asks for a flag, which is said of the scene above.)
+      else place.stuck = true;
+    }
+  }
+  // A story of very many flags is not read whole: then each way is taken as open, as it is written.
+  if (!whole) {
+    places.clear();
+    for (const name of scenes)
+      places.set(name, { scene: name, flags: [], to: leads.get(name) ?? [], ends: story[name]?.end !== null && story[name]?.end !== undefined, stuck: false });
+    const seen = new Set<string>();
+    const walk = (name: string): void => {
+      if (seen.has(name) || !places.has(name)) return;
+      seen.add(name);
+      places.get(name)!.to.forEach(walk);
+    };
+    walk(first);
+    for (const name of scenes) if (!seen.has(name)) places.delete(name);
+  }
+  const having = (flags: string[]): string => (flags.length > 0 ? ` (having chosen ${flags.join(", ")})` : "");
+  const reached = new Set([...places.values()].map((place) => place.scene));
+  for (const name of scenes)
+    if (!reached.has(name))
+      problems.push(`data.story.${name}: no reader comes here from '${first}' — lead to it (by a way whose flags can be had), or take it out`);
+  for (const name of reached) {
+    const stuck = [...places.values()].find(
+      (place) => place.scene === name && place.stuck && story[name]?.choices !== null && story[name]?.choices !== undefined,
+    );
+    if (stuck)
+      problems.push(
+        `data.story.${name}.choices: a reader${having(stuck.flags)} is offered none of these, and the story stops — leave one choice that is always there`,
+      );
+  }
+  // And from every place the story comes to, it can come to an end: a way that only goes round holds the reader for ever.
+  // (A place where the story stops is said above, and is not said again of every scene that leads to it.)
+  const ending = new Set([...places].filter(([, place]) => place.ends || place.stuck).map(([key]) => key));
   for (let grew = true; grew;) {
     grew = false;
-    for (const name of scenes) {
-      if (ends.has(name) || !(leads.get(name) ?? []).some((to) => ends.has(to))) continue;
-      ends.add(name);
+    for (const [key, place] of places) {
+      if (ending.has(key) || !place.to.some((to) => ending.has(to))) continue;
+      ending.add(key);
       grew = true;
     }
   }
-  const endless = [...reached].filter((name) => !ends.has(name));
-  if (endless.length === reached.size)
+  const endless = [...places].filter(([key, place]) => !ending.has(key) && !place.stuck).map(([, place]) => place);
+  if (places.size > 0 && ![...places.values()].some((place) => place.ends))
     problems.push(`data.story: no scene that can be reached ends the story — give the last scenes "end": "<a name of data.endings>"`);
   else
-    for (const name of endless)
-      problems.push(`data.story.${name}: no ending can be come to from here: the story only goes round — lead on to a scene with "end"`);
+    for (const name of new Set(endless.map((place) => place.scene))) {
+      const flags = endless.find((place) => place.scene === name)!.flags;
+      problems.push(`data.story.${name}: a reader here${having(flags)} can come to no ending: the story only goes round — lead on to a scene with "end"`);
+    }
   return problems.map((problem) => `game: ${problem}`);
 }
 
