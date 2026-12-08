@@ -228,6 +228,8 @@ describe("the person says yes", () => {
     expect(page.headers.get("x-frame-options")).toBe("DENY");
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(page.headers.get("cache-control")).toBe("no-store");
+    // The page's form must say where it comes from: under "no-referrer" a browser sends it as from nowhere.
+    expect(page.headers.get("referrer-policy")).toBe("same-origin");
     const html = await page.text();
     expect(html).toContain("@Sato_K");
     expect(html).toContain("https://assistant.example");

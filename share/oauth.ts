@@ -127,7 +127,9 @@ button[value=yes]{background:#e8b04a;border-color:#e8b04a;color:#14161c;font-wei
       "x-robots-tag": "noindex",
       "x-frame-options": "DENY",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
-      "referrer-policy": "no-referrer",
+      // Not "no-referrer": under it the browser sends this page's own form as coming from nowhere (Origin: null),
+      // and the answer must be seen to come from here. This tells this site alone where it was.
+      "referrer-policy": "same-origin",
     },
   });
 }
