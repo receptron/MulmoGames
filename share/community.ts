@@ -132,6 +132,15 @@ export async function forget(db: Database | undefined, shared: Shared): Promise<
     .run();
 }
 
+/**
+ * A game taken down while something was being done to it: what was just written would stand for ever, with no game
+ * left to take it back from. Looked for after the writing, so that either this sees the game gone, or the taking
+ * down (which forgets after it removes) sees what was written.
+ */
+async function stillThere(db: Database, store: Store, shared: Shared): Promise<void> {
+  if (!(await store.get(`g:${shared.id}`))) await forget(db, shared);
+}
+
 type Row = { id: string; user_id: string; body: string; created_at: string; handle: string; display_name: string; avatar_url: string | null };
 
 /** A game's likes and its latest comments, as anybody may read them; `mine` is who is asking, if signed in. */
@@ -203,20 +212,15 @@ export async function community(request: Request, env: Env, store: Store, parts:
   if (user?.blocked && !admin) return refused(403, "this account cannot like or comment here");
 
   if (parts[2] === "like" && parts.length === 3 && method === "POST" && user) {
-    // A page says what it wants — liked, or not — so that a press sent twice, or two that cross, end where they
-    // were meant to. With nothing said, the like is turned over.
+    // A page says what it wants — liked, or not — and never "the other way": a press sent twice, or two that cross,
+    // end where they were meant to.
     const wanted = ((await request.json().catch(() => null)) as { liked?: unknown } | null)?.liked;
-    const add = () =>
-      db
-        .prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING user_id")
-        .bind(shared.id, user.id, at)
-        .first();
-    const drop = () => db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, user.id).run();
-    if (wanted === true) await add();
-    else if (wanted === false) await drop();
-    else if (!(await add())) await drop();
+    if (typeof wanted !== "boolean") return refused(400, '"liked" says whether the game is to be liked: true or false', { field: "liked" });
+    if (wanted) await db.prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(shared.id, user.id, at).run();
+    else await db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, user.id).run();
     await reconcile(db, shared, user.id, "like", now);
     await settle(db, shared, at);
+    await stillThere(db, store, shared);
     const state = await read(db, shared, user.id, false);
     return json({ likeCount: state.likeCount, likedByMe: state.likedByMe });
   }
@@ -248,6 +252,7 @@ export async function community(request: Request, env: Env, store: Store, parts:
     // The first comment somebody has standing on a game earns its maker points; more of them earn no more.
     await reconcile(db, shared, user.id, "comment", now);
     await settle(db, shared, at);
+    await stillThere(db, store, shared);
     return json({ id, ...(await read(db, shared, user.id, false)) }, 201);
   }
 
@@ -263,6 +268,7 @@ export async function community(request: Request, env: Env, store: Store, parts:
     // The points go when its writer has none left standing on the game.
     await reconcile(db, shared, comment.user_id, "comment", now);
     await settle(db, shared, at);
+    await stillThere(db, store, shared);
     return json({ ok: true, ...(await read(db, shared, user?.id ?? null, admin)) });
   }
   return refused(404, "no such thing here");

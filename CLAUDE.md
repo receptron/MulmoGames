@@ -168,7 +168,7 @@ Consequences that span files:
   under a `source_key` the table lets in once, and sets `users.player_points` to the ledger added up. A day that is
   past and a free play earn nothing. `creator_points` is the other purse, for Phase 3; nothing spends either yet.
 - **A shared game can be liked and talked about** (`share/community.ts`, `migrations/0004_community.sql`; Phase 3 of
-  `AUTH_AND_URL_PLAN.md`): `POST /api/games/<id>/like` sets one like a person on or off (`{ liked }`; turned over with nothing said), `GET|POST
+  `AUTH_AND_URL_PLAN.md`): `POST /api/games/<id>/like` sets one like a person on or off (`{ liked }`: said, never "the other way"), `GET|POST
 /api/games/<id>/comments` and `DELETE …/comments/<id>` (its writer, the game's maker, the keeper; marked, never gone).
   All of it is somebody signed in's, from a page of this site. They earn the game's maker creator points as rows in
   the ledger — a like one, the first comment somebody has standing on a game two — and taking one back adds a row that
