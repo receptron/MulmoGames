@@ -114,7 +114,7 @@ describe("likes", () => {
     expect(points("maker00000000001")).toBe(0);
 
     // A game shared with a key (by an assistant, or before signing in was needed) is liked, and earns nobody anything.
-    const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, byAssistant: true });
+    const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, X_CLIENT_ID: undefined });
     const keyed = ((await assisted.json()) as { id: string }).id;
     const fan = person("fan0000000000001", "fan");
     expect((await fan("POST", `/api/games/${keyed}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
@@ -245,7 +245,7 @@ describe("comments", () => {
 });
 
 test("a site with nowhere to keep them says it keeps none, and takes none", async () => {
-  const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, byAssistant: true });
+  const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, X_CLIENT_ID: undefined });
   const { id } = (await assisted.json()) as { id: string };
   delete env.SCORES;
   expect(await anybody("GET", `/api/games/${id}/comments`)).toEqual({ status: 200, body: { kept: false } });

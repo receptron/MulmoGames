@@ -369,10 +369,10 @@ describe("sharing a game as somebody signed in", () => {
     expect((await one.ask("POST", "/api/games", { ...here, authorization: `Bearer ${key}` }, bundle())).status).toBe(401);
     expect((await one.ask("POST", "/api/games", here, bundle())).status).toBe(201);
 
-    // The site's own MCP server cannot sign anybody in yet: for an assistant a game is still shared with a key.
+    // A game shared with a key, as on a site with no signing in (the same store): with a name chosen, and a key told.
     const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle(), name: "Sato" }) }), {
       ...env,
-      byAssistant: true,
+      X_CLIENT_ID: undefined,
     });
     const made = (await assisted.json()) as { id: string; path: string; key: string; author: string };
     expect(made).toMatchObject({ path: `/p/${made.id}`, author: "Sato" });
@@ -384,7 +384,7 @@ describe("sharing a game as somebody signed in", () => {
     // No chosen name can look like a handle.
     const named = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle(), name: "@Sato_K" }) }), {
       ...env,
-      byAssistant: true,
+      X_CLIENT_ID: undefined,
     });
     expect(named.status).toBe(400);
 
@@ -443,7 +443,7 @@ describe("sharing a game as somebody signed in", () => {
 
     // A game shared with a key is at /p/, and nowhere under a handle.
     const keyed = (await (
-      await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, byAssistant: true })
+      await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, X_CLIENT_ID: undefined })
     ).json()) as {
       id: string;
     };

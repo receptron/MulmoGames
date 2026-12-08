@@ -133,7 +133,8 @@ Consequences that span files:
   the games named in `playground/featured.json` and no file of any other; the pages for making, sharing and playing what
   people make (`/make`, `/p/<id>`, `/games/<handle>/<id>`, `/admin`); and the whole of `/api` (`featured/functions`, the
   same service, with the same KV namespace of shared games as the whole site — a game shared at either is found at
-  both). It has no MCP server and no view for an assistant's conversation. Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
+  both). It has an MCP server of its own
+  (`featured/functions/mcp.ts`, with the view), where an assistant shares a game as somebody signed in. Both get their games from `virtual:games` (`playground/games-plugin.ts`), which writes the
   imports of exactly the games a build holds. `featured/` has a `package.json` only because Cloudflare's tools take the
   nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
   settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
@@ -151,8 +152,8 @@ Consequences that span files:
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
   (`fromHere`). **Where a site has signing in, sharing a game and posting a score need
   it** (`signInNeeded` in `share/api.ts`: 401 with `signIn: true` for anybody else, key or no key); a site without it
-  yet goes on with names and keys, so nothing stops before there is a way in. The MCP server alone still shares with a
-  key (`Env.byAssistant`, set by `share/mcp.ts` and by nothing a request carries) until it can sign somebody in, and
+  yet goes on with names and keys, so nothing stops before there is a way in. The MCP server of such a site shares for whoever its host
+  signed in (next point; `Env.asUser`, set by `share/mcp.ts` from a token it checked and by nothing a request carries), and
   what was shared with a key is still its holder's to list and take down. The make page shows who is signed in (`account` in
   `playground/share.ts`). On the boards too (`post` in `share/leaderboard.ts`): somebody signed in stands under
   `@handle` with no name asked and no key told (`players.owner_id` is `u:<users.id>`; the name a board shows is read
@@ -161,6 +162,18 @@ Consequences that span files:
   to X (`Listed.top[].link`), and the board offers the way in beside the box for a name (`Listed.signIn`; the page is
   left for it, so it is for the plays after). `playground/scores.ts` asks who is signed in only of a site that has
   boards, and sends no key for them. Where signing in is needed the board has no box for a name: the link is the button (`Listed.signInNeeded`).
+- **An assistant is signed in for somebody by OAuth, with this site as its own authorization server** (`share/oauth.ts`,
+  `migrations/0006_oauth.sql`; section 4 of `AUTH_AND_URL_PLAN.md`). Where a site has signing in, a host finds
+  `/.well-known/oauth-protected-resource` (also under `/mcp`) and `/.well-known/oauth-authorization-server`, registers
+  itself (`POST /oauth/register`: no secret, redirect addresses matched exactly), and sends the person to
+  `/oauth/authorize` — kept as a waiting request, signed in with X as on any page, asked on a page of words alone, the
+  answer taken from this site's own page once — then trades the code at `/oauth/token` (PKCE S256, a code good once and
+  five minutes) for a token of thirty days (`mgo_…`, its hash kept). `share/mcp.ts` reads it (`bearer`): no token is
+  nobody, and every tool but `share_game` is for nobody; `share_game` without one answers with
+  `_meta["mcp/www_authenticate"]`, which is what makes a host show the way in, and with one shares as that person at
+  `/games/<handle>/<id>`, no key asked or told (`toolsOf` drops `name` and `key` and declares `securitySchemes`). A
+  token not ours or past its time is a 401 with `WWW-Authenticate`. A site with no signing in has none of this and its
+  MCP server goes on with keys. The functions are `functions/oauth/` and `functions/.well-known/`.
 - **Points are a ledger, and a play earns them only by being played again** (`share/points.ts`,
   `migrations/0003_points.sql`). `MILESTONES` says what each of the site's own games gives points for: `daily` (today's
   board, once a day; `beats: "first"` asks for more than `targetOf` — what always taking the first move scores on that

@@ -5,7 +5,7 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
-import { auth, fromHere, handleOf, userOf } from "./auth.ts";
+import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
 import { moderation, resolved } from "./moderation.ts";
@@ -36,17 +36,17 @@ export type Env = {
   /** How another site is asked (X, when somebody signs in). A test gives its own; the site uses `fetch`. */
   outside?: (input: string, init?: RequestInit) => Promise<Response>;
   /**
-   * The call is the site's own MCP server's, for an assistant: it cannot sign anybody in yet (AUTH_AND_URL_PLAN.md,
-   * Phase 4), so it still shares with a key. Set by share/mcp.ts alone; nothing a request carries sets it.
+   * Whom the site's own MCP server is sharing for: somebody an assistant signed in (share/oauth.ts). Set by
+   * share/mcp.ts alone, from a token it has checked; nothing a request carries sets it.
    */
-  byAssistant?: boolean;
+  asUser?: Member;
 };
 
 /**
  * Whether sharing a game and posting a score need somebody signed in: wherever the site has signing in. A site
  * without it (none set up yet) goes on with names and keys, so nothing stops before there is a way in.
  */
-export const signInNeeded = (env: Env): boolean => Boolean(env.SCORES && env.X_CLIENT_ID) && !env.byAssistant;
+export const signInNeeded = (env: Env): boolean => Boolean(env.SCORES && env.X_CLIENT_ID);
 
 /** What is kept of a shared game. */
 export type Shared = {
@@ -261,9 +261,10 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
 
   // Whose it is: whoever is signed in (a page of this site, by its cookie), or the key they hold, or a new key for
   // somebody sharing for the first time. A key that is sent says who it is whatever the cookie.
-  const given = keyOf(request);
-  const user = given ? null : await userOf(request, env);
-  if (user && !fromHere(request)) return refused(403, "not from this site");
+  // (Or whoever an assistant was signed in for: the MCP server says who, and no key is asked or told.)
+  const given = env.asUser ? undefined : keyOf(request);
+  const user = env.asUser ?? (given ? null : await userOf(request, env));
+  if (user && !env.asUser && !fromHere(request)) return refused(403, "not from this site");
   if (user?.blocked) return refused(403, "this account cannot share games here");
   if (!user && signInNeeded(env)) return refused(401, "sign in with X to share a game", { signIn: true });
   const key = given ?? drawn(32);

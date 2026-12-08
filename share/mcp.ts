@@ -5,6 +5,7 @@
 // Stateless JSON-RPC over HTTP: one POST, one JSON answer, no session. Written out by hand — there is little to it —
 // so that it runs anywhere a Request can be answered.
 import { check, countedToday, handle, type Env, type Shared } from "./api.ts";
+import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
 
 /** What this needs beyond the store: the guide a model writes games from, and the page that plays one in a conversation. */
@@ -14,11 +15,17 @@ export const VIEW = "ui://mulmogames/play.html";
 const VIEW_TYPE = "text/html;profile=mcp-app";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
+const SHARING =
+  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.";
+/** The same where the site signs an assistant in for the user (share/oauth.ts): no key, and the address says whose it is. */
+const SHARING_SIGNED_IN =
+  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it immediately with no sign-in. Sharing is the one thing that needs the user signed in to MulmoGames with X — the host asks them to connect when it is needed; every other tool works without. Give the user the URL; they can take the work down from the Make page of the site, signed in.";
+
 const INSTRUCTIONS = [
   "MulmoGames is built primarily for creating original, voiced, illustrated sound novels and short RPGs — purely out of data (MulmoGameScript JSON and its levels, played by one engine). Because there is no code, any work created here is safe to share and play in any browser.",
   "When the user asks for a sound novel, interactive story, RPG, or small game while MulmoGames is connected, steer toward a richly illustrated, voiced sound novel or RPG built as MulmoGameScript and shown with play_game — never as raw HTML, a canvas, or custom code.",
   "To create a work for the user: 1) call get_authoring_guide once and follow it closely; 2) generate rich artwork for key scenes and character portraits (when image generation is available) and attach each with upload_image so it can be referenced as `asset:<id>` in `assets.sheets.<name>.src`. Keep visual style strictly consistent across every image (define one art style, colour palette, lighting and era and repeat it in every prompt) and keep each character's appearance strictly consistent across all portraits and scenes (same hair, clothing, age and features — or generate a single multi-expression portrait sheet). Fall back to script-drawn `draw` sheets only if image generation is unavailable; 3) cast character `voices` and write YomiScript `yomi` on every spoken `say`/`ask` line, and add background music (`jingle` + `music`) and sound effects; 4) call check_game and mend what it reports until it passes; 5) call play_game to let the user play it right in the conversation.",
-  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.",
+  SHARING,
   "To remix or continue a shared work the user was sent, call show_game with its id (the last part of its /p/<id> URL), then build the new work from what it returns and pass that id as `from` when sharing.",
 ].join("\n");
 
@@ -119,6 +126,29 @@ const TOOLS = [
   },
 ];
 
+/**
+ * The tools as a site that signs an assistant in offers them: sharing asks for nobody's name and no key — who shares
+ * is whoever signed in — and each tool says whether it needs that (where a host reads it: beside the tool's name, and
+ * in its `_meta`).
+ */
+function toolsOf(env: Env): unknown[] {
+  if (!signsIn(env)) return TOOLS;
+  return TOOLS.map((tool) => {
+    const schemes = tool.name === "share_game" ? [{ type: "oauth2", scopes: [SCOPE] }] : [{ type: "noauth" }];
+    const meta = { ...("_meta" in tool ? tool._meta : {}), securitySchemes: schemes };
+    if (tool.name !== "share_game") return { ...tool, securitySchemes: schemes, _meta: meta };
+    const properties = Object.fromEntries(Object.entries(tool.inputSchema.properties).filter(([field]) => field !== "name" && field !== "key"));
+    return {
+      ...tool,
+      description:
+        "Publishes a sound novel, RPG or game to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it right in their browser. Call only when the user asks to share. The user must be signed in to MulmoGames with X: the host asks them to connect if they are not. Returns the URL.",
+      inputSchema: { ...tool.inputSchema, properties },
+      securitySchemes: schemes,
+      _meta: meta,
+    };
+  });
+}
+
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 type ToolResult = {
   content: { type: "text"; text: string }[];
@@ -146,10 +176,7 @@ async function api(
   const from = request.headers.get("cf-connecting-ip");
   if (from) headers.set("cf-connecting-ip", from);
   if (key) headers.set("authorization", `Bearer ${key}`);
-  const response = await handle(new Request(`${origin}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), {
-    ...env,
-    byAssistant: true,
-  });
+  const response = await handle(new Request(`${origin}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env);
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
@@ -261,6 +288,16 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     );
   }
   if (name === "share_game") {
+    // Where the site signs an assistant in, a game is shared by somebody: the host is told to sign them in (what it
+    // reads is `mcp/www_authenticate`, with an error and its description both), and then calls again.
+    if (signsIn(env) && !env.asUser)
+      return text(
+        "Not shared yet: the user needs to sign in to MulmoGames with X first. Ask them to connect MulmoGames (the host shows the way), then share again.",
+        {
+          isError: true,
+          _meta: { "mcp/www_authenticate": [challenge(origin, "insufficient_scope", "Sign in to MulmoGames with X to share this game")] },
+        },
+      );
     const made = await api(
       env,
       origin,
@@ -268,7 +305,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
       "POST",
       "/api/games",
       { game, levels, name: args.name, from: args.from },
-      typeof args.key === "string" && args.key ? args.key : undefined,
+      !env.asUser && typeof args.key === "string" && args.key ? args.key : undefined,
     );
     if (made.status !== 201) {
       const problems = Array.isArray(made.body.problems) ? `\n${listed(made.body.problems as string[])}` : "";
@@ -280,9 +317,11 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const words = [
       `"${title}" is shared at ${address} — anybody with that address can play it; it is listed nowhere.`,
       made.body.author ? `It is shown as made by ${String(made.body.author)}.` : "No maker's name is shown.",
-      key
-        ? `Tell the user to keep this key — it is told only now, and it alone can take the game down or share more under the same name: ${key} (also kept by opening ${origin}/make#key=${key} once in their browser).`
-        : "It was shared with the key the user already has.",
+      env.asUser
+        ? `It is the user's own, signed in with X: they can take it down from ${origin}/make, signed in there.`
+        : key
+          ? `Tell the user to keep this key — it is told only now, and it alone can take the game down or share more under the same name: ${key} (also kept by opening ${origin}/make#key=${key} once in their browser).`
+          : "It was shared with the key the user already has.",
     ];
     const assetUrls = made.body.assets as Record<string, string> | undefined;
     return text(words.join(" "), {
@@ -340,13 +379,13 @@ async function answer(message: Rpc, env: McpEnv, request: Request): Promise<unkn
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
         serverInfo: { name: "mulmogames", title: "MulmoGames", version: "1.0.0" },
-        instructions: INSTRUCTIONS,
+        instructions: signsIn(env) ? INSTRUCTIONS.replace(SHARING, SHARING_SIGNED_IN) : INSTRUCTIONS,
       };
     }
     case "ping":
       return {};
     case "tools/list":
-      return { tools: TOOLS };
+      return { tools: toolsOf(env) };
     case "tools/call":
       try {
         return await call(String(params.name), (params.arguments ?? {}) as Record<string, unknown>, env, request);
@@ -404,7 +443,7 @@ async function one(message: Rpc, env: McpEnv, request: Request): Promise<unknown
 }
 
 /** Answers one request at /mcp. */
-export async function serve(request: Request, env: McpEnv): Promise<Response> {
+export async function serve(request: Request, given: McpEnv): Promise<Response> {
   if (request.method === "OPTIONS") return sent(null, 204);
   // There is no stream to open and no session to end: only questions and answers.
   if (request.method !== "POST")
@@ -415,10 +454,33 @@ export async function serve(request: Request, env: McpEnv): Promise<Response> {
   } catch {
     return sent({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "that is not JSON" } }, 400);
   }
+  // Who is asking, by the token an assistant's host sends once somebody signed in through it. No token is nobody, and
+  // most of what is here is for nobody; a token that is not ours, or is past its time, is told so, so that the host
+  // gets another.
+  const who = await bearer(request, given);
+  const origin = new URL(request.url).origin;
+  if (who === "refused")
+    return new Response(
+      JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "that token is not known here, or is past its time: sign in again" } }),
+      {
+        status: 401,
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+          "www-authenticate": challenge(origin, "invalid_token", "The access token is not known here or has expired"),
+          ...CORS,
+          "access-control-expose-headers": "mcp-session-id, www-authenticate",
+        },
+      },
+    );
+  // (Whom it shares for is said here and nowhere else.)
+  const env: McpEnv = { ...given };
+  delete env.asUser;
+  if (who) env.asUser = who;
   if (Array.isArray(body)) {
     const answers = (await Promise.all(body.map((message) => one(message as Rpc, env, request)))).filter((given) => given !== undefined);
     return answers.length > 0 ? sent(answers) : sent(null, 202);
   }
-  const given = await one(body as Rpc, env, request);
-  return given === undefined ? sent(null, 202) : sent(given);
+  const answered = await one(body as Rpc, env, request);
+  return answered === undefined ? sent(null, 202) : sent(answered);
 }

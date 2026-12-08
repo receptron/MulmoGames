@@ -1,6 +1,6 @@
 // Everything under /api/ on the site that shows only what is finished: the boards of scores, signing in, and the
 // sharing service — what people make is shared here, by somebody signed in. The same service as the whole site's
-// (../../../functions/api), kept in the same places; there is no MCP server here.
+// (../../../functions/api), kept in the same places; the MCP server is beside it (../mcp.ts).
 import { handle, type Env } from "../../../share/api.ts";
 import { ranked } from "../../../share/ranked.ts";
 

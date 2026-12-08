@@ -52,7 +52,7 @@ const base64url = (bytes: Uint8Array): string =>
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-const challengeOf = async (verifier: string): Promise<string> =>
+export const challengeOf = async (verifier: string): Promise<string> =>
   base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
 
 const redirect = (to: string, cookies: string[] = []): Response => {
