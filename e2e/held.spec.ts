@@ -96,7 +96,8 @@ test("Letter Loom: the day's word is never on the page until the play has ended,
   expect((await summary(page)).vars.answer).toBe(word);
   await expect(page.locator(".gs-toast").filter({ hasText: "point" })).toHaveText("+1 point — 1 in all");
   await expect(page.locator(".gs-once")).toHaveText("One play a day — tomorrow's is another.");
-  await expect(page.locator(".gs-overlay .gs-primary")).toHaveCount(0);
+  await expect(page.locator(".gs-overlay button", { hasText: "Play again" })).toHaveCount(0);
+  await expect(page.locator(".gs-overlay .gs-next-daily")).toBeVisible();
   const shared = (await player.getAttribute("data-share"))!.split("\n");
   expect(shared[0]).toMatch(/^Letter Loom — Daily #/);
   expect(shared[1]).toBe("Woven in 2 of 6");
