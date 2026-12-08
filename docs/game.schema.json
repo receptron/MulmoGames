@@ -2084,6 +2084,24 @@
           "type": "string",
           "const": "each"
         },
+        "secret": {
+          "type": "object",
+          "properties": {
+            "var": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            }
+          },
+          "required": [
+            "var",
+            "from"
+          ],
+          "additionalProperties": false
+        },
         "epoch": {
           "default": "2026-12-01",
           "type": "string",

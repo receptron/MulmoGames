@@ -651,6 +651,13 @@ export const gameSchema = z
          * dealt afresh.
          */
         levels: z.literal("each").optional(),
+        /**
+         * The day's play is held by the site, never by the page: `level` is begun with the variable `var` set to
+         * one of the texts of `data[from]`, chosen in secret for the day, and the page is sent the state without it
+         * until the play has ended. One play a person a day. A game played with nobody holding it (the playground
+         * alone, a game somebody shared) has no board of the day, and its levels are as they are drawn.
+         */
+        secret: z.object({ var: name, from: name }).strict().optional(),
         epoch: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)

@@ -8,6 +8,7 @@ import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
+import { held } from "./held.ts";
 import { moderation, resolved } from "./moderation.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
@@ -28,6 +29,9 @@ export type Env = {
   ADMIN_TOKEN?: string;
   SCORES?: Database;
   ranked?: Record<string, Bundle>;
+  /** The games whose day the site holds itself (share/held.ts), and the secret their days' secrets are chosen with. */
+  held?: Record<string, Bundle>;
+  DAILY_SECRET?: string;
   ASSETS_BUCKET?: Bucket;
   ASSET_SECRET?: string;
   /** The app this site is to X (share/auth.ts): its id, and its secret where it was registered with one. */
@@ -205,6 +209,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "assets" && method === "GET") return await serveAsset(request, env.ASSETS_BUCKET, env.ASSET_SECRET, parts);
     if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     if (parts[0] === "auth") return await auth(request, env, parts);
+    if (parts[0] === "daily") return await held(request, env, parts);
     if (parts[0] === "community" && parts[1] === "games") return await shelf(request, env, parts);
     if ((parts[0] === "reports" && parts.length === 1 && method === "POST") || parts[0] === "admin") return await moderation(request, env, parts);
     const store = env.GAMES;
