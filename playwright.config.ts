@@ -7,6 +7,9 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // CI confirms: the tests marked long (whole plays, several to a test) are run on the machine the work is done on,
+  // before a change is pushed, and not again there.
+  ...(process.env.CI ? { grepInvert: /@long/ } : {}),
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", screenshot: "only-on-failure" },
   // No test reaches the internet: any other host is not found. The voice's model (160 MB, fetched by a game with spoken

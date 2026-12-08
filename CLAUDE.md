@@ -25,7 +25,8 @@ TypeScript runs directly — there is no build step for the library.
 - `yarn format` / `yarn format:check` — prettier (160 columns)
 - `yarn e2e` — Playwright plays each game in Chromium against the built playground
   (`yarn playwright install chromium` once); `yarn playwright test -g "Pebble Pop"` for one
-- `yarn run check` — everything CI runs, in CI's order. Run it before committing. (Plain `yarn check` is yarn's own
+- `yarn run check` — everything CI runs and more, in CI's order: CI is a confirmation and leaves out the browser tests
+  tagged `@long` (`{ tag: "@long" }`: whole plays, several to a test), which are run here. Run it before committing. (Plain `yarn check` is yarn's own
   command, which only verifies `node_modules`.)
 - `yarn docs` — rewrites `docs/` (JSON Schemas and `AUTHORING.md`) from the schema and the registry; run it after
   changing either, and describe a new function or action in `scripts/make-docs.ts` — `tests/docs.test.ts` fails otherwise
