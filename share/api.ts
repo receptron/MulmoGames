@@ -7,6 +7,7 @@
 import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
+import { community } from "./community.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
@@ -220,6 +221,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
+    if (parts[0] === "games" && parts.length >= 3 && (parts[2] === "like" || parts[2] === "comments")) return await community(request, env, store, parts);
     if (parts[0] === "owner" && method === "GET") return await mine(request, store, env);
     if (parts[0] === "reports" && method === "GET") return await reports(request, store, env);
     if (parts[0] === "reports" && parts.length === 2 && method === "DELETE") {

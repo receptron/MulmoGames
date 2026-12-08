@@ -166,7 +166,7 @@ test("somebody signed in shares with no key, under their handle, at an address o
     );
     await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
-  await page.route(/\/games\/[^/]+\/[A-Za-z0-9]+(\?[^#]*)?$/, async (route) =>
+  await page.route(/^https?:\/\/[^/]+\/games\/[^/]+\/[A-Za-z0-9]+(\?[^#]*)?$/, async (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: await file("/play.html") }),
   );
 
@@ -191,11 +191,43 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#who")).toHaveText("by @hazel_x");
 
+  // A heart and what was said, for anybody signed in. What somebody wrote is shown as the text it is.
+  await expect(page.locator("#like")).toHaveText("♡ 0");
+  await page.click("#like");
+  await expect(page.locator("#like")).toHaveText("♥ 1");
+  await expect(page.locator("#like")).toHaveAttribute("aria-pressed", "true");
+  await page.click("#comments");
+  await expect(page.locator("#talk")).toContainText("Nobody has said anything yet.");
+  await page.fill("#comment", "Lovely <img src=x onerror=alert(1)> lanterns");
+  await page.click("#post-comment");
+  await expect(page.locator(".sh-comment-body")).toHaveText("Lovely <img src=x onerror=alert(1)> lanterns");
+  await expect(page.locator("#talk img")).toHaveCount(0);
+  await expect(page.locator(".sh-comment-who")).toHaveAttribute("href", "https://x.com/hazel_x");
+  await expect(page.locator("#comments")).toHaveText("Comments 1");
+  // Too soon for another: the site's words are shown.
+  await page.fill("#comment", "and another");
+  await page.click("#post-comment");
+  await expect(page.locator("#talk-error")).toContainText("wait a moment");
+  // Their own to delete.
+  await page.click(".sh-comment button");
+  await expect(page.locator(".sh-comment")).toHaveCount(0);
+  expect(db.raw.prepare("SELECT COUNT(*) AS n FROM likes").get()).toEqual({ n: 1 });
+  expect(db.raw.prepare("SELECT COUNT(*) AS n FROM comments WHERE deleted_at IS NOT NULL").get()).toEqual({ n: 1 });
+  // Their own game: nothing is earned by it.
+  expect(db.raw.prepare("SELECT COUNT(*) AS n FROM point_ledger").get()).toEqual({ n: 0 });
+  await page.click("#talk .sh-row button:not(#post-comment)");
+
   // Signed out, the page offers the way in, and back to itself afterwards.
   await page.goto("/make?lang=en");
   await page.click("#sign-out");
   await expect(page.locator("#sign-in")).toHaveAttribute("href", "/api/auth/x/start?next=%2Fmake%3Flang%3Den");
   expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
+  // Signed out, a heart pressed asks them in, and back to the game afterwards.
+  await page.goto(`${address}?lang=en`);
+  await expect(page.locator("#like")).toHaveText("♡ 1");
+  await page.click("#like");
+  await expect(page.locator("#talk-sign-in")).toHaveAttribute("href", `/api/auth/x/start?next=${encodeURIComponent(`${new URL(address!).pathname}?lang=en`)}`);
+  await page.goto("/make?lang=en");
   // A site with signing in shares for nobody else: a game can be checked and played, and there is nothing to share with.
   await expect(page.locator("#account")).toContainText("Sign in to share");
   await page.fill("#pasted", answered(bundle()));
@@ -203,7 +235,14 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#share")).toBeHidden();
   await expect(page.locator("#name")).toBeHidden();
-  expect(problems, "the pages reported problems").toEqual([]);
+  // The two answers of "no" this test asks for on purpose (a comment too soon, a heart pressed signed out) are the
+  // only failures the browser saw.
+  const refusals = problems.filter((problem) => /the server responded with a status of (401|429)/.test(problem));
+  expect(refusals).toHaveLength(2);
+  expect(
+    problems.filter((problem) => !refusals.includes(problem)),
+    "the pages reported problems",
+  ).toEqual([]);
   expect(elsewhere, "nothing is asked of any other site").toEqual([]);
 });
 

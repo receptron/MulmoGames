@@ -1,0 +1,239 @@
+// Likes and comments on a shared game, and the points they earn its maker (AUTH_AND_URL_PLAN.md, section 6). All of
+// it is somebody signed in's: a like and a comment are a user's, and so are the points — a game shared with a key
+// can be liked and talked about, and earns nobody anything.
+//
+// Points are rows in the ledger (migrations/0003_points.sql), never a number changed in place: a like taken back
+// and a comment deleted add a row that takes the points back. What a maker has is the ledger added up.
+import { fromHere, shownHandle, userOf } from "./auth.ts";
+import { drawn, isAdmin, json, refused, type Env, type Shared, type Store } from "./api.ts";
+import type { Database } from "./leaderboard.ts";
+
+export const LIKE_POINTS = 1;
+export const COMMENT_POINTS = 2;
+export const MOST_COMMENT = 500;
+export const MOST_COMMENTS_A_DAY = 20;
+export const COMMENT_EVERY_SECONDS = 10;
+export const COMMENTS_SHOWN = 50;
+/** An account at X younger than this earns nobody points: its rows are written, and count for nothing. */
+export const YOUNG_DAYS = 30;
+/** What a game's points must reach to be shown on the front page. */
+export const HOMEPAGE_MIN_POINTS = 10;
+
+const DAY = 86_400_000;
+
+/** The maker of a game, when it is somebody signed in's. */
+const makerOf = (shared: Shared): string | null => (shared.owner.startsWith("u:") ? shared.owner.slice(2) : null);
+
+/** Whether an account's points count: its account at X is old enough (one whose age X did not say is not). */
+async function trusted(db: Database, userId: string, now: number): Promise<boolean> {
+  const made = (
+    await db
+      .prepare("SELECT provider_created_at FROM identities WHERE user_id = ? AND provider = 'x'")
+      .bind(userId)
+      .first<{ provider_created_at: string | null }>()
+  )?.provider_created_at;
+  const at = made ? Date.parse(made) : NaN;
+  return Number.isFinite(at) && now - at >= YOUNG_DAYS * DAY;
+}
+
+/**
+ * Brings what is kept of a game's standing, and its maker's balance, in line with the likes, the comments and the
+ * ledger as they are: every number here is counted from them, so none can drift.
+ */
+async function settle(db: Database, shared: Shared, at: string): Promise<void> {
+  const maker = makerOf(shared);
+  if (!maker) return;
+  await db
+    .prepare("INSERT INTO game_stats (game_id, owner_id, title, published_at) VALUES (?, ?, ?, ?) ON CONFLICT (game_id) DO NOTHING")
+    .bind(shared.id, maker, shared.title, shared.created)
+    .run();
+  await db
+    .prepare(
+      `UPDATE game_stats SET
+         like_count = (SELECT COUNT(*) FROM likes WHERE game_id = ?1),
+         comment_count = (SELECT COUNT(*) FROM comments WHERE game_id = ?1 AND deleted_at IS NULL),
+         points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE game_id = ?1 AND bucket = 'creator' AND status <> 'void')
+       WHERE game_id = ?1`,
+    )
+    .bind(shared.id)
+    .run();
+  // The first time its points reach what the front page asks is remembered; it is not forgotten if they fall.
+  await db
+    .prepare("UPDATE game_stats SET listed_at = ?2 WHERE game_id = ?1 AND listed_at IS NULL AND points >= ?3")
+    .bind(shared.id, at, HOMEPAGE_MIN_POINTS)
+    .run();
+  await db
+    .prepare(
+      `UPDATE users SET creator_points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE user_id = ?1 AND bucket = 'creator' AND status <> 'void')
+       WHERE id = ?1`,
+    )
+    .bind(maker)
+    .run();
+}
+
+/**
+ * A row in the maker's ledger for what somebody did to their game. Nothing for one's own game, or a game that is
+ * nobody's; a row that counts for nothing (`void`) for an account too young to be trusted. Newly earned points wait
+ * (`pending`) before they can be spent.
+ */
+async function ledger(db: Database, shared: Shared, actor: string, kind: string, source: string, delta: number, now: number): Promise<void> {
+  const maker = makerOf(shared);
+  if (!maker || maker === actor) return;
+  // Taking back what was earned takes back what it counted for: nothing, if it counted for nothing.
+  const status = delta > 0 ? ((await trusted(db, actor, now)) ? "pending" : "void") : await earnedAs(db, source);
+  await db
+    .prepare(
+      "INSERT INTO point_ledger (id, user_id, bucket, actor_id, game_id, kind, source_key, delta, status, created_at) VALUES (?, ?, 'creator', ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(drawn(16), maker, actor, shared.id, kind, source, delta, status, new Date(now).toISOString())
+    .run();
+}
+/** How the last earning under a source was written: what taking it back is written as. */
+const earnedAs = async (db: Database, source: string): Promise<string> =>
+  (
+    await db
+      .prepare("SELECT status FROM point_ledger WHERE source_key = ? AND delta > 0 ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(source)
+      .first<{ status: string }>()
+  )?.status ?? "void";
+/** What is owed under a source at the moment: earned and not taken back. */
+const standing = async (db: Database, source: string): Promise<number> =>
+  (await db.prepare("SELECT COALESCE(SUM(delta), 0) AS n FROM point_ledger WHERE source_key = ?").bind(source).first<{ n: number }>())?.n ?? 0;
+
+type Row = { id: string; user_id: string; body: string; created_at: string; handle: string; display_name: string; avatar_url: string | null };
+
+/** A game's likes and its latest comments, as anybody may read them; `mine` is who is asking, if signed in. */
+async function read(db: Database, shared: Shared, mine: string | null, admin: boolean): Promise<Record<string, unknown>> {
+  const likes = (await db.prepare("SELECT COUNT(*) AS n FROM likes WHERE game_id = ?").bind(shared.id).first<{ n: number }>())?.n ?? 0;
+  const liked = mine ? Boolean(await db.prepare("SELECT 1 AS n FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, mine).first()) : false;
+  const rows = await db
+    .prepare(
+      `SELECT c.id, c.user_id, c.body, c.created_at, u.handle, u.display_name, u.avatar_url FROM comments c JOIN users u ON u.id = c.user_id
+       WHERE c.game_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`,
+    )
+    .bind(shared.id, COMMENTS_SHOWN)
+    .all<Row>();
+  const maker = makerOf(shared);
+  return {
+    likeCount: likes,
+    likedByMe: liked,
+    comments: rows.results.map((row) => ({
+      id: row.id,
+      // Somebody whose handle went to another account is nobody by handle until they sign in again.
+      handle: shownHandle(row.handle),
+      displayName: row.display_name,
+      avatarUrl: row.avatar_url,
+      body: row.body,
+      createdAt: row.created_at,
+      canDelete: admin || (mine !== null && (mine === row.user_id || mine === maker)),
+    })),
+  };
+}
+
+const hiddenAt = (code: number): boolean =>
+  (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) ||
+  (code >= 0x7f && code <= 0x9f) ||
+  (code >= 0x200b && code <= 0x200f) ||
+  (code >= 0x202a && code <= 0x202e) ||
+  (code >= 0x2066 && code <= 0x2069) ||
+  code === 0xfeff;
+
+/** A comment's words as they are kept, or what is wrong with them. */
+function wordsOf(body: unknown): { words: string } | { problem: string } {
+  if (typeof body !== "string") return { problem: 'a comment is words: "body"' };
+  const words = body.normalize("NFC").trim();
+  if (!words) return { problem: "a comment says something" };
+  if ([...words].length > MOST_COMMENT) return { problem: `a comment is at most ${MOST_COMMENT} characters` };
+  // Lines and tabs are a comment's own; nothing else that cannot be seen, and nothing that turns the writing round.
+  if ([...words].some((letter) => hiddenAt(letter.codePointAt(0)!))) return { problem: "a comment is plain words: no control characters" };
+  return { words };
+}
+
+/** `/api/games/<id>/like`, `/api/games/<id>/comments` and `/api/games/<id>/comments/<comment>`. */
+export async function community(request: Request, env: Env, store: Store, parts: string[]): Promise<Response> {
+  const db = env.SCORES;
+  // A site with nowhere to keep them says so to a page that asks (which then shows none), and refuses the rest.
+  if (!db) return request.method === "GET" ? json({ kept: false }) : refused(503, "likes and comments are not set up on this site yet");
+  const kept = await store.get(`g:${parts[1]}`);
+  if (!kept) return refused(404, "there is no game at this address: it was never made, or it has been taken down");
+  const shared = JSON.parse(kept) as Shared;
+  const method = request.method;
+  const user = await userOf(request, env);
+  const admin = isAdmin(request, env);
+  const now = Date.now();
+  const at = new Date(now).toISOString();
+
+  if (parts[2] === "comments" && parts.length === 3 && method === "GET") return json(await read(db, shared, user?.id ?? null, admin));
+
+  // Everything else changes something: by somebody signed in, from a page of this site (or by the keeper).
+  if (!user && !admin) return refused(401, "sign in with X to like and comment", { signIn: true });
+  if (user && !admin && !fromHere(request)) return refused(403, "not from this site");
+  if (user?.blocked && !admin) return refused(403, "this account cannot like or comment here");
+
+  if (parts[2] === "like" && parts.length === 3 && method === "POST" && user) {
+    const source = `like:${shared.id}:${user.id}`;
+    // The table lets one like in: of two sent together, one makes it and the other takes it back.
+    const made = await db
+      .prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING user_id")
+      .bind(shared.id, user.id, at)
+      .first();
+    if (made) {
+      if ((await standing(db, source)) <= 0) await ledger(db, shared, user.id, "earn_like", source, LIKE_POINTS, now);
+    } else {
+      const gone = await db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ? RETURNING user_id").bind(shared.id, user.id).first();
+      if (gone && (await standing(db, source)) > 0) await ledger(db, shared, user.id, "revoke_like", source, -LIKE_POINTS, now);
+    }
+    await settle(db, shared, at);
+    const state = await read(db, shared, user.id, false);
+    return json({ likeCount: state.likeCount, likedByMe: state.likedByMe });
+  }
+
+  if (parts[2] === "comments" && parts.length === 3 && method === "POST" && user) {
+    const said = wordsOf(((await request.json().catch(() => null)) as { body?: unknown } | null)?.body);
+    if ("problem" in said) return refused(400, said.problem, { field: "body" });
+    const last = await db
+      .prepare("SELECT created_at FROM comments WHERE user_id = ? ORDER BY created_at DESC LIMIT 1")
+      .bind(user.id)
+      .first<{ created_at: string }>();
+    if (last && now - Date.parse(last.created_at) < COMMENT_EVERY_SECONDS * 1000)
+      return refused(429, `one comment every ${COMMENT_EVERY_SECONDS} seconds: wait a moment`);
+    const today =
+      (
+        await db
+          .prepare("SELECT COUNT(*) AS n FROM comments WHERE user_id = ? AND created_at >= ?")
+          .bind(user.id, new Date(now - DAY).toISOString())
+          .first<{ n: number }>()
+      )?.n ?? 0;
+    if (today >= MOST_COMMENTS_A_DAY) return refused(429, `at most ${MOST_COMMENTS_A_DAY} comments a day: try tomorrow`);
+    const id = drawn(12);
+    await db.prepare("INSERT INTO comments (id, game_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, shared.id, user.id, said.words, at).run();
+    // The first comment somebody has standing on a game earns its maker points; more of them earn no more.
+    const source = `comment:${shared.id}:${user.id}`;
+    if ((await standing(db, source)) <= 0) await ledger(db, shared, user.id, "earn_comment", source, COMMENT_POINTS, now);
+    await settle(db, shared, at);
+    return json({ id, ...(await read(db, shared, user.id, false)) }, 201);
+  }
+
+  if (parts[2] === "comments" && parts.length === 4 && method === "DELETE") {
+    const comment = await db
+      .prepare("SELECT user_id FROM comments WHERE id = ? AND game_id = ? AND deleted_at IS NULL")
+      .bind(parts[3], shared.id)
+      .first<{ user_id: string }>();
+    if (!comment) return refused(404, "there is no such comment");
+    // Whoever wrote it, whoever made the game, and the keeper.
+    if (!admin && user?.id !== comment.user_id && user?.id !== makerOf(shared)) return refused(403, "not yours to delete");
+    await db.prepare("UPDATE comments SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL").bind(at, parts[3]).run();
+    const left =
+      (
+        await db
+          .prepare("SELECT COUNT(*) AS n FROM comments WHERE game_id = ? AND user_id = ? AND deleted_at IS NULL")
+          .bind(shared.id, comment.user_id)
+          .first<{ n: number }>()
+      )?.n ?? 0;
+    const source = `comment:${shared.id}:${comment.user_id}`;
+    if (left === 0 && (await standing(db, source)) > 0) await ledger(db, shared, comment.user_id, "revoke_comment", source, -COMMENT_POINTS, now);
+    await settle(db, shared, at);
+    return json({ ok: true, ...(await read(db, shared, user?.id ?? null, admin)) });
+  }
+  return refused(404, "no such thing here");
+}

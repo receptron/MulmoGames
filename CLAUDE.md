@@ -167,6 +167,16 @@ Consequences that span files:
   with a variable so high). `award` is called by `post` for somebody signed in alone, writes an `earn_achievement` row
   under a `source_key` the table lets in once, and sets `users.player_points` to the ledger added up. A day that is
   past and a free play earn nothing. `creator_points` is the other purse, for Phase 3; nothing spends either yet.
+- **A shared game can be liked and talked about** (`share/community.ts`, `migrations/0004_community.sql`; Phase 3 of
+  `AUTH_AND_URL_PLAN.md`): `POST /api/games/<id>/like` turns one like a person on and off, `GET|POST
+/api/games/<id>/comments` and `DELETE …/comments/<id>` (its writer, the game's maker, the keeper; marked, never gone).
+  All of it is somebody signed in's, from a page of this site. They earn the game's maker creator points as rows in
+  the ledger — a like one, the first comment somebody has standing on a game two — and taking one back adds a row that
+  takes the points back; nothing for one's own game, a game shared with a key, or (a row written `void`) an account at
+  X younger than thirty days. Earned points are `pending`. `settle` counts `game_stats` and `users.creator_points`
+  again from the likes, comments and ledger every time. The play page shows a heart and a dialog of comments
+  (`talk` in `playground/play.ts`), every word as text and no picture of anybody's fetched; a site with no database
+  says it keeps none and the page shows neither.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in
