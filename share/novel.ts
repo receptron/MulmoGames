@@ -527,7 +527,8 @@ const SECTIONS = ["### Lines that are spoken", "### Pictures the script draws", 
 
 /** One section of a guide in Markdown: from its heading to the next of its own depth or above. */
 function sectionOf(guide: string, heading: string): string {
-  const rows = guide.split("\n");
+  // (A guide checked out on Windows has its lines ended as Windows ends them.)
+  const rows = guide.split(/\r?\n/);
   const from = rows.indexOf(heading);
   if (from < 0) return "";
   const depth = heading.indexOf(" ");
