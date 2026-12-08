@@ -8,6 +8,7 @@ import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
+import { moderation, resolved } from "./moderation.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
@@ -205,6 +206,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     if (parts[0] === "auth") return await auth(request, env, parts);
     if (parts[0] === "community" && parts[1] === "games") return await shelf(request, env, parts);
+    if ((parts[0] === "reports" && parts.length === 1 && method === "POST") || parts[0] === "admin") return await moderation(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");
 
@@ -368,6 +370,8 @@ async function takeDown(request: Request, store: Store, env: Env, id: string): P
   for (const { name } of (await store.list({ prefix: `r:${id}:` })).keys) await store.delete(name);
   // What it had earned its maker and not yet been let spend goes with it.
   await forget(env.SCORES, shared);
+  // Whatever was reported of it has been dealt with.
+  await resolved(env.SCORES, "game", id);
   return json({ ok: true });
 }
 

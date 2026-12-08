@@ -7,6 +7,7 @@
 import { fromHere, shownHandle, userOf } from "./auth.ts";
 import { drawn, isAdmin, json, refused, type Env, type Shared, type Store } from "./api.ts";
 import type { Database, Statement } from "./leaderboard.ts";
+import { NOT_MUCH_REPORTED, resolved } from "./moderation.ts";
 
 export const LIKE_POINTS = 1;
 export const COMMENT_POINTS = 2;
@@ -162,9 +163,12 @@ async function read(db: Database, shared: Shared, mine: string | null, admin: bo
     .bind(shared.id, COMMENTS_SHOWN)
     .all<Row>();
   const maker = makerOf(shared);
+  // How many there are in all: more than are shown, on a game much talked about.
+  const said = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE game_id = ? AND deleted_at IS NULL").bind(shared.id).first<{ n: number }>())?.n ?? 0;
   return {
     likeCount: likes,
     likedByMe: liked,
+    commentCount: said,
     comments: rows.results.map((row) => ({
       id: row.id,
       // Somebody whose handle went to another account is nobody by handle until they sign in again.
@@ -271,6 +275,7 @@ export async function community(request: Request, env: Env, store: Store, parts:
     // Whoever wrote it, whoever made the game, and the keeper.
     if (!admin && user?.id !== comment.user_id && user?.id !== makerOf(shared)) return refused(403, "not yours to delete");
     await db.prepare("UPDATE comments SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL").bind(at, parts[3]).run();
+    await resolved(db, "comment", parts[3]!);
     // The points go when its writer has none left standing on the game.
     await reconcile(db, shared, comment.user_id, "comment", now);
     await settle(db, shared, at);
@@ -309,7 +314,7 @@ export async function shelf(request: Request, env: Env, parts: string[]): Promis
       db,
       `SELECT s.game_id, s.title, s.points, s.like_count, s.comment_count, s.hidden, s.listed_at, u.handle
          FROM game_stats s JOIN users u ON u.id = s.owner_id
-         WHERE s.listed_at IS NOT NULL AND s.points >= ?1 AND u.blocked = 0 AND (s.hidden = 0 OR ?2 = 1)
+         WHERE s.listed_at IS NOT NULL AND s.points >= ?1 AND u.blocked = 0 AND ((s.hidden = 0 AND ${NOT_MUCH_REPORTED}) OR ?2 = 1)
          ORDER BY s.points DESC, s.listed_at DESC, s.game_id ASC LIMIT ?3`,
       [HOMEPAGE_MIN_POINTS, all ? 1 : 0, SHELF_SHOWN],
     ).all<Listed>();

@@ -185,6 +185,17 @@ Consequences that span files:
 /api/community/games/<id>/hidden`, from `/admin`). That is the one list of shared games there is; a game below it is
   still reached by its address only. Served by vite alone the question gets an empty shelf (`withoutService` in the
   vite config), so a front page with no service behind it asks without failing.
+- **A report is somebody signed in's** (`share/moderation.ts`, `migrations/0005_reports.sql`): `POST /api/reports`
+  (`{ targetType: game | comment, targetId, reason, detail? }`, one a person a thing, twenty a day), so nobody sends a
+  hundred. The keeper's are `GET /api/admin/reports` (gathered by what they are about, the most reported first),
+  `POST /api/admin/reports/dismiss` and `POST /api/admin/users/blocked`; taking a game down and deleting a comment are
+  the ways there already were, and close what was said of them (`resolved`). A game three people have open reports
+  against is off the shelf until the keeper has looked (`NOT_MUCH_REPORTED`, a condition of the shelf's query: nothing
+  is written, so dismissing puts it back). The play page reports this way where the site keeps comments, and the old
+  way (words to a KV record, from anybody) where it does not; both lists are on `/admin`.
+- **SQL takes plain `?`s.** The SQLite of the oldest Node the tests run on takes no value by number (`?3`); a statement
+  that wants one value in several places goes through `named` in `share/community.ts`, and `tests/sqlite.ts` refuses a
+  numbered value on every Node.
 - **A game's files are its folder plus three of its own**: `tests/bots-<id>.ts` (its bot, if the solver cannot win it),
   `tests/<id>.test.ts` and `e2e/<id>.spec.ts` (the eleven newest games; the older ones are in `tests/games.test.ts`,
   `tests/bots.ts` and `e2e/playground.spec.ts`). A new game is also added, in alphabetical order, to the id list in

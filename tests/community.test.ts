@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { handle, type Env, type Store } from "../share/api.ts";
 import { COMMENT_EVERY_SECONDS, COMMENT_POINTS, HOMEPAGE_MIN_POINTS, LIKE_POINTS, MOST_COMMENT, MOST_COMMENTS_A_DAY } from "../share/community.ts";
+import { MOST_DETAIL, MOST_REPORTS_A_DAY_EACH, REPORTS_THAT_HIDE } from "../share/moderation.ts";
 import { game, levels } from "./helpers.ts";
 import { database } from "./sqlite.ts";
 
@@ -75,7 +76,7 @@ describe("likes", () => {
     const maker = person("maker00000000001", "maker");
     const fan = person("fan0000000000001", "fan");
     const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
-    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toMatchObject({ likeCount: 0, likedByMe: false, comments: [] });
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toEqual({ likeCount: 0, likedByMe: false, commentCount: 0, comments: [] });
 
     expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
     expect(points("maker00000000001")).toBe(LIKE_POINTS);
@@ -233,8 +234,13 @@ describe("comments", () => {
     expect(await say("one too many")).toMatchObject({ status: 429, body: { error: expect.stringMatching(/a day/) } });
     later(86_400);
     expect((await say("tomorrow")).status).toBe(201);
-    // The latest fifty are shown.
     expect((await anybody("GET", `/api/games/${id}/comments`)).body.comments).toHaveLength(MOST_COMMENTS_A_DAY + 1);
+    // The latest fifty are shown, and how many there are in all is said beside them.
+    const at = new Date(NOW).toISOString();
+    for (let n = 0; n < 40; n++)
+      db.raw.prepare("INSERT INTO comments (id, game_id, user_id, body, created_at) VALUES (?, ?, 'fan0000000000001', 'more', ?)").run(`more${n}`, id, at);
+    const many = (await anybody("GET", `/api/games/${id}/comments`)).body;
+    expect([many.comments.length, many.commentCount]).toEqual([50, MOST_COMMENTS_A_DAY + 41]);
   });
 });
 
@@ -403,5 +409,121 @@ describe("the shelf of the front page", () => {
   test("a site with nowhere to keep one has an empty shelf", async () => {
     delete env.SCORES;
     expect(await anybody("GET", "/api/community/games")).toEqual({ status: 200, body: { games: [] } });
+  });
+});
+
+describe("reports, and what the keeper does about them", () => {
+  const KEEPER = "keeper-of-the-site";
+  const queue = async () => (await anybody("GET", "/api/admin/reports", undefined, KEEPER)).body.reports as any[];
+  const shelved = async () => ((await anybody("GET", "/api/community/games")).body.games as { id: string }[]).map((game) => game.id);
+  const fans = (count: number, from = 0) => Array.from({ length: count }, (_, n) => person(`rep${String(from + n).padStart(13, "0")}`, `rep_${from + n}`));
+
+  test("a report is somebody signed in's, of something that is there, one a person a thing", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const about = { targetType: "game", targetId: id, reason: "spam" };
+    expect(await anybody("POST", "/api/reports", about)).toMatchObject({ status: 401, body: { signIn: true } });
+    expect((await fan("POST", "/api/reports", about, "https://elsewhere.test")).status).toBe(403);
+    for (const not of [
+      { ...about, targetType: "user" },
+      { ...about, targetId: "no such/thing" },
+      { ...about, reason: "dislike" },
+      { ...about, detail: "x".repeat(MOST_DETAIL + 1) },
+    ])
+      expect((await fan("POST", "/api/reports", not)).status).toBe(400);
+    expect((await fan("POST", "/api/reports", { ...about, targetId: "Nope12345678" })).status).toBe(404);
+    expect((await fan("POST", "/api/reports", { ...about, targetType: "comment" })).status).toBe(404);
+
+    expect(await fan("POST", "/api/reports", { ...about, detail: "  the same thing, pasted over and over  " })).toEqual({ status: 201, body: { ok: true } });
+    // Said again, it is the report they made: there is still one.
+    expect(await fan("POST", "/api/reports", { ...about, reason: "other" })).toEqual({ status: 200, body: { ok: true, already: true } });
+    expect(await queue()).toEqual([
+      {
+        targetType: "game",
+        targetId: id,
+        open: 1,
+        reports: [{ reason: "spam", detail: "the same thing, pasted over and over", at: new Date(NOW).toISOString(), by: "fan" }],
+        game: { id, title: "Lantern Keeper", path: `/p/${id}` },
+        maker: { userId: "maker00000000001", handle: "maker", blocked: false },
+        hidesFromShelf: false,
+      },
+    ]);
+    // The queue is the keeper's alone.
+    expect((await anybody("GET", "/api/admin/reports")).status).toBe(403);
+    expect((await fan("GET", "/api/admin/reports")).status).toBe(403);
+    // So many a day from one person.
+    const more = [];
+    for (let n = 0; n < MOST_REPORTS_A_DAY_EACH; n++) more.push(((await maker("POST", "/api/games", bundle())).body as { id: string }).id);
+    const answers = [];
+    for (const other of more) answers.push((await fan("POST", "/api/reports", { ...about, targetId: other })).status);
+    expect(answers.filter((status) => status === 201)).toHaveLength(MOST_REPORTS_A_DAY_EACH - 1);
+    expect(answers.at(-1)).toBe(429);
+  });
+
+  test("a game several people reported is kept off the shelf until the keeper has looked; dismissed, it is back", async () => {
+    const maker = person("maker00000000001", "maker");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const people = fans(HOMEPAGE_MIN_POINTS);
+    for (const one of people) await one("POST", `/api/games/${id}/like`, { liked: true });
+    expect(await shelved()).toEqual([id]);
+    for (const one of people.slice(0, REPORTS_THAT_HIDE - 1)) await one("POST", "/api/reports", { targetType: "game", targetId: id, reason: "inappropriate" });
+    expect(await shelved()).toEqual([id]);
+    await people[REPORTS_THAT_HIDE]!("POST", "/api/reports", { targetType: "game", targetId: id, reason: "copyright" });
+    expect(await shelved()).toEqual([]);
+    expect((await queue())[0]).toMatchObject({ targetId: id, open: REPORTS_THAT_HIDE, hidesFromShelf: true });
+    // Its address goes on working meanwhile.
+    expect((await anybody("GET", `/api/games/${id}`)).status).toBe(200);
+    expect((await anybody("POST", "/api/admin/reports/dismiss", { targetType: "game", targetId: id })).status).toBe(403);
+    expect((await anybody("POST", "/api/admin/reports/dismiss", { targetType: "game", targetId: id }, KEEPER)).status).toBe(200);
+    expect(await queue()).toEqual([]);
+    expect(await shelved()).toEqual([id]);
+    // Whoever reported it has said so: the same report again opens nothing.
+    expect((await people[0]!("POST", "/api/reports", { targetType: "game", targetId: id, reason: "spam" })).body).toEqual({ ok: true, already: true });
+    expect(await queue()).toEqual([]);
+  });
+
+  test("the most reported comes first; taking a game down or deleting a comment closes what was said of it", async () => {
+    const maker = person("maker00000000001", "maker");
+    const writer = person("writer0000000001", "writer");
+    const people = fans(3);
+    const one = ((await maker("POST", "/api/games", bundle())).body as { id: string }).id;
+    const two = ((await maker("POST", "/api/games", bundle())).body as { id: string }).id;
+    const comment = (await writer("POST", `/api/games/${two}/comments`, { body: "something unkind" })).body.id as string;
+    await people[0]!("POST", "/api/reports", { targetType: "game", targetId: one, reason: "spam" });
+    for (const each of people) await each("POST", "/api/reports", { targetType: "comment", targetId: comment, reason: "harassment" });
+    const listed = await queue();
+    expect(listed.map((entry) => [entry.targetType, entry.open])).toEqual([
+      ["comment", 3],
+      ["game", 1],
+    ]);
+    expect(listed[0]).toMatchObject({
+      comment: { id: comment, gameId: two, body: "something unkind", path: `/p/${two}` },
+      maker: { userId: "writer0000000001", handle: "writer", blocked: false },
+    });
+    // The keeper deletes the comment and takes the game down, by the ways there already are.
+    expect((await anybody("DELETE", `/api/games/${two}/comments/${comment}`, undefined, KEEPER)).status).toBe(200);
+    expect((await anybody("DELETE", `/api/games/${one}`, undefined, KEEPER)).status).toBe(200);
+    expect(await queue()).toEqual([]);
+    expect(db.raw.prepare("SELECT status, COUNT(*) AS n FROM reports GROUP BY status").all()).toEqual([{ status: "actioned", n: 4 }]);
+  });
+
+  test("somebody set aside shares, likes, says and reports nothing, and nothing of theirs is on the shelf — until let back", async () => {
+    const maker = person("maker00000000001", "maker");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    for (const one of fans(HOMEPAGE_MIN_POINTS)) await one("POST", `/api/games/${id}/like`, { liked: true });
+    const aside = (blocked: unknown, key?: string) => anybody("POST", "/api/admin/users/blocked", { userId: "maker00000000001", blocked }, key);
+    expect((await aside(true)).status).toBe(403);
+    expect((await aside("yes", KEEPER)).status).toBe(400);
+    expect((await anybody("POST", "/api/admin/users/blocked", { userId: "nobody0000000000", blocked: true }, KEEPER)).status).toBe(404);
+    expect((await aside(true, KEEPER)).body).toEqual({ ok: true, blocked: true });
+    expect(await shelved()).toEqual([]);
+    expect((await maker("POST", "/api/games", bundle())).status).toBe(403);
+    expect((await maker("POST", `/api/games/${id}/like`, { liked: true })).status).toBe(403);
+    expect((await maker("POST", `/api/games/${id}/comments`, { body: "hello" })).status).toBe(403);
+    expect((await maker("POST", "/api/reports", { targetType: "game", targetId: id, reason: "spam" })).status).toBe(403);
+    await aside(false, KEEPER);
+    expect(await shelved()).toEqual([id]);
+    expect((await maker("POST", `/api/games/${id}/comments`, { body: "hello" })).status).toBe(201);
   });
 });
