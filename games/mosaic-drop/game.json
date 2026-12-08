@@ -200,8 +200,6 @@
       "message": "The mosaic is clear."
     }
   ],
-  "best": "moves",
-  "bestIs": "lowest",
   "daily": {
     "levels": "each",
     "epoch": "2026-12-08"

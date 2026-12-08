@@ -1,37 +1,259 @@
-// The playground: every game under games/ and its levels, played by the one engine.
+// The playground & Daily Hub: Today's Challenges, Score Challenge, and full-viewport gameplay (no left bar while playing).
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
+import { dayCount, dayOf } from "../src/daily.ts";
 import { mountGame, type Player } from "../src/player.ts";
 import { heldOf } from "./held.ts";
+import { gameIcon } from "./icons.ts";
 import { boardOf } from "./scores.ts";
 import { games } from "virtual:games";
 
 type Entry = { game: Game; doc: unknown; levels: Level[]; assets: Record<string, string> };
 
-// The games this build holds (every one under games/, or the ones the finished site shows), in the order of their ids.
 const entries: Entry[] = games.map(({ doc, levels, assets }) => {
   const game = loadGame(doc);
   return { game, doc, levels: levels.map((level) => loadLevel(game, level)), assets };
 });
+const byId = new Map(entries.map((entry) => [entry.game.id, entry]));
+
+const DAILY_ORDER = ["letter-loom", "pebble-pop", "lantern-keeper", "mosaic-drop"] as const;
+const DAILY_PUZZLE_IDS = new Set(["lantern-keeper", "mosaic-drop"]);
+const DAILY_SUBTITLES: Record<string, string> = {
+  "letter-loom": "Word of the day · 1 attempt",
+  "pebble-pop": "Beat today's target score",
+  "lantern-keeper": "Today's lantern puzzle",
+  "mosaic-drop": "Today's mosaic puzzle",
+};
 
 const nav = document.getElementById("games")!;
 const stage = document.getElementById("stage")!;
 const script = document.getElementById("script")!;
+const hubAccount = document.getElementById("hub-account")!;
+const dailyHub = document.getElementById("daily-hub")!;
+const dailyMeta = document.getElementById("daily-meta")!;
+const dailyCards = document.getElementById("daily-cards")!;
+const scoreHub = document.getElementById("score-hub")!;
+const scoreCards = document.getElementById("score-cards")!;
+const allGamesSection = document.getElementById("all-games-section")!;
+
 let player: Player | undefined;
 
-// On a phone the page is one thing at a time: the list of games, or a game filling the screen.
-const phone = window.matchMedia("(max-width: 760px)");
+type DailyStatus = {
+  date: string;
+  signedIn: boolean;
+  signIn: boolean;
+  handle?: string;
+  completed: Record<string, boolean>;
+  milestones: Record<string, boolean>;
+  streak: number;
+  playerPoints: number;
+};
+
+const LOCAL_DAILY_KEY = "mulmogames.daily.local";
+type LocalDaily = { byDate: Record<string, string[]> };
+function readLocalDaily(): LocalDaily {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_DAILY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<LocalDaily>) : null;
+    return { byDate: parsed && typeof parsed.byDate === "object" && parsed.byDate ? parsed.byDate : {} };
+  } catch {
+    return { byDate: {} };
+  }
+}
+function markLocalDaily(date: string, gameId: string): void {
+  const data = readLocalDaily();
+  const list = new Set(data.byDate[date] ?? []);
+  list.add(gameId);
+  data.byDate[date] = [...list];
+  try {
+    window.localStorage.setItem(LOCAL_DAILY_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+function localStreak(today: string): number {
+  const data = readLocalDaily();
+  const days = new Set<number>();
+  for (const [date, ids] of Object.entries(data.byDate)) {
+    if (ids.length === 0) continue;
+    const n = dayCount(date);
+    if (n !== null) days.add(n);
+  }
+  const nowDay = dayCount(today);
+  if (nowDay === null) return 0;
+  let cursor = days.has(nowDay) ? nowDay : days.has(nowDay - 1) ? nowDay - 1 : null;
+  if (cursor === null) return 0;
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak++;
+    cursor--;
+  }
+  return streak;
+}
+
+let status: DailyStatus = {
+  date: dayOf(Date.now()),
+  signedIn: false,
+  signIn: false,
+  completed: Object.fromEntries(DAILY_ORDER.map((id) => [id, false])),
+  milestones: { "grove-doubles": false },
+  streak: 0,
+  playerPoints: 0,
+};
+
+function mergeLocalIntoStatus(): void {
+  // Signed-in accounts use server-verified progress only; local progress is for guests.
+  if (status.signedIn) return;
+  const today = status.date;
+  const local = readLocalDaily().byDate[today] ?? [];
+  for (const id of local) {
+    if (id in status.completed) status.completed[id] = true;
+  }
+  status.streak = localStreak(today);
+}
+mergeLocalIntoStatus();
+
+async function refreshStatus(): Promise<void> {
+  const response = await fetch("/api/daily/status").catch(() => null);
+  if (response?.ok && (response.headers.get("content-type") ?? "").includes("json")) {
+    const data = (await response.json().catch(() => null)) as Partial<DailyStatus> | null;
+    if (data && typeof data.date === "string" && data.completed) {
+      status = {
+        date: data.date,
+        signedIn: Boolean(data.signedIn),
+        signIn: Boolean(data.signIn),
+        ...(data.handle ? { handle: data.handle } : {}),
+        completed: { ...Object.fromEntries(DAILY_ORDER.map((id) => [id, false])), ...data.completed },
+        milestones: { "grove-doubles": false, ...(data.milestones ?? {}) },
+        streak: typeof data.streak === "number" ? data.streak : 0,
+        playerPoints: typeof data.playerPoints === "number" ? data.playerPoints : 0,
+      };
+    }
+  }
+  mergeLocalIntoStatus();
+  renderHub();
+}
+
+function renderHub(): void {
+  // Header account / streak badge
+  hubAccount.replaceChildren();
+  if (status.signedIn) {
+    const pill = document.createElement("span");
+    pill.className = "hub-pill";
+    const parts = [status.handle ? `@${status.handle}` : "Signed in", `${status.playerPoints} pt`, ...(status.streak > 0 ? [`🔥 ${status.streak}d`] : [])];
+    pill.textContent = parts.join(" · ");
+    hubAccount.append(pill);
+  } else if (status.signIn) {
+    const link = document.createElement("a");
+    link.className = "hub-signin";
+    link.href = `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search)}`;
+    link.textContent = "Sign in with X";
+    hubAccount.append(link);
+  }
+
+  // Today's Challenges (4 daily games)
+  const dailyEntries = DAILY_ORDER.map((id) => byId.get(id)).filter((e): e is Entry => Boolean(e));
+  dailyHub.hidden = dailyEntries.length === 0;
+  if (dailyEntries.length > 0) {
+    const doneCount = dailyEntries.filter((e) => status.completed[e.game.id]).length;
+    dailyMeta.replaceChildren();
+    const prog = document.createElement("span");
+    prog.className = `hub-badge${doneCount === dailyEntries.length ? " is-done" : ""}`;
+    prog.textContent = `Today: ${doneCount} / ${dailyEntries.length}`;
+    dailyMeta.append(prog);
+    if (status.streak > 0) {
+      const streak = document.createElement("span");
+      streak.className = "hub-badge hub-streak";
+      streak.textContent = `🔥 ${status.streak} ${status.streak === 1 ? "day" : "days"}`;
+      dailyMeta.append(streak);
+    }
+
+    dailyCards.replaceChildren();
+    for (const entry of dailyEntries) {
+      const done = Boolean(status.completed[entry.game.id]);
+      const card = document.createElement("div");
+      card.className = `hub-card${done ? " is-cleared" : ""}`;
+      card.dataset.game = entry.game.id;
+
+      const main = document.createElement("button");
+      main.type = "button";
+      main.className = "hub-card-main";
+      main.append(gameIcon(entry.game.id, "game-icon hub-icon"));
+
+      const body = document.createElement("div");
+      body.className = "hub-card-body";
+      const title = document.createElement("strong");
+      title.textContent = entry.game.title;
+      const sub = document.createElement("span");
+      sub.className = "hub-card-sub";
+      sub.textContent = DAILY_SUBTITLES[entry.game.id] ?? entry.game.description ?? "";
+      const state = document.createElement("span");
+      state.className = `hub-card-state${done ? " is-done" : ""}`;
+      state.textContent = done ? "✓ Cleared" : "Play today →";
+      body.append(title, sub, state);
+      main.append(body);
+      main.onclick = () => open(entry, { daily: true });
+
+      const foot = document.createElement("div");
+      foot.className = "hub-card-foot";
+      const practice = document.createElement("button");
+      practice.type = "button";
+      practice.className = "hub-practice-link";
+      practice.textContent = entry.levels.length > 1 ? `Practice (${entry.levels.length} levels)` : "Practice";
+      practice.onclick = () => open(entry, { daily: false });
+      foot.append(practice);
+
+      card.append(main, foot);
+      dailyCards.append(card);
+    }
+  }
+
+  // Score Challenge (Grove Doubles / 2048)
+  const doubles = byId.get("grove-doubles");
+  scoreHub.hidden = !doubles;
+  if (doubles) {
+    const reached = Boolean(status.milestones["grove-doubles"]);
+    scoreCards.replaceChildren();
+    const card = document.createElement("div");
+    card.className = `hub-card${reached ? " is-cleared" : ""}`;
+    card.dataset.game = doubles.game.id;
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "hub-card-main";
+    main.append(gameIcon(doubles.game.id, "game-icon hub-icon"));
+    const body = document.createElement("div");
+    body.className = "hub-card-body";
+    const title = document.createElement("strong");
+    title.textContent = doubles.game.title;
+    const sub = document.createElement("span");
+    sub.className = "hub-card-sub";
+    sub.textContent = "Reach 2048 for +5 pt · High-score board";
+    const state = document.createElement("span");
+    state.className = `hub-card-state${reached ? " is-done" : ""}`;
+    state.textContent = reached ? "✓ 2048 Reached (+5 pt)" : "Play →";
+    body.append(title, sub, state);
+    main.append(body);
+    main.onclick = () => open(doubles, { daily: false });
+    card.append(main);
+    scoreCards.append(card);
+  }
+
+  // On featured builds (only the 5 hub games), hide the redundant "All Games" list so the Hub stays spotless.
+  const featuredOnly = entries.length <= 5 && dailyEntries.length > 0;
+  allGamesSection.hidden = featuredOnly;
+}
 
 function close(): void {
   player?.dispose();
   player = undefined;
   document.body.classList.remove("playing");
   [...nav.children].forEach((button) => button.classList.remove("active"));
-  history.replaceState(null, "", location.pathname);
+  const params = new URLSearchParams(location.search);
+  params.delete("daily");
+  const search = params.toString();
+  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}`);
+  void refreshStatus();
 }
 
-// `?seed=…` in the address deals the first play of the game opened with the page from that seed (a game with
-// `random: "fresh"`): a deal to hand to someone, and what a test of such a game starts from. `?level=3` opens its third
-// level, and `?daily` its board of the day. These are of the game the page was opened with, not of the next one picked.
 const query = new URLSearchParams(location.search);
 const whole = (name: string) => (/^-?\d+$/.test(query.get(name) ?? "") ? Number(query.get(name)) : undefined);
 const seedAsked = whole("seed");
@@ -39,49 +261,134 @@ const levelAsked = whole("level");
 const dailyAsked = query.has("daily");
 let askedUsed = false;
 
-function open(entry: Entry): void {
+function nextDailyFor(currentId: string): { label: string; go: () => void } | null {
+  const candidates = DAILY_ORDER.filter((id) => id !== currentId && byId.has(id) && !status.completed[id]);
+  const nextId = candidates[0];
+  if (nextId) {
+    const nextEntry = byId.get(nextId)!;
+    return { label: `Next daily: ${nextEntry.game.title} →`, go: () => open(nextEntry, { daily: true }) };
+  }
+  return {
+    label: status.completed[currentId] ? "All daily challenges done · Back to Home" : "Back to Today's Challenges",
+    go: close,
+  };
+}
+
+function open(entry: Entry, opts?: { daily?: boolean }): void {
   player?.dispose();
   const first = !askedUsed;
   askedUsed = true;
   const startAt = first && levelAsked !== undefined && levelAsked >= 1 && levelAsked <= entry.levels.length ? levelAsked - 1 : 0;
-  // Where somebody else finds the same board: today's, or the one dealt from a seed.
+  const startDaily = opts?.daily ?? (first && dailyAsked);
   const address = (play: { daily: boolean; level: number; seed?: number }) => {
     const search = play.daily ? "?daily" : play.seed === undefined ? "" : `?seed=${play.seed}${play.level > 0 ? `&level=${play.level + 1}` : ""}`;
     return `${location.origin}${location.pathname}${search}#${entry.game.id}`;
   };
+  const isDailyPuzzle = DAILY_PUZZLE_IDS.has(entry.game.id);
+  const onDailyClear = isDailyPuzzle
+    ? async (play: { daily: string; log: unknown }) => {
+        const res = await fetch(`/api/daily/${encodeURIComponent(entry.game.id)}/clear`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(play),
+        }).catch(() => null);
+        if (!res || !(res.headers.get("content-type") ?? "").includes("json")) return null;
+        if (res.status === 401) {
+          return status.signIn ? { signIn: `/api/auth/x/start?next=${encodeURIComponent(`${location.pathname}?daily#${entry.game.id}`)}` } : null;
+        }
+        if (!res.ok) return null;
+        const data = (await res.json()) as { points?: { earned: number; total: number } };
+        if (data.points) {
+          status.completed[entry.game.id] = true;
+          status.playerPoints = data.points.total;
+          return data.points;
+        }
+        return null;
+      }
+    : undefined;
+
+  const rawBoard = boardOf(entry.game.id);
+  let dailyTarget: number | undefined;
+  const board = rawBoard
+    ? {
+        ...rawBoard,
+        async list(queryBoard: Parameters<typeof rawBoard.list>[0]) {
+          const listed = await rawBoard.list(queryBoard);
+          if (queryBoard.daily && typeof listed?.target === "number") dailyTarget = listed.target;
+          return listed;
+        },
+        async post(run: Parameters<typeof rawBoard.post>[0]) {
+          const res = await rawBoard.post(run);
+          if (!("error" in res) && res.points) {
+            status.playerPoints = res.points.total;
+            if (run.daily && (res.points.earned > 0 || status.completed[entry.game.id])) {
+              status.completed[entry.game.id] = true;
+            }
+            if (entry.game.id === "grove-doubles" && res.points.earned > 0) status.milestones["grove-doubles"] = true;
+          }
+          return res;
+        },
+      }
+    : undefined;
+
+  const params = new URLSearchParams(location.search);
+  if (opts?.daily === true) params.set("daily", "");
+  else if (opts?.daily === false) params.delete("daily");
+  const nextSearch = params.toString().replace(/=(?=&|$)/g, "");
+  history.replaceState(null, "", `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}#${entry.game.id}`);
+
   player = mountGame(stage, entry.game, entry.levels, startAt, (src) => entry.assets[src], {
     onExit: close,
+    icon: gameIcon(entry.game.id, "game-icon gs-header-icon"),
     address,
-    // The site's boards of scores, for the games it keeps them of.
-    ...(boardOf(entry.game.id) ? { board: boardOf(entry.game.id)! } : {}),
-    // The day of a game whose day has a secret is played by the site, where the site holds days.
+    ...(board ? { board } : {}),
     ...(entry.game.daily?.secret ? { held: heldOf(entry.game.id) } : {}),
-    ...(first && dailyAsked ? { daily: true } : {}),
+    ...(onDailyClear ? { onDailyClear } : {}),
+    onCleared: ({ daily, won, score }) => {
+      if (!daily) return;
+      if (won) {
+        if (!status.signedIn) {
+          markLocalDaily(daily, entry.game.id);
+          status.streak = localStreak(status.date);
+        }
+        status.completed[entry.game.id] = true;
+      } else if (!status.signedIn && entry.game.id === "pebble-pop" && dailyTarget !== undefined && score !== undefined && score > dailyTarget) {
+        markLocalDaily(daily, entry.game.id);
+        status.completed[entry.game.id] = true;
+        status.streak = localStreak(status.date);
+      }
+    },
+    nextDaily: () => nextDailyFor(entry.game.id),
+    ...(startDaily ? { daily: true } : {}),
     ...(first && seedAsked !== undefined ? { seed: seedAsked } : {}),
   });
   document.body.classList.add("playing");
   script.textContent = JSON.stringify(entry.doc, null, 2);
   [...nav.children].forEach((button, i) => button.classList.toggle("active", entries[i] === entry));
-  history.replaceState(null, "", `#${entry.game.id}`);
 }
 
 for (const entry of entries) {
   const button = document.createElement("button");
+  button.append(gameIcon(entry.game.id, "game-icon nav-icon"));
+  const text = document.createElement("div");
+  text.className = "nav-text";
   const name = document.createElement("strong");
   name.textContent = entry.game.title;
   const about = document.createElement("span");
   about.textContent = `${entry.game.description ?? ""}${entry.levels.length > 1 ? ` · ${entry.levels.length} levels` : ""}`;
-  button.append(name, about);
+  text.append(name, about);
+  button.append(text);
   button.onclick = () => open(entry);
   nav.append(button);
 }
 
-const asked = entries.find((e) => e.game.id === location.hash.slice(1));
-// A phone with no game asked for starts at the list; a wide page shows the first game beside it.
-if (asked || !phone.matches) open(asked ?? entries[0]!);
+renderHub();
+void refreshStatus();
 
-// The shelf: games people made that others liked enough (share/community.ts). Made by users, not by us — every
-// word is set as text, and each is played on its own page. A site without the service has none.
+const asked = entries.find((e) => e.game.id === location.hash.slice(1));
+if (asked) open(asked);
+
+// The shelf: games people made that others liked enough (share/community.ts).
 type Shelved = { title: string; author?: string; path: string; likeCount: number };
 void (async () => {
   const response = await fetch("/api/community/games").catch(() => null);

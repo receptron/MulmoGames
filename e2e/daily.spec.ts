@@ -117,11 +117,11 @@ test("Lantern Keeper: the puzzle of the day is one of its levels, each in its tu
   }
   await expect.poll(async () => (await summary(page)).outcome?.result).toBe("win");
   await expect(page.locator(".gs-level-name")).toHaveText("Daily #2");
-  await expect(page.locator(".gs-best")).toHaveText(`Today's new best: ${solved.inputs.length}`);
+  await expect(page.locator(".gs-best")).toHaveCount(0);
   expect((await player.getAttribute("data-share"))!.split("\n")[0]).toBe("Lantern Keeper — Daily #2");
-  // Tomorrow's is tomorrow's: the button plays today's again.
-  await expect(page.locator(".gs-overlay .gs-primary")).toHaveText("Play again");
-  await page.locator(".gs-overlay .gs-primary").click();
+  // Tomorrow's is tomorrow's: no "Next level" button, only "Next daily" and "Play again".
+  await expect(page.locator(".gs-overlay .gs-next-daily")).toBeVisible();
+  await page.locator(".gs-overlay button", { hasText: "Play again" }).click();
   expect(await summary(page)).toMatchObject({ level: 1, daily: "2026-12-09", outcome: null });
 
   // Off, the levels are there to pick as ever; on again the day after, it is the next level's turn.

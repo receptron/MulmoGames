@@ -226,8 +226,6 @@
       "message": "Every lantern is lit."
     }
   ],
-  "best": "moves",
-  "bestIs": "lowest",
   "daily": {
     "levels": "each",
     "epoch": "2026-12-08"

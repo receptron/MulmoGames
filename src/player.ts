@@ -67,6 +67,8 @@ export type Player = { session: () => Session; dispose: () => void };
  */
 export type PlayerOptions = {
   onExit?: () => void;
+  /** Optional icon shown beside the game title in the header. */
+  icon?: HTMLElement;
   seed?: number;
   /** Begins with the board of the day, where the game has one (`daily`). */
   daily?: boolean;
@@ -76,6 +78,12 @@ export type PlayerOptions = {
   board?: Board;
   /** The day's play of a game whose day has a secret (`daily.secret`), where the page's site holds it: without, no day. */
   held?: Held;
+  /** Records a replay-verified daily puzzle clear (without a score leaderboard) and returns points earned or a sign-in link. */
+  onDailyClear?: (play: { daily: string; log: Packed }) => Promise<{ earned: number; total: number } | { signIn: string } | null>;
+  /** Called once when a play is won (or a daily challenge finishes) so the host can update progress & streak. */
+  onCleared?: (play: { daily: string | null; level: number; won: boolean; score?: number }) => void;
+  /** When in Daily mode, returns the primary next action after finishing (e.g. "Next daily challenge →"). */
+  nextDaily?: () => { label: string; go: () => void } | null;
 };
 
 /** What the site answered an input of a play it holds: the state as a page may have it, and what the input raised. */
@@ -153,7 +161,29 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const header = el("div", "gs-header");
   const title = el("div", "gs-title", game.title);
   const picker = el("select", "gs-levels");
-  levels.forEach((level, i) => picker.add(new Option(`${i + 1}. ${level.title}`, String(i))));
+  const clearedKey = `mulmogamescript.cleared.${game.id}`;
+  const loadCleared = (): Set<number> => {
+    try {
+      const raw = window.localStorage.getItem(clearedKey);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return new Set(Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === "number") : []);
+    } catch {
+      return new Set();
+    }
+  };
+  const clearedLevels = loadCleared();
+  const markLevelCleared = (lvl: number) => {
+    if (clearedLevels.has(lvl)) return;
+    clearedLevels.add(lvl);
+    try {
+      window.localStorage.setItem(clearedKey, JSON.stringify([...clearedLevels]));
+    } catch {
+      // Ignore storage errors.
+    }
+    const opt = picker.options[lvl];
+    if (opt) opt.text = `✓ ${lvl + 1}. ${levels[lvl]!.title}`;
+  };
+  levels.forEach((level, i) => picker.add(new Option(`${clearedLevels.has(i) ? "✓ " : ""}${i + 1}. ${level.title}`, String(i))));
   // A game of one board has nothing to pick.
   picker.hidden = levels.length < 2;
   const hud = el("div", "gs-hud");
@@ -163,6 +193,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     back.onclick = options.onExit;
     header.append(back);
   }
+  if (options.icon) header.append(options.icon);
   // The shell's own corner of the header: the list of levels, and sound on or off. They stay together on one row.
   const corner = el("div", "gs-corner");
   corner.append(picker);
@@ -643,6 +674,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (outcome) {
       const beaten = record(session.state);
       if (beaten) show(session.state, instant);
+      if (outcome.result === "win" && day === null && levels.length > 1) markLevelCleared(index);
+      if (clearedNotified !== session.state) {
+        clearedNotified = session.state;
+        if (outcome.result === "win" || (day !== null && outcome.result === "end")) {
+          const score = bestOf(game, session.state);
+          options.onCleared?.({ daily: day, level: index, won: outcome.result === "win", ...(score !== null ? { score } : {}) });
+        }
+      }
       overlay.append(
         el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : outcome.result === "end" ? "Game over" : "Try again"),
         // Which level it was, where there are several: the name of a puzzle's picture is part of having solved it.
@@ -655,6 +694,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         const words = day !== null ? (beaten ? "Today's new best" : "Today's best") : beaten ? "New best" : "Best";
         overlay.append(el("div", `gs-best${beaten ? " gs-beaten" : ""}`, `${words}: ${kept}`));
       }
+      const dailyClearNote = dailyClearOf(session.state);
+      if (dailyClearNote) overlay.append(dailyClearNote);
       const told = handedOn();
       if (told !== null) {
         root.dataset.share = told;
@@ -671,7 +712,20 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       action.onclick = () => (onward ? load(index + 1) : send({ type: "input.restart" }));
       // A day the site holds is played once: there is nothing to press but the way out of it.
       const once = heldDay && day !== null;
-      overlay.append(once ? el("div", "gs-once", "One play a day — tomorrow's is another.") : action);
+      const nextDaily = day !== null ? options.nextDaily?.() : null;
+      if (nextDaily) {
+        const nextBtn = el("button", "gs-button gs-primary gs-next-daily", nextDaily.label);
+        nextBtn.onclick = nextDaily.go;
+        overlay.append(nextBtn);
+        if (!once) {
+          action.className = "gs-button";
+          overlay.append(action);
+        } else {
+          overlay.append(el("div", "gs-once", "One play a day — tomorrow's is another."));
+        }
+      } else {
+        overlay.append(once ? el("div", "gs-once", "One play a day — tomorrow's is another.") : action);
+      }
       // The overlay covers the game's own Undo, wherever the game put it: the last move can be taken back from here,
       // by a finger as well as by a key.
       if (game.controls.undo && !once) {
@@ -680,6 +734,31 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         overlay.append(back);
       }
     }
+  };
+
+  let clearedNotified: GameState | null = null;
+  let dailyClearBox: { state: GameState; node: HTMLElement } | null = null;
+  const dailyClearOf = (state: GameState): HTMLElement | null => {
+    if (!options.onDailyClear || day === null || heldDay || state.outcome?.result !== "win") return null;
+    if (dailyClearBox?.state === state) return dailyClearBox.node;
+    const node = el("div", "gs-daily-clear", "Recording today's clear…");
+    const run = { daily: day, log: pack(session.log) };
+    dailyClearBox = { state, node };
+    void options
+      .onDailyClear(run)
+      .then((res) => {
+        if (!res) return node.remove();
+        if ("signIn" in res) {
+          node.textContent = "";
+          const link = el("a", "gs-signin", "Sign in with X to earn +1 pt");
+          link.href = res.signIn;
+          node.append(link);
+          return;
+        }
+        node.textContent = res.earned > 0 ? `+${res.earned} pt (${res.total} in all)` : `Cleared today (${res.total} pt in all)`;
+      })
+      .catch(() => node.remove());
+    return node;
   };
 
   // The result of a play that ended, as a few lines to hand on: the game's name (and the day's number), what the game

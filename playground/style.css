@@ -503,44 +503,19 @@ body.playing {
 
 /* ── A wide page: the list at the side, a game always open beside it ── */
 @media (min-width: 761px) {
-  body,
-  body.playing {
-    flex-direction: row;
-    height: 100%;
-  }
-  aside,
-  body.playing aside {
-    display: block;
-    flex: none;
-    width: 300px;
-    padding: 24px 20px;
-    border-right: 1px solid #292e42;
-  }
-  main {
-    display: flex;
+  aside#hub {
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 28px 40px;
   }
   nav {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  nav button {
-    min-height: 0;
-    padding: 10px 12px;
-    border-radius: 10px;
-  }
-  nav button strong {
-    font-size: 15px;
-  }
-  details#source {
-    display: block;
-  }
-  .gs-back {
-    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
   }
   .gs-header {
     gap: 14px;
-    padding: 14px 20px;
+    padding: 12px 20px;
   }
   .gs-title {
     font-size: 18px;
@@ -1206,4 +1181,200 @@ a.gs-top-name:hover {
   margin-top: 8px;
   font-size: 14px;
   opacity: 0.8;
+}
+
+/* ── Daily Hub & Game Icons ── */
+.game-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.game-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gs-header-icon {
+  width: 28px;
+  height: 28px;
+}
+.hub-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.hub-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-pill {
+  padding: 6px 12px;
+  border: 1px solid #292e42;
+  border-radius: 999px;
+  background: #1f2335;
+  font-size: 13px;
+  color: #e0e6ff;
+}
+.hub-signin {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #e8b04a;
+  color: #16161e;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.hub-signin:hover {
+  filter: brightness(1.06);
+}
+.hub-section {
+  margin-bottom: 24px;
+}
+.hub-section[hidden] {
+  display: none;
+}
+.hub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.hub-head h2 {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa5ce;
+}
+.hub-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #24283b;
+  color: #c0caf5;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.hub-badge.is-done {
+  background: rgba(47, 163, 107, 0.22);
+  color: #73daca;
+}
+.hub-badge.hub-streak {
+  background: rgba(232, 176, 74, 0.18);
+  color: #f3c969;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.hub-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #292e42;
+  border-radius: 16px;
+  background: #1f2335;
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    transform 0.12s ease;
+}
+.hub-card:hover {
+  border-color: #414868;
+}
+.hub-card.is-cleared {
+  border-color: rgba(47, 163, 107, 0.5);
+}
+.hub-card-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hub-card-main:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.hub-icon {
+  width: 52px;
+  height: 52px;
+}
+.hub-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hub-card-body strong {
+  font-size: 16px;
+  color: #e6ecff;
+}
+.hub-card-sub {
+  font-size: 12.5px;
+  color: #7982a9;
+}
+.hub-card-state {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e8b04a;
+}
+.hub-card-state.is-done {
+  color: #73daca;
+}
+.hub-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 14px 10px;
+}
+.hub-practice-link {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #7982a9;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hub-practice-link:hover {
+  color: #c0caf5;
+  background: rgba(255, 255, 255, 0.05);
+}
+nav button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.nav-icon {
+  width: 36px;
+  height: 36px;
+}
+.nav-text {
+  min-width: 0;
+  flex: 1;
+}
+.gs-daily-clear {
+  margin: 6px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #73daca;
 }

@@ -128,10 +128,13 @@ test("the playground lists every game and draws the first one", async ({ page })
     "Thistle Drift",
     "Yewgate",
   ]);
-  await expect(page.locator("#games button.active strong")).toHaveText("Backroom Blackjack");
   await page.locator("#games button", { hasText: "Bramble Patch" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Bramble Patch");
+  // No left sidebar while playing: the hub is hidden and the back button returns to it.
+  await expect(page.locator("#games")).toBeHidden();
   expect(await coloursDrawn(page), "the canvas should show the lawn and the board around it").toBeGreaterThanOrEqual(5);
+  await page.locator(".gs-back").click();
+  await expect(page.locator("#games")).toBeVisible();
   await page.locator("#games button", { hasText: "Pebble Pop" }).click();
   await expect(page.locator(".gs-title")).toHaveText("Pebble Pop");
   await expect(page).toHaveURL(/#pebble-pop$/);
@@ -229,20 +232,13 @@ test("Lantern Keeper: keys move the keeper, undo steps back, winning leads to th
   expect(await summary(page)).toMatchObject({ level: 1, vars: { moves: 0 }, outcome: null });
 });
 
-test("Lantern Keeper: the fewest moves a level was solved in are the best kept, and a longer way does not replace them", async ({ page }) => {
+test("Lantern Keeper: solving a level completes cleanly with no high-score clutter", async ({ page }) => {
   await open(page, "lantern-keeper", "Lantern Keeper");
-  // A way round first: a step on and a step back, then the two that solve it.
-  for (const key of ["ArrowRight", "ArrowLeft", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   await expect(page.locator(".gs-result")).toHaveText("Level complete");
-  await expect(page.locator(".gs-overlay .gs-best")).toHaveText("New best: 4");
-  await page.keyboard.press("r");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".gs-overlay .gs-best")).toHaveText("New best: 2");
+  await expect(page.locator(".gs-overlay .gs-best")).toHaveCount(0);
   expect((await page.locator(".gs-player").getAttribute("data-share"))!.split("\n")[1]).toBe("Every lantern lit in 2 moves (1 pushes)");
-  await page.keyboard.press("r");
-  for (const key of ["ArrowRight", "ArrowLeft", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
-  await expect(page.locator(".gs-overlay .gs-best")).toHaveText("Best: 2");
 });
 
 test("Pebble Pop: a beach is dealt anew, a click scores its cluster, and the play ends with a best kept", async ({ page }) => {

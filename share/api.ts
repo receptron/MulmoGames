@@ -8,6 +8,7 @@ import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
+import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
 import { moderation, resolved } from "./moderation.ts";
 import { redeem } from "./redeem.ts";
@@ -32,6 +33,8 @@ export type Env = {
   ranked?: Record<string, Bundle>;
   /** The games whose day the site holds itself (share/held.ts), and the secret their days' secrets are chosen with. */
   held?: Record<string, Bundle>;
+  /** Daily puzzles verified for today's point without a score leaderboard (share/daily-puzzles.ts). */
+  puzzles?: Record<string, Bundle>;
   DAILY_SECRET?: string;
   /** What creator points can be asked to be turned into (share/redeem.ts): a JSON list of { id, label, points }. Nothing without. */
   REDEEM_REWARDS?: string;
@@ -212,6 +215,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "assets" && method === "GET") return await serveAsset(request, env.ASSETS_BUCKET, env.ASSET_SECRET, parts);
     if (parts[0] === "scores" || parts[0] === "runs" || parts[0] === "players") return await boards(request, env, parts);
     if (parts[0] === "auth") return await auth(request, env, parts);
+    if (parts[0] === "daily" && parts[1] === "status" && parts.length === 2 && method === "GET") return await dailyStatus(request, env);
+    if (parts[0] === "daily" && parts.length === 3 && parts[2] === "clear" && method === "POST") return await dailyClear(request, env, parts[1]!);
     if (parts[0] === "daily") return await held(request, env, parts);
     if (parts[0] === "community" && parts[1] === "games") return await shelf(request, env, parts);
     if (parts[0] === "points" || parts[0] === "redemptions" || (parts[0] === "admin" && parts[1] === "redemptions")) return await redeem(request, env, parts);

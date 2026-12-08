@@ -39,6 +39,20 @@ const withoutService = (): Plugin => {
       response.setHeader("content-type", "application/json; charset=utf-8");
       response.end('{"games":[]}');
     });
+    server.middlewares.use("/api/daily/status", (_request, response) => {
+      response.setHeader("content-type", "application/json; charset=utf-8");
+      response.end(
+        JSON.stringify({
+          date: new Date().toISOString().slice(0, 10),
+          signedIn: false,
+          signIn: false,
+          completed: { "letter-loom": false, "pebble-pop": false, "lantern-keeper": false, "mosaic-drop": false },
+          milestones: { "grove-doubles": false },
+          streak: 0,
+          playerPoints: 0,
+        }),
+      );
+    });
     // And no day is held (share/held.ts): a game whose day has a secret then has no day, and says nothing of it.
     server.middlewares.use("/api/daily", (_request, response) => {
       response.setHeader("content-type", "application/json; charset=utf-8");
