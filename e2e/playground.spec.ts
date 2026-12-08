@@ -674,7 +674,9 @@ for (const id of [
   "thistle-drift",
   "yewgate",
 ]) {
-  test(`${id}: every level opens from the level picker`, async ({ page }) => {
+  // Every level of every game: run here before a push, and left out of CI, which confirms with the rest
+  // (playwright.config.ts).
+  test(`${id}: every level opens from the level picker`, { tag: "@long" }, async ({ page }) => {
     await page.goto(`/#${id}`);
     await page.reload();
     // A game with pictures must load each of its sheets in the built playground; these draw shapes and text only.

@@ -1,0 +1,331 @@
+// Likes and comments on a shared game, and the points they earn its maker: run as the site runs them, with SQLite in
+// memory, the store of shared games as a Map, and people signed in by a term written straight into the database
+// (the way to X and back is tests/auth.test.ts's).
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { handle, type Env, type Store } from "../share/api.ts";
+import { COMMENT_EVERY_SECONDS, COMMENT_POINTS, HOMEPAGE_MIN_POINTS, LIKE_POINTS, MOST_COMMENT, MOST_COMMENTS_A_DAY } from "../share/community.ts";
+import { game, levels } from "./helpers.ts";
+import { database } from "./sqlite.ts";
+
+const NOW = Date.parse("2026-12-08T10:00:00Z");
+const SITE = "https://example.test";
+let db: ReturnType<typeof database>;
+let env: Env;
+let kept: Map<string, string>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  db = database();
+  kept = new Map();
+  const store: Store = {
+    get: async (key) => kept.get(key) ?? null,
+    put: async (key, value) => void kept.set(key, value),
+    delete: async (key) => void kept.delete(key),
+    list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix ?? "")).map((name) => ({ name })), list_complete: true }),
+  };
+  env = { SCORES: db, GAMES: store, X_CLIENT_ID: "client-id", ADMIN_TOKEN: "keeper-of-the-site" };
+});
+afterEach(() => void vi.useRealTimers());
+
+type Answer = { status: number; body: any };
+/** Somebody signed in: an account at X of some age, and a term whose cookie their requests carry. */
+function person(id: string, handleAtX: string, madeAtX = "2015-03-01T00:00:00.000Z") {
+  const at = new Date(NOW).toISOString();
+  const token = id.padEnd(40, "t");
+  db.raw
+    .prepare("INSERT INTO users (id, handle, handle_lower, display_name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(id, handleAtX, handleAtX.toLowerCase(), handleAtX.toUpperCase(), `https://pbs.twimg.com/${id}.jpg`, at, at);
+  db.raw
+    .prepare("INSERT INTO identities (provider, provider_sub, provider_created_at, user_id, created_at) VALUES ('x', ?, ?, ?, ?)")
+    .run(`x-${id}`, madeAtX, id, at);
+  db.raw
+    .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+    .run(createHash("sha256").update(token).digest("hex"), id, NOW / 1000 + 86_400 * 20, at);
+  return async (method: string, path: string, body?: unknown, origin: string | null = SITE): Promise<Answer> => {
+    const response = await handle(
+      new Request(`${SITE}${path}`, {
+        method,
+        headers: { cookie: `__Host-mg_session=${token}`, ...(origin ? { origin } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      env,
+    );
+    return { status: response.status, body: await response.json() };
+  };
+}
+const anybody = async (method: string, path: string, body?: unknown, key?: string): Promise<Answer> => {
+  const response = await handle(
+    new Request(`${SITE}${path}`, {
+      method,
+      headers: key ? { authorization: `Bearer ${key}` } : {},
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    env,
+  );
+  return { status: response.status, body: await response.json() };
+};
+const bundle = () => ({ game: JSON.parse(JSON.stringify(game("lantern-keeper"))) as unknown, levels: levels(game("lantern-keeper")).slice(0, 1) });
+const points = (id: string) => (db.raw.prepare("SELECT creator_points FROM users WHERE id = ?").get(id) as { creator_points: number }).creator_points;
+const ledger = () => db.raw.prepare("SELECT kind, delta, status, actor_id FROM point_ledger ORDER BY rowid").all();
+const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
+
+describe("likes", () => {
+  test("a like is one a person a game, pressed again it is taken back, and each earns and returns the maker's point", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toMatchObject({ likeCount: 0, likedByMe: false, comments: [] });
+
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
+    expect(points("maker00000000001")).toBe(LIKE_POINTS);
+    expect((await fan("GET", `/api/games/${id}/comments`)).body).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toMatchObject({ likeCount: 1, likedByMe: false });
+
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: false })).body).toEqual({ likeCount: 0, likedByMe: false });
+    expect(points("maker00000000001")).toBe(0);
+    // Liked again: once more a point, and never more than one at a time. Nothing in the ledger is ever taken out.
+    await fan("POST", `/api/games/${id}/like`, { liked: true });
+    // What is wanted is said, never "the other way".
+    expect(await fan("POST", `/api/games/${id}/like`, {})).toMatchObject({ status: 400, body: { field: "liked" } });
+    expect(points("maker00000000001")).toBe(LIKE_POINTS);
+    expect(ledger()).toEqual([
+      { kind: "earn_like", delta: 1, status: "pending", actor_id: "fan0000000000001" },
+      { kind: "revoke_like", delta: -1, status: "pending", actor_id: "fan0000000000001" },
+      { kind: "earn_like", delta: 1, status: "pending", actor_id: "fan0000000000001" },
+    ]);
+    expect(db.raw.prepare("SELECT owner_id, title, points, like_count FROM game_stats").all()).toEqual([
+      { owner_id: "maker00000000001", title: "Lantern Keeper", points: 1, like_count: 1 },
+    ]);
+  });
+
+  test("nobody earns from their own game, from an account at X that is new, or for a game shared with a key", async () => {
+    const maker = person("maker00000000001", "maker");
+    const young = person("young00000000001", "young", "2026-11-20T00:00:00.000Z");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    expect((await maker("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
+    expect((await young("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 2, likedByMe: true });
+    expect(points("maker00000000001")).toBe(0);
+    // The young account's like is written down, and counts for nothing — taken back, it takes nothing back.
+    expect(ledger()).toEqual([{ kind: "earn_like", delta: 1, status: "void", actor_id: "young00000000001" }]);
+    await young("POST", `/api/games/${id}/like`, { liked: false });
+    expect(ledger().at(-1)).toEqual({ kind: "revoke_like", delta: -1, status: "void", actor_id: "young00000000001" });
+    expect(points("maker00000000001")).toBe(0);
+
+    // A game shared with a key (by an assistant, or before signing in was needed) is liked, and earns nobody anything.
+    const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, byAssistant: true });
+    const keyed = ((await assisted.json()) as { id: string }).id;
+    const fan = person("fan0000000000001", "fan");
+    expect((await fan("POST", `/api/games/${keyed}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM game_stats WHERE game_id = ?").get(keyed)).toEqual({ n: 0 });
+    expect(ledger()).toHaveLength(2);
+  });
+
+  test("a like is somebody signed in's, from a page of this site, of a game that is there", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    expect(await anybody("POST", `/api/games/${id}/like`, { liked: true })).toMatchObject({ status: 401, body: { signIn: true } });
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: true }, "https://elsewhere.test")).status).toBe(403);
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: true }, null)).status).toBe(403);
+    expect((await fan("POST", "/api/games/Nope12345678/like")).status).toBe(404);
+    db.raw.prepare("UPDATE users SET blocked = 1 WHERE id = 'fan0000000000001'").run();
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).status).toBe(403);
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body.likeCount).toBe(0);
+  });
+});
+
+describe("comments", () => {
+  test("a comment is plain words under its writer's handle as it is now; the first on a game earns its maker points, once", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "Fan_X");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const first = await fan("POST", `/api/games/${id}/comments`, { body: "  Lovely <b>lanterns</b>\nand a second line  " });
+    expect(first.status).toBe(201);
+    expect(first.body.comments).toEqual([
+      {
+        id: first.body.id,
+        handle: "Fan_X",
+        displayName: "FAN_X",
+        avatarUrl: "https://pbs.twimg.com/fan0000000000001.jpg",
+        // Kept as written: it is the page that shows it as text.
+        body: "Lovely <b>lanterns</b>\nand a second line",
+        createdAt: new Date(NOW).toISOString(),
+        canDelete: true,
+      },
+    ]);
+    expect(points("maker00000000001")).toBe(COMMENT_POINTS);
+    later(COMMENT_EVERY_SECONDS);
+    expect((await fan("POST", `/api/games/${id}/comments`, { body: "One more thing" })).status).toBe(201);
+    expect(points("maker00000000001")).toBe(COMMENT_POINTS);
+    // Newest first; anybody reads them, and may delete none.
+    const read = (await anybody("GET", `/api/games/${id}/comments`)).body.comments as { body: string; canDelete: boolean }[];
+    expect(read.map((one) => [one.body, one.canDelete])).toEqual([
+      ["One more thing", false],
+      ["Lovely <b>lanterns</b>\nand a second line", false],
+    ]);
+    // Renamed at X: the comments are under the handle they have now. Without one for the moment, under none.
+    db.raw.prepare("UPDATE users SET handle = 'fan_new', handle_lower = 'fan_new' WHERE id = 'fan0000000000001'").run();
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body.comments[0].handle).toBe("fan_new");
+    db.raw.prepare("UPDATE users SET handle = '!' || id, handle_lower = '!' || id WHERE id = 'fan0000000000001'").run();
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body.comments[0].handle).toBeNull();
+    expect(db.raw.prepare("SELECT comment_count, points FROM game_stats").get()).toEqual({ comment_count: 2, points: COMMENT_POINTS });
+  });
+
+  test("its writer, the game's maker and the keeper delete a comment; the points go when somebody has none left there", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const other = person("other00000000001", "other");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const one = (await fan("POST", `/api/games/${id}/comments`, { body: "first" })).body.id as string;
+    later(COMMENT_EVERY_SECONDS);
+    const two = (await fan("POST", `/api/games/${id}/comments`, { body: "second" })).body.id as string;
+    const three = (await other("POST", `/api/games/${id}/comments`, { body: "third" })).body.id as string;
+    expect(points("maker00000000001")).toBe(2 * COMMENT_POINTS);
+    // Who sees which as theirs to delete.
+    const mine = (who: Answer) =>
+      (who.body.comments as { id: string; canDelete: boolean }[])
+        .filter((c) => c.canDelete)
+        .map((c) => c.id)
+        .sort();
+    expect(mine(await fan("GET", `/api/games/${id}/comments`))).toEqual([one, two].sort());
+    expect(mine(await maker("GET", `/api/games/${id}/comments`))).toEqual([one, two, three].sort());
+
+    expect((await other("DELETE", `/api/games/${id}/comments/${one}`)).status).toBe(403);
+    expect((await anybody("DELETE", `/api/games/${id}/comments/${one}`)).status).toBe(401);
+    expect((await fan("DELETE", `/api/games/${id}/comments/${one}`, undefined, "https://elsewhere.test")).status).toBe(403);
+    // One of the fan's two goes: they still have one there, and the points stay.
+    expect((await fan("DELETE", `/api/games/${id}/comments/${one}`)).body.comments).toHaveLength(2);
+    expect(points("maker00000000001")).toBe(2 * COMMENT_POINTS);
+    // The maker deletes the other: none left, and the points for that person's comments go.
+    expect((await maker("DELETE", `/api/games/${id}/comments/${two}`)).status).toBe(200);
+    expect(points("maker00000000001")).toBe(COMMENT_POINTS);
+    expect((await maker("DELETE", `/api/games/${id}/comments/${two}`)).status).toBe(404);
+    // The keeper, by the site's token.
+    expect((await anybody("DELETE", `/api/games/${id}/comments/${three}`, undefined, "keeper-of-the-site")).status).toBe(200);
+    expect(points("maker00000000001")).toBe(0);
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body.comments).toEqual([]);
+    // Deleted is marked, not gone; and the ledger only grew.
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM comments WHERE deleted_at IS NOT NULL").get()).toEqual({ n: 3 });
+    expect(ledger().map((row) => (row as { kind: string }).kind)).toEqual(["earn_comment", "earn_comment", "revoke_comment", "revoke_comment"]);
+    // Commenting again earns again: what stands is what counts.
+    later(COMMENT_EVERY_SECONDS);
+    await fan("POST", `/api/games/${id}/comments`, { body: "back again" });
+    expect(points("maker00000000001")).toBe(COMMENT_POINTS);
+  });
+
+  test("what is not a comment, and how many are too many", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const say = (body: unknown) => fan("POST", `/api/games/${id}/comments`, { body });
+    for (const not of ["", "   ", 5, "x".repeat(MOST_COMMENT + 1), "bell\u0007", "turned‮round", "nothing​there"])
+      expect(await say(not)).toMatchObject({ status: 400, body: { field: "body" } });
+    expect(await anybody("POST", `/api/games/${id}/comments`, { body: "hello" })).toMatchObject({ status: 401, body: { signIn: true } });
+    expect((await say("字".repeat(MOST_COMMENT))).status).toBe(201);
+    // One every so often, and so many a day.
+    expect((await say("too soon")).status).toBe(429);
+    for (let n = 1; n < MOST_COMMENTS_A_DAY; n++) {
+      later(COMMENT_EVERY_SECONDS);
+      expect((await say(`number ${n}`)).status).toBe(201);
+    }
+    later(COMMENT_EVERY_SECONDS);
+    expect(await say("one too many")).toMatchObject({ status: 429, body: { error: expect.stringMatching(/a day/) } });
+    later(86_400);
+    expect((await say("tomorrow")).status).toBe(201);
+    // The latest fifty are shown.
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body.comments).toHaveLength(MOST_COMMENTS_A_DAY + 1);
+  });
+});
+
+test("a site with nowhere to keep them says it keeps none, and takes none", async () => {
+  const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, byAssistant: true });
+  const { id } = (await assisted.json()) as { id: string };
+  delete env.SCORES;
+  expect(await anybody("GET", `/api/games/${id}/comments`)).toEqual({ status: 200, body: { kept: false } });
+  expect((await anybody("POST", `/api/games/${id}/like`, { liked: true })).status).toBe(503);
+});
+
+describe("requests that cross", () => {
+  test("likes pressed together leave the ledger agreeing with the likes as they are", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    // A page says what it wants, so presses that cross end where they were meant to — as often as they are sent.
+    for (const liked of [true, true, false, false, true]) {
+      const answers = await Promise.all(Array.from({ length: 3 }, () => fan("POST", `/api/games/${id}/like`, { liked })));
+      expect(answers.at(-1)!.body).toEqual({ likeCount: liked ? 1 : 0, likedByMe: liked });
+      expect(points("maker00000000001")).toBe(liked ? LIKE_POINTS : 0);
+    }
+  });
+
+  test("comments sent together do not each find the way clear, and earn once", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const sent = await Promise.all(Array.from({ length: 6 }, (_, n) => fan("POST", `/api/games/${id}/comments`, { body: `at once ${n}` })));
+    expect(sent.map((answer) => answer.status).sort()).toEqual([201, 429, 429, 429, 429, 429]);
+    expect(points("maker00000000001")).toBe(COMMENT_POINTS);
+    // Deleted twice over at the same moment: taken back once.
+    const one = sent.find((answer) => answer.status === 201)!.body.id as string;
+    await Promise.all([fan("DELETE", `/api/games/${id}/comments/${one}`), maker("DELETE", `/api/games/${id}/comments/${one}`)]);
+    expect(points("maker00000000001")).toBe(0);
+    expect(ledger().map((row) => (row as { kind: string }).kind)).toEqual(["earn_comment", "revoke_comment"]);
+  });
+});
+
+describe("what a game has earned", () => {
+  test("goes with the game when it is taken down: the rows stay, and count for nothing", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const other = (await maker("POST", "/api/games", bundle())).body.id as string;
+    await fan("POST", `/api/games/${id}/like`, { liked: true });
+    await fan("POST", `/api/games/${id}/comments`, { body: "hello" });
+    await fan("POST", `/api/games/${other}/like`, { liked: true });
+    expect(points("maker00000000001")).toBe(2 * LIKE_POINTS + COMMENT_POINTS);
+    expect((await maker("DELETE", `/api/games/${id}`)).status).toBe(200);
+    // The other game's point is all that is left.
+    expect(points("maker00000000001")).toBe(LIKE_POINTS);
+    expect(ledger().map((row) => (row as { status: string }).status)).toEqual(["void", "void", "pending"]);
+    expect(db.raw.prepare("SELECT game_id FROM game_stats").all()).toEqual([{ game_id: other }]);
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).status).toBe(404);
+  });
+
+  test("a like that was on its way while the game was taken down earns nothing that stays", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    // The game is read, and gone by the time the like is written: taken down in between.
+    const store = env.GAMES!;
+    let reads = 0;
+    env.GAMES = {
+      ...store,
+      get: async (key) => {
+        const found = await store.get(key);
+        if (key === `g:${id}` && ++reads === 1) await maker("DELETE", `/api/games/${id}`);
+        return found;
+      },
+    };
+    await fan("POST", `/api/games/${id}/like`, { liked: true });
+    expect(points("maker00000000001")).toBe(0);
+    expect(ledger().map((row) => (row as { status: string }).status)).toEqual(["void"]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM game_stats").get()).toEqual({ n: 0 });
+  });
+
+  test("is counted from the ledger, and the first time it reaches what the front page asks is remembered", async () => {
+    const maker = person("maker00000000001", "maker");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const fans = Array.from({ length: HOMEPAGE_MIN_POINTS }, (_, n) => person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`));
+    for (const fan of fans.slice(0, -1)) await fan("POST", `/api/games/${id}/like`, { liked: true });
+    expect(db.raw.prepare("SELECT points, listed_at FROM game_stats").get()).toEqual({ points: HOMEPAGE_MIN_POINTS - 1, listed_at: null });
+    later(60);
+    await fans.at(-1)!("POST", `/api/games/${id}/like`, { liked: true });
+    const listed = new Date(NOW + 60_000).toISOString();
+    expect(db.raw.prepare("SELECT points, listed_at FROM game_stats").get()).toEqual({ points: HOMEPAGE_MIN_POINTS, listed_at: listed });
+    later(60);
+    await fans[0]!("POST", `/api/games/${id}/like`, { liked: false });
+    expect(db.raw.prepare("SELECT points, listed_at FROM game_stats").get()).toEqual({ points: HOMEPAGE_MIN_POINTS - 1, listed_at: listed });
+    expect(points("maker00000000001")).toBe(HOMEPAGE_MIN_POINTS - 1);
+  });
+});

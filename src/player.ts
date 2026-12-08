@@ -1144,8 +1144,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const typable = typedKeys(game.controls.typing);
   const onKey = (event: KeyboardEvent) => {
-    // A name being typed for the board is not the game's: neither a letter of it nor its Enter.
-    if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
+    // Words being typed somewhere are not the game's, neither a letter of them nor their Enter: a name for the board,
+    // and anything the page around the game lets people write (a comment).
+    const at = event.target;
+    const writing =
+      at instanceof HTMLSelectElement ||
+      at instanceof HTMLInputElement ||
+      at instanceof HTMLTextAreaElement ||
+      (at instanceof HTMLElement && at.isContentEditable);
+    if (event.metaKey || event.ctrlKey || event.altKey || writing) return;
     if (session.state.messages.length > 0 && event.key !== "r") {
       stopWalking();
       answer(event.key);

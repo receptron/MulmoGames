@@ -46,6 +46,124 @@ function report(): void {
   dialog.showModal();
 }
 
+type Comment = { id: string; handle: string | null; displayName: string; body: string; createdAt: string; canDelete: boolean };
+type Talk = { likeCount: number; likedByMe: boolean; comments: Comment[] };
+
+/**
+ * Likes and comments, where the site keeps them: a heart with its count and a button that opens what was said.
+ * Every word of somebody else's is set as text, and no picture of theirs is fetched.
+ */
+async function talk(): Promise<void> {
+  const first = await api("GET", `/games/${id}/comments`).catch(() => null);
+  // A site that keeps none (no database) answers otherwise: the page is as it was.
+  if (first?.status !== 200 || !Array.isArray(first.body.comments)) return;
+  let state = first.body as Talk;
+  const signIn = (): HTMLAnchorElement => {
+    const go = el("a", "sh-button sh-main", t("signInToTalk"));
+    go.id = "talk-sign-in";
+    go.href = `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search)}`;
+    return go;
+  };
+  const like = el("button", "sh-button sh-quiet sh-like");
+  like.id = "like";
+  const open = el("button", "sh-button sh-quiet");
+  open.id = "comments";
+  const show = () => {
+    like.textContent = `${state.likedByMe ? "♥" : "♡"} ${state.likeCount}`;
+    like.setAttribute("aria-label", t("like"));
+    like.setAttribute("aria-pressed", String(state.likedByMe));
+    like.classList.toggle("sh-liked", state.likedByMe);
+    open.textContent = `${t("comments")} ${state.comments.length}`;
+  };
+  const dialog = el("dialog", "sh-dialog sh-talk");
+  dialog.id = "talk";
+  const list = el("ul", "sh-comments");
+  const words = el("textarea");
+  words.id = "comment";
+  words.rows = 3;
+  words.maxLength = 500;
+  words.placeholder = t("say");
+  const post = el("button", "sh-button sh-main", t("post"));
+  post.id = "post-comment";
+  const close = el("button", "sh-button", t("close"));
+  close.onclick = () => dialog.close();
+  const problem = el("p", "sh-error");
+  problem.id = "talk-error";
+  const row = el("div", "sh-row");
+  row.append(post, close);
+  const form = el("div", "sh-talk-form");
+  form.append(words, problem, row);
+  dialog.append(el("h2", "", t("comments")), list, form);
+  // Asked to sign in (by the site, when something was tried): the way in takes the form's place.
+  const askIn = () => form.replaceChildren(signIn(), close);
+  const fill = () => {
+    show();
+    list.replaceChildren();
+    if (state.comments.length === 0) list.append(el("li", "sh-hint", t("noComments")));
+    for (const comment of state.comments) {
+      const item = el("li", "sh-comment");
+      const who = el(comment.handle ? "a" : "span", "sh-comment-who", comment.handle ? `@${comment.handle}` : comment.displayName);
+      if (who instanceof HTMLAnchorElement) {
+        who.href = `https://x.com/${comment.handle}`;
+        who.target = "_blank";
+        who.rel = "noopener";
+      }
+      const head = el("div", "sh-comment-head");
+      head.append(who, el("span", "sh-comment-when", comment.createdAt.slice(0, 10)));
+      if (comment.canDelete) {
+        const remove = el("button", "sh-button sh-quiet sh-small", t("remove"));
+        remove.onclick = async () => {
+          remove.disabled = true;
+          const answer = await api("DELETE", `/games/${id}/comments/${comment.id}`).catch(() => null);
+          if (answer?.status === 200) state = { ...state, comments: answer.body.comments as Comment[] };
+          fill();
+        };
+        head.append(remove);
+      }
+      item.append(head, el("p", "sh-comment-body", comment.body));
+      list.append(item);
+    }
+  };
+  like.onclick = async () => {
+    like.disabled = true;
+    const answer = await api("POST", `/games/${id}/like`, { liked: !state.likedByMe }).catch(() => null);
+    like.disabled = false;
+    if (answer?.status === 200) state = { ...state, likeCount: Number(answer.body.likeCount), likedByMe: answer.body.likedByMe === true };
+    else if (answer?.status === 401) {
+      askIn();
+      dialog.showModal();
+    }
+    show();
+  };
+  post.onclick = async () => {
+    if (!words.value.trim()) return words.focus();
+    post.disabled = true;
+    problem.textContent = "";
+    const answer = await api("POST", `/games/${id}/comments`, { body: words.value }).catch(() => null);
+    post.disabled = false;
+    if (answer?.status === 201) {
+      state = { ...state, comments: answer.body.comments as Comment[] };
+      words.value = "";
+      fill();
+    } else if (answer?.status === 401) askIn();
+    else problem.textContent = String(answer?.body.error ?? "");
+  };
+  open.onclick = () => {
+    fill();
+    dialog.showModal();
+  };
+  document.body.append(dialog);
+  show();
+  bar.append(like, open);
+  // When a play ends, the heart asks to be looked at, once: a quiet word for the maker is a press away.
+  const watch = new MutationObserver(() => {
+    if (!/"outcome":\{/.test(stage.querySelector(".gs-player")?.getAttribute("data-state") ?? "")) return;
+    like.classList.add("sh-nudge");
+    watch.disconnect();
+  });
+  watch.observe(stage, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+}
+
 async function start(): Promise<void> {
   const answer = id ? await api("GET", `/games/${id}`).catch(() => null) : null;
   if (answer?.status !== 200) return message(t("gone"));
@@ -84,5 +202,6 @@ async function start(): Promise<void> {
   const problems = problemsOf({ game, levels });
   if (problems.length > 0) return message(t("broken"), problems);
   playBundle(stage, { game, levels, ...(assets ? { assets } : {}) });
+  void talk();
 }
 void start();

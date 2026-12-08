@@ -249,3 +249,62 @@ body.page-view {
 body.page-view {
   height: var(--view-height, 560px);
 }
+
+/* Likes and comments on a shared game. */
+.sh-like.sh-liked {
+  color: #f7768e;
+}
+.sh-like.sh-nudge {
+  animation: sh-nudge 0.9s ease-in-out 3;
+}
+@keyframes sh-nudge {
+  50% {
+    transform: scale(1.18);
+  }
+}
+.sh-talk {
+  width: min(520px, 92vw);
+  max-height: 80vh;
+}
+.sh-talk h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.sh-comments {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+.sh-comment {
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.sh-comment-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.sh-comment-who {
+  font-weight: 600;
+  color: inherit;
+}
+.sh-comment-when {
+  flex: 1;
+  opacity: 0.6;
+}
+.sh-comment-body {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sh-small {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.sh-talk-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}

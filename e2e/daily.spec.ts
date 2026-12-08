@@ -103,7 +103,12 @@ test("Grove Doubles: the grove of the day brings its stones the same way for eve
     await page.goto(address);
     await page.reload();
     await expect(page.locator(".gs-player")).toBeVisible();
-    for (const key of ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(key);
+    // Each slide is seen to have been made before the next key: a slide is shown step by step, and a key pressed
+    // while one is still being shown would be read before it counted.
+    for (const [at, key] of ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].entries()) {
+      await page.keyboard.press(key);
+      await expect.poll(async () => (await summary(page)).vars.moves, { timeout: 15_000 }).toBe(at + 1);
+    }
     return summary(page);
   };
   const day = await slid("/?daily#grove-doubles");
