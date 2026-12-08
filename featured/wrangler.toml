@@ -25,8 +25,13 @@ migrations_dir = "../migrations"
 binding = "GAMES"
 id = "676dc79031c348c89db41f90f72d94b4"
 
-# Pictures attached to shared games, and the secrets: as in ../wrangler.toml (ASSETS_BUCKET, ASSET_SECRET), and for
-# signing in with X (share/auth.ts) —
+# Pictures attached to shared games: the same bucket as the whole site, since a game shared at either is found at both
+# (ASSET_SECRET as in ../wrangler.toml; each site signs and checks its own addresses).
+[[r2_buckets]]
+binding = "ASSETS_BUCKET"
+bucket_name = "mulmogames-assets"
+
+# The secrets for signing in with X (share/auth.ts) —
 #   wrangler pages secret put X_CLIENT_ID
 #   wrangler pages secret put X_CLIENT_SECRET
 # The address X sends people back to is https://mulmogames.com/api/auth/x/callback.
