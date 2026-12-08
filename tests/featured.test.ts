@@ -69,10 +69,11 @@ describe("sharing on the finished site", () => {
   });
   test("the view an assistant's conversation shows loads its scripts from the site, which lets it: on both sites", () => {
     // The view stands at another origin (the assistant's), so what it loads from /assets/ must say it may be loaded
-    // from anywhere; without these lines the view the MCP server hands out shows nothing.
+    // from anywhere; without these lines the view the MCP server hands out shows nothing. (A checkout on Windows ends
+    // its lines its own way.)
     for (const path of ["../playground/public/_headers", "../playground/public-featured/_headers"]) {
       const headers = readFileSync(new URL(path, import.meta.url), "utf8");
-      expect(headers, path).toMatch(/^\/assets\/\*\n {2}Access-Control-Allow-Origin: \*\n {2}Cross-Origin-Resource-Policy: cross-origin$/m);
+      expect(headers, path).toMatch(/^\/assets\/\*\r?\n {2}Access-Control-Allow-Origin: \*\r?\n {2}Cross-Origin-Resource-Policy: cross-origin\r?$/m);
     }
   });
 
