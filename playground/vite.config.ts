@@ -54,7 +54,7 @@ const withGuide = (): Plugin => ({
 // The words on the first page that lead to what the finished site does not have (making and sharing a game).
 // `--mode featured` builds the site that shows only what is finished (mulmogames.com; featured/ holds its settings):
 // the games of featured.json on its front page, and the pages for making, sharing and playing what people make —
-// all but the view an assistant's conversation shows, which belongs to the MCP server the whole site keeps.
+// the view an assistant's conversation shows among them, since this site has an MCP server of its own.
 export default defineConfig(({ mode }) => {
   const featured = mode === "featured";
   // `CANDIDATES=1 yarn dev` (or a build): levels being tried (candidates/<id>/) follow each game's own. Never the
@@ -77,9 +77,7 @@ export default defineConfig(({ mode }) => {
       outDir: featured ? "../featured/dist" : "dist",
       emptyOutDir: true,
       rollupOptions: {
-        input: Object.fromEntries(
-          (featured ? ["index", "make", "play", "admin"] : ["index", "make", "play", "view", "admin"]).map((name) => [name, page(name)]),
-        ),
+        input: Object.fromEntries(["index", "make", "play", "view", "admin"].map((name) => [name, page(name)])),
       },
     },
   };

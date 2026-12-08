@@ -67,6 +67,16 @@ describe("sharing on the finished site", () => {
     expect(text("../featured/functions/p/[id].ts")).toContain("functions/p/[id].ts");
     expect(text("../featured/functions/games/[user]/[id].ts")).toContain("functions/games/[user]/[id].ts");
   });
+  test("the view an assistant's conversation shows loads its scripts from the site, which lets it: on both sites", () => {
+    // The view stands at another origin (the assistant's), so what it loads from /assets/ must say it may be loaded
+    // from anywhere; without these lines the view the MCP server hands out shows nothing. (A checkout on Windows ends
+    // its lines its own way.)
+    for (const path of ["../playground/public/_headers", "../playground/public-featured/_headers"]) {
+      const headers = readFileSync(new URL(path, import.meta.url), "utf8");
+      expect(headers, path).toMatch(/^\/assets\/\*\r?\n {2}Access-Control-Allow-Origin: \*\r?\n {2}Cross-Origin-Resource-Policy: cross-origin\r?$/m);
+    }
+  });
+
   test("shared games are kept in the one namespace both sites are bound to", () => {
     const bound = (toml: string) => /\[\[kv_namespaces\]\]\s*binding = "GAMES"\s*id = "([0-9a-f]{32})"/.exec(toml)?.[1];
     expect(bound(text("../featured/wrangler.toml"))).toBeDefined();
