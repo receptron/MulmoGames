@@ -196,7 +196,7 @@ Consequences that span files:
   day's board, the same for everybody, shown on the board as `Listed.target`) and `once` (the first play that ends
   with a variable so high). `award` is called by `post` for somebody signed in alone, writes an `earn_achievement` row
   under a `source_key` the table lets in once, and sets `users.player_points` to the ledger added up. A day that is
-  past and a free play earn nothing. `creator_points` is the other purse, for Phase 3; nothing spends either yet.
+  past and a free play earn nothing. `creator_points` is the other purse (likes and comments, below), and the only one that is spent.
 - **A shared game can be liked and talked about** (`share/community.ts`, `migrations/0004_community.sql`; Phase 3 of
   `AUTH_AND_URL_PLAN.md`): `POST /api/games/<id>/like` sets one like a person on or off (`{ liked }`: said, never "the other way"), `GET|POST
 /api/games/<id>/comments` and `DELETE …/comments/<id>` (its writer, the game's maker, the keeper; marked, never gone).
@@ -208,6 +208,16 @@ Consequences that span files:
   again from the likes, comments and ledger every time. The play page shows a heart and a dialog of comments
   (`talk` in `playground/play.ts`), every word as text and no picture of anybody's fetched; a site with no database
   says it keeps none and the page shows neither.
+- **Creator points are turned into something by asking, and by the keeper's hand** (`share/redeem.ts`,
+  `migrations/0008_redemptions.sql`; Phase 5 of `AUTH_AND_URL_PLAN.md`). A site offers nothing until it is told what
+  (`REDEEM_REWARDS`, a JSON list of `{ id, label, points }`): without, `GET /api/points` only counts. A point waits
+  `VEST_DAYS` before it can be spent, and nothing ripens them on a clock: whoever asks has theirs marked `confirmed`
+  then, by the date each was earned (`ripen`); a point taken back counts against what can be spent at once
+  (`AVAILABLE`). `POST /api/redemptions` writes the request and then its hold — a `redeem_hold` row put in by one
+  statement that checks there is enough, so the same points pay for nothing twice — and a request with no hold behind
+  it is nobody's (`BACKED`). The keeper's `GET /api/admin/redemptions` and `POST …/<id>` (`approved`, `fulfilled`,
+  `rejected`: decided once; refused gives the points back by a `redeem_refund` row the ledger lets in once). Nothing
+  here pays anything out. The make page shows the purses and what was asked (`playground/points.ts`); `/admin` the list.
 - **A shared game is listed nowhere until enough people liked it** — then it is on the shelf of the front page
   (`shelf` in `share/community.ts`; `GET /api/community/games`, `#community` filled by `playground/main.ts`): while its
   points are at least `HOMEPAGE_MIN_POINTS`, its maker is not set aside, and the keeper has not kept it off (`POST

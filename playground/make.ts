@@ -1,5 +1,6 @@
 // Making a game with an assistant: a request to copy, a place to paste the answer, the game checked and played at
 // once, and a button that shares it. `?from=<id>` starts from a game somebody shared.
+import { pointsOf } from "./points.ts";
 import { account, api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Account, type Bundle } from "./share.ts";
 import type { Player } from "../src/player.ts";
 
@@ -220,6 +221,8 @@ async function start(): Promise<void> {
   const who = await account();
   signedIn = who.user;
   if (who.line) accountAt.append(who.line);
+  // What somebody signed in has earned, and what of it there is to ask for, where the site keeps points.
+  if (who.user) void pointsOf().then((block) => block && accountAt.append(block));
   // A site with signing in shares for nobody else: until they are signed in there is nothing to press, and no name
   // to choose (a game can still be checked and played here).
   if (who.needed) {
