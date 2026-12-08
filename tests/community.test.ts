@@ -255,6 +255,12 @@ describe("requests that cross", () => {
       expect(points("maker00000000001")).toBe(liked * LIKE_POINTS);
       expect((db.raw.prepare("SELECT COALESCE(SUM(delta), 0) AS n FROM point_ledger").get() as { n: number }).n).toBe(liked * LIKE_POINTS);
     }
+    // A page says what it wants, so presses that cross end where they were meant to — as often as they are sent.
+    for (const liked of [true, true, false, false, true]) {
+      const answers = await Promise.all(Array.from({ length: 3 }, () => fan("POST", `/api/games/${id}/like`, { liked })));
+      expect(answers.at(-1)!.body).toEqual({ likeCount: liked ? 1 : 0, likedByMe: liked });
+      expect(points("maker00000000001")).toBe(liked ? LIKE_POINTS : 0);
+    }
   });
 
   test("comments sent together do not each find the way clear, and earn once", async () => {
@@ -273,6 +279,23 @@ describe("requests that cross", () => {
 });
 
 describe("what a game has earned", () => {
+  test("goes with the game when it is taken down: the rows stay, and count for nothing", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const other = (await maker("POST", "/api/games", bundle())).body.id as string;
+    await fan("POST", `/api/games/${id}/like`);
+    await fan("POST", `/api/games/${id}/comments`, { body: "hello" });
+    await fan("POST", `/api/games/${other}/like`);
+    expect(points("maker00000000001")).toBe(2 * LIKE_POINTS + COMMENT_POINTS);
+    expect((await maker("DELETE", `/api/games/${id}`)).status).toBe(200);
+    // The other game's point is all that is left.
+    expect(points("maker00000000001")).toBe(LIKE_POINTS);
+    expect(ledger().map((row) => (row as { status: string }).status)).toEqual(["void", "void", "pending"]);
+    expect(db.raw.prepare("SELECT game_id FROM game_stats").all()).toEqual([{ game_id: other }]);
+    expect((await fan("POST", `/api/games/${id}/like`)).status).toBe(404);
+  });
+
   test("is counted from the ledger, and the first time it reaches what the front page asks is remembered", async () => {
     const maker = person("maker00000000001", "maker");
     const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };

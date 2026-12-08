@@ -114,6 +114,24 @@ async function reconcile(db: Database, shared: Shared, actor: string, what: "lik
     .run();
 }
 
+/**
+ * A game was taken down: nobody can take a like or a comment back from it any more, so what it earned and has not
+ * yet been let spend counts for nothing from now on (the rows stay, marked `void`), and it has no standing.
+ */
+export async function forget(db: Database | undefined, shared: Shared): Promise<void> {
+  const maker = makerOf(shared);
+  if (!db || !maker) return;
+  await db.prepare("UPDATE point_ledger SET status = 'void' WHERE game_id = ? AND bucket = 'creator' AND status = 'pending'").bind(shared.id).run();
+  await db.prepare("DELETE FROM game_stats WHERE game_id = ?").bind(shared.id).run();
+  await db
+    .prepare(
+      `UPDATE users SET creator_points = (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE user_id = ?1 AND bucket = 'creator' AND status <> 'void')
+       WHERE id = ?1`,
+    )
+    .bind(maker)
+    .run();
+}
+
 type Row = { id: string; user_id: string; body: string; created_at: string; handle: string; display_name: string; avatar_url: string | null };
 
 /** A game's likes and its latest comments, as anybody may read them; `mine` is who is asking, if signed in. */
@@ -185,12 +203,18 @@ export async function community(request: Request, env: Env, store: Store, parts:
   if (user?.blocked && !admin) return refused(403, "this account cannot like or comment here");
 
   if (parts[2] === "like" && parts.length === 3 && method === "POST" && user) {
-    // The table lets one like in: of two sent together, one makes it and the other takes it back.
-    const made = await db
-      .prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING user_id")
-      .bind(shared.id, user.id, at)
-      .first();
-    if (!made) await db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, user.id).run();
+    // A page says what it wants — liked, or not — so that a press sent twice, or two that cross, end where they
+    // were meant to. With nothing said, the like is turned over.
+    const wanted = ((await request.json().catch(() => null)) as { liked?: unknown } | null)?.liked;
+    const add = () =>
+      db
+        .prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING user_id")
+        .bind(shared.id, user.id, at)
+        .first();
+    const drop = () => db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, user.id).run();
+    if (wanted === true) await add();
+    else if (wanted === false) await drop();
+    else if (!(await add())) await drop();
     await reconcile(db, shared, user.id, "like", now);
     await settle(db, shared, at);
     const state = await read(db, shared, user.id, false);

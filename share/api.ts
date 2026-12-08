@@ -7,7 +7,7 @@
 import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf } from "./auth.ts";
 import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
-import { community } from "./community.ts";
+import { community, forget } from "./community.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
@@ -365,6 +365,8 @@ async function takeDown(request: Request, store: Store, env: Env, id: string): P
   }
   // What was said about it goes with it.
   for (const { name } of (await store.list({ prefix: `r:${id}:` })).keys) await store.delete(name);
+  // What it had earned its maker and not yet been let spend goes with it.
+  await forget(env.SCORES, shared);
   return json({ ok: true });
 }
 

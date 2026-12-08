@@ -126,7 +126,7 @@ async function talk(): Promise<void> {
   };
   like.onclick = async () => {
     like.disabled = true;
-    const answer = await api("POST", `/games/${id}/like`).catch(() => null);
+    const answer = await api("POST", `/games/${id}/like`, { liked: !state.likedByMe }).catch(() => null);
     like.disabled = false;
     if (answer?.status === 200) state = { ...state, likeCount: Number(answer.body.likeCount), likedByMe: answer.body.likedByMe === true };
     else if (answer?.status === 401) {
