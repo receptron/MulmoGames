@@ -72,33 +72,47 @@ async function settle(db: Database, shared: Shared, at: string): Promise<void> {
 }
 
 /**
- * A row in the maker's ledger for what somebody did to their game. Nothing for one's own game, or a game that is
- * nobody's; a row that counts for nothing (`void`) for an account too young to be trusted. Newly earned points wait
- * (`pending`) before they can be spent.
+ * Brings the maker's ledger in line with what somebody has standing on their game — a like, or at least one comment
+ * — by adding a row for the difference, if there is one. It is one statement: what stands and what the ledger holds
+ * are read and the row written in the same moment, so however requests cross, the ledger ends agreeing with the
+ * likes and comments as they are, and a row is never written twice or left out.
+ *
+ * Nothing for one's own game, or a game that is nobody's. An earning by an account too young to be trusted is
+ * written `void` (it counts for nothing); other earnings wait (`pending`) before they can be spent; taking one back
+ * is written as the earning it takes back was.
  */
-async function ledger(db: Database, shared: Shared, actor: string, kind: string, source: string, delta: number, now: number): Promise<void> {
+async function reconcile(db: Database, shared: Shared, actor: string, what: "like" | "comment", now: number): Promise<void> {
   const maker = makerOf(shared);
   if (!maker || maker === actor) return;
-  // Taking back what was earned takes back what it counted for: nothing, if it counted for nothing.
-  const status = delta > 0 ? ((await trusted(db, actor, now)) ? "pending" : "void") : await earnedAs(db, source);
+  const stands =
+    what === "like"
+      ? "EXISTS (SELECT 1 FROM likes WHERE game_id = ?4 AND user_id = ?3)"
+      : "EXISTS (SELECT 1 FROM comments WHERE game_id = ?4 AND user_id = ?3 AND deleted_at IS NULL)";
   await db
     .prepare(
-      "INSERT INTO point_ledger (id, user_id, bucket, actor_id, game_id, kind, source_key, delta, status, created_at) VALUES (?, ?, 'creator', ?, ?, ?, ?, ?, ?, ?)",
+      `INSERT INTO point_ledger (id, user_id, bucket, actor_id, game_id, kind, source_key, delta, status, created_at)
+       SELECT ?1, ?2, 'creator', ?3, ?4, CASE WHEN d.want > d.have THEN ?5 ELSE ?6 END, ?7, d.want - d.have,
+              CASE WHEN d.want > d.have THEN ?8
+                   ELSE COALESCE((SELECT status FROM point_ledger WHERE source_key = ?7 AND delta > 0 ORDER BY rowid DESC LIMIT 1), 'void') END,
+              ?9
+       FROM (SELECT (SELECT COALESCE(SUM(delta), 0) FROM point_ledger WHERE source_key = ?7) AS have,
+                    CASE WHEN ${stands} THEN ?10 ELSE 0 END AS want) d
+       WHERE d.want <> d.have`,
     )
-    .bind(drawn(16), maker, actor, shared.id, kind, source, delta, status, new Date(now).toISOString())
+    .bind(
+      drawn(16),
+      maker,
+      actor,
+      shared.id,
+      `earn_${what}`,
+      `revoke_${what}`,
+      `${what}:${shared.id}:${actor}`,
+      (await trusted(db, actor, now)) ? "pending" : "void",
+      new Date(now).toISOString(),
+      what === "like" ? LIKE_POINTS : COMMENT_POINTS,
+    )
     .run();
 }
-/** How the last earning under a source was written: what taking it back is written as. */
-const earnedAs = async (db: Database, source: string): Promise<string> =>
-  (
-    await db
-      .prepare("SELECT status FROM point_ledger WHERE source_key = ? AND delta > 0 ORDER BY created_at DESC, rowid DESC LIMIT 1")
-      .bind(source)
-      .first<{ status: string }>()
-  )?.status ?? "void";
-/** What is owed under a source at the moment: earned and not taken back. */
-const standing = async (db: Database, source: string): Promise<number> =>
-  (await db.prepare("SELECT COALESCE(SUM(delta), 0) AS n FROM point_ledger WHERE source_key = ?").bind(source).first<{ n: number }>())?.n ?? 0;
 
 type Row = { id: string; user_id: string; body: string; created_at: string; handle: string; display_name: string; avatar_url: string | null };
 
@@ -171,18 +185,13 @@ export async function community(request: Request, env: Env, store: Store, parts:
   if (user?.blocked && !admin) return refused(403, "this account cannot like or comment here");
 
   if (parts[2] === "like" && parts.length === 3 && method === "POST" && user) {
-    const source = `like:${shared.id}:${user.id}`;
     // The table lets one like in: of two sent together, one makes it and the other takes it back.
     const made = await db
       .prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING user_id")
       .bind(shared.id, user.id, at)
       .first();
-    if (made) {
-      if ((await standing(db, source)) <= 0) await ledger(db, shared, user.id, "earn_like", source, LIKE_POINTS, now);
-    } else {
-      const gone = await db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ? RETURNING user_id").bind(shared.id, user.id).first();
-      if (gone && (await standing(db, source)) > 0) await ledger(db, shared, user.id, "revoke_like", source, -LIKE_POINTS, now);
-    }
+    if (!made) await db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, user.id).run();
+    await reconcile(db, shared, user.id, "like", now);
     await settle(db, shared, at);
     const state = await read(db, shared, user.id, false);
     return json({ likeCount: state.likeCount, likedByMe: state.likedByMe });
@@ -191,25 +200,29 @@ export async function community(request: Request, env: Env, store: Store, parts:
   if (parts[2] === "comments" && parts.length === 3 && method === "POST" && user) {
     const said = wordsOf(((await request.json().catch(() => null)) as { body?: unknown } | null)?.body);
     if ("problem" in said) return refused(400, said.problem, { field: "body" });
-    const last = await db
-      .prepare("SELECT created_at FROM comments WHERE user_id = ? ORDER BY created_at DESC LIMIT 1")
-      .bind(user.id)
-      .first<{ created_at: string }>();
-    if (last && now - Date.parse(last.created_at) < COMMENT_EVERY_SECONDS * 1000)
-      return refused(429, `one comment every ${COMMENT_EVERY_SECONDS} seconds: wait a moment`);
-    const today =
-      (
-        await db
-          .prepare("SELECT COUNT(*) AS n FROM comments WHERE user_id = ? AND created_at >= ?")
-          .bind(user.id, new Date(now - DAY).toISOString())
-          .first<{ n: number }>()
-      )?.n ?? 0;
-    if (today >= MOST_COMMENTS_A_DAY) return refused(429, `at most ${MOST_COMMENTS_A_DAY} comments a day: try tomorrow`);
+    // Let in and written in one statement, so that comments sent together cannot each find the way clear: one every
+    // so often, and so many a day.
     const id = drawn(12);
-    await db.prepare("INSERT INTO comments (id, game_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, shared.id, user.id, said.words, at).run();
+    const soon = new Date(now - COMMENT_EVERY_SECONDS * 1000).toISOString();
+    const written = await db
+      .prepare(
+        `INSERT INTO comments (id, game_id, user_id, body, created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5
+         WHERE NOT EXISTS (SELECT 1 FROM comments WHERE user_id = ?3 AND created_at > ?6)
+           AND (SELECT COUNT(*) FROM comments WHERE user_id = ?3 AND created_at >= ?7) < ?8
+         RETURNING id`,
+      )
+      .bind(id, shared.id, user.id, said.words, at, soon, new Date(now - DAY).toISOString(), MOST_COMMENTS_A_DAY)
+      .first();
+    if (!written) {
+      const recent = await db.prepare("SELECT 1 AS n FROM comments WHERE user_id = ? AND created_at > ?").bind(user.id, soon).first();
+      return refused(
+        429,
+        recent ? `one comment every ${COMMENT_EVERY_SECONDS} seconds: wait a moment` : `at most ${MOST_COMMENTS_A_DAY} comments a day: try tomorrow`,
+      );
+    }
     // The first comment somebody has standing on a game earns its maker points; more of them earn no more.
-    const source = `comment:${shared.id}:${user.id}`;
-    if ((await standing(db, source)) <= 0) await ledger(db, shared, user.id, "earn_comment", source, COMMENT_POINTS, now);
+    await reconcile(db, shared, user.id, "comment", now);
     await settle(db, shared, at);
     return json({ id, ...(await read(db, shared, user.id, false)) }, 201);
   }
@@ -223,15 +236,8 @@ export async function community(request: Request, env: Env, store: Store, parts:
     // Whoever wrote it, whoever made the game, and the keeper.
     if (!admin && user?.id !== comment.user_id && user?.id !== makerOf(shared)) return refused(403, "not yours to delete");
     await db.prepare("UPDATE comments SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL").bind(at, parts[3]).run();
-    const left =
-      (
-        await db
-          .prepare("SELECT COUNT(*) AS n FROM comments WHERE game_id = ? AND user_id = ? AND deleted_at IS NULL")
-          .bind(shared.id, comment.user_id)
-          .first<{ n: number }>()
-      )?.n ?? 0;
-    const source = `comment:${shared.id}:${comment.user_id}`;
-    if (left === 0 && (await standing(db, source)) > 0) await ledger(db, shared, comment.user_id, "revoke_comment", source, -COMMENT_POINTS, now);
+    // The points go when its writer has none left standing on the game.
+    await reconcile(db, shared, comment.user_id, "comment", now);
     await settle(db, shared, at);
     return json({ ok: true, ...(await read(db, shared, user?.id ?? null, admin)) });
   }

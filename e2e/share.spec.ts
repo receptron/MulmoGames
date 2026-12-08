@@ -198,6 +198,15 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await expect(page.locator("#like")).toHaveAttribute("aria-pressed", "true");
   await page.click("#comments");
   await expect(page.locator("#talk")).toContainText("Nobody has said anything yet.");
+  // Typed with the keyboard, letter by letter: the letters are the comment's, not the game's (an 'r' does not start
+  // the level again, an arrow moves nobody).
+  const before = await page.locator(".gs-player").getAttribute("data-state");
+  await page.click("#comment");
+  await page.keyboard.type("river ");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#comment")).toHaveValue("river ");
+  expect(await page.locator(".gs-player").getAttribute("data-state")).toBe(before);
   await page.fill("#comment", "Lovely <img src=x onerror=alert(1)> lanterns");
   await page.click("#post-comment");
   await expect(page.locator(".sh-comment-body")).toHaveText("Lovely <img src=x onerror=alert(1)> lanterns");

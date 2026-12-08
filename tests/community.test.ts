@@ -244,6 +244,34 @@ test("a site with nowhere to keep them says it keeps none, and takes none", asyn
   expect((await anybody("POST", `/api/games/${id}/like`)).status).toBe(503);
 });
 
+describe("requests that cross", () => {
+  test("likes pressed together leave the ledger agreeing with the likes as they are", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    for (const together of [2, 3, 5, 4]) {
+      await Promise.all(Array.from({ length: together }, () => fan("POST", `/api/games/${id}/like`)));
+      const liked = (db.raw.prepare("SELECT COUNT(*) AS n FROM likes").get() as { n: number }).n;
+      expect(points("maker00000000001")).toBe(liked * LIKE_POINTS);
+      expect((db.raw.prepare("SELECT COALESCE(SUM(delta), 0) AS n FROM point_ledger").get() as { n: number }).n).toBe(liked * LIKE_POINTS);
+    }
+  });
+
+  test("comments sent together do not each find the way clear, and earn once", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const sent = await Promise.all(Array.from({ length: 6 }, (_, n) => fan("POST", `/api/games/${id}/comments`, { body: `at once ${n}` })));
+    expect(sent.map((answer) => answer.status).sort()).toEqual([201, 429, 429, 429, 429, 429]);
+    expect(points("maker00000000001")).toBe(COMMENT_POINTS);
+    // Deleted twice over at the same moment: taken back once.
+    const one = sent.find((answer) => answer.status === 201)!.body.id as string;
+    await Promise.all([fan("DELETE", `/api/games/${id}/comments/${one}`), maker("DELETE", `/api/games/${id}/comments/${one}`)]);
+    expect(points("maker00000000001")).toBe(0);
+    expect(ledger().map((row) => (row as { kind: string }).kind)).toEqual(["earn_comment", "revoke_comment"]);
+  });
+});
+
 describe("what a game has earned", () => {
   test("is counted from the ledger, and the first time it reaches what the front page asks is remembered", async () => {
     const maker = person("maker00000000001", "maker");
