@@ -72,7 +72,9 @@ describe("the sound novel maker", () => {
     expect(guide).toMatch(/\| `foghorn` \|/);
     expect(guide).not.toMatch(/Kit `physics`|## Camera|## Two players at once/);
     expect(guide.length).toBeLessThan(WHOLE.length / 2);
-    expect(novelGuide(WHOLE.replaceAll("\n", "\r\n")).replaceAll("\r", "")).toBe(guide.replaceAll("\r", ""));
+    // However the checkout ends its lines (Windows), the same sections are found.
+    const plain = WHOLE.replaceAll("\r", "");
+    expect(novelGuide(plain.replaceAll("\n", "\r\n"))).toBe(novelGuide(plain));
   });
 
   test("the novel it gives to be copied loads, passes its own check and is read to each of its endings", async () => {
