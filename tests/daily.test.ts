@@ -1,7 +1,7 @@
 // The board of the day: the date arithmetic (no clock is read in the simulation), the seed everyone's play of a day
 // begins from, and what a player hands on of a play that ended.
 import { describe, expect, test } from "vitest";
-import { dailySeed, dayCount, dayNumber, dayOf } from "../src/daily.ts";
+import { dailyLevel, dailySeed, dayCount, dayNumber, dayOf } from "../src/daily.ts";
 import { bestOf, dispatch, loadGame, shareOf, startLevel } from "../src/engine.ts";
 import { MulmoGameScriptError } from "../src/types.ts";
 import { game, gameDoc, levels } from "./helpers.ts";
@@ -27,6 +27,15 @@ describe("the board of the day", () => {
     expect(dayNumber("2026-12-01", "2026-12-08")).toBe(8);
     expect(dayNumber("2026-12-01", "2027-12-01")).toBe(366);
     expect(dayNumber("2026-12-01", "2026-11-30")).toBeNull();
+  });
+
+  test("the day's level is the one dealt anew, or each level in its turn and round again", () => {
+    expect(dailyLevel({ level: 2, epoch: "2026-12-01" }, 5, "2026-12-08")).toBe(2);
+    const each = { level: 0, levels: "each" as const, epoch: "2026-12-08" };
+    expect(["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"].map((day) => dailyLevel(each, 3, day))).toEqual([0, 1, 2, 0, 1]);
+    // A day before the first has a level too (a play begun before midnight is yesterday's): the round runs backwards.
+    expect(dailyLevel(each, 3, "2026-12-07")).toBe(2);
+    expect(dailyLevel(each, 3, "no day")).toBe(0);
   });
 
   test("a day's seed is the same wherever it is worked out, and another for another day or game", () => {

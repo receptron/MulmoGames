@@ -157,12 +157,13 @@ export function loadGame(doc: unknown): Game {
   problems.push(...soundProblems(game.sounds));
   // What is spoken is YomiScript, read by its own parser, and cast from voices the synthesizer has.
   problems.push(...voiceProblems(game));
-  // A board of the day is the play's seed chosen by the date: the game must deal from that seed.
-  if (game.daily !== undefined && game.random !== "fresh")
+  // A board of the day is the play's seed chosen by the date: the game must deal from that seed — unless its days
+  // are its levels as they are drawn, each in its turn.
+  if (game.daily !== undefined && game.daily.levels !== "each" && game.random !== "fresh")
     problems.push({
       path: "daily",
       message:
-        "a board of the day is dealt from the play's seed: the game needs `random: 'fresh'` (and a level that deals from it, such as one with `generate` and no `seed`)",
+        "a board of the day is dealt from the play's seed: the game needs `random: 'fresh'` (and a level that deals from it, such as one with `generate` and no `seed`) — or `daily: { levels: 'each' }`, where the day's board is one of the levels as they are drawn",
     });
   knownTexture(game.theme?.ceiling?.texture, "theme.ceiling.texture");
   if (game.theme?.fog && game.theme.fog.far <= game.theme.fog.near)

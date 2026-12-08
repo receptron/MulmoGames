@@ -123,9 +123,11 @@ describe("playing a play again", () => {
 
 describe("the boards", () => {
   test("the games given to the service are the ones on disk, whole", () => {
-    const folder = new URL("../games/pebble-pop/levels/", import.meta.url);
-    expect(ranked["pebble-pop"]!.levels).toHaveLength(readdirSync(folder).length);
-    expect(ranked["grove-doubles"]!.levels).toHaveLength(readdirSync(new URL("../games/grove-doubles/levels/", import.meta.url)).length);
+    for (const id of RANKED) {
+      expect(ranked[id]!.levels, id).toHaveLength(readdirSync(new URL(`../games/${id}/levels/`, import.meta.url)).length);
+      expect(ranked[id]!.levels, id).toEqual(levelDocs(id));
+      expect(ranked[id]!.game, id).toEqual(gameDoc(id));
+    }
     // And the page offers a board for exactly those.
     expect([...RANKED].sort()).toEqual(Object.keys(ranked).sort());
   });
@@ -273,9 +275,9 @@ describe("the boards", () => {
   });
 
   test("what is asked wrongly is told so", async () => {
-    expect((await ask("POST", "/api/scores", { ...sent(daily(), { name: "Sato" }), game: "lantern-keeper" })).status).toBe(404);
+    expect((await ask("POST", "/api/scores", { ...sent(daily(), { name: "Sato" }), game: "dawn-bell" })).status).toBe(404);
     expect((await ask("POST", "/api/scores", { ...sent(daily(), { name: "Sato" }), game: "__proto__" })).status).toBe(404);
-    expect((await ask("GET", "/api/scores/lantern-keeper")).status).toBe(404);
+    expect((await ask("GET", "/api/scores/dawn-bell")).status).toBe(404);
     expect((await ask("GET", "/api/scores/pebble-pop?daily=today")).status).toBe(400);
     expect((await ask("POST", "/api/scores", "{")).status).toBe(400);
     expect((await ask("POST", "/api/scores", " ".repeat(MOST_RUN_BYTES + 1))).status).toBe(413);
@@ -307,7 +309,6 @@ describe("the boards", () => {
 });
 
 describe("a board where the lowest is best (a puzzle's moves)", () => {
-  // Lantern Keeper is not on the site's boards yet: here it is given to the service as the site would give it.
   const keeper = { game: gameDoc("lantern-keeper"), levels: levelDocs("lantern-keeper") };
   const puzzle = load(keeper);
   const start = () => startLevel(puzzle.game, puzzle.levels[0]!);
@@ -333,9 +334,22 @@ describe("a board where the lowest is best (a puzzle's moves)", () => {
     expect(verify(keeper, { level: 0, log: pack(short) }, NOW)).toMatchObject({ level: 0, daily: "", seed: null, score: short.length });
     expect(verify(keeper, { level: 0, log: pack(long) }, NOW)).toMatchObject({ score: long.length });
     expect(verify(keeper, { level: 0, log: pack(short.slice(0, -1)) }, NOW)).toMatch(/has not ended/);
-    // A puzzle is not dealt from a seed, and has no board of the day.
+    // A puzzle is not dealt from a seed.
     expect(verify(keeper, { level: 0, seed: 5, log: pack(short) }, NOW)).toMatch(/not dealt from a seed/);
-    expect(verify(keeper, { daily: TODAY, log: pack(short) }, NOW)).toMatch(/no board of the day/);
+  });
+
+  test("its board of the day is one of its levels, each in its turn: the date says which, nobody else", () => {
+    expect(puzzle.game.daily).toMatchObject({ levels: "each", epoch: TODAY });
+    // The first day is the first level; the day before it was the last one's turn, where this solution solves nothing.
+    expect(verify(keeper, { daily: TODAY, log: pack(short) }, NOW)).toMatchObject({ level: 0, daily: TODAY, seed: null, score: short.length });
+    expect(verify(keeper, { daily: TODAY, level: 3, log: pack(short) }, NOW)).toMatch(/not that level/);
+    expect(typeof verify(keeper, { daily: YESTERDAY, log: pack(short) }, NOW)).toBe("string");
+    const last = puzzle.levels.length - 1;
+    const ending = solve(puzzle.game, startLevel(puzzle.game, puzzle.levels[last]!)).inputs;
+    expect(verify(keeper, { daily: YESTERDAY, log: pack(ending) }, NOW)).toMatchObject({ level: last, daily: YESTERDAY, score: ending.length });
+    // And round again when every level has had its day.
+    const round = NOW + puzzle.levels.length * 86_400_000;
+    expect(verify(keeper, { daily: new Date(round).toISOString().slice(0, 10), log: pack(short) }, round)).toMatchObject({ level: 0 });
   });
 
   test("fewer moves stand ahead, a longer play does not replace a shorter, and a shorter one does", async () => {
@@ -528,6 +542,26 @@ describe("points for playing", () => {
     expect(keyed.status).toBe(201);
     expect(keyed.body.points).toBeUndefined();
     expect(db().prepare("SELECT COUNT(*) AS n FROM point_ledger").get()).toEqual({ n: 0 });
+  });
+
+  test("a puzzle of the day solved earns the day's point, once, however many moves it took", async () => {
+    const as = await signedIn("user000000000001", "Sato_K", "t".repeat(40));
+    const puzzle = load(ranked["lantern-keeper"]!);
+    const solved = solve(puzzle.game, startLevel(puzzle.game, puzzle.levels[0]!)).inputs;
+    const first = await as("POST", "/api/scores", { game: "lantern-keeper", daily: TODAY, log: pack(solved) });
+    expect(first.body).toMatchObject({ score: solved.length, daily: { rank: 1, of: 1 }, all: { rank: 1, of: 1 } });
+    expect(first.body.points).toEqual({ earned: 1, total: 1, for: [`daily:${TODAY}`] });
+    expect((await as("POST", "/api/scores", { game: "lantern-keeper", daily: TODAY, log: pack(solved) })).body.points).toEqual({
+      earned: 0,
+      total: 1,
+      for: [],
+    });
+    // The same level played as itself, on no day, is on its board of all time and earns nothing.
+    expect((await as("POST", "/api/scores", { game: "lantern-keeper", level: 0, log: pack(solved) })).body.points).toEqual({ earned: 0, total: 1, for: [] });
+    // The day's board is asked for by its level, and has no target: solving it is the whole of it.
+    const board = await ask("GET", `/api/scores/lantern-keeper?level=0&daily=${TODAY}`);
+    expect(board.body.top).toHaveLength(1);
+    expect(board.body.target).toBeUndefined();
   });
 
   test("a milestone of a game is earned by the first play that ends with it, and never again", async () => {

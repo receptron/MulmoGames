@@ -19,6 +19,9 @@ export type Milestones = {
 /** The games that give points, by id: the site's own, whose plays it can play again. */
 export const MILESTONES: Record<string, Milestones> = {
   "grove-doubles": { once: [{ id: "stone-2048", var: "best", atLeast: 2048, points: 5 }] },
+  // A puzzle of the day: the day's level, solved. A play that was not won is no play to the boards at all.
+  "lantern-keeper": { daily: { points: 1 } },
+  "mosaic-drop": { daily: { points: 1 } },
   "pebble-pop": { daily: { points: 1, beats: "first" } },
 };
 

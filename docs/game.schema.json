@@ -2080,6 +2080,10 @@
           "minimum": 0,
           "maximum": 999
         },
+        "levels": {
+          "type": "string",
+          "const": "each"
+        },
         "epoch": {
           "default": "2026-12-01",
           "type": "string",

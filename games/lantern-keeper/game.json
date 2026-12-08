@@ -228,6 +228,10 @@
   ],
   "best": "moves",
   "bestIs": "lowest",
+  "daily": {
+    "levels": "each",
+    "epoch": "2026-12-08"
+  },
   "share": "Every lantern lit in {moves} moves ({pushes} pushes)",
   "levelChecks": [
     {

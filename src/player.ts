@@ -1,6 +1,6 @@
 // The browser shell around a game: turns keys, clicks and swipes into inputs, shows the HUD and
 // the result, plays sounds. Which inputs exist comes from the game's `controls`.
-import { dailySeed, dayNumber, dayOf } from "./daily.ts";
+import { dailyLevel, dailySeed, dayNumber, dayOf } from "./daily.ts";
 import {
   bestOf,
   betters,
@@ -204,14 +204,18 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
   let index = startAt;
   // The board of the day, where the game has one: the date (UTC) it is being played for, or null in a free play.
-  const daily = game.daily !== undefined && game.random === "fresh" && game.daily.level < levels.length ? game.daily : undefined;
+  // It is one level dealt anew from the day's seed, or (`levels: "each"`) the levels as they are drawn, each in its turn.
+  const dealt = game.random === "fresh";
+  const daily =
+    game.daily !== undefined && (game.daily.levels === "each" || (dealt && game.daily.level < levels.length)) && levels.length > 0 ? game.daily : undefined;
   const today = () => dayOf(Date.now());
+  const levelOf = (date: string) => dailyLevel(daily!, levels.length, date);
   let day: string | null = daily && options.daily ? today() : null;
-  if (day !== null) index = daily!.level;
+  if (day !== null) index = levelOf(day);
   // A game with `random: 'fresh'` is dealt anew on every play; the seed stays with the session for a replay.
   let given = options.seed;
   const begin = (level: Level) => {
-    if (day !== null) return new Session(game, level, dailySeed(game.id, day));
+    if (day !== null && dealt) return new Session(game, level, dailySeed(game.id, day));
     if (game.random !== "fresh" || level.seed !== undefined) return new Session(game, level);
     const seed = given ?? Math.floor(Math.random() * 0x100000000);
     return new Session(game, level, seed | 0);
@@ -634,8 +638,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       askBoard();
       const scores = boardOf(session.state);
       if (scores) overlay.append(scores);
-      const action = el("button", "gs-button gs-primary", outcome.result === "win" && index + 1 < levels.length ? "Next level" : "Play again");
-      action.onclick = () => (outcome.result === "win" && index + 1 < levels.length ? load(index + 1) : send({ type: "input.restart" }));
+      // The day's board has no next: tomorrow's is tomorrow's.
+      const onward = outcome.result === "win" && day === null && index + 1 < levels.length;
+      const action = el("button", "gs-button gs-primary", onward ? "Next level" : "Play again");
+      action.onclick = () => (onward ? load(index + 1) : send({ type: "input.restart" }));
       overlay.append(action);
       // The overlay covers the game's own Undo, wherever the game put it: the last move can be taken back from here,
       // by a finger as well as by a key.
@@ -847,7 +853,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const load = (next: number) => {
     // A day's board opened again after midnight is the new day's.
-    if (day !== null) day = today();
+    if (day !== null) {
+      day = today();
+      next = levelOf(day);
+    }
     clearTimeout(timer);
     stopClock();
     stopWalking();
@@ -1131,7 +1140,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (day === null) {
         free = index;
         day = today();
-        load(daily.level);
+        load(levelOf(day));
       } else {
         day = null;
         load(free);

@@ -3,7 +3,7 @@
 // deterministic, so a play that happened in a browser ends the same way here, and one that did not happen cannot
 // be written down.
 import { bestOf, dispatch, loadGame, loadLevel, startLevel, type Game, type Level } from "../src/index.ts";
-import { dailySeed, dayOf } from "../src/daily.ts";
+import { dailyLevel, dailySeed, dayOf } from "../src/daily.ts";
 import { unpack } from "../src/replay.ts";
 
 /**
@@ -53,10 +53,10 @@ export function verify(bundle: Bundle, run: Run, now: number, clock: () => numbe
     if (!game.daily) return "this game has no board of the day";
     if (typeof run.daily !== "string" || (run.daily !== dayOf(now) && run.daily !== dayOf(now - DAY))) return "that is not today's board";
     daily = run.daily;
-    level = game.daily.level;
+    // The level and the seed are worked out here from the date: nobody chooses the day's board.
+    level = dailyLevel(game.daily, levels.length, daily);
     if (run.level !== undefined && run.level !== level) return "the board of the day is not that level";
-    // The seed is worked out here from the date: nobody chooses the day's board.
-    seed = dailySeed(game.id, daily);
+    if (fresh) seed = dailySeed(game.id, daily);
   } else {
     if (!whole(run.level) || run.level < 0 || run.level >= levels.length) return `"level" is a whole number from 0 to ${levels.length - 1}`;
     level = run.level;
