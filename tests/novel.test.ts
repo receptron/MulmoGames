@@ -81,7 +81,8 @@ describe("the sound novel maker", () => {
     expect(check(template())).toMatchObject({ ok: true });
     expect(isNovel(TEMPLATE.game)).toBe(true);
     expect(storyProblems(TEMPLATE.game)).toEqual([]);
-    expect(storyNotes(TEMPLATE.game)).toBe("");
+    // (The one thing said of it: it is a sample, and short.)
+    expect(storyNotes(TEMPLATE.game)).toMatch(/^ Note: it is short — 7 lines in 5 scenes\. .* at least 60 lines.*$/);
     const kept = read(template(), ["Walk out to the lamp", "Take it"]);
     expect(kept.outcome).toMatchObject({ result: "end", message: expect.stringMatching(/^Ending 1/) });
     expect(kept.vars.flags).toEqual(["letter"]);
@@ -103,11 +104,19 @@ describe("the sound novel maker", () => {
     expect(state.entities.find((entity) => entity.type === "backdrop")?.c.picture).toBe("lamp");
     state = dispatch(game, state, { type: "input.confirm" }).state;
     expect(state.messages[0]).toMatchObject({ who: "Old Tam", portrait: { sheet: "faces", frame: 2 } });
+    // Whoever speaks stands in the scene, and nobody does when the scene changes.
+    const figure = (in_: GameState) => in_.entities.find((entity) => entity.type === "figure")?.c.face;
+    expect(figure(state)).toBe(2);
+    state = dispatch(game, dispatch(game, state, { type: "input.confirm" }).state, { type: "input.choose", index: 0 }).state;
+    expect(state.vars.scene).toBe("walk");
+    expect(figure(state)).toBe(-1);
     // Shown through the server: checked, and its pictures named for the view.
     const shown = await tool(env(), "play_game", template());
     expect(shown.isError).toBeUndefined();
     expect(shown._meta.play.title).toBe("The Lamp on the Pier");
-    expect((await tool(env(), "check_game", template())).content[0].text).toMatch(/loads and plays without a problem\. Show it with play_game\.$/);
+    expect((await tool(env(), "check_game", template())).content[0].text).toMatch(
+      /loads and plays without a problem\. Note: it is short[^N]* Show it with play_game\.$/,
+    );
   });
 
   test("a story that does not hold together is told where: a way to nowhere, a scene never reached, a missing picture, voice or ending", async () => {
