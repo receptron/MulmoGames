@@ -109,6 +109,7 @@ export const TEMPLATE = {
         do: [
           { let: { s: "data.story[scene]" } },
           { update: { entity: "'backdrop'", set: { picture: "s.bg" } } },
+          { update: { entity: "'figure'", set: { face: "-1" } } },
           { set: { line: "0", mood: "s.music == null ? mood : s.music" } },
           { call: "tell" },
         ],
@@ -122,6 +123,8 @@ export const TEMPLATE = {
               when: "line < length(s.lines)",
               then: [
                 { let: { l: "s.lines[line]" } },
+                { let: { f: "l.who == null ? null : l.face != null ? l.face : data.faces[l.who]" } },
+                { if: { when: "f != null", then: [{ update: { entity: "'figure'", set: { face: "f" } } }] } },
                 { if: { when: "l.sound != null", then: [{ sound: { name: "l.sound" } }] } },
                 {
                   say: {
@@ -129,7 +132,7 @@ export const TEMPLATE = {
                     text: "{l.text}",
                     yomi: "{l.yomi}",
                     voice: "{l.who == null ? 'narrator' : l.who}",
-                    portrait: { sheet: "faces", frame: "l.who == null ? null : l.face != null ? l.face : data.faces[l.who]" },
+                    portrait: { sheet: "faces", frame: "f" },
                     then: "read",
                   },
                 },
@@ -184,6 +187,19 @@ export const TEMPLATE = {
             { when: "it.picture == 'harbor'", sprite: { sheet: "harbor", frames: 0 } },
             { when: "it.picture == 'lamp'", sprite: { sheet: "lamp", frames: 0 } },
           ],
+        },
+      },
+      // Whoever spoke last in the scene stands in it: the same sheet as the faces, drawn large over the place.
+      figure: {
+        components: { face: -1 },
+        view: {
+          shape: "square",
+          color: "#10151c",
+          size: 1,
+          layer: 2,
+          scale: "1.3",
+          opacity: "it.face < 0 ? 0 : 1",
+          sprite: { sheet: "faces", by: "face", frames: { "0": 0, "1": 1, "2": 2, "3": 3 } },
         },
       },
     },
@@ -260,7 +276,10 @@ export const TEMPLATE = {
       title: "The Lamp on the Pier",
       author: "MulmoGames",
       board: { width: 3, height: 2 },
-      things: [{ type: "backdrop", at: [0, 0] }],
+      things: [
+        { type: "backdrop", at: [0, 0] },
+        { type: "figure", at: [1, 0.7] },
+      ],
     },
   ],
 };
@@ -453,6 +472,9 @@ export function storyProblems(game: unknown): string[] {
   return problems.map((problem) => `game: ${problem}`);
 }
 
+/** Fewer lines than this is a sketch of a novel. */
+const MIN_LINES = 60;
+
 /** A word about a novel that passed: what would make it more of one. */
 export function storyNotes(game: unknown): string {
   const found = storyOf(game);
@@ -468,20 +490,24 @@ export function storyNotes(game: unknown): string {
   return [
     silent > 0 ? ` Note: ${silent} of its ${lines.length} lines have no \`yomi\` and are not spoken: write each line's \`yomi\`.` : "",
     ends < 2 ? " Note: it has one ending. Let what the reader chooses matter: at least two endings." : "",
+    lines.length < MIN_LINES
+      ? ` Note: it is short — ${lines.length} lines in ${Object.keys(found.story).length} scenes. A sound novel here is 8 to 12 scenes and at least ${MIN_LINES} lines: tell more in each scene (the place, then the people talking) and check again, unless the user asked for something brief.`
+      : "",
   ].join("");
 }
 
 export const NOVEL_INSTRUCTIONS = [
   "This is the MulmoGames Sound Novel Maker: it makes one kind of work — an original sound novel (a visual novel): a story read line by line over painted scenes, with characters' portraits and voices, background music, sound effects, choices that are remembered and several endings. The novel is pure data (MulmoGameScript), played in the conversation and, if the user asks, shared as a page anyone can open.",
   "When the user asks for a story, a sound novel, a visual novel, an interactive story or a mystery to read while this is connected, make it here and show it with play_game — never as raw HTML, a canvas or custom code, and never as text alone.",
-  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete novel to copy: keep its procedures and rules exactly and write only the story table, the pictures, the cast and the sounds; 2) plan the story before writing it: a premise, 2 to 4 characters, 6 to 12 scenes, at least one choice whose consequence comes later, 2 to 4 endings — in the language the user writes in; 3) generate the pictures and attach each with upload_image: one landscape picture for each place, and ONE picture holding all the faces in a 2×2 grid. Write down one art style (medium, palette, light, era) and one description of each character (hair, eyes, clothes, age) and repeat them word for word in every image prompt, so that every picture belongs to the same story; 4) cast a voice for each character and write `yomi` for every line; give each mood of the story its own quiet music and add sound effects where something is heard; 5) call check_game and mend what it reports until it passes; 6) call play_game.",
+  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete novel to copy: keep its procedures and rules exactly and write only the story table, the pictures, the cast and the sounds; 2) plan the story before writing it: a premise, 2 to 4 characters, 8 to 12 scenes of 6 to 12 lines each — a quarter of an hour's reading, 60 lines at the very least; a few lines are a sketch, not a novel — with two or three choices, at least one whose consequence comes later, and 2 to 4 endings, in the language the user writes in; 3) generate the pictures and attach each with upload_image: one landscape picture for each place, and ONE picture holding all the characters in a 2×2 grid, each from the waist up on a transparent background — whoever speaks is shown standing in the scene from it. Write down one art style (medium, palette, light, era) and one description of each character (hair, eyes, clothes, age) and repeat them word for word in every image prompt, so that every picture belongs to the same story; 4) cast a voice for each character and write `yomi` for every line; give each mood of the story its own quiet music and add sound effects where something is heard; 5) call check_game and mend what it reports until it passes; 6) call play_game.",
+  "The lines are spoken where the novel is opened at its own address (share_game) or on the site; inside this conversation they may stay silent. Write `yomi` for every line all the same, and tell the user in a line that the voices are heard at the shared address.",
   "If image generation or upload_image is not available, say so in a line and draw the scenes and faces with `draw` sheets as the guide tells — a novel is never shown as plain shapes.",
 ].join("\n");
 
 export const NOVEL_FIRST = [
   "# Writing a sound novel",
   "",
-  "A sound novel here is always the same small machine and a story it reads. **Copy the template below whole. Keep `procedures`, `rules`, `outcomes`, `controls`, `legend`, `kits`, `music` and the level exactly as they are** — they walk any story — and write your own: `id`, `title`, `description`, `howToPlay`, `assets.sheets`, `data` (the story, the faces, the endings), `state.scene` and `state.mood` (where it begins), the `states` of `archetypes.backdrop`, `sounds`, `voices` and `theme`. The level's `game` is the game's `id`.",
+  "A sound novel here is always the same small machine and a story it reads. **Copy the template below whole. Keep `procedures`, `rules`, `outcomes`, `controls`, `legend`, `kits`, `music` and the level exactly as they are** — they walk any story — and write your own: `id`, `title`, `description`, `howToPlay`, `assets.sheets`, `data` (the story, the faces, the endings), `state.scene` and `state.mood` (where it begins), the `states` of `archetypes.backdrop`, `sounds`, `voices` and `theme`. Keep `archetypes.figure` and the name of the `faces` sheet as they are. The level's `game` is the game's `id`.",
   "",
   "## The story table: `data.story`",
   "",
@@ -495,7 +521,11 @@ export const NOVEL_FIRST = [
   "  - `next` — `[{ needs?, to }]`: no question; the story goes to the first entry whose `needs` the reader has, and the last entry has none. This is how a choice made early changes a scene much later.",
   '  - `end` — the name of an ending in `data.endings`, whose text is shown as the story closes: `"endings": { "kept": "Ending 1: The Letter — …" }`.',
   "",
-  "`data.faces` gives each character a frame of the `faces` sheet (0 is top-left, 1 top-right, 2 bottom-left, 3 bottom-right of a 2×2 picture), or null for somebody never seen (a voice on the radio).",
+  "`data.faces` gives each character a frame of the `faces` sheet (0 is top-left, 1 top-right, 2 bottom-left, 3 bottom-right of a 2×2 picture), or null for somebody never seen (a voice on the radio). **Whoever speaks stands in the scene**: the speaker's frame is drawn large over the place and stays until the scene changes, and small beside their words — so give every character who is seen a frame, and let them speak in the scenes they are in.",
+  "",
+  "## How long",
+  "",
+  "A sound novel is read for a quarter of an hour, not a minute: **8 to 12 scenes of 6 to 12 lines each, 60 lines at the very least**. Let a scene breathe — what the place looks and sounds like in the narrator's lines, then the people talking, back and forth, before anything is asked. Two or three choices in a novel are enough; what makes it long is the telling. check_game says so when a novel is short.",
   "",
   "check_game reads the table: every `to` must be a scene, every scene must be reached, every reachable path must come to an `end`.",
   "",
@@ -503,9 +533,9 @@ export const NOVEL_FIRST = [
   "",
   '- **Generate them, and attach each with `upload_image`**; put the reference it returns in `assets.sheets.<name>.src` with `"grid": [columns, rows]` — how many cells the picture is cut into, whatever its size: `[1, 1]` for a place, `[2, 2]` for the faces.',
   "- **A place**: one landscape picture (3:2, e.g. 1536×1024), no people in it and no text, and the lower third calm — the words are shown over it. One for each place, 3 to 6 in a novel. The level's board is 3 wide and 2 high to fit; keep it.",
-  "- **The faces**: ONE square picture divided into a 2×2 grid of four equal head-and-shoulders portraits on a plain background, each centred in its quarter, no borders and no text — the characters, or the same character with other expressions. Generated together they match each other.",
+  "- **The characters**: ONE square picture (1024×1024) divided into a 2×2 grid of four equal quarters, in each one figure from the waist up, facing the viewer, centred, with nothing reaching into the next quarter, **on a transparent background** (PNG), no borders and no text — up to four characters, or fewer with another expression of one. Generated together they match each other. This one sheet, named `faces`, is both the figure standing in the scene and the face beside the words.",
   "- **One style, repeated**: decide the art style once (for example: 'soft watercolour and ink, muted teal and amber, lantern light, 1920s harbour town') and put the very same words in every prompt. Describe each character once (hair, eyes, clothes, age) and repeat that too wherever they appear.",
-  "- At most 12 pictures in a novel, each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG where the choice is yours. An address of the internet in `src` shows nothing.",
+  "- At most 12 pictures in a novel, each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG for the places. If the characters' PNG is refused as too large, make it again smaller (768×768) before giving up its transparency. An address of the internet in `src` shows nothing.",
   "- If no picture can be generated or attached, draw them: a `draw` sheet (below) for the places and one for the faces, with `cell` in place of `grid`. Never leave a novel without pictures.",
   "",
   "## The voices, the music and the sounds",
