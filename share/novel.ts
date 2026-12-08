@@ -303,7 +303,14 @@ export function storyProblems(game: unknown): string[] {
   const voices = Object.keys(record(doc.voices) ?? {});
   const endings = record(data.endings);
   const faces = record(data.faces);
-  const backdrop = JSON.stringify(record(record(doc.archetypes)?.backdrop) ?? {});
+  // What the backdrop can show: a picture named by a state's condition (`it.picture == 'harbor'`, in either quotes), or a
+  // frame of one sheet chosen by the picture's name (`sprite: { by: "picture", frames: { harbor: 0 } }`).
+  const view = record(record(record(doc.archetypes)?.backdrop)?.view);
+  const states = list(view?.states).map(record);
+  const framed = [view, ...states].flatMap((part) => Object.keys(record(record(part?.sprite)?.frames) ?? {}));
+  const shown = (picture: string): boolean =>
+    framed.includes(picture) ||
+    states.some((state) => typeof state?.when === "string" && (state.when.includes(`'${picture}'`) || state.when.includes(`"${picture}"`)));
   const some = (names: string[]): string => (names.length > 0 ? names.join(", ") : "none");
   if (!Object.hasOwn(story, first)) problems.push(`state.scene: the story begins at '${first}', which is not a scene — scenes: ${some(scenes)}`);
 
@@ -327,9 +334,9 @@ export function storyProblems(game: unknown): string[] {
       if (said.sound !== null && said.sound !== undefined && !(named(said.sound) && sounds.includes(said.sound)))
         problems.push(`${at}.lines[${i}].sound: '${String(said.sound)}' is not a sound of the game — sounds: ${some(sounds)}`);
     });
-    if (!named(scene.bg) || !sheets.includes(scene.bg) || !backdrop.includes(`'${scene.bg}'`))
+    if (!named(scene.bg) || !shown(scene.bg))
       problems.push(
-        `${at}.bg: '${String(scene.bg)}' must be a sheet in assets.sheets with a state of its own in archetypes.backdrop.view.states ({ "when": "it.picture == '${String(scene.bg)}'", "sprite": { "sheet": "${String(scene.bg)}", "frames": 0 } }) — sheets: ${some(sheets)}`,
+        `${at}.bg: '${String(scene.bg)}' is a picture the backdrop does not show — give archetypes.backdrop.view.states one for it ({ "when": "it.picture == '${String(scene.bg)}'", "sprite": { "sheet": "<a sheet>", "frames": 0 } }) — sheets: ${some(sheets)}`,
       );
     if (scene.music !== null && scene.music !== undefined && !(named(scene.music) && sounds.includes(scene.music)))
       problems.push(`${at}.music: '${String(scene.music)}' is not a sound of the game — sounds: ${some(sounds)}`);

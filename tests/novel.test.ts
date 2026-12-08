@@ -132,8 +132,18 @@ describe("the sound novel maker", () => {
     ]);
     expect(broken((story) => (story.home.end = "lost"))).toEqual(["game: data.story.home.end: 'lost' has no words in data.endings — endings: kept, home"]);
     expect(broken((story) => (story.pier.bg = "cellar"))[0]).toMatch(
-      /data\.story\.pier\.bg: 'cellar' must be a sheet in assets\.sheets with a state of its own.*sheets: harbor, lamp, faces/,
+      /data\.story\.pier\.bg: 'cellar' is a picture the backdrop does not show.*sheets: harbor, lamp, faces/,
     );
+    // However the backdrop says it: a condition in either quotes, or one sheet's frames by the picture's name.
+    expect(
+      broken((_, game) => game.archetypes.backdrop.view.states.forEach((state: { when: string }) => (state.when = state.when.replaceAll("'", '"')))),
+    ).toEqual([]);
+    expect(
+      broken((_, game) => {
+        delete game.archetypes.backdrop.view.states;
+        game.archetypes.backdrop.view.sprite = { sheet: "harbor", by: "picture", frames: { harbor: 0, lamp: 0 } };
+      }),
+    ).toEqual([]);
     // A sheet alone is not shown: the backdrop needs a state for it.
     expect(broken((_, game) => game.archetypes.backdrop.view.states.pop())).toHaveLength(2);
     expect(broken((story) => (story.start.music = "storm"))).toEqual([
