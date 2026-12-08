@@ -41,9 +41,9 @@ const whole = (value: unknown): value is number => typeof value === "number" && 
  * Plays a run again and says what it scored, or why it does not stand (a text). `now` is the time here, in
  * milliseconds: a board of the day is taken on its day and the day after (a play begun before midnight), no other.
  */
-export function verify(bundle: Bundle, run: Run, now: number, clock: () => number = () => now): Verified | string {
+export function verify(bundle: Bundle, run: Run, now: number, clock: () => number = () => now, requireScore = true): Verified | string {
   const { game, levels } = load(bundle);
-  if (game.best === undefined) return "this game keeps no score";
+  if (requireScore && game.best === undefined) return "this game keeps no score";
   const fresh = game.random === "fresh";
 
   let level: number;
@@ -85,6 +85,11 @@ export function verify(bundle: Bundle, run: Run, now: number, clock: () => numbe
     if (clock() - began > MOST_MS) return "the play takes too long to play again";
   }
   if (!state.outcome) return "the play has not ended";
+  if (!requireScore) {
+    if (state.outcome.result !== "win") return "the play was not won";
+    const score = bestOf(game, state) ?? 0;
+    return { level, daily, seed: seed ?? null, score, inputs: log.length, vars: state.vars };
+  }
   const score = bestOf(game, state);
   if (score === null) return "the play ended without a score";
   return { level, daily, seed: seed ?? null, score, inputs: log.length, vars: state.vars };

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { handle, type Env } from "../share/api.ts";
 import { MOST_RUNS_A_DAY, MOST_RUN_BYTES } from "../share/leaderboard.ts";
 import { award, targetOf } from "../share/points.ts";
+import { dailyPuzzles } from "../share/daily-puzzles.ts";
 import { ranked } from "../share/ranked.ts";
 import { RANKED } from "../share/ranked-ids.ts";
 import { MOST_INPUTS, load, verify } from "../share/replay.ts";
@@ -309,7 +310,7 @@ describe("the boards", () => {
 });
 
 describe("a board where the lowest is best (a puzzle's moves)", () => {
-  const keeper = { game: gameDoc("lantern-keeper"), levels: levelDocs("lantern-keeper") };
+  const keeper = { game: { ...(gameDoc("lantern-keeper") as Record<string, unknown>), best: "moves", bestIs: "lowest" }, levels: levelDocs("lantern-keeper") };
   const puzzle = load(keeper);
   const start = () => startLevel(puzzle.game, puzzle.levels[0]!);
   const short = solve(puzzle.game, start()).inputs;
@@ -330,7 +331,9 @@ describe("a board where the lowest is best (a puzzle's moves)", () => {
   test("the play is measured in its moves, and only when it was won", () => {
     expect(puzzle.game.bestIs).toBe("lowest");
     // The way a best is better is said only of a game that has one.
-    expect(() => load({ game: { ...gameDoc("lantern-keeper"), best: undefined }, levels: [] })).toThrow(/bestIs/);
+    expect(() => load({ game: { ...(gameDoc("lantern-keeper") as Record<string, unknown>), best: undefined, bestIs: "lowest" }, levels: [] })).toThrow(
+      /bestIs/,
+    );
     expect(verify(keeper, { level: 0, log: pack(short) }, NOW)).toMatchObject({ level: 0, daily: "", seed: null, score: short.length });
     expect(verify(keeper, { level: 0, log: pack(long) }, NOW)).toMatchObject({ score: long.length });
     expect(verify(keeper, { level: 0, log: pack(short.slice(0, -1)) }, NOW)).toMatch(/has not ended/);
@@ -544,24 +547,20 @@ describe("points for playing", () => {
     expect(db().prepare("SELECT COUNT(*) AS n FROM point_ledger").get()).toEqual({ n: 0 });
   });
 
-  test("a puzzle of the day solved earns the day's point, once, however many moves it took", async () => {
+  test("a puzzle of the day solved earns the day's point via /api/daily/<game>/clear without a score leaderboard", async () => {
+    env.puzzles = dailyPuzzles;
     const as = await signedIn("user000000000001", "Sato_K", "t".repeat(40));
-    const puzzle = load(ranked["lantern-keeper"]!);
+    const puzzle = load(dailyPuzzles["lantern-keeper"]!);
     const solved = solve(puzzle.game, startLevel(puzzle.game, puzzle.levels[0]!)).inputs;
-    const first = await as("POST", "/api/scores", { game: "lantern-keeper", daily: TODAY, log: pack(solved) });
-    expect(first.body).toMatchObject({ score: solved.length, daily: { rank: 1, of: 1 }, all: { rank: 1, of: 1 } });
-    expect(first.body.points).toEqual({ earned: 1, total: 1, for: [`daily:${TODAY}`] });
-    expect((await as("POST", "/api/scores", { game: "lantern-keeper", daily: TODAY, log: pack(solved) })).body.points).toEqual({
+    const first = await as("POST", "/api/daily/lantern-keeper/clear", { daily: TODAY, log: pack(solved) });
+    expect(first.status).toBe(201);
+    expect(first.body).toEqual({ cleared: true, daily: TODAY, points: { earned: 1, total: 1 } });
+    expect((await as("POST", "/api/daily/lantern-keeper/clear", { daily: TODAY, log: pack(solved) })).body.points).toEqual({
       earned: 0,
       total: 1,
-      for: [],
     });
-    // The same level played as itself, on no day, is on its board of all time and earns nothing.
-    expect((await as("POST", "/api/scores", { game: "lantern-keeper", level: 0, log: pack(solved) })).body.points).toEqual({ earned: 0, total: 1, for: [] });
-    // The day's board is asked for by its level, and has no target: solving it is the whole of it.
-    const board = await ask("GET", `/api/scores/lantern-keeper?level=0&daily=${TODAY}`);
-    expect(board.body.top).toHaveLength(1);
-    expect(board.body.target).toBeUndefined();
+    // Puzzles keep no score leaderboard.
+    expect((await ask("GET", `/api/scores/lantern-keeper?level=0&daily=${TODAY}`)).status).toBe(404);
   });
 
   test("a milestone of a game is earned by the first play that ends with it, and never again", async () => {

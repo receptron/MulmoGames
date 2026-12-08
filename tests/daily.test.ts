@@ -77,7 +77,12 @@ describe("the board of the day", () => {
     expect(shareOf(game("harbour-fresco"), startLevel(game("harbour-fresco"), levels(game("harbour-fresco"))[0]!))).toBeNull();
     // Where the lowest is best, a play that ended without being won is not measured, and nothing is said of it.
     const doc = gameDoc("lantern-keeper") as { outcomes: unknown[] };
-    const lost = loadGame({ ...doc, outcomes: [{ result: "lose", when: "moves >= 1", message: "Out of oil." }, ...doc.outcomes] });
+    const lost = loadGame({
+      ...doc,
+      best: "moves",
+      bestIs: "lowest",
+      outcomes: [{ result: "lose", when: "moves >= 1", message: "Out of oil." }, ...doc.outcomes],
+    });
     const keeper = dispatch(lost, startLevel(lost, levels(lost)[0]!), { type: "input.move", dir: "right" }).state;
     expect(keeper.outcome?.result).toBe("lose");
     expect(shareOf(lost, keeper)).toBeNull();

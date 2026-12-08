@@ -182,6 +182,7 @@ test(
     await expect(board.locator(".gs-signin")).toHaveAttribute("href", "/api/auth/x/start?next=%2F%3Fseed%3D7%23pebble-pop");
     expect(sent).toHaveLength(0);
     // Another game opened from the list, with no page loaded anew: the way back is to that game.
+    await page.locator(".gs-back").click();
     await page.locator("#games button", { hasText: "Grove Doubles" }).click();
     await expect(page.locator(".gs-title")).toHaveText("Grove Doubles");
     for (let n = 0; n < 400 && (await summary(page)).outcome === null; n++)
