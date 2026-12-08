@@ -10,6 +10,7 @@ import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAsse
 import { community, forget, shelf } from "./community.ts";
 import { held } from "./held.ts";
 import { moderation, resolved } from "./moderation.ts";
+import { redeem } from "./redeem.ts";
 import { boards, namedPlayer, playerOf, type Database } from "./leaderboard.ts";
 import type { Bundle } from "./replay.ts";
 
@@ -32,6 +33,8 @@ export type Env = {
   /** The games whose day the site holds itself (share/held.ts), and the secret their days' secrets are chosen with. */
   held?: Record<string, Bundle>;
   DAILY_SECRET?: string;
+  /** What creator points can be asked to be turned into (share/redeem.ts): a JSON list of { id, label, points }. Nothing without. */
+  REDEEM_REWARDS?: string;
   ASSETS_BUCKET?: Bucket;
   ASSET_SECRET?: string;
   /** The app this site is to X (share/auth.ts): its id, and its secret where it was registered with one. */
@@ -211,6 +214,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "auth") return await auth(request, env, parts);
     if (parts[0] === "daily") return await held(request, env, parts);
     if (parts[0] === "community" && parts[1] === "games") return await shelf(request, env, parts);
+    if (parts[0] === "points" || parts[0] === "redemptions" || (parts[0] === "admin" && parts[1] === "redemptions")) return await redeem(request, env, parts);
     if ((parts[0] === "reports" && parts.length === 1 && method === "POST") || parts[0] === "admin") return await moderation(request, env, parts);
     const store = env.GAMES;
     if (!store) return refused(503, "sharing is not set up on this site yet");

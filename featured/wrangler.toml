@@ -30,3 +30,8 @@ id = "676dc79031c348c89db41f90f72d94b4"
 #   wrangler pages secret put X_CLIENT_ID
 #   wrangler pages secret put X_CLIENT_SECRET
 # The address X sends people back to is https://mulmogames.com/api/auth/x/callback.
+
+# What creator points can be asked to be turned into (share/redeem.ts). Nothing is offered until this is set — as a
+# variable of the project, a JSON list:
+#   REDEEM_REWARDS = '[{"id":"card-500","label":"Gift card, 500","points":500}]'
+# What is asked is seen to by hand, on /admin; the site pays nothing out itself.

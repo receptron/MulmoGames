@@ -155,3 +155,63 @@ async function showQueue(): Promise<void> {
   );
 }
 loadQueue.onclick = () => void showQueue();
+
+// What people asked their points to be turned into (share/redeem.ts): seen to here by hand, the oldest first.
+type Waiting = {
+  id: string;
+  userId: string;
+  handle: string | null;
+  blocked: boolean;
+  points: number;
+  label: string;
+  status: string;
+  note?: string;
+  at: string;
+};
+const loadAsked = el("button", "sh-button sh-main", "Show what was asked for");
+loadAsked.id = "load-redemptions";
+const askedList = el("ul", "sh-list");
+askedList.id = "asked";
+const askedRow = el("div", "sh-row");
+askedRow.append(loadAsked);
+page.append(el("h1", "", "Points asked to be turned into something"), askedRow, askedList);
+async function showAsked(): Promise<void> {
+  const answer = await api("GET", "/admin/redemptions", undefined, token.value);
+  if (answer.status !== 200) return askedList.replaceChildren(el("li", "", String(answer.body.error ?? answer.status)));
+  const waiting = answer.body.redemptions as Waiting[];
+  if (waiting.length === 0) return askedList.replaceChildren(el("li", "", "Nothing is waiting."));
+  askedList.replaceChildren(
+    ...waiting.map((one) => {
+      const item = el("li");
+      const who = el(one.handle ? "a" : "span", "", one.handle ? `@${one.handle}` : "somebody without a handle");
+      if (who instanceof HTMLAnchorElement) {
+        who.href = `https://x.com/${one.handle}`;
+        who.target = "_blank";
+        who.rel = "noopener";
+      }
+      const about = el("div");
+      about.append(who, `${one.blocked ? " (set aside)" : ""} · ${one.label} — ${one.points} points · ${one.status} · ${one.at.slice(0, 10)}`);
+      const note = el("input");
+      note.placeholder = "A word to them (shown on their page)";
+      note.maxLength = 500;
+      const decide = (label: string, status: string, quiet: boolean, sure?: string) => {
+        const button = el("button", `sh-button${quiet ? " sh-quiet" : ""}`, label);
+        button.dataset.status = status;
+        button.onclick = async () => {
+          if (sure && !window.confirm(sure)) return;
+          await api("POST", `/admin/redemptions/${one.id}`, { status, ...(note.value.trim() ? { note: note.value.trim() } : {}) }, token.value);
+          void showAsked();
+        };
+        return button;
+      };
+      item.append(about, note);
+      if (one.status === "requested") item.append(decide("Approve", "approved", true));
+      item.append(
+        decide("Done: it was given", "fulfilled", false, `Mark "${one.label}" as given? This cannot be changed afterwards.`),
+        decide("Refuse and give the points back", "rejected", true, "Refuse this, and give the points back?"),
+      );
+      return item;
+    }),
+  );
+}
+loadAsked.onclick = () => void showAsked();
