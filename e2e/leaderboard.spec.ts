@@ -213,13 +213,8 @@ test("Pebble Pop: somebody signed in stands under their handle with no name aske
   jar.cookie = false;
   expect(raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()).toEqual({ n: 0 });
   expect(raw.prepare("SELECT COUNT(*) AS n FROM runs").get()).toEqual({ n: 1 });
-  // The next play asks who it is afresh: the way in again — not the board made for them.
-  await page.keyboard.press("r");
-  await playOut(page);
-  await expect(board.locator(".gs-signin")).toHaveText("Sign in with X", SLOW);
-  await expect(board.locator(".gs-name")).toHaveCount(0);
-  await expect(board.locator(".gs-signin")).toBeVisible();
-  await expect(board.locator(".gs-signout")).toHaveCount(0);
+  // (That the next play then asks who it is afresh is the next test's: a second whole play here made this one too
+  // long for a loaded machine.)
 });
 
 test("Pebble Pop: signed out somewhere else, the next play is not stuck: the board asks who it is", async ({ page }) => {
