@@ -47,3 +47,37 @@ async function show(): Promise<void> {
   );
 }
 load.onclick = () => void show();
+
+// The shelf of the front page: what is on it, and what the keeper keeps off it.
+const shelfList = el("ul", "sh-list");
+shelfList.id = "shelf";
+const loadShelf = el("button", "sh-button sh-main", "Show the shelf");
+loadShelf.id = "load-shelf";
+const shelfRow = el("div", "sh-row");
+shelfRow.append(loadShelf);
+page.append(el("h1", "", "Shelf"), shelfRow, shelfList);
+async function showShelf(): Promise<void> {
+  const answer = await api("GET", "/community/games?all", undefined, token.value);
+  if (answer.status !== 200) return shelfList.replaceChildren(el("li", "", String(answer.body.error ?? answer.status)));
+  const shelved = answer.body.games as { id: string; title: string; author?: string; path: string; points: number; hidden?: boolean }[];
+  if (shelved.length === 0) return shelfList.replaceChildren(el("li", "", "Nothing is on the shelf."));
+  shelfList.replaceChildren(
+    ...shelved.map((one) => {
+      const item = el("li");
+      const link = el("a", "", one.title);
+      link.href = one.path;
+      link.target = "_blank";
+      link.rel = "noopener";
+      const about = el("div");
+      about.append(link, ` ${one.author ? `by ${one.author} ` : ""}· ${one.points} points${one.hidden ? " · kept off" : ""}`);
+      const turn = el("button", "sh-button", one.hidden ? "Put back" : "Keep off the shelf");
+      turn.onclick = async () => {
+        await api("POST", `/community/games/${one.id}/hidden`, { hidden: !one.hidden }, token.value);
+        void showShelf();
+      };
+      item.append(about, turn);
+      return item;
+    }),
+  );
+}
+loadShelf.onclick = () => void showShelf();

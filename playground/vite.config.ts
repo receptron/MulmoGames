@@ -26,6 +26,22 @@ const packed = (): Plugin => ({
 });
 
 const here = (path: string) => resolve(import.meta.dirname, path);
+// Served by vite alone there is no service behind /api: the front page's question about the shelf gets "nothing on
+// it", as a site with nowhere to keep one answers, and not a failure for every look at the page.
+const withoutService = (): Plugin => {
+  const answer = (server: {
+    middlewares: {
+      use(path: string, handler: (request: unknown, response: { setHeader(name: string, value: string): void; end(body: string): void }) => void): void;
+    };
+  }): void => {
+    // (Nothing is given back: what such a hook returns, vite takes for something to call afterwards.)
+    server.middlewares.use("/api/community/games", (_request, response) => {
+      response.setHeader("content-type", "application/json; charset=utf-8");
+      response.end('{"games":[]}');
+    });
+  };
+  return { name: "without-service", configureServer: answer, configurePreviewServer: answer };
+};
 // The guide the make page hands to an AI is one file, written by `yarn docs` into the whole site's public folder: the
 // site that shows only what is finished is given the same one, not a copy to keep in step.
 const withGuide = (): Plugin => ({
@@ -50,6 +66,7 @@ export default defineConfig(({ mode }) => {
       packed(),
       games({ folder: here("../games"), ...(featured ? { featured: here("featured.json") } : {}), ...candidates }),
       ...(featured ? [withGuide()] : []),
+      withoutService(),
     ],
     worker: { format: "es", plugins: () => [packed()] },
     server: { headers: apart },

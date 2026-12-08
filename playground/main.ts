@@ -76,3 +76,28 @@ for (const entry of entries) {
 const asked = entries.find((e) => e.game.id === location.hash.slice(1));
 // A phone with no game asked for starts at the list; a wide page shows the first game beside it.
 if (asked || !phone.matches) open(asked ?? entries[0]!);
+
+// The shelf: games people made that others liked enough (share/community.ts). Made by users, not by us — every
+// word is set as text, and each is played on its own page. A site without the service has none.
+type Shelved = { title: string; author?: string; path: string; likeCount: number };
+void (async () => {
+  const response = await fetch("/api/community/games").catch(() => null);
+  if (!response?.ok || !(response.headers.get("content-type") ?? "").includes("json")) return;
+  const shelved = ((await response.json().catch(() => null)) as { games?: Shelved[] } | null)?.games ?? [];
+  if (shelved.length === 0) return;
+  const shelf = document.getElementById("community")!;
+  const list = shelf.querySelector("ul")!;
+  for (const one of shelved) {
+    const link = document.createElement("a");
+    link.href = one.path;
+    const name = document.createElement("strong");
+    name.textContent = one.title;
+    const about = document.createElement("span");
+    about.textContent = `${one.author ? `by ${one.author} · ` : ""}♥ ${one.likeCount}`;
+    link.append(name, about);
+    const item = document.createElement("li");
+    item.append(link);
+    list.append(item);
+  }
+  shelf.hidden = false;
+})();

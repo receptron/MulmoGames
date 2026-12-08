@@ -279,3 +279,68 @@ export async function community(request: Request, env: Env, store: Store, parts:
   }
   return refused(404, "no such thing here");
 }
+
+export const SHELF_SHOWN = 24;
+type Listed = {
+  game_id: string;
+  title: string;
+  points: number;
+  like_count: number;
+  comment_count: number;
+  hidden: number;
+  listed_at: string;
+  handle: string | null;
+};
+
+/**
+ * The shelf of the front page: games people shared that others liked enough. A shared game is listed nowhere until
+ * its points reach what the shelf asks; from then on it is here while they stay there, unless the keeper took it
+ * off. `GET /api/community/games` reads it (the keeper, with `?all`, sees what is kept off too), and
+ * `POST /api/community/games/<id>/hidden` with `{ hidden }` is the keeper's way to take one off and put it back.
+ */
+export async function shelf(request: Request, env: Env, parts: string[]): Promise<Response> {
+  const db = env.SCORES;
+  const method = request.method;
+  if (parts.length === 2 && method === "GET") {
+    // A site with nowhere to keep it has an empty shelf.
+    if (!db) return json({ games: [] });
+    const all = isAdmin(request, env) && new URL(request.url).searchParams.has("all");
+    const rows = await db
+      .prepare(
+        `SELECT s.game_id, s.title, s.points, s.like_count, s.comment_count, s.hidden, s.listed_at, u.handle
+         FROM game_stats s JOIN users u ON u.id = s.owner_id
+         WHERE s.listed_at IS NOT NULL AND s.points >= ?1 AND u.blocked = 0 AND (s.hidden = 0 OR ?2 = 1)
+         ORDER BY s.points DESC, s.listed_at DESC, s.game_id ASC LIMIT ?3`,
+      )
+      .bind(HOMEPAGE_MIN_POINTS, all ? 1 : 0, SHELF_SHOWN)
+      .all<Listed>();
+    return json({
+      games: rows.results.map((row) => {
+        // Under the handle its maker has now; without one for the moment, by nobody in particular.
+        const handle = shownHandle(row.handle);
+        return {
+          id: row.game_id,
+          title: row.title,
+          ...(handle ? { author: `@${handle}` } : {}),
+          path: handle ? `/games/${handle}/${row.game_id}` : `/p/${row.game_id}`,
+          points: row.points,
+          likeCount: row.like_count,
+          commentCount: row.comment_count,
+          ...(all ? { hidden: row.hidden === 1 } : {}),
+        };
+      }),
+    });
+  }
+  if (parts.length === 4 && parts[3] === "hidden" && method === "POST") {
+    if (!isAdmin(request, env)) return refused(403, "not allowed");
+    if (!db) return refused(503, "the shelf is not set up on this site yet");
+    const hidden = ((await request.json().catch(() => null)) as { hidden?: unknown } | null)?.hidden;
+    if (typeof hidden !== "boolean") return refused(400, '"hidden" says whether the game is kept off the shelf: true or false', { field: "hidden" });
+    const changed = await db
+      .prepare("UPDATE game_stats SET hidden = ? WHERE game_id = ? RETURNING game_id")
+      .bind(hidden ? 1 : 0, parts[2])
+      .first();
+    return changed ? json({ ok: true, hidden }) : refused(404, "no such game has any standing");
+  }
+  return refused(404, "no such thing here");
+}
