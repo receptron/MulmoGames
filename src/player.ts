@@ -81,7 +81,7 @@ export type PlayerOptions = {
   /** Records a replay-verified daily puzzle clear (without a score leaderboard) and returns points earned or a sign-in link. */
   onDailyClear?: (play: { daily: string; log: Packed }) => Promise<{ earned: number; total: number } | { signIn: string } | null>;
   /** Called once when a play is won (or a daily challenge finishes) so the host can update progress & streak. */
-  onCleared?: (play: { daily: string | null; level: number; won: boolean }) => void;
+  onCleared?: (play: { daily: string | null; level: number; won: boolean; score?: number }) => void;
   /** When in Daily mode, returns the primary next action after finishing (e.g. "Next daily challenge →"). */
   nextDaily?: () => { label: string; go: () => void } | null;
 };
@@ -678,7 +678,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (clearedNotified !== session.state) {
         clearedNotified = session.state;
         if (outcome.result === "win" || (day !== null && outcome.result === "end")) {
-          options.onCleared?.({ daily: day, level: index, won: outcome.result === "win" });
+          const score = bestOf(game, session.state);
+          options.onCleared?.({ daily: day, level: index, won: outcome.result === "win", ...(score !== null ? { score } : {}) });
         }
       }
       overlay.append(

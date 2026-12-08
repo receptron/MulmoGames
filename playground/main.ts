@@ -101,12 +101,14 @@ let status: DailyStatus = {
 };
 
 function mergeLocalIntoStatus(): void {
+  // Signed-in accounts use server-verified progress only; local progress is for guests.
+  if (status.signedIn) return;
   const today = status.date;
   const local = readLocalDaily().byDate[today] ?? [];
   for (const id of local) {
     if (id in status.completed) status.completed[id] = true;
   }
-  if (!status.signedIn) status.streak = localStreak(today);
+  status.streak = localStreak(today);
 }
 mergeLocalIntoStatus();
 
@@ -266,7 +268,10 @@ function nextDailyFor(currentId: string): { label: string; go: () => void } | nu
     const nextEntry = byId.get(nextId)!;
     return { label: `Next daily: ${nextEntry.game.title} →`, go: () => open(nextEntry, { daily: true }) };
   }
-  return { label: "All daily challenges done · Back to Home", go: close };
+  return {
+    label: status.completed[currentId] ? "All daily challenges done · Back to Home" : "Back to Today's Challenges",
+    go: close,
+  };
 }
 
 function open(entry: Entry, opts?: { daily?: boolean }): void {
@@ -303,15 +308,20 @@ function open(entry: Entry, opts?: { daily?: boolean }): void {
     : undefined;
 
   const rawBoard = boardOf(entry.game.id);
+  let dailyTarget: number | undefined;
   const board = rawBoard
     ? {
         ...rawBoard,
+        async list(queryBoard: Parameters<typeof rawBoard.list>[0]) {
+          const listed = await rawBoard.list(queryBoard);
+          if (queryBoard.daily && typeof listed?.target === "number") dailyTarget = listed.target;
+          return listed;
+        },
         async post(run: Parameters<typeof rawBoard.post>[0]) {
           const res = await rawBoard.post(run);
           if (!("error" in res) && res.points) {
             status.playerPoints = res.points.total;
             if (run.daily && (res.points.earned > 0 || status.completed[entry.game.id])) {
-              markLocalDaily(run.daily, entry.game.id);
               status.completed[entry.game.id] = true;
             }
             if (entry.game.id === "grove-doubles" && res.points.earned > 0) status.milestones["grove-doubles"] = true;
@@ -334,11 +344,18 @@ function open(entry: Entry, opts?: { daily?: boolean }): void {
     ...(board ? { board } : {}),
     ...(entry.game.daily?.secret ? { held: heldOf(entry.game.id) } : {}),
     ...(onDailyClear ? { onDailyClear } : {}),
-    onCleared: ({ daily, won }) => {
-      if (daily && (won || (!status.signedIn && entry.game.id === "pebble-pop"))) {
+    onCleared: ({ daily, won, score }) => {
+      if (!daily) return;
+      if (won) {
+        if (!status.signedIn) {
+          markLocalDaily(daily, entry.game.id);
+          status.streak = localStreak(status.date);
+        }
+        status.completed[entry.game.id] = true;
+      } else if (!status.signedIn && entry.game.id === "pebble-pop" && dailyTarget !== undefined && score !== undefined && score > dailyTarget) {
         markLocalDaily(daily, entry.game.id);
         status.completed[entry.game.id] = true;
-        if (!status.signedIn) status.streak = localStreak(status.date);
+        status.streak = localStreak(status.date);
       }
     },
     nextDaily: () => nextDailyFor(entry.game.id),
