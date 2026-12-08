@@ -25,7 +25,7 @@ every field.
 | `outcomes` | `{ result: "win" | "lose" | "end", when, message }`, checked after every input. `end` is over without either: a game played again for a higher score. `message` may hold `{expressions}`. |
 | `best` | The number a play is measured by (`"score"`); the shell remembers the highest and shows it. |
 | `bestIs` | `"lowest"` where fewer is better (the moves a puzzle was solved in): then only a play that was won is measured. |
-| `daily` | `{ level?, epoch? }`: a board of the day, the same for everyone, dealt from the date. Needs `random: "fresh"`. |
+| `daily` | `{ level?, epoch? }`: a board of the day, the same for everyone, dealt from the date (needs `random: "fresh"`); or `{ levels: "each", epoch? }`: the levels as they are drawn, one a day in turn. |
 | `share` | What a player hands on of a play that ended: a line or two with `{expressions}` (`"{score} points"`). |
 | `levelChecks` | Conditions every level must meet when it starts. |
 | `hud`, `panels`, `sounds`, `music`, `camera`, `theme`, `assets` | What is shown and heard around the board. |
@@ -542,7 +542,8 @@ shows as Best. With `random: "fresh"` and a `generate` without a `seed`, every p
 Such a game can also have a **board of the day**: `"daily": { "level": 0, "epoch": "2026-12-01" }` makes the shell offer,
 beside the free play, one board that is the same for everyone and changes each day (the date in UTC) — `level`, counted
 from 0, dealt from a seed made of the game's id and the date; the days are numbered from `epoch`, and the day's best is
-kept apart. `share` is what a player hands on when a play ends, filled from the state at the end:
+kept apart. A puzzle of drawn levels has `"daily": { "levels": "each" }` instead: the day's board is one of its levels, each
+in its turn. `share` is what a player hands on when a play ends, filled from the state at the end:
 `"share": "{score} points, {count('pebble')} left"`. The shell puts the game's name (and the day's number) above it and the address of the
 same board below, and copies it or gives it to the device to share; nothing is sent anywhere. Keep it to what does not
 give the board away.

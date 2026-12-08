@@ -1,7 +1,10 @@
 // The board of the day (Pebble Pop): the same beach for everyone on a day, the day's best kept apart, and the result
 // handed on as a few lines. The day is the page's clock, held still here; the seed is worked out as the page does.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { dailySeed } from "../src/daily.ts";
+import { loadGame, loadLevel, startLevel } from "../src/index.ts";
+import { solve } from "../src/solve.ts";
 
 type Summary = {
   level: number;
@@ -91,8 +94,46 @@ test("a free play is handed on with the seed of its beach, and the address deals
   expect(told[2]).toMatch(/\/\?seed=5&level=2#pebble-pop$/);
 });
 
+test("Lantern Keeper: the puzzle of the day is one of its levels, each in its turn, and has no next", async ({ page }) => {
+  const game = loadGame(JSON.parse(readFileSync(new URL("../games/lantern-keeper/game.json", import.meta.url), "utf8")));
+  const second = loadLevel(game, JSON.parse(readFileSync(new URL("../games/lantern-keeper/levels/02.json", import.meta.url), "utf8")));
+  // The second day from the game's first: the second level's turn.
+  await page.clock.setFixedTime(new Date("2026-12-09T10:00:00Z"));
+  await page.goto("/?daily#lantern-keeper");
+  const player = page.locator(".gs-player");
+  await expect(player).toHaveAttribute("data-state", /"daily":"2026-12-09"/);
+  const begun = await summary(page);
+  expect(begun).toMatchObject({ level: 1, daily: "2026-12-09", dailyNumber: 2 });
+  expect(begun.seed).toBeUndefined();
+  await expect(page.locator(".gs-daily")).toHaveAttribute("aria-pressed", "true");
+
+  // Solved as the engine solves it: the day's level is that level as it is drawn.
+  const solved = solve(game, startLevel(game, second));
+  expect(solved.solved).toBe(true);
+  await page.locator(".gs-canvas").click();
+  for (const [at, input] of solved.inputs.entries()) {
+    await page.keyboard.press(`Arrow${(input.dir as string)[0]!.toUpperCase()}${(input.dir as string).slice(1)}`);
+    await expect.poll(async () => (await summary(page)).vars.moves).toBe(at + 1);
+  }
+  await expect.poll(async () => (await summary(page)).outcome?.result).toBe("win");
+  await expect(page.locator(".gs-level-name")).toHaveText("Daily #2");
+  await expect(page.locator(".gs-best")).toHaveText(`Today's new best: ${solved.inputs.length}`);
+  expect((await player.getAttribute("data-share"))!.split("\n")[0]).toBe("Lantern Keeper — Daily #2");
+  // Tomorrow's is tomorrow's: the button plays today's again.
+  await expect(page.locator(".gs-overlay .gs-primary")).toHaveText("Play again");
+  await page.locator(".gs-overlay .gs-primary").click();
+  expect(await summary(page)).toMatchObject({ level: 1, daily: "2026-12-09", outcome: null });
+
+  // Off, the levels are there to pick as ever; on again the day after, it is the next level's turn.
+  await page.locator(".gs-daily").click();
+  expect((await summary(page)).daily).toBeUndefined();
+  await page.clock.setFixedTime(new Date("2026-12-10T00:00:05Z"));
+  await page.locator(".gs-daily").click();
+  expect(await summary(page)).toMatchObject({ level: 2, daily: "2026-12-10", dailyNumber: 3 });
+});
+
 test("a game without a board of the day has no Daily button", async ({ page }) => {
-  await page.goto("/#lantern-keeper");
+  await page.goto("/#ivy-trail");
   await expect(page.locator(".gs-player")).toBeVisible();
   await expect(page.locator(".gs-daily")).toHaveCount(0);
 });

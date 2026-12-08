@@ -126,7 +126,12 @@ Consequences that span files:
   sent is the solution that remained, and its length is what is counted. `node scripts/rate-levels.ts <id>` says of each
   level the fewest moves, how many shortest ways there are and how many first moves begin one;
   `node scripts/make-levels.ts <id>` draws maps by chance from a seed and keeps the ones whose shortest way is long and
-  rare — candidates, to be played by somebody before any is added. Neither puzzle is on the site's boards yet.
+  rare — candidates, to be played by somebody before any is added.
+- **A puzzle has a board of the day too: its levels, each in its turn** (`daily: { levels: "each", epoch }`; `dailyLevel` in
+  `src/daily.ts`). Nothing is dealt: the day's level is the level as it is drawn, the service works out which from the
+  date as the shell does, and the day's play stands on the day's board and on that level's board of all time. Lantern
+  Keeper and Mosaic Drop have one, are on the site's boards, and give a point for the day's level solved
+  (`MILESTONES`). A level added to either moves which level a coming day gets, never a day that is past.
 - **Two sites are built from this repository** (`LEADERBOARD_PLAN.md`, sections 10 and 11). The whole site
   (`wrangler.toml`, `playground/dist`, mulmogames.pages.dev) holds every game, making and sharing, and the MCP server. The
   site that shows only what is finished (`featured/`, mulmogames.com) is `vite build --mode featured`: on its front page
@@ -138,7 +143,7 @@ Consequences that span files:
   imports of exactly the games a build holds. `featured/` has a `package.json` only because Cloudflare's tools take the
   nearest one for a site's root — without it they read the whole site's settings — and its build lands beside its
   settings for the same reason. Deployed from inside it: `yarn build:featured && (cd featured && wrangler pages deploy)`.
-  Grove Doubles and Pebble Pop are the two shown there, each with a board of the day and boards of scores.
+  Grove Doubles, Lantern Keeper, Mosaic Drop and Pebble Pop are shown there, each with a board of the day and boards of scores.
 - **Signing in is with X, and only says who somebody is** (`AUTH_AND_URL_PLAN.md` is the brief; Phase 1 is begun).
   `share/auth.ts` is `/api/auth/*` — the authorization-code flow with PKCE (`x/start`, `x/callback`), `me`, `logout` — as a
   function from a Request and the D1 database (`migrations/0002_auth.sql`: `users`, `identities`, `sessions`), with X

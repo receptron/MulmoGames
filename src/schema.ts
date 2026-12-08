@@ -645,6 +645,12 @@ export const gameSchema = z
     daily: z
       .object({
         level: z.number().int().min(0).max(999).default(0),
+        /**
+         * `"each"`: the day's board is one of the game's levels, each in its turn and then again from the first — a
+         * puzzle of drawn levels, which has nothing to deal. `level` is then not read, and the game need not be
+         * dealt afresh.
+         */
+        levels: z.literal("each").optional(),
         epoch: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)

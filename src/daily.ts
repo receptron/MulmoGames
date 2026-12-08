@@ -54,3 +54,14 @@ export function dailySeed(gameId: string, date: string): number {
   hash = Math.imul(hash ^ (hash >>> 12), 0x297a2d39);
   return (hash ^ (hash >>> 15)) | 0;
 }
+
+/**
+ * Which of a game's levels (counted from 0) is the board of a day: the one level dealt anew every day, or with
+ * `levels: "each"` every level in its turn from the day of `epoch`, and round again.
+ */
+export function dailyLevel(daily: { level: number; levels?: "each"; epoch: string }, count: number, date: string): number {
+  if (daily.levels !== "each" || count < 1) return daily.level;
+  const [from, at] = [dayCount(daily.epoch), dayCount(date)];
+  if (from === null || at === null) return 0;
+  return (((at - from) % count) + count) % count;
+}

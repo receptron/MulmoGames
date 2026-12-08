@@ -266,21 +266,23 @@ CREATE TABLE used_nonces (
 - `www.mulmogames.com` は未接続(使うなら同じ手順で足す)
 - 管理者用の削除 API を使うなら `wrangler pages secret put ADMIN_TOKEN --project-name mulmogames-com`
 
-### Step 5: 手数を競うパズル — 仕組みと候補の面まで実装済み(面は遊んで確かめる前)
+### Step 5: 手数を競うパズル — 日替わりとランキングまで実装済み(候補の面は遊んで確かめる前)
 
 - [x] 「小さいほど良い」記録: `bestIs: "lowest"`。クリアしたプレイだけを数え、手元の自己ベストもランキングも少ない手数が上になる(`betters`、`share/leaderboard.ts` の `wayOf`)
-- [x] Lantern Keeper と Mosaic Drop に `best: "moves"`、`bestIs: "lowest"`、結果シェアの文を付けた(ランキング対象にはまだ入れていない)
+- [x] Lantern Keeper と Mosaic Drop に `best: "moves"`、`bestIs: "lowest"`、結果シェアの文を付けた
 - [x] 面の評価(`node scripts/rate-levels.ts <id>`): 最少手数、最短解の数、最短解につながる初手の割合、調べた局面数
 - [x] 面の生成(`node scripts/make-levels.ts <id>`): シードから無作為に盤を作り、エンジンのソルバーで解いて、最短解が長く少ないものだけ残す
 - [x] 候補を 8 面ずつ `candidates/<id>/` に置いた。`CANDIDATES=1 yarn dev` で、各ゲームの面の後ろに並べて遊べる
 - [ ] 候補を遊んで確かめ、採る面を決めて名前を付け、ゲームに加える
-- [ ] 2 本を `playground/featured.json` と `share/ranked.ts` に加えて公開する
+- [x] 日替わりは「面を日ごとに順番に回す」方式(`daily: { levels: "each", epoch }`、`src/daily.ts` の `dailyLevel`)。配り直すものが無いパズル用で、その日の面は描かれたままの面。サーバーも日付から同じ面を割り出す
+- [x] 2 本を `playground/featured.json` と `share/ranked.ts` に加えた(いまある 20 面・30 面で回す。候補の面は採ったら列の後ろに足す)。その日の面を解くと 1 ポイント(`share/points.ts`)。本番へのデプロイはまだ
 
 実装で決めたこと:
 
 - **Undo は残す**: パズルでは Undo が無いと遊べない。送られるのは最後に残った解の入力列で、その長さが記録になる。Undo で試行錯誤しても記録は「見つけた解の手数」のままなので、スコア系の 2 本とは事情が違う。
 - **同じ手数は先着順**: ソルバーの最少手数に並べば全員が同点になり、早く出した人が上になる。
 - **既存の面の評価**: Lantern Keeper は最少 18〜43 手で最短解が 1〜10 通りと、すでに競える面が多い。Mosaic Drop は動かす順番を入れ替えられるため最短解の数が大きく出る(数千〜数十億通り)。初手の割合のほうが難しさを表す。
+- **日替わりは候補を待たない**: いまある面はすべてソルバーで解けることを確かめてあり、回すだけなら新しい面は要らない。Lantern Keeper は 20 日、Mosaic Drop は 30 日で一巡する。面を足すと先の日の割り当てが動くが、過ぎた日は変わらない(受け付けるのは今日と昨日だけ)。
 - **候補の出来**: Lantern Keeper は 29〜36 手で最短解が 1〜3 通り。Mosaic Drop は 15〜25 手。機械的な選別だけなので、面白いかどうかは遊ばないと分からない。
 
 ### 後回し
