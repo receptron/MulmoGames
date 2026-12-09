@@ -17,5 +17,9 @@
   X-Robots-Tag: noindex
 /view
   X-Robots-Tag: noindex
+# The page that makes the voice for a game inside an assistant's conversation is held in a frame by a page elsewhere.
+/voice
+  X-Robots-Tag: noindex
+  Cross-Origin-Resource-Policy: cross-origin
 /admin
   X-Robots-Tag: noindex

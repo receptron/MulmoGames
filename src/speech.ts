@@ -3,6 +3,8 @@
 // shown at once and heard when its speech is ready, and a browser that cannot fetch or run the model plays the game
 // in silence. The player may turn the voice off; the browser keeps the choice.
 import { playSamples } from "./audio.ts";
+// The address of the file the speech is made by, as the build names it.
+import makerFile from "./speech-worker.ts?worker&url";
 
 /** off: the player turned it off. idle: not asked for yet. loading: the model is on its way. failed: this visit has no voice. */
 export type Voicing = "off" | "idle" | "loading" | "ready" | "failed";
@@ -48,8 +50,9 @@ let by = "";
  * How the voice stands, how much of the model has arrived (0 to 1), how many lines have been said so far, and how
  * many are still to be made of how many asked for since the maker was last idle.
  */
-export const voicing = (): { state: Voicing; progress: number; said: number; left: number; of: number; by: string } => ({
+export const voicing = (): { state: Voicing; progress: number; said: number; left: number; of: number; by: string; via: string } => ({
   by,
+  via,
   state: voiceOff() ? "off" : state,
   progress,
   said,
@@ -66,7 +69,14 @@ const asked = new Map<string, { id: number; waiting: ((speech: Speech | null) =>
 let count = 0;
 /** How many lines were asked for in this run of making: back to none when all are made. */
 let wanted = 0;
-let worker: Worker | null | undefined;
+/** What makes the speech: a thread of this page's, or a page of the site's own in a frame that has one. */
+type Thread = { postMessage(message: unknown): void; terminate(): void };
+let worker: Thread | null | undefined;
+/** Which way of starting it is being tried, and whether any speech was made yet: a way that made none is not the last. */
+let way = 0;
+let spoke = false;
+/** How the speech is made here, once it is: "thread", "words" or "frame" (the ways below). */
+let via = "";
 
 const lose = (why: string) => {
   if (state === "failed") return;
@@ -80,48 +90,144 @@ const lose = (why: string) => {
   tell();
 };
 
-function maker(): Worker | null {
-  if (worker !== undefined) return worker;
-  try {
-    worker = new Worker(new URL("./speech-worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (event: MessageEvent<Answer>) => {
-      const answer = event.data;
-      if (answer.progress !== undefined) {
-        if (answer.by) by = answer.by;
-        progress = answer.progress;
-        if (answer.progress >= 1 && state === "loading") state = "ready";
-        return tell();
-      }
-      const found = [...asked].find(([, line]) => line.id === answer.id);
-      if (!found) {
-        // A line given up while it was being made: nobody waits for it, but it shows the maker works.
-        if (answer.samples && state === "loading") {
-          state = "ready";
-          tell();
-        }
-        return;
-      }
-      const [key, line] = found;
-      asked.delete(key);
-      const speech = answer.samples && answer.rate ? { samples: answer.samples, rate: answer.rate } : null;
-      if (speech) {
-        kept.set(key, speech);
-        if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value!);
-        if (state === "loading") {
-          state = "ready";
-          tell();
-        }
-      } else if (state === "loading") return lose(answer.error ?? "the model could not be fetched");
-      // One line that cannot be spoken (a sound the voice does not have) is passed over: the next is tried.
-      else console.warn(`MulmoGameScript: a line could not be spoken — ${answer.error ?? "unknown"}`);
-      if (asked.size === 0) wanted = 0;
-      for (const told of line.waiting) told(speech);
+const hear = (answer: Answer): void => {
+  if (answer.progress !== undefined) {
+    if (answer.by) by = answer.by;
+    progress = answer.progress;
+    if (answer.progress >= 1 && state === "loading") state = "ready";
+    return tell();
+  }
+  const found = [...asked].find(([, line]) => line.id === answer.id);
+  if (!found) {
+    // A line given up while it was being made: nobody waits for it, but it shows the maker works.
+    if (answer.samples) spoke = true;
+    if (answer.samples && state === "loading") {
+      state = "ready";
       tell();
-    };
-    worker.onerror = () => lose("the synthesizer could not be started here");
-  } catch {
-    worker = null;
-    state = "failed";
+    }
+    return;
+  }
+  const [key, line] = found;
+  const speech = answer.samples && answer.rate ? { samples: answer.samples, rate: answer.rate } : null;
+  // The synthesizer started and could not run (a host's policy lets a thread start and not what it is made of):
+  // another way may still.
+  if (!speech && !spoke && way + 1 < ways().length) return lost();
+  asked.delete(key);
+  if (speech) {
+    spoke = true;
+    kept.set(key, speech);
+    if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value!);
+    if (state === "loading") {
+      state = "ready";
+      tell();
+    }
+  } else if (state === "loading") return lose(answer.error ?? "the model could not be fetched");
+  // One line that cannot be spoken (a sound the voice does not have) is passed over: the next is tried.
+  else console.warn(`MulmoGameScript: a line could not be spoken — ${answer.error ?? "unknown"}`);
+  if (asked.size === 0) wanted = 0;
+  for (const told of line.waiting) told(speech);
+  tell();
+};
+
+/** The way now tried did not work: the next is, and is asked for everything still waited for. */
+const lost = (): void => {
+  if (spoke) return lose("the synthesizer stopped");
+  worker?.terminate();
+  worker = undefined;
+  way++;
+  const next = maker();
+  if (!next) return lose("the synthesizer could not be started here");
+  for (const [key, line] of asked) {
+    const cut = key.indexOf("\n");
+    next.postMessage({ id: line.id, yomi: key.slice(cut + 1), voice: key.slice(0, cut) });
+  }
+};
+
+const threadOf = (address: URL | string): Thread => {
+  const thread = new Worker(address, { type: "module" });
+  thread.onmessage = (event: MessageEvent<Answer>) => hear(event.data);
+  thread.onerror = lost;
+  return thread;
+};
+
+/** How long a frame is waited for before it is taken not to be coming (a host that lets a view have no frame says nothing). */
+const FRAME_WAIT = 20_000;
+/**
+ * A page of the site's own (playground/voice.ts) in a frame nobody sees, with the thread in it: what it is asked and
+ * what it answers pass through the frame. The page there is under the site's policy, not the host's.
+ */
+function framed(address: string): Thread {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  const waiting: unknown[] = [];
+  let there = false;
+  const listen = (event: MessageEvent<{ voice?: Answer & { there?: true; lost?: true } }>): void => {
+    if (event.source !== frame.contentWindow || !event.data?.voice) return;
+    const answer = event.data.voice;
+    if (answer.lost) return lost();
+    if (answer.there) {
+      there = true;
+      for (const message of waiting.splice(0)) frame.contentWindow?.postMessage({ voice: message }, "*");
+      return;
+    }
+    hear(answer);
+  };
+  window.addEventListener("message", listen);
+  const late = setTimeout(() => {
+    if (!there) lost();
+  }, FRAME_WAIT);
+  frame.src = address;
+  document.body.append(frame);
+  return {
+    postMessage: (message) => {
+      if (there) frame.contentWindow?.postMessage({ voice: message }, "*");
+      else waiting.push(message);
+    },
+    terminate: () => {
+      clearTimeout(late);
+      window.removeEventListener("message", listen);
+      frame.remove();
+    },
+  };
+}
+
+/**
+ * The ways the speech's thread is started, tried in turn. On a page of the site: from the file. A game inside an
+ * assistant's conversation stands at its host's origin, and a page may start a thread only from a file of its own
+ * origin: there, from a few words of the page's own that bring the file in — where the host's policy lets a page start
+ * a thread so and run what the synthesizer is made of — and failing that, in a frame of the site's own.
+ */
+function ways(): [string, () => Thread][] {
+  const file = new URL(makerFile, import.meta.url);
+  if (file.origin === window.location.origin) return [["thread", () => threadOf(file)]];
+  return [
+    [
+      "words",
+      () => {
+        const words = URL.createObjectURL(new Blob([`import ${JSON.stringify(file.href)};`], { type: "text/javascript" }));
+        // The thread has its address by the time this is taken away.
+        setTimeout(() => URL.revokeObjectURL(words), 30_000);
+        return threadOf(words);
+      },
+    ],
+    ["frame", () => framed(new URL("/voice", file).href)],
+  ];
+}
+
+function maker(): Thread | null {
+  if (worker !== undefined) return worker;
+  const all = ways();
+  worker = null;
+  for (; way < all.length; way++) {
+    try {
+      worker = all[way]![1]();
+      via = all[way]![0];
+      break;
+    } catch {
+      // A way this page is not let: the next.
+    }
   }
   return worker;
 }
@@ -143,7 +249,10 @@ function make(yomi: string, voice: string, first = false): Promise<Speech | null
   }
   if (state === "failed") return Promise.resolve(null);
   const thread = maker();
-  if (!thread) return Promise.resolve(null);
+  if (!thread) {
+    lose("the synthesizer could not be started here");
+    return Promise.resolve(null);
+  }
   if (state === "idle") {
     state = "loading";
     tell();

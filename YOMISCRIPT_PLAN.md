@@ -183,8 +183,8 @@ PR #25 で導入された `/p/<id>` と ChatGPT / Claude の MCP Apps（`/view`�
 
 ### Phase 3: MCP Apps（ChatGPT / Claude）内でのフルボイス化
 
-- [ ] Kokoro fp16 モデル＋12 プリセット用ボイス `.bin` を同一オリジン（Cloudflare R2 / CDN）から配信
-- [ ] `e2e/share.spec.ts` に、音声付き共有ゲームがオフライン／CSP 下でも壊れず進行する E2E テストを追加
+- [x] Kokoro fp16 モデル＋ボイス `.bin` を同一オリジンから配信（`/api/voice/…`：公開元からの中継。`share/voice.ts`）。ビューでは合成スレッドを blob 経由、だめならサイト自身のページ `/voice` を枠に入れて起動する（`src/speech.ts` の `ways`）
+- [x] `e2e/share.spec.ts` に、音声付きの物語が CSP 下で枠経由の合成を始め、モデルが得られなくても進行する E2E テストを追加
 
 ---
 
@@ -211,4 +211,4 @@ PR #25 で導入された `/p/<id>` と ChatGPT / Claude の MCP Apps（`/view`�
 - **言語**: プリセットが対応する `ja` / `en` のみ受け付ける。
 - **指紋**: `yomi` / `voice` は状態（メッセージ）に入るので、声を付けた The Dawn Bell の指紋は変わった（エンジンの挙動は不変）。
 - **プリセット ID**: ローダーが `@yomiscript/kokoro` を読まないよう `src/voice.ts` に書き写し、テストで一致を確かめている。
-- **未着手**: 単語ハイライト、口パク、MCP Apps 内での発声（Phase 3）、数値入りのセリフ（戦闘）の読み上げ。
+- **未着手**: 単語ハイライト、口パク、数値入りのセリフ（戦闘）の読み上げ。MCP Apps 内での発声（Phase 3）は実装済みだが、実際のホスト（ChatGPT / Claude）での確認はまだ。

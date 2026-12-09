@@ -8,12 +8,12 @@ test("a story with spoken lines offers a voice, and reads on when the voice cann
   const player = page.locator(".gs-player");
   const voice = page.locator(".gs-voice");
   await expect(voice).toHaveAttribute("aria-pressed", "true");
-  await expect(player).toHaveAttribute("data-voice", "idle");
+  // The voice is asked for as soon as the story is opened, before anything is touched; the model is out of reach,
+  // and the story goes on all the same.
+  await expect(player).toHaveAttribute("data-voice", "failed");
   const first = await page.locator(".gs-text").textContent();
-  // The first touch asks for the voice; the model is out of reach, and the story goes on all the same.
   await page.keyboard.press("Enter");
   await expect(page.locator(".gs-text")).not.toHaveText(first!);
-  await expect(player).toHaveAttribute("data-voice", "failed");
   await expect(voice).toHaveAttribute("aria-label", "Voice: not available here");
   const second = await page.locator(".gs-text").textContent();
   await page.keyboard.press("Enter");
@@ -24,7 +24,7 @@ test("a story with spoken lines offers a voice, and reads on when the voice cann
 test("the voice is turned off with its button, and the browser keeps that", async ({ page }) => {
   await page.goto("/#dawn-bell");
   const player = page.locator(".gs-player");
-  await expect(page.locator(".gs-voice")).toHaveAttribute("aria-label", "Voice on");
+  await expect(page.locator(".gs-voice")).toHaveAttribute("aria-pressed", "true");
   await page.locator(".gs-voice").click();
   await expect(player).toHaveAttribute("data-voice", "off");
   await expect(page.locator(".gs-voice")).toHaveAttribute("aria-pressed", "false");

@@ -555,12 +555,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const voiced = speaks(game) || levels.some((level) => linesAhead(game, [level], undefined).length > 0);
   let saying = "";
   // Every line written out whole — the game's, and this level's people's — is made into speech ahead of time, from the
-  // player's first touch: by the time somebody is spoken to, what they say is ready. Made again when the voice of the
+  // moment the game is opened (the model is on its way before anything is touched; only sounding a line waits for a
+  // touch): by the time somebody is spoken to, what they say is ready. Made again when the voice of the
   // lines nobody claims is learnt (a story's narrator), and for another level.
   let ahead = "";
   let unclaimed: string | undefined;
   const makeAhead = () => {
-    if (!touched || quiet() || voiceOff()) return;
+    if (quiet() || voiceOff()) return;
     const key = `${index}\n${unclaimed ?? ""}`;
     if (key === ahead) return;
     ahead = key;
@@ -1222,14 +1223,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     corner.append(sound);
   }
   // Voice on or off: only a game with spoken lines has it. On unless the player turned it off; the model that
-  // speaks is fetched when the game is first touched, and the button shows how far that is.
+  // speaks is fetched when the game is opened, and the button shows how far that is.
   const heard = () => {
-    const { state, progress, said, left, of, by } = voicing();
+    const { state, progress, said, left, of, by, via } = voicing();
     // For an automated check: how the voice stands, what makes it, and how many lines it has said.
     root.dataset.voice = state;
     if (by) root.dataset.voiceBy = by;
+    if (via) root.dataset.voiceVia = via;
     root.dataset.said = String(said);
-    return { state, progress, left, of };
+    return { state, progress, left, of, by };
   };
   if (voiced) {
     const voice = el("button", "gs-voice");
@@ -1238,12 +1240,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const busy = el("span", "gs-voicing");
     busy.setAttribute("role", "status");
     const shown = () => {
-      const { state, progress, left, of } = heard();
+      const { state, progress, left, of, by } = heard();
+      // Which makes them is said too: on a graphics processor a line takes a moment, without one several seconds.
+      const how = by === "webgpu" ? " (GPU)" : by === "wasm" ? " (CPU)" : "";
       busy.textContent =
         state === "loading" && progress < 1
           ? `Loading model… ${Math.round(progress * 100)}%`
           : (state === "loading" || state === "ready") && left > 0
-            ? `Generating voices… ${Math.max(0, of - left)}/${of}`
+            ? `Generating voices… ${Math.max(0, of - left)}/${of}${how}`
             : "";
       const label =
         state === "off"
@@ -1272,6 +1276,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     shown();
     corner.prepend(busy);
     corner.append(voice);
+    // The model and the first lines are on their way from here on, whether or not anything was touched yet.
+    makeAhead();
   }
   picker.onchange = () => load(Number(picker.value));
   // A day the site holds: its button is there once the site has said it holds one, and leads to signing in for

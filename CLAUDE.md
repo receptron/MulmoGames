@@ -304,13 +304,22 @@ Consequences that span files:
   (only `@yomiscript/core`, its parser): the checks, `voiceOf`, `linesAhead`. A message carries `yomi` and `voice` in the state,
   so a game that gains spoken lines changes its fingerprint. `src/speech.ts` and `src/speech-worker.ts` (browser only) make
   the speech: Kokoro-82M run by `onnxruntime-web` in a worker, the model fetched from one fixed address and kept by the
-  browser, every line written out whole made ahead of time from the first touch and kept too (the Cache API), so a line is
+  browser, every line written out whole made ahead of time from the moment the game is opened (only sounding a line waits for a touch) and kept too (the Cache API), so a line is
   heard when it is shown. The shell's Voice button (`.gs-voice`) turns it off; it writes `data-voice` and `data-said`. The
   site is served isolated from other origins (`_headers`, the vite config) so the synthesizer has threads: one thread is
   several times slower. Where the browser has WebGPU the model's largest part runs on the graphics processor (several
   times faster again; `data-voice-by` says `webgpu` or `wasm`), and that runtime's file is over the host's 25 MiB limit,
   so the build packs it (`playground/vite.config.ts`) and the worker unpacks it. Browser tests reach no other host (`playwright.config.ts`), so none fetches the model. A
-  role-playing game and a story speak by default; in an assistant's conversation (the MCP view) the voice does not sound yet.
+  role-playing game and a story speak by default.
+- **The voice inside an assistant's conversation** (the MCP view stands at its host's origin, under its host's policy). The
+  model is asked of the site the worker's file came from — `/api/voice/…` (`share/voice.ts`, `functions/api/voice/`): the
+  model's own files handed on from where they are published, readable from any origin — and of the place it is
+  published only where there is no such site (vite alone). The thread is started three ways in turn (`ways` in
+  `src/speech.ts`; `data-voice-via`): from the file (`thread`, a page of the site), from a few words of the page's own that
+  import it (`words`: a host that lets a view start such a thread and compile WebAssembly), and in a frame of the site's
+  own page `/voice` (`playground/voice.ts`: under the site's policy, not the host's; the view declares the site in
+  `frameDomains`). A way that made no speech gives place to the next. There it runs on one thread unless the browser
+  has WebGPU. `e2e/share.spec.ts` plays the frame way under the specification's policy with a model that is none.
 - **A story is messages**: `say` with `then` raises an event when read; `ask` takes choices from a list
   (`{ in, as, label, emit, with }`). `music` is an expression naming the sound to loop for the current state;
   a sound is a `tone` or `notes`.

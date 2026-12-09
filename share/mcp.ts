@@ -496,9 +496,11 @@ async function answer(message: Rpc, env: McpEnv, request: Request, maker: Maker)
       const html = (await env.view()).replace(/(src|href)="\/(?!\/)/g, `$1="${origin}/`);
       // Which origin the view stands at is each host's own to say (ChatGPT takes ours, by its own key below; Claude makes
       // one up), so the standard field is left out: a host given a form it does not know might refuse the view.
-      const ui = { csp: { resourceDomains: [origin], connectDomains: [origin] }, prefersBorder: true };
+      // The one frame the view may hold is the site's own page that makes the voice (playground/voice.ts), for a host
+      // whose policy does not let the view start the synthesizer itself.
+      const ui = { csp: { resourceDomains: [origin], connectDomains: [origin], frameDomains: [origin] }, prefersBorder: true };
       const legacy = {
-        "openai/widgetCSP": { resource_domains: [origin], connect_domains: [origin] },
+        "openai/widgetCSP": { resource_domains: [origin], connect_domains: [origin], frame_domains: [origin] },
         "openai/widgetDomain": origin,
         "openai/widgetPrefersBorder": true,
         "openai/widgetDescription": maker.view,

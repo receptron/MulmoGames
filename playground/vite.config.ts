@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from "vite";
 import { games } from "./games-plugin.ts";
 
 // The site is a few pages: the games we made (index), making one with an assistant (make), playing one somebody
-// shared (play — reached as /p/<id>), the same inside an assistant's conversation (view), and the keeper's reports.
+// shared (play — reached as /p/<id>), the same inside an assistant's conversation (view, and voice: the page that makes its speech where the view may not), and the keeper's reports.
 const page = (name: string) => resolve(import.meta.dirname, `${name}.html`);
 
 // A page kept apart from other origins may run the voice's synthesizer on several threads: without these two it runs
@@ -96,7 +96,7 @@ export default defineConfig(({ mode }) => {
       outDir: featured ? "../featured/dist" : "dist",
       emptyOutDir: true,
       rollupOptions: {
-        input: Object.fromEntries(["index", "make", "play", "view", "admin"].map((name) => [name, page(name)])),
+        input: Object.fromEntries(["index", "make", "play", "view", "voice", "admin"].map((name) => [name, page(name)])),
       },
     },
   };
