@@ -414,7 +414,8 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
           : ""
       }`,
       {
-        structuredContent: { title, shared: false },
+        // (The pictures' addresses are here as well as below: a host may hand the view this part first, or this part alone.)
+        structuredContent: { title, shared: false, ...(assetUrls && Object.keys(assetUrls).length > 0 ? { assets: assetUrls } : {}) },
         // The documents go to the view only: the model wrote them and need not read them again.
         _meta: { play: { game, levels, title, ...(assetUrls && Object.keys(assetUrls).length > 0 ? { assets: assetUrls } : {}) } },
       },
