@@ -580,12 +580,51 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     // What is read next is made meanwhile.
     for (const next of later.slice(0, 2)) if (next.yomi) warm(next.yomi, voiceOf(game, next.voice).voice);
   };
+  // Words written out letter by letter (`theme.letters`): which message is being written and how much of it is seen.
+  // Only what is seen changes — the whole text is in the page from the start, the rest of it unseen, so nothing moves
+  // as it is written. A tap or a key meanwhile shows the rest; the one after reads on.
+  const pace = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? undefined : game.theme?.letters;
+  let writing: { key: string; letters: string[]; seen: number; timer: number } | null = null;
+  let written = "";
+  let page: { seen: Text; rest: HTMLElement; more: HTMLElement | null } | null = null;
+  const lay = () => {
+    if (!page) return;
+    const whole = !writing;
+    if (writing) {
+      page.seen.data = writing.letters.slice(0, writing.seen).join("");
+      page.rest.textContent = writing.letters.slice(writing.seen).join("");
+    }
+    if (page.more) page.more.hidden = !whole;
+    if (whole) delete root.dataset.writing;
+    else root.dataset.writing = "1";
+  };
+  /** Ends the writing: with `shown`, the message is remembered as written out and its words are all seen. */
+  const wrote = (shown: boolean) => {
+    if (writing) {
+      window.clearInterval(writing.timer);
+      if (shown) written = writing.key;
+      if (shown && page) {
+        page.seen.data = writing.letters.join("");
+        page.rest.textContent = "";
+      }
+    }
+    writing = null;
+    lay();
+  };
+  /** True where a tap or a key was used up showing the rest of the words. */
+  const hurried = (): boolean => {
+    if (!writing) return false;
+    wrote(true);
+    return true;
+  };
   const showMessage = () => {
     const message = session.state.messages[0];
     dialog.classList.toggle("gs-show", message !== undefined);
     if (voiced) say();
     if (!message) {
       showing = null;
+      page = null;
+      wrote(false);
       return;
     }
     if (showing !== message) picked = 0;
@@ -594,13 +633,33 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const picture = message.portrait ? face(message.portrait) : null;
     const words = el("div", "gs-words");
     if (message.who) words.append(el("div", "gs-who", message.who));
-    words.append(el("div", "gs-text", message.text));
+    const text = el("div", "gs-text");
+    const seen = document.createTextNode(message.text);
+    const rest = el("span", "gs-unwritten");
+    text.append(seen, rest);
+    words.append(text);
     const said = el("div", "gs-said");
     if (picture) said.append(picture);
     said.append(words);
     dialog.append(said);
+    const more = message.choices ? null : el("div", "gs-more", "▼");
+    page = { seen, rest, more };
+    if (pace) {
+      const key = `${session.state.messages.length}\n${message.who ?? ""}\n${message.text}`;
+      if (key !== written && writing?.key !== key) {
+        wrote(false);
+        const begun = { key, letters: Array.from(message.text), seen: 0, timer: 0 };
+        begun.timer = window.setInterval(() => {
+          begun.seen += 1;
+          if (begun.seen >= begun.letters.length) wrote(true);
+          else lay();
+        }, 1000 / pace);
+        writing = begun;
+      }
+    }
+    lay();
     if (!message.choices) {
-      dialog.append(el("div", "gs-more", "▼"));
+      dialog.append(more!);
       return;
     }
     const list = el("div", "gs-choices");
@@ -613,6 +672,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
   dialog.onclick = (event) => {
     if (event.target instanceof HTMLButtonElement) return;
+    if (hurried()) return;
     if (session.state.messages[0] && !session.state.messages[0].choices) send({ type: "input.confirm" });
   };
   /** Keys while a message shows: read on, or move through the choices and pick one. */
@@ -620,7 +680,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const message = session.state.messages[0]!;
     const confirm = key === "Enter" || key === " " || key === "z";
     if (!message.choices) {
-      if (confirm) send({ type: "input.confirm" });
+      if (confirm && !hurried()) send({ type: "input.confirm" });
       return;
     }
     const step = key === "ArrowDown" || key === "s" ? 1 : key === "ArrowUp" || key === "w" ? -1 : 0;
@@ -1125,7 +1185,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     flush();
     touched = true;
     // A message answered, or a play begun again: the line shown after it is another, even with the same words.
-    if (input.type === "input.confirm" || input.type === "input.choose" || input.type === "input.restart") saying = "";
+    if (input.type === "input.confirm" || input.type === "input.choose" || input.type === "input.restart") {
+      saying = "";
+      // (And its words are written out again, though they be the same.)
+      wrote(false);
+      written = "";
+    }
     if (heldDay && day !== null) return sendHeld(input);
     // Starting over a game that is dealt anew is a new deal, not the same cards again.
     if (input.type === "input.restart" && game.random === "fresh") return load(index);
@@ -1665,6 +1730,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     session: () => session,
     dispose: () => {
       gone = true;
+      wrote(false);
       measured.disconnect();
       clearTimeout(timer);
       stopClock();

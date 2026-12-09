@@ -5,7 +5,7 @@ import { check, type Store } from "../share/api.ts";
 import { MAKERS, NOVEL, serve, type McpEnv } from "../share/mcp.ts";
 import { isNovel, novelGuide, storyNotes, storyProblems, TEMPLATE } from "../share/novel.ts";
 import { oauth } from "../share/oauth.ts";
-import { dispatch, loadGame, loadLevel, startLevel, type GameState } from "../src/index.ts";
+import { dispatch, loadGame, loadLevel, resolveView, startLevel, type GameState } from "../src/index.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { database } from "./sqlite.ts";
@@ -116,6 +116,17 @@ describe("the sound novel maker", () => {
     expect(state.entities.find((entity) => entity.type === "backdrop")?.c.picture).toBe("lamp");
     state = dispatch(game, state, { type: "input.confirm" }).state;
     expect(state.messages[0]).toMatchObject({ who: "Old Tam", portrait: { sheet: "faces", frame: 2 } });
+    // A place gives way to the next and a face comes gently (the renderer's doing: the state knows nothing of it), and
+    // the words are written out as they are read.
+    const drawn = (type: string) =>
+      resolveView(
+        game,
+        state,
+        state.entities.find((entity) => entity.type === type)!,
+      );
+    expect(drawn("backdrop").fade).toBe(0.6);
+    expect(drawn("figure").fade).toBe(0.3);
+    expect(game.theme?.letters).toBe(40);
     // Whoever speaks stands in the scene, and nobody does when the scene changes.
     const figure = (in_: GameState) => in_.entities.find((entity) => entity.type === "figure")?.c.face;
     expect(figure(state)).toBe(2);

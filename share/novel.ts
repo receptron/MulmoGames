@@ -192,6 +192,8 @@ export const TEMPLATE = {
           color: "#10151c",
           size: 1,
           layer: 0,
+          // One place gives way to the next over this long, and a face comes and goes as gently.
+          fade: 0.6,
           states: [
             { when: "it.picture == 'harbor'", sprite: { sheet: "harbor", frames: 0 } },
             { when: "it.picture == 'lamp'", sprite: { sheet: "lamp", frames: 0 } },
@@ -207,6 +209,7 @@ export const TEMPLATE = {
           color: "#10151c",
           size: 1,
           layer: 2,
+          fade: 0.3,
           scale: "1.3",
           opacity: "it.face < 0 ? 0 : 1",
           sprite: { sheet: "faces", by: "face", frames: { "0": 0, "1": 1, "2": 2, "3": 3 } },
@@ -277,7 +280,7 @@ export const TEMPLATE = {
       knock: { sfx: "knock", variant: "door" },
     },
     voices: { narrator: "storyteller", Mira: "heroine", "Old Tam": "elder" },
-    theme: { background: "#070b10", board: "#10151c", cell: "#10151c", font: "serif", text: "#e6e9ee", accent: "#9cc2d6", buttonShape: "square" },
+    theme: { background: "#070b10", board: "#10151c", cell: "#10151c", font: "serif", letters: 40, text: "#e6e9ee", accent: "#9cc2d6", buttonShape: "square" },
   },
   levels: [
     {
@@ -543,7 +546,7 @@ export const NOVEL_INSTRUCTIONS = [
 export const NOVEL_FIRST = [
   "# Writing a sound novel",
   "",
-  "A sound novel here is always the same small machine and a story it reads. **Copy the template below whole. Keep `procedures`, `rules`, `outcomes`, `controls`, `legend`, `kits`, `music` and the level exactly as they are** — they walk any story — and write your own: `id`, `title`, `description`, `howToPlay`, `assets.sheets`, `data` (the story, the faces, the endings), `state.mood` (the music it begins with), the `states` of `archetypes.backdrop`, `sounds`, `voices` and `theme`. Keep `archetypes.figure` and the name of the `faces` sheet as they are. The level's `game` is the game's `id`.",
+  "A sound novel here is always the same small machine and a story it reads. **Copy the template below whole. Keep `procedures`, `rules`, `outcomes`, `controls`, `legend`, `kits`, `music` and the level exactly as they are** — they walk any story — and write your own: `id`, `title`, `description`, `howToPlay`, `assets.sheets`, `data` (the story, the faces, the endings), `state.mood` (the music it begins with), the `states` of `archetypes.backdrop`, `sounds`, `voices` and `theme`. Keep `archetypes.figure` and the name of the `faces` sheet as they are, and keep `fade` on both archetypes (one place gives way to the next, a face comes and goes) and `theme.letters` (the words are written out as they are read; a tap shows the rest). The level's `game` is the game's `id`.",
   "",
   "## The story table: `data.story`",
   "",

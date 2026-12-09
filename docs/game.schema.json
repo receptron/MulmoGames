@@ -1165,6 +1165,11 @@
                   "boolean"
                 ]
               },
+              "fade": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
               "bar": {
                 "type": "object",
                 "properties": {
@@ -2762,6 +2767,11 @@
             "plate",
             "plain"
           ]
+        },
+        "letters": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 120
         },
         "result": {
           "type": "string",

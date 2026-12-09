@@ -260,7 +260,8 @@ And any event the script raises itself with `emit`, `after`, a message's `then`,
 A view is `{ shape, color, size?, layer?, inner?, text?, sprite?, lift?, bar?, stand?, states? }` and may be turned and
 faded by expressions of the entity (`it`): `angle` (radians, clockwise; a picture drawn pointing right then
 points along `atan2(dy, dx)`), `scale`, `opacity`, `flipX`, `flipY`. `bar: { value, max }` draws a small gauge
-over it. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: `square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar` lie flat; `box`, `sphere`, `cylinder`, `cone` are solid: they stand
+over it. `fade: 0.5` (seconds) lets what was drawn give place gently to what is drawn next — another picture, a face
+appearing — instead of at once. `states: [{ when, … }]` overrides any of these while its condition holds. Shapes: `square`, `rounded`, `circle`, `diamond`, `ring`, `ladder`, `bar` lie flat; `box`, `sphere`, `cylinder`, `cone` are solid: they stand
 on the ground under a light, `height` cells high (default: `size`) and `width` across where that is not `size` (a car is a
 box longer than it is wide; `size` is its length, the way `angle` points it). An `inner` shape sits on top of a solid one:
 a cabin on a car, a cone of leaves on a trunk. An entity with a component `cells: { w, h }` covers several cells, 16 at most each way.
@@ -508,6 +509,7 @@ the room that is left; under a camera that follows or chases, they lie over the 
   `accent` (labels), `button` and `buttonText` (colours), `buttonShape`, and `readout` (`pill`, `plate`, `plain` — plain is
   bare text with a shadow, for over a world). `result: "strip"` announces the end of a play in a strip along the bottom and
   leaves the picture in view, where the finished board is the reward; otherwise it is laid over the whole picture.
+  `letters: 40` writes the words of every `say` and `ask` out so many letters a second (a story); a tap shows the rest.
 
 ```json
 "hud": [{ "label": "Score", "value": "score", "place": "top", "size": "large", "color": "#fff1b8" }],

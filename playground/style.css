@@ -321,6 +321,13 @@ body.playing {
 .gs-text {
   white-space: pre-wrap;
 }
+/* The part of a message not yet written out: it has its room already, so nothing moves as the words come. */
+.gs-unwritten {
+  visibility: hidden;
+}
+.gs-more[hidden] {
+  display: none;
+}
 .gs-more {
   position: absolute;
   right: 14px;
