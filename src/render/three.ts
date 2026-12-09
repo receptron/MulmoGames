@@ -1154,6 +1154,10 @@ export class GridRenderer {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.disposed = true;
+    // What was fading when the page was left has materials of its own, in no list below.
+    for (const ghost of this.leaving) for (const { material } of ghost.materials) material.dispose();
+    this.leaving = [];
+    for (const visual of this.visuals.values()) this.settle(visual);
     this.materials.forEach((m) => m.dispose());
     this.lit.forEach((m) => m.dispose());
     this.flashes.forEach((m) => m.dispose());
