@@ -123,10 +123,10 @@ const TOOLS = [
     name: "show_game",
     title: "Open a shared game",
     description:
-      "Opens a game somebody shared, by its id (the last part of its address, after /p/), shows it to be played, and returns its documents so that a new game can be made from it.",
+      "Opens a game somebody shared, by its address or its id (the last part of its address), shows it to be played, and returns its documents so that a new game can be made from it.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string", description: "The id of the shared game." } },
+      properties: { id: { type: "string", description: "The shared game's whole address (…/games/<name>/<id> or …/p/<id>), or its id alone." } },
       required: ["id"],
       additionalProperties: false,
     },
@@ -355,6 +355,8 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
         "Not attached: pictures cannot be attached on this site yet (it needs the user signed in, which is not set up here). Draw the pictures in the script with `draw` sheets instead, and tell the user so in a line.",
       );
     if (signsIn(env) && !env.asUser) return signInFirst(origin, maker, "attach a picture", "Not attached");
+    // Whoever the keeper set aside keeps nothing here, with a token from before as with none.
+    if (env.asUser?.blocked) return failed("Not attached: this account cannot attach pictures here.");
     if (!env.ASSETS_BUCKET) return failed("Image uploads are not set up on this site yet. Use script-drawn `draw` sheets instead.");
     if (env.GAMES && (await countedToday(env.GAMES, request, "upload")) > MOST_UPLOADS_A_DAY)
       return failed(`At most ${MOST_UPLOADS_A_DAY} images a day can be uploaded from one place: try tomorrow.`);
@@ -453,10 +455,9 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     });
   }
   if (name === "show_game") {
-    const id = String(args.id ?? "")
-      .replace(/^.*\/p\//, "")
-      .replace(/[^A-Za-z0-9]/g, "");
-    if (id === "") return failed("That is not the id of a shared game: it is the last part of its address, after /p/ — letters and digits.");
+    // An id, or an address that ends in one: /p/<id>, or /games/<handle>/<id> for somebody signed in's.
+    const id = /([A-Za-z0-9]+)\/?(?:[?#].*)?$/.exec(String(args.id ?? "").trim())?.[1] ?? "";
+    if (id === "") return failed("That is not the id of a shared game: it is the last part of its address — letters and digits.");
     const got = await api(env, origin, request, "GET", `/api/games/${id}`);
     if (got.status !== 200) return failed(`That game could not be opened: ${String(got.body.error)}`);
     const shared = got.body as unknown as Omit<Shared, "owner"> & { assets?: Record<string, string> };

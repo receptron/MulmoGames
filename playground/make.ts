@@ -53,15 +53,45 @@ const request = (guide?: string, brief = false): string => {
     ? `${read}Here is a game written in it:\n\n${brief ? `(the whole of "${source.title}" goes here when this is copied)` : JSON.stringify({ game: source.game, levels: source.levels })}\n\nChange it like this: ${wanted}\n${ANSWER}`
     : `${read}Then write an original small game in it: ${wanted}\n${ANSWER}`;
 };
-const showRequest = () => (prompt.value = request(undefined, true));
-idea.oninput = showRequest;
+/** What is shown of both requests: made again whenever what is wanted changes. */
+let showRequest = (): void => void (prompt.value = request(undefined, true));
+idea.oninput = () => showRequest();
 const whole = copier(t("copyWhole"), async () => request(await (await fetch("/authoring.md")).text()), "sh-button");
 whole.id = "copy-whole";
 const copy = copier(t("copyPrompt"), () => request(), "sh-button sh-main");
 copy.id = "copy-prompt";
 const copyRow = el("div", "sh-row");
 copyRow.append(copy, whole, el("span", "sh-hint", t("copyWholeHint")));
-page.append(basis, idea, prompt, copyRow);
+// A work somebody shared is best made again where it was made: by an assistant the site's MCP server is connected to,
+// which opens it by its address (show_game), keeps what is attached to it, and shares the new one as whoever is
+// signed in there. The request for that is a few words and the address; the way by copying and pasting follows it.
+let sourceAt = "";
+const viaConnector = el("div", "sh-via");
+viaConnector.hidden = true;
+const connectorWords = el("textarea", "sh-prompt sh-short");
+connectorWords.id = "connector-prompt";
+connectorWords.readOnly = true;
+const connectorRequest = (): string =>
+  t("connectorAsk")
+    .replace("{at}", sourceAt)
+    .replace("{wanted}", idea.value.trim() || idea.placeholder);
+const copyConnector = copier(t("copyConnector"), connectorRequest, "sh-button sh-main");
+copyConnector.id = "copy-connector";
+const connectorRow = el("div", "sh-row");
+connectorRow.append(copyConnector);
+const connectorAt = el("code", "", `${location.origin}/mcp/novel`);
+connectorAt.id = "connector-address";
+const connectorHint = el("p", "sh-hint", `${t("connectorHint")} `);
+connectorHint.append(connectorAt);
+const without = el("div", "sh-via");
+without.hidden = true;
+without.append(el("h3", "", t("withoutConnector")), el("p", "sh-hint", t("withoutConnectorHint")));
+viaConnector.append(el("h3", "", t("viaConnector")), connectorWords, connectorRow, connectorHint);
+page.append(basis, idea, viaConnector, without, prompt, copyRow);
+showRequest = () => {
+  prompt.value = request(undefined, true);
+  connectorWords.value = connectorRequest();
+};
 
 // ── 2. The answer ──
 page.append(el("h2", "", t("step2")));
@@ -215,6 +245,14 @@ async function start(): Promise<void> {
     if (answer?.status === 200) {
       source = { game: answer.body.game, levels: answer.body.levels as unknown[], title: String(answer.body.title) };
       basis.textContent = `${t("changing")} ${source.title}${answer.body.author ? ` (${t("by")} ${String(answer.body.author)})` : ""}`;
+      // The work's own address, as the site gives it now (under its maker's handle, or /p/).
+      const path = typeof answer.body.path === "string" && answer.body.path.startsWith("/") ? answer.body.path : `/p/${from}`;
+      sourceAt = `${location.origin}${path}`;
+      // A story is asked about as a story.
+      const told = (source.game as { data?: { story?: unknown } } | null)?.data?.story;
+      if (typeof told === "object" && told !== null) idea.placeholder = t("changeHintStory");
+      viaConnector.hidden = false;
+      without.hidden = false;
     }
   }
   showRequest();

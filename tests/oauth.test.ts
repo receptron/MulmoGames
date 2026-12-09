@@ -419,6 +419,12 @@ describe("the MCP server, with somebody signed in through the host", () => {
     const blocked = await result(await mcp("tools/call", { name: "share_game", arguments: bundle() }, token));
     expect(blocked.isError).toBe(true);
     expect(blocked.content[0].text).toContain("this account cannot share games here");
+    // Nor attach a picture: what is kept here is not theirs to add to.
+    const picture = await result(
+      await mcp("tools/call", { name: "upload_image", arguments: { image: { download_url: "https://files.oaiusercontent.com/a.png" } } }, token),
+    );
+    expect(picture.isError).toBe(true);
+    expect(picture.content[0].text).toContain("this account cannot attach pictures here");
     db.raw.exec("UPDATE users SET blocked = 0");
     later(TOKEN_SECONDS + 1);
     expect((await mcp("tools/list", {}, token)).status).toBe(401);

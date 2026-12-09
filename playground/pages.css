@@ -61,6 +61,25 @@ body.page {
   min-height: 96px;
   color: #9aa5ce;
 }
+.sh-page textarea.sh-prompt.sh-short {
+  min-height: 0;
+  height: 84px;
+}
+.sh-via {
+  margin: 14px 0 6px;
+}
+.sh-via[hidden] {
+  display: none;
+}
+.sh-via h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #c0caf5;
+}
+.sh-via code {
+  color: #9ece6a;
+  user-select: all;
+}
 .sh-button {
   min-height: 38px;
   padding: 0 14px;

@@ -286,6 +286,10 @@ test("a shared game is made again from, reported, and taken down by its maker", 
   await expect(other.locator("#prompt")).toHaveValue(/Here is a game written in it:[\s\S]*Lantern Keeper/);
   await other.fill("#idea", "set it by the sea");
   await expect(other.locator("#prompt")).toHaveValue(/Change it like this: set it by the sea/);
+  // For an assistant the site is connected to, the request is the work's address and what to change: it opens the
+  // work itself. The connector's address is told beside it.
+  await expect(other.locator("#connector-prompt")).toHaveValue(new RegExp(`make a new version of this work: \\S+/p/${id}\\nWhat to change: set it by the sea`));
+  await expect(other.locator("#connector-address")).toHaveText(/\/mcp\/novel$/);
   // What is copied carries the game itself.
   await other.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await other.click("#copy-prompt");
