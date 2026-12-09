@@ -1140,6 +1140,12 @@ export class GridRenderer {
     return [...this.lost].sort();
   }
 
+  /** A sheet's whole picture, once it has loaded: for whoever draws from it beside the board (a face by a message). */
+  pictureOf(name: string): { image: CanvasImageSource; width: number; height: number } | undefined {
+    const image = this.sheets.get(name)?.texture.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+    return image && image.width > 0 ? { image, width: image.width, height: image.height } : undefined;
+  }
+
   /** The sheets whose pictures are being drawn, by name. */
   get loadedSheets(): string[] {
     return [...this.sheets.keys()].sort();
