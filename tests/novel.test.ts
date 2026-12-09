@@ -261,6 +261,7 @@ describe("the sound novel maker", () => {
     for (const words of [
       "The planks creaked under her all the way back to the dark end of the quay.",
       "桟橋の板は、暗い岸壁の端まで歩くあいだずっと、彼女の足の下できしみ続けていた。",
+      "午前 6 時、桟橋の板は暗い岸壁の端まで、彼女の足の下できしみ続けていた。",
     ]) {
       long.game.data.story.walk.lines = Array.from({ length: 60 }, () => said(words));
       expect(storyNotes(long.game)).not.toMatch(/a few words/);

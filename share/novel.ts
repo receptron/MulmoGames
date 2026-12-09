@@ -302,6 +302,8 @@ const named = (value: unknown): value is string => typeof value === "string" && 
 /** The most places of a story (a scene, and the flags had there) that are read to see where it can go. */
 const MOST_PLACES = 20_000;
 /** The fewest pictures of places and pieces of music a novel of some length has before it is told it has few. */
+/** Writing whose words are not set apart by spaces (kana, kanji, hangul): its length is counted in characters. */
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 const MIN_PLACES = 4;
 const MIN_TUNES = 3;
 
@@ -503,10 +505,10 @@ export function storyNotes(game: unknown): string {
   const scenes = Object.values(found.story);
   const places = new Set(scenes.map((scene) => scene.bg).filter(named)).size;
   const tunes = new Set(scenes.map((scene) => scene.music).filter(named)).size;
-  // The narrator's lines, and those of them long enough to show something: a text without spaces is counted by its
-  // characters (Japanese), another by its words.
+  // The narrator's lines, and those of them long enough to show something: a text in kana or kanji is counted by its
+  // characters (a space in it does not make it words), another by its words.
   const told = lines.filter((written) => written.who == null && named(written.text)).map((written) => String(written.text));
-  const long = told.filter((text) => (/\s/.test(text.trim()) ? text.trim().split(/\s+/).length >= 9 : [...text].length >= 28)).length;
+  const long = told.filter((text) => (CJK.test(text) ? [...text].length >= 28 : text.trim().split(/\s+/).length >= 9)).length;
   const ends = new Set(
     Object.values(found.story)
       .map((scene) => scene.end)
