@@ -116,7 +116,7 @@ describe("game sharing promotes only referenced assets and cleans them up on tak
   test("promotes referenced asset:<id>, ignores unreferenced sheets, serves signed URLs, and deletes on takeDown", async () => {
     const { bucket, keys } = memoryBucket();
     const store = memoryStore();
-    const env: Env = { GAMES: store, ASSETS_BUCKET: bucket, ASSET_SECRET: "secret-123" };
+    const env: Env = { GAMES: store, ASSETS_BUCKET: bucket, ASSET_SECRET: "secret-123", SHARE_WITHOUT_SIGN_IN: "1" };
 
     const used = await uploadFromUrl(bucket, "https://cdn.oaiusercontent.com/a.png", async () => new Response(PNG_BYTES, { status: 200 }));
     const unused = await uploadFromUrl(bucket, "https://cdn.oaiusercontent.com/b.png", async () => new Response(PNG_BYTES, { status: 200 }));

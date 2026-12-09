@@ -157,8 +157,11 @@ Consequences that span files:
   (`functions/games/[user]/[id].ts`; `renderPlayPage` sends any other way of writing it on, 302 — `/p/<id>`, a handle
   given up). A cookie alone does nothing from another site: a change made by it must come from a page of this one
   (`fromHere`). **Where a site has signing in, sharing a game and posting a score need
-  it** (`signInNeeded` in `share/api.ts`: 401 with `signIn: true` for anybody else, key or no key); a site without it
-  yet goes on with names and keys, so nothing stops before there is a way in. The MCP server of such a site shares for whoever its host
+  it** (`signInNeeded` in `share/api.ts`: 401 with `signIn: true` for anybody else, key or no key). **A site without
+  signing in shares nothing and keeps no picture** (403 with `sharing: false`; its MCP server has no `share_game` and
+  no `upload_image`, and its make page says so) — unless it says itself that it shares for anybody
+  (`SHARE_WITHOUT_SIGN_IN = "1"`, `sharesOpenly`: a machine of one's own and the tests; then with names and keys).
+  Posting a score on such a site still goes by a name and a key. The MCP server of such a site shares for whoever its host
   signed in (next point; `Env.asUser`, set by `share/mcp.ts` from a token it checked and by nothing a request carries), and
   what was shared with a key is still its holder's to list and take down. The make page shows who is signed in (`account` in
   `playground/share.ts`). On the boards too (`post` in `share/leaderboard.ts`): somebody signed in stands under
@@ -175,7 +178,7 @@ Consequences that span files:
   `/oauth/authorize` — kept as a waiting request, signed in with X as on any page, asked on a page of words alone, the
   answer taken from this site's own page once — then trades the code at `/oauth/token` (PKCE S256, a code good once and
   five minutes) for a token of thirty days (`mgo_…`, its hash kept). `share/mcp.ts` reads it (`bearer`): no token is
-  nobody, and every tool but `share_game` is for nobody; `share_game` without one answers with
+  nobody, and every tool that keeps nothing here is for nobody; `share_game` and `upload_image` without one answer with
   `_meta["mcp/www_authenticate"]`, which is what makes a host show the way in, and with one shares as that person at
   `/games/<handle>/<id>`, no key asked or told (`toolsOf` drops `name` and `key` and declares `securitySchemes`). A
   token not ours or past its time is a 401 with `WWW-Authenticate`. A site with no signing in has none of this and its

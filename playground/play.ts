@@ -230,6 +230,11 @@ async function talk(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  // Whose page this is, first on the bar, and the way to the rest of the site — there whether or not the game is.
+  const home = el("a", "sh-made", "MulmoGames");
+  home.id = "home";
+  home.href = "/";
+  bar.append(home);
   const answer = id ? await api("GET", `/games/${id}`).catch(() => null) : null;
   if (answer?.status !== 200) return message(t("gone"));
   const { game, levels, title, author, from, assets } = answer.body as {

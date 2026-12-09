@@ -55,7 +55,7 @@ describe("checking a game", () => {
 
 describe("sharing a game", () => {
   test("it gets an address nobody can guess and a key told once; the address plays it and says who made it", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const made = await ask(env, "POST", "/api/games", { ...bundle(), name: "Hazel" });
     expect(made.status).toBe(201);
     expect(made.body.id).toMatch(/^[A-Za-z0-9]{12}$/);
@@ -79,14 +79,14 @@ describe("sharing a game", () => {
   });
 
   test("nothing lists the games: an address is the only way in", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     await ask(env, "POST", "/api/games", bundle());
     expect((await ask(env, "GET", "/api/games")).status).toBe(404);
     expect((await ask(env, "GET", "/api/games/aaaaaaaaaaaa")).status).toBe(404);
   });
 
   test("a game that does not load is not kept, and its problems are told", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const broken = bundle();
     delete broken.game.outcomes;
     const refused = await ask(env, "POST", "/api/games", broken);
@@ -97,7 +97,7 @@ describe("sharing a game", () => {
   });
 
   test("too much is refused: a game too long, and too many in a day from one place", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const long = await handle(new Request("https://example.test/api/games", { method: "POST", body: "x".repeat(MOST_BYTES + 1) }), env);
     expect(long.status).toBe(413);
     const doc = bundle();
@@ -110,7 +110,7 @@ describe("sharing a game", () => {
 
 describe("who made it", () => {
   test("a name belongs to the first key that takes it, however it is written", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const first = await ask(env, "POST", "/api/games", { ...bundle(), name: "Hazel Wood" });
     const other = await ask(env, "POST", "/api/games", { ...bundle(), name: "hazel_wood" });
     expect(other.status).toBe(409);
@@ -132,7 +132,7 @@ describe("who made it", () => {
   });
 
   test("a game made from another says which, and whose", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const first = await ask(env, "POST", "/api/games", { ...bundle(), name: "Hazel" });
     const second = await ask(env, "POST", "/api/games", { ...bundle(), name: "Rowan", from: first.body.id }, undefined, "198.51.100.9");
     const got = await ask(env, "GET", `/api/games/${second.body.id}`);
@@ -141,7 +141,7 @@ describe("who made it", () => {
   });
 
   test("the key lists what was shared with it", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const first = await ask(env, "POST", "/api/games", { ...bundle(), name: "Hazel" });
     await ask(env, "POST", "/api/games", bundle("mosaic-drop"), first.body.key);
     const mine = await ask(env, "GET", "/api/owner", undefined, first.body.key);
@@ -153,7 +153,7 @@ describe("who made it", () => {
 
 describe("taking a game down", () => {
   test("whoever shared it can, and nobody else", async () => {
-    const env = { GAMES: memory(), ADMIN_TOKEN: "keeper-of-the-site" };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1", ADMIN_TOKEN: "keeper-of-the-site" };
     const made = await ask(env, "POST", "/api/games", bundle());
     expect((await ask(env, "DELETE", `/api/games/${made.body.id}`)).status).toBe(403);
     expect((await ask(env, "DELETE", `/api/games/${made.body.id}`, undefined, "somebody-else")).status).toBe(403);
@@ -163,7 +163,7 @@ describe("taking a game down", () => {
   });
 
   test("a report reaches whoever keeps the site, who can take the game down; the report goes with it", async () => {
-    const env = { GAMES: memory(), ADMIN_TOKEN: "keeper-of-the-site" };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1", ADMIN_TOKEN: "keeper-of-the-site" };
     const made = await ask(env, "POST", "/api/games", { ...bundle(), name: "Hazel" });
     expect((await ask(env, "POST", `/api/games/${made.body.id}/report`, { reason: "" })).status).toBe(400);
     expect((await ask(env, "POST", `/api/games/${made.body.id}/report`, { reason: "It says unkind things. " + "x".repeat(900) })).status).toBe(201);
@@ -191,7 +191,7 @@ describe("taking a game down", () => {
   });
 
   test("with no keeper's token set, nobody is the keeper", async () => {
-    const env = { GAMES: memory() };
+    const env = { GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     expect((await ask(env, "GET", "/api/reports", undefined, "")).status).toBe(403);
     expect((await ask(env, "GET", "/api/reports", undefined, "undefined")).status).toBe(403);
   });

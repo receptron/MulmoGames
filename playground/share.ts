@@ -44,6 +44,7 @@ const WORDS = {
     pointsFulfilled: "done",
     pointsRejected: "not given: the points are yours again",
     signInFirst: "Sign in to share: what you share is yours under your X name, at an address of your own.",
+    sharingClosed: "Sharing is not open on this site yet. A game can still be checked and played here.",
     takeDown: "Take down",
     sure: "Take this game down? Its address will stop working.",
     by: "by",
@@ -86,6 +87,15 @@ const WORDS = {
     changing: "You are changing",
     changeIdea: "What should change?",
     changeHint: "Make it about the sea, and add a second level",
+    changeHintStory: "Move it to a harbour town, and add one more ending",
+    viaConnector: "With MulmoGames connected to ChatGPT (recommended)",
+    connectorHint:
+      "Paste this into a ChatGPT conversation that has the MulmoGames connector. It opens the work, keeps its pictures, voices and music, and shares the new version under your name. The connector's address:",
+    copyConnector: "Copy the request for ChatGPT",
+    connectorAsk:
+      "With MulmoGames, make a new version of this work: {at}\nWhat to change: {wanted}\n(Open it with show_game, keep the pictures, voices and music the change does not touch, and show the result with play_game.)",
+    withoutConnector: "Without the connector: copy, and paste the answer back",
+    withoutConnectorHint: "For any assistant. Pictures attached to the work are kept only if the answer leaves their references as they are.",
   },
   ja: {
     make: "ゲームを作る",
@@ -128,6 +138,7 @@ const WORDS = {
     pointsFulfilled: "完了",
     pointsRejected: "見送り: ポイントは戻りました",
     signInFirst: "シェアするには X でログインしてください。シェアしたゲームは X の名前であなたのものになり、あなた専用のアドレスで公開されます。",
+    sharingClosed: "このサイトではまだシェアを受け付けていません。ゲームのチェックとプレイはここでできます。",
     takeDown: "取り下げる",
     sure: "このゲームを取り下げますか。アドレスは使えなくなります。",
     by: "作:",
@@ -170,6 +181,15 @@ const WORDS = {
     changing: "元にするゲーム:",
     changeIdea: "どう変えますか",
     changeHint: "海の話にして、2 面を足す",
+    changeHintStory: "舞台を港町に変えて、結末をもう一つ足す",
+    viaConnector: "ChatGPT に MulmoGames をつないでいる場合（おすすめ）",
+    connectorHint:
+      "MulmoGames のコネクタをつないだ ChatGPT の会話に貼ってください。作品を開き、絵・声・音楽を引き継いだまま作り直して、あなたの名前で新しい版を共有できます。コネクタのアドレス:",
+    copyConnector: "ChatGPT 用の依頼文をコピー",
+    connectorAsk:
+      "MulmoGames で、この作品を元に新しい版を作ってください: {at}\n変えたいところ: {wanted}\n（show_game で開き、変更に関わらない絵・声・音楽はそのまま生かして、できたら play_game で見せてください。）",
+    withoutConnector: "コネクタなしで: 依頼文をコピーして、返事を貼り戻す",
+    withoutConnectorHint: "どのアシスタントでも使えます。作品に付いた絵は、返事が絵の参照をそのまま残した場合だけ引き継がれます。",
   },
 } as const;
 export type Word = keyof (typeof WORDS)["en"];
@@ -317,6 +337,12 @@ export type Account = { id: string; handle: string; displayName: string };
  */
 export async function account(): Promise<{ user: Account | null; line: HTMLElement | null; needed: boolean }> {
   const answer = await api("GET", "/auth/me").catch(() => null);
+  // A site with no signing in that shares nothing says so in the place of the way in: there is nothing to press.
+  if (answer?.status === 200 && answer.body.signIn === false && answer.body.sharing === false) {
+    const closed = el("p", "sh-hint sh-account", t("sharingClosed"));
+    closed.id = "account";
+    return { user: null, line: closed, needed: true };
+  }
   if (answer?.status !== 200 || answer.body.signIn === false) return { user: null, line: null, needed: false };
   const user = (answer.body.user as Account | null) ?? null;
   const line = el("p", "sh-hint sh-account");

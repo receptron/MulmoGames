@@ -2,7 +2,7 @@
 // Request and a database, with no Cloudflare in it. X is asked one thing — who this is — and its token is dropped as
 // soon as it has answered: nothing is ever read or written there on anybody's behalf. What a browser holds afterwards
 // is a cookie of this site's own; only the hash of its token is kept.
-import { drawn, hashed, json, refused, type Env } from "./api.ts";
+import { drawn, hashed, json, refused, sharesOpenly, type Env } from "./api.ts";
 import type { Database } from "./leaderboard.ts";
 
 /** Somebody signed in, as a page may know them. */
@@ -169,7 +169,8 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
     const here = await signedIn(request, db, now);
     // A page is told who it is; whether they were set aside is the service's to know.
     const user: User | null = here ? { id: here.user.id, handle: here.user.handle, displayName: here.user.displayName, avatarUrl: here.user.avatarUrl } : null;
-    const answer = json({ user, ...(db && env.X_CLIENT_ID ? {} : { signIn: false }) });
+    // (A site with no signing in says so, and whether a game can be shared there all the same.)
+    const answer = json({ user, ...(db && env.X_CLIENT_ID ? {} : { signIn: false, sharing: sharesOpenly(env) }) });
     if (here && here.expires - now < SESSION_SECONDS / 2) {
       await db!
         .prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")

@@ -20,7 +20,12 @@ function memory(): Store {
   };
 }
 const WHOLE = readFileSync(join(import.meta.dirname, "..", "docs", "AUTHORING.md"), "utf8");
-const env = (): McpEnv => ({ GAMES: memory(), guide: async () => WHOLE, view: async () => "<!doctype html><html><body></body></html>" });
+const env = (): McpEnv => ({
+  GAMES: memory(),
+  SHARE_WITHOUT_SIGN_IN: "1",
+  guide: async () => WHOLE,
+  view: async () => "<!doctype html><html><body></body></html>",
+});
 const rpc = async (e: McpEnv, method: string, params: unknown = {}, address = "https://games.example/mcp/novel") => {
   const response = await serve(new Request(address, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), e, NOVEL);
   return ((await response.json()) as { result: any }).result;
@@ -243,7 +248,7 @@ describe("the sound novel maker", () => {
 
   test("a host signing somebody in is told about the address it is connected to, and its token is good at both", async () => {
     const db = database();
-    const signing = { SCORES: db, X_CLIENT_ID: "client", X_CLIENT_SECRET: "secret", GAMES: memory() };
+    const signing = { SCORES: db, X_CLIENT_ID: "client", X_CLIENT_SECRET: "secret", GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1" };
     const about = async (path: string) => (await (await oauth(new Request(`https://games.example${path}`), signing))!.json()) as { resource: string };
     expect((await about("/.well-known/oauth-protected-resource/mcp/novel")).resource).toBe("https://games.example/mcp/novel");
     expect((await about("/.well-known/oauth-protected-resource/mcp")).resource).toBe("https://games.example/mcp");
