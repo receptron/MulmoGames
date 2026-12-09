@@ -115,6 +115,8 @@ const addresses = (value: unknown): Record<string, string> | null =>
 /** What was asked for and is not yet shown: a game whose pictures' addresses have not come. */
 let held: Play | null = null;
 let waited = 0;
+/** True once a held game was shown without its pictures, for want of them: they are still taken if they come. */
+let bare = false;
 /** How long a held game waits for its pictures before it is shown without them, and how often the host's bridge is looked at meanwhile. */
 const WAIT_MS = 12_000;
 const LOOK_MS = 250;
@@ -129,8 +131,9 @@ function answered(result?: { _meta?: unknown; structuredContent?: unknown }): Pl
   const assets = addresses(structured.assets) ?? addresses(bridge()?.toolOutput?.assets);
   return held && assets ? { ...held, assets } : null;
 }
-function settle(play: Play): void {
+function settle(play: Play, without = false): void {
   held = null;
+  bare = without;
   window.clearInterval(waited);
   show(play);
 }
@@ -143,7 +146,12 @@ function wait(): void {
     if (play) settle(play);
     else if (Date.now() - from > WAIT_MS) {
       window.clearInterval(waited);
-      if (held) settle(held);
+      // (What it was waiting for may come yet: it is kept in mind, and the game is shown again with its pictures then.)
+      if (held) {
+        const shown = held;
+        settle(shown, true);
+        held = shown;
+      }
     }
   }, LOOK_MS);
 }
@@ -171,7 +179,7 @@ app.addEventListener("toolresult", (result) => {
 });
 window.addEventListener("openai:set_globals", () => {
   const play = answered();
-  if (play && (held || !player)) settle(play);
+  if (play && (held || !player || bare)) settle(play);
 });
 app.addEventListener("hostcontextchanged", fit);
 window.addEventListener("resize", fit);
