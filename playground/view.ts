@@ -108,7 +108,10 @@ const playIn = (value: unknown): Play | null => {
 // A game is told twice: as what the assistant asked for (the game, in the arguments) and as what the tool answered (the
 // game again, with the addresses of its pictures). A game with attached pictures waits for the answer — begun from the
 // arguments it would be played without them, and a host that hands the answer over late, or in pieces, left it so.
-type Bridge = { toolResponseMetadata?: { play?: unknown }; toolOutput?: { assets?: unknown } };
+type Bridge = {
+  toolResponseMetadata?: { play?: unknown };
+  toolOutput?: { assets?: unknown; structuredContent?: { assets?: unknown } };
+};
 const bridge = (): Bridge | undefined => (window as unknown as { openai?: Bridge }).openai;
 const addresses = (value: unknown): Record<string, string> | null =>
   typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length > 0 ? (value as Record<string, string>) : null;
@@ -128,7 +131,7 @@ function answered(result?: { _meta?: unknown; structuredContent?: unknown }): Pl
   // ChatGPT also keeps what only the view is to see, and what the tool answered, where its own bridge has them.
   const whole = playIn(meta.play) ?? playIn(structured.play) ?? playIn(bridge()?.toolResponseMetadata?.play);
   if (whole) return whole;
-  const assets = addresses(structured.assets) ?? addresses(bridge()?.toolOutput?.assets);
+  const assets = addresses(structured.assets) ?? addresses(bridge()?.toolOutput?.assets) ?? addresses(bridge()?.toolOutput?.structuredContent?.assets);
   return held && assets ? { ...held, assets } : null;
 }
 function settle(play: Play, without = false): void {

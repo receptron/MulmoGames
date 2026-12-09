@@ -4,7 +4,7 @@
 //
 // Stateless JSON-RPC over HTTP: one POST, one JSON answer, no session. Written out by hand — there is little to it —
 // so that it runs anywhere a Request can be answered.
-import { check, countedToday, handle, shares, type Env, type Shared } from "./api.ts";
+import { check, countedToday, drawn, handle, MOST_BYTES, shares, type Env, type Shared } from "./api.ts";
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
 import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
@@ -18,10 +18,10 @@ const VIEW_TYPE = "text/html;profile=mcp-app";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const SHARING =
-  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.";
+  "Call share_game only when the user asks to share or publish: pass the `draft` id returned by play_game (so you do not need to resend `game` and `levels` on a later turn), or `game` and `levels` directly. It publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.";
 /** The same where the site signs an assistant in for the user (share/oauth.ts): no key, and the address says whose it is. */
 const SHARING_SIGNED_IN =
-  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it immediately with no sign-in. Attaching a picture (upload_image) and sharing are the two things that need the user signed in to MulmoGames with X — the host asks them to connect when it is needed; every other tool works without. Give the user the URL; they can take the work down from the Make page of the site, signed in.";
+  "Call share_game only when the user asks to share or publish: pass the `draft` id returned by play_game (so you do not need to resend `game` and `levels` on a later turn), or `game` and `levels` directly. It publishes the work to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it immediately with no sign-in. Attaching a picture (upload_image) and sharing are the two things that need the user signed in to MulmoGames with X — the host asks them to connect when it is needed; every other tool works without. Give the user the URL; they can take the work down from the Make page of the site, signed in.";
 
 /** And where nothing is shared (a site with no signing in set up: share/api.ts `shares`): there is no such tool to call. */
 const SHARING_CLOSED =
@@ -88,14 +88,18 @@ const TOOLS = [
     name: "play_game",
     title: "Play a game here",
     description:
-      "Shows a game to the user, playable in the conversation. Nothing is kept or published. A game with problems is not shown: they are returned instead.",
+      "Shows a game to the user, playable in the conversation, and keeps a 24-hour draft id so share_game (or play_game again) can use `{ draft }` later without resending `game` and `levels`. Nothing is published. A game with problems is not shown: they are returned instead.",
     inputSchema: {
       type: "object",
       properties: {
         ...bundle,
+        draft: {
+          type: "string",
+          description:
+            "Optional 12-character draft id from a previous play_game call, to re-show it with fresh picture URLs without resending game and levels.",
+        },
         from: { type: "string", description: "If remixing a shared game whose images you kept, its id so those images load in the preview." },
       },
-      required: ["game", "levels"],
       additionalProperties: false,
     },
     annotations: reads,
@@ -105,16 +109,19 @@ const TOOLS = [
     name: "share_game",
     title: "Share a game as a standalone URL",
     description:
-      "Publishes a sound novel, RPG or game to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.",
+      "Publishes a sound novel, RPG or game to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. Pass either `draft` (the id returned by play_game) or `game` and `levels`. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.",
     inputSchema: {
       type: "object",
       properties: {
         ...bundle,
+        draft: {
+          type: "string",
+          description: "The 12-character draft id returned by play_game: pass this to publish that game without resending game and levels.",
+        },
         name: { type: "string", description: "The name the user wants shown as its maker (2 to 24 letters). Optional. Chosen once for a key." },
         key: { type: "string", description: "The key told when the user first shared, if they have one." },
         from: { type: "string", description: "The id of the shared game this one was made from, if any." },
       },
-      required: ["game", "levels"],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
@@ -389,6 +396,31 @@ export const RPG: Maker = {
 /** The makers there are, by where each is served. */
 export const MAKERS: Maker[] = [GENERAL, NOVEL, RPG];
 
+/** Temporary drafts saved by play_game so share_game can publish by id on a later turn even if the host drops prior tool inputs. */
+const DRAFT_TTL_SECONDS = 86_400;
+const DRAFT_ID = /^[A-Za-z0-9]{12}$/;
+type PlayDraft = { game: unknown; levels: unknown[]; from?: string; owner?: string };
+
+async function saveDraft(env: McpEnv, game: unknown, levels: unknown[], from?: string): Promise<string | undefined> {
+  if (!env.GAMES) return undefined;
+  const body = JSON.stringify({ game, levels, ...(from ? { from } : {}), ...(env.asUser ? { owner: env.asUser.id } : {}) } satisfies PlayDraft);
+  if (new TextEncoder().encode(body).length > MOST_BYTES) return undefined;
+  const id = drawn(12);
+  await env.GAMES.put(`draft:${id}`, body, { expirationTtl: DRAFT_TTL_SECONDS });
+  return id;
+}
+
+async function loadDraft(env: McpEnv, raw: unknown): Promise<PlayDraft | string> {
+  if (!env.GAMES) return "Drafts are not kept on this site: pass `game` and `levels` instead.";
+  const id = typeof raw === "string" ? raw.trim() : "";
+  if (!DRAFT_ID.test(id)) return `"${id}" is not a valid draft id (expected the 12-character id returned by play_game).`;
+  const kept = await env.GAMES.get(`draft:${id}`);
+  if (!kept) return `Draft "${id}" was not found or has expired (drafts are kept for 24 hours).`;
+  const parsed = JSON.parse(kept) as PlayDraft;
+  if (parsed.owner && (!env.asUser || parsed.owner !== env.asUser.id)) return "That draft belongs to another account.";
+  return parsed;
+}
+
 async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request, maker: Maker): Promise<ToolResult> {
   const origin = new URL(request.url).origin;
   const { game, levels } = args;
@@ -432,13 +464,26 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
         });
   }
   if (name === "play_game") {
+    let playGame = game;
+    let playLevels = levels;
+    let fromId = typeof args.from === "string" && args.from ? args.from : undefined;
+    let draftId: string | undefined;
+    if (args.draft !== undefined && playGame === undefined && playLevels === undefined) {
+      const loadedDraft = await loadDraft(env, args.draft);
+      if (typeof loadedDraft === "string") return failed(`The game was not shown: ${loadedDraft}`);
+      playGame = loadedDraft.game;
+      playLevels = loadedDraft.levels;
+      fromId = fromId ?? loadedDraft.from;
+      draftId = String(args.draft).trim();
+    } else if (playGame === undefined || playLevels === undefined) {
+      return failed("The game was not shown: pass either `draft` (from a previous play_game) or both `game` and `levels`.");
+    }
     // Lightly: that it loads, starts and plays a few steps. Whether it can be won is check_game's to find, and costly.
-    const loaded = check({ game, levels }, true);
-    const problems = [...maker.problems(game, levels), ...(loaded.ok ? [] : loaded.problems)];
+    const loaded = check({ game: playGame, levels: playLevels }, true);
+    const problems = [...maker.problems(playGame, playLevels), ...(loaded.ok ? [] : loaded.problems)];
     if (problems.length > 0) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(problems)}`);
-    const title = titleOf(game);
-    const refs = referencedAssets(game, levels);
-    const fromId = typeof args.from === "string" && args.from ? args.from : undefined;
+    const title = titleOf(playGame);
+    const refs = referencedAssets(playGame, playLevels);
     const assetUrls =
       refs.length > 0 && env.ASSETS_BUCKET && env.ASSET_SECRET ? await signPreviewUrls(env.ASSETS_BUCKET, origin, env.ASSET_SECRET, refs, fromId) : undefined;
     // A picture referred to and not here would be shown as nothing, and nobody would know why: said, not shown.
@@ -452,17 +497,19 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
             ", ",
           )}. A reference is exactly what upload_image answered ("asset:" and twelve letters and digits), and an attached picture is kept a day: write the references as they were given, or attach those pictures again with upload_image, then call play_game again. Do not replace them with drawn pictures.`,
       );
+    if (!draftId) draftId = await saveDraft(env, playGame, playLevels as unknown[], fromId);
+    const hasAssets = Boolean(assetUrls && Object.keys(assetUrls).length > 0);
     return text(
-      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published${shares(env) ? "; share_game does that if they ask" : ", and this site shares nothing yet"}.${
+      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published${shares(env) ? `; share_game does that if they ask${draftId ? ` — pass { "draft": "${draftId}" } to share_game (kept for 24 hours) so you do not need to resend game and levels` : ""}` : ", and this site shares nothing yet"}.${
         refs.length > 0
-          ? " If the user says its pictures are not seen, call play_game again with the same game (the pictures' addresses are good for an hour; the player says so when one could not be loaded) — never replace attached pictures with drawn ones unless the user asks."
+          ? ` If the user says its pictures are not seen, call play_game again with the same game${draftId ? ` (or with { "draft": "${draftId}" })` : ""} (the pictures' addresses are good for an hour; the player says so when one could not be loaded) — never replace attached pictures with drawn ones unless the user asks.`
           : ""
       }`,
       {
         // (The pictures' addresses are here as well as below: a host may hand the view this part first, or this part alone.)
-        structuredContent: { title, shared: false, ...(assetUrls && Object.keys(assetUrls).length > 0 ? { assets: assetUrls } : {}) },
+        structuredContent: { title, shared: false, ...(draftId ? { draft: draftId } : {}), ...(hasAssets ? { assets: assetUrls } : {}) },
         // The documents go to the view only: the model wrote them and need not read them again.
-        _meta: { play: { game, levels, title, ...(assetUrls && Object.keys(assetUrls).length > 0 ? { assets: assetUrls } : {}) } },
+        _meta: { play: { game: playGame, levels: playLevels, title, ...(hasAssets ? { assets: assetUrls } : {}) } },
       },
     );
   }
@@ -474,13 +521,25 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     // Where the site signs an assistant in, a game is shared by somebody: the host is told to sign them in (what it
     // reads is `mcp/www_authenticate`, with an error and its description both), and then calls again.
     if (signsIn(env) && !env.asUser) return signInFirst(origin, maker, "share this game", "Not shared");
+    let shareGame = game;
+    let shareLevels = levels;
+    let shareFrom = args.from;
+    if (args.draft !== undefined && shareGame === undefined && shareLevels === undefined) {
+      const loadedDraft = await loadDraft(env, args.draft);
+      if (typeof loadedDraft === "string") return failed(`The game was not shared: ${loadedDraft}`);
+      shareGame = loadedDraft.game;
+      shareLevels = loadedDraft.levels;
+      if (shareFrom === undefined && loadedDraft.from) shareFrom = loadedDraft.from;
+    } else if (shareGame === undefined || shareLevels === undefined) {
+      return failed("The game was not shared: pass either `draft` (the id returned by play_game) or both `game` and `levels`.");
+    }
     const made = await api(
       env,
       origin,
       request,
       "POST",
       "/api/games",
-      { game, levels, name: args.name, from: args.from },
+      { game: shareGame, levels: shareLevels, name: args.name, from: shareFrom },
       !env.asUser && typeof args.key === "string" && args.key ? args.key : undefined,
     );
     if (made.status !== 201) {
@@ -500,17 +559,25 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
           : "It was shared with the key the user already has.",
     ];
     const assetUrls = made.body.assets as Record<string, string> | undefined;
+    const hasAssets = Boolean(assetUrls && Object.keys(assetUrls).length > 0);
     return text(words.join(" "), {
-      structuredContent: { title, shared: true, id: made.body.id, address, ...(made.body.author ? { author: made.body.author } : {}) },
+      structuredContent: {
+        title,
+        shared: true,
+        id: made.body.id,
+        address,
+        ...(made.body.author ? { author: made.body.author } : {}),
+        ...(hasAssets ? { assets: assetUrls } : {}),
+      },
       _meta: {
         play: {
-          game,
-          levels,
+          game: shareGame,
+          levels: shareLevels,
           title,
           id: made.body.id,
           address,
           ...(made.body.author ? { author: made.body.author } : {}),
-          ...(assetUrls ? { assets: assetUrls } : {}),
+          ...(hasAssets ? { assets: assetUrls } : {}),
         },
       },
     });

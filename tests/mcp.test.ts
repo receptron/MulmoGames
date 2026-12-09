@@ -141,12 +141,43 @@ describe("its tools", () => {
   });
 
   test("a game is shown to be played: the view gets its documents, the model is not handed them again", async () => {
-    const shown = await tool(env(), "play_game", bundle());
+    const e = env();
+    const shown = await tool(e, "play_game", bundle());
     expect(shown.isError).toBeUndefined();
     expect(shown.content[0].text).toContain('"Lantern Keeper" is shown to the user');
-    expect(shown.structuredContent).toEqual({ title: "Lantern Keeper", shared: false });
+    expect(shown.structuredContent).toMatchObject({ title: "Lantern Keeper", shared: false });
+    expect(shown.structuredContent.draft).toMatch(/^[A-Za-z0-9]{12}$/);
+    expect(shown.content[0].text).toContain(shown.structuredContent.draft);
     expect(shown._meta.play.game.title).toBe("Lantern Keeper");
     expect(shown._meta.play.levels).toHaveLength(1);
+
+    // Replaying by draft id returns the same game without resending game and levels.
+    const replayed = await tool(e, "play_game", { draft: shown.structuredContent.draft });
+    expect(replayed.isError).toBeUndefined();
+    expect(replayed.structuredContent.draft).toBe(shown.structuredContent.draft);
+    expect(replayed._meta.play.game.title).toBe("Lantern Keeper");
+    expect(replayed._meta.play.levels).toHaveLength(1);
+  });
+
+  test("a draft saved by play_game can be shared by id alone, and respects its owner", async () => {
+    const e = env();
+    const original = await tool(e, "share_game", { ...bundle(), name: "Hazel" });
+    const shown = await tool(e, "play_game", { ...bundle(), from: original.structuredContent.id });
+    const draft = shown.structuredContent.draft as string;
+    expect(draft).toMatch(/^[A-Za-z0-9]{12}$/);
+
+    // Sharing by draft id alone preserves `from` and publishes without resending game and levels.
+    const published = await tool(e, "share_game", { draft, name: "Mina" });
+    expect(published.isError).toBeUndefined();
+    expect(published.structuredContent).toMatchObject({ shared: true, author: "Mina", title: "Lantern Keeper" });
+    const opened = await tool(e, "show_game", { id: published.structuredContent.id });
+    expect(opened._meta.play.from).toEqual({ id: original.structuredContent.id, title: "Lantern Keeper", author: "Hazel" });
+
+    // Invalid or unknown drafts are refused cleanly.
+    expect((await tool(e, "share_game", { draft: "not-a-draft!" })).isError).toBe(true);
+    expect((await tool(e, "share_game", { draft: "missing12345" })).content[0].text).toContain("not found or has expired");
+    expect((await tool(e, "share_game", {})).content[0].text).toContain("pass either `draft`");
+    expect((await tool(e, "play_game", {})).content[0].text).toContain("pass either `draft`");
   });
 
   test("a game is shared: an address, a key told once, and the same key shares the next under the same name", async () => {
