@@ -179,12 +179,14 @@ export function rpgProblems(game: unknown, levels: unknown): string[] {
     for (const foe of met)
       if (!named(foe) || !foes[foe]) problems.push(`data.lands.${name}.foes: '${String(foe)}' is not in data.foes — foes: ${among(Object.keys(foes))}`);
   }
-  const frames = Object.keys(record(record(record(record(archetypes.card)?.view)?.sprite)?.frames) ?? {});
+  // (The pictures a card shows: its sprite's, and those of its states — a second sheet of foes.)
+  const cardView = record(record(archetypes.card)?.view);
+  const frames = [cardView, ...list(cardView?.states).map(record)].flatMap((view) => Object.keys(record(record(view?.sprite)?.frames) ?? {}));
   for (const [name, foe] of Object.entries(foes)) {
     for (const field of ["hp", "atk", "def", "exp", "gold"]) if (typeof foe[field] !== "number") problems.push(`data.foes.${name}.${field}: must be a number`);
     if (frames.length > 0 && !frames.includes(String(foe.frame)))
       problems.push(
-        `data.foes.${name}.frame: ${JSON.stringify(foe.frame)} is not a picture the 'card' shows — frames: ${frames.join(", ")} (for more than four foes, add a second sheet and a state to archetypes.card.view.states, as the guide tells)`,
+        `data.foes.${name}.frame: ${JSON.stringify(foe.frame)} is not a picture the 'card' shows — frames: ${frames.join(", ")}. Add it to \`archetypes.card.view.sprite.frames\` (a sheet that is drawn may have more than four cells), or to a state of \`archetypes.card.view.states\` for a second picture, as the guide tells`,
       );
     if (foe.music !== undefined && (!named(foe.music) || !sounds.includes(foe.music)))
       problems.push(`data.foes.${name}.music: there is no sound '${String(foe.music)}' — sounds: ${among(sounds)}`);
@@ -269,7 +271,31 @@ export function rpgNotes(game: unknown, levels: unknown): string {
   const silent = lines.filter((line) => !named(line.yomi)).length;
   const sells = Object.values(people).some((person) => list(person.talk).some((entry) => list(record(entry)?.shop).length > 0));
   const worn = Object.values(items).filter((item) => typeof item.atk === "number" || typeof item.def === "number").length;
+  // The machine's own words left in English in a game told in another language.
+  const doc = found.doc;
+  const told = lines.some((line) => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(String(line.text ?? "")));
+  const machine = JSON.stringify([doc.rules, doc.procedures, doc.controls, doc.hud]);
+  const left = [
+    "bars the way",
+    "You strike the",
+    "hits you for",
+    "is beaten",
+    "You received",
+    "You slip away",
+    "'Fight'",
+    "'Run'",
+    "Nothing today",
+    "You have {gold} gold",
+  ].filter((words) => machine.includes(words));
   return [
+    told && left.length > 0
+      ? ` Note: the people speak another language, but the game's own words are still in English (${left
+          .slice(0, 4)
+          .map((words) => `"${words.replaceAll("'", "")}…"`)
+          .join(
+            ", ",
+          )}${left.length > 4 ? ", and more" : ""}). Translate every text of \`say\` and \`ask\`, every label and the words in quotes inside \`{…}\` in \`rules\`, \`procedures\`, \`controls\` and \`hud\` — the words only.`
+      : "",
     silent > 0 ? ` Note: ${silent} of the ${lines.length} lines people say have no \`yomi\`, so they are read in silence. Write \`yomi\` for every line.` : "",
     places.length < MIN_MAPS
       ? ` Note: it has ${places.length} map${places.length === 1 ? "" : "s"}. A role-playing game here has a town, the country around it and a place to dare (a cave, a tower) — ${MIN_MAPS} maps at least, 4 or 5 for a quest of any length.`
@@ -304,9 +330,9 @@ export const RPG_INSTRUCTIONS = [
 export const RPG_FIRST = [
   "# Writing a role-playing game",
   "",
-  "A role-playing game here is always the same small machine and the world it runs. **Copy the template below whole. Keep `rules`, `procedures`, `functions`, `state`, `controls`, `camera`, `outcomes`, `hud`, `music` and `kits` exactly as they are** — they run any such game — and write your own: `id`, `title`, `description`, `howToPlay`, `data` (every table), the level's `maps`, `assets.sheets`, `sounds`, `voices`, and whatever you add to `archetypes` and `legend` for new ground. The level's `game` is the game's `id`.",
+  "A role-playing game here is always the same small machine and the world it runs. **Copy the template below whole. Keep `rules`, `procedures`, `functions`, `controls`, `camera`, `outcomes`, `hud`, `music`, `kits` and the names in `state` exactly as they are** — they run any such game — and write your own: `id`, `title`, `description`, `howToPlay`, `data` (every table), the level's `maps` (and its `title` and `author`), `assets.sheets`, `sounds`, `voices`, `theme` (colours and font), and the ground in `archetypes` and `legend` — the template's kinds of ground may be recoloured, renamed, removed or added to. In `state` only what the hero begins with is yours: `hp` and `maxHp`, `atk`, `def`, `gold`, and `items` (names of entries of `data.items`; the template begins with one `herb`). The level's `game` is the game's `id`.",
   "",
-  "**The words the rules themselves show** — the texts of `say` and `ask` in `rules` and `procedures` ('You strike the {foe} for {d}.'), the choices' labels ('Fight', 'Run', 'Nothing today'), the button's label and the `hud` labels — are in English. Where the game is in another language, translate each of them in place: the words only, keeping every `{…}` as it is, and nothing else of the rule.",
+  "**The words the rules themselves show** — the texts of `say` and `ask` in `rules` and `procedures` ('You strike the {foe} for {d}.'), the choices' labels ('Fight', 'Run', 'Nothing today'), the button's label and the `hud` labels — are in English. Where the game is in another language, translate each of them in place: the words only, in whatever order the language wants them, keeping every `{…}` and every name inside it as it is, and nothing else of the rule. A gate's `says` and the words in quotes inside a `{…}` (`' Attack rises by '`, `'Nothing today'`, `' gold'`) are such words too. check_game notes English left in a game told in another language.",
   "",
   "## The maps",
   "",
@@ -316,7 +342,7 @@ export const RPG_FIRST = [
   "- **Close every map with solid ground** all round, except where a `door` stands. A town is 14 to 20 across and 10 to 14 down; the country is larger (20 to 30 across); a cave is passages one cell wide with a few rooms. Leave a clear way from every door to everything the quest needs.",
   '- `{ "type": "hero", "at": [x, y] }` — once, on the starting map. `at` is [column, row] from 0.',
   '- `{ "type": "door", "at": [x, y], "with": { "to": "<map>", "tx": x, "ty": y } }` — stepping on it goes to the cell (`tx`, `ty`) of the map `to`. **Arrive on open ground beside the door that leads back, never on it.** Put a door in the gap of a map\'s edge; every map has a door back.',
-  '- `{ "type": "person", "at": [x, y], "with": { "name": "<an entry of data.people>", "look": 1 } }` — walked into, they talk. `look` is their small picture on the map, a cell of the sheet `people` (1 to 4 in the template; cell 0 is the hero).',
+  '- `{ "type": "person", "at": [x, y], "with": { "name": "<an entry of data.people>", "look": 1 } }` — walked into, they talk. `look` is their small picture on the map, a cell of the sheet `people` (1 to 4 in the template; cell 0 is the hero). For a fifth, draw one more cell and add it to `archetypes.person.view.sprite.frames` (`"5": 5`).',
   '- `{ "type": "chest", "at": [x, y], "with": { "gold": 12, "item": "herb" } }` — walked into, it gives them (`item` may be `""`) and is gone.',
   '- `{ "type": "gate", "at": [x, y], "with": { "needs": "key", "says": "An iron gate. It is locked." } }` — opens for whoever carries the item `needs`. Put it in a passage one cell wide, so that there is no way round.',
   '- `{ "type": "spring", "at": [x, y] }` — stepped on, it heals. One in the town.',
@@ -330,8 +356,8 @@ export const RPG_FIRST = [
   "- `maps` — one entry for every map but `arena`: `{ music }`, the name of the sound looped there.",
   "- `lands` — `{ danger, foes }`: `danger` is the chance in a hundred that a step there meets something (8 to 12), `foes` the names of those met. Each land has its own, stronger the farther from town.",
   "- `foes` — by name: `{ hp, atk, def, exp, gold, frame }`, `frame` its picture in the sheet `foes` (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right). `boss: true` cannot be run from; `music` names a sound for that fight alone.",
-  "- `items` — by a short name: `{ name, price }` and what it is: `heal` (so many HP; used up, in a fight or with the Heal button), `atk` or `def` (worn from the moment it is had; bought once), or neither (a key, a letter: something a gate `needs`). Leave `price` out of what is never sold.",
-  "- `people` — by the name shown: `{ sheet, frame, talk }`. `sheet` and `frame` are their portrait (the sheet `faces`, 0 to 3; leave both out for nobody's face). `talk` is a list tried from the top: the first entry whose `needs` (a flag the player has) and `lacks` (a flag they have not) both hold is said. An entry is `{ needs?, lacks?, lines, flag?, item?, gold?, heal?, shop?, end? }`: `lines` are `[{ text, yomi }]`, one or two sentences each; then `flag` is remembered, `item` and `gold` are given, `heal: true` mends, `shop` (a list of item names) offers them for sale, `end` (the name of an entry of `endings`) ends the game. **The last entry has no `needs` or `lacks`** — what they say to anybody. **An entry that gives an `item` or `gold` has a `flag`**, and an entry above it with `needs` of that flag says what they say afterwards: otherwise it is given again every time.",
+  "- `items` — by a short name: `{ name, price }` and what it is: `heal` (so many HP; used up, in a fight or with the Heal button), `atk` or `def` (worn from the moment it is had; bought once), or neither (a key, a letter: something a gate `needs` — given by somebody's talk or found in a chest). Leave `price` out of what is never sold.",
+  "- `people` — by the name shown: `{ sheet, frame, talk }`. `sheet` and `frame` are their portrait (the sheet `faces`, 0 to 3; leave both out for nobody's face). `talk` is a list tried from the top: the first entry whose `needs` (a flag the player has) and `lacks` (a flag they have not) both hold is said. An entry is `{ needs?, lacks?, lines, flag?, item?, gold?, heal?, shop?, end? }`: `lines` are `[{ text, yomi }]`, one or two sentences each; then `flag` is remembered, `item` and `gold` are given, `heal: true` mends, `shop` (a list of item names) offers them for sale, `end` (the name of an entry of `endings`) ends the game. **The last entry has no `needs` or `lacks`** — what they say to anybody. **An entry that gives an `item` or `gold` has a `flag`**, and an entry above it with `needs` of that flag says what they say afterwards: otherwise it is given again every time. One entry may do several of these at once. Somebody fought (a `boss`) has an entry here too, by the same name, for what they say before the fight: lines only.",
   '- `endings` — by name, the words shown as the game ends: `"home": "The Quiet Mill — the wheel turns again."`',
   "- `growth` — what a level gained adds (`hp`, `atk`, `def`) and how fast levels come (`exp`: level × level × this is the experience the next one takes).",
   "",
@@ -350,10 +376,10 @@ export const RPG_FIRST = [
   "",
   "- **The ground, the things and the small people on a map are drawn by the script** (the sheets `tiles`, `things`, `people`: `draw`, a list of cells of shapes — see the reference below). Keep the template's, recolour them for your world, and add a cell for each new kind of ground or person.",
   '- **The faces**: generate one square picture (1024×1024) of four portraits in a 2×2 grid of four equal quarters — the four who speak most (the boss among them, if it speaks) — each head and shoulders on a plain background, no text, no frame lines. Attach it with `upload_image` and put the reference in `assets.sheets.faces.src`, with `"grid": [2, 2]`. For more than four, a second picture is a second sheet (`faces2`), named by those people\'s `sheet`.',
-  '- **The foes**: one square picture (1024×1024) of four creatures in a 2×2 grid, each whole and centred in its quarter on a dark plain background, in one style, no text. Attach it and put the reference in `assets.sheets.foes.src` with `"grid": [2, 2]`. For more than four, attach a second picture as the sheet `foes2`, give those foes `frame` 4 to 7, and add to `archetypes.card.view` the states `"states": [{ "when": "it.frame >= 4", "sprite": { "sheet": "foes2", "by": "frame", "frames": { "4": 0, "5": 1, "6": 2, "7": 3 } } }]`.',
+  '- **The foes**: one square picture (1024×1024) of four creatures in a 2×2 grid, each whole and centred in its quarter on a dark plain background, in one style, no text. Attach it and put the reference in `assets.sheets.foes.src` with `"grid": [2, 2]`. For more than four, attach a second picture as the sheet `foes2`, give those foes `frame` 4 to 7, and add to `archetypes.card.view` the states `"states": [{ "when": "it.frame >= 4", "sprite": { "sheet": "foes2", "by": "frame", "frames": { "4": 0, "5": 1, "6": 2, "7": 3 } } }]` (name only the frames that are there).',
   "- **One style, repeated**: decide the art style once (for example: 'storybook gouache, warm earth colours, soft edges') and put the very same words in both prompts.",
   "- Each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG. An address of the internet in `src` shows nothing.",
-  "- If no picture can be generated or attached, draw the two sheets: four cells each of `draw`, with `cell` in place of `grid`. Never leave a face or a foe a plain shape.",
+  '- If no picture can be generated or attached, draw the two sheets with `draw` and `cell` in place of `grid`: a cell for each face and each foe — a drawn sheet may have more than four, with no second sheet: add each to `archetypes.card.view.sprite.frames` (`"4": 4`). Never leave a face or a foe a plain shape.',
   "",
   "## The voices, the music and the sounds",
   "",

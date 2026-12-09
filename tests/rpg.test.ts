@@ -227,6 +227,16 @@ describe("the RPG maker", () => {
     expect(notes).toMatch(/nobody must be fought/);
     expect(notes).toMatch(/nobody sells anything/);
     expect(notes).toMatch(/there are no chests/);
+    // A game told in another language with the machine's words left in English is told so; translated, it is not.
+    const mixed = template();
+    mixed.game.data.people.Pip.talk[0].lines[0] = { text: "広場の泉はどんな傷も治すよ。", yomi: "" };
+    expect(rpgNotes(mixed.game, mixed.levels)).toMatch(/the game's own words are still in English \("bars the way…", "You strike the…"/);
+    expect(rpgNotes(template().game, template().levels)).not.toMatch(/still in English/);
+    // More foes than four: a drawn sheet with more cells, or a second sheet named by a state of the card.
+    const more = template();
+    more.game.data.foes["Reed Biter"].frame = 5;
+    more.game.archetypes.card.view.states = [{ when: "it.frame >= 4", sprite: { sheet: "foes", by: "frame", frames: { 4: 0, 5: 1 } } }];
+    expect(rpgProblems(more.game, more.levels)).toEqual([]);
     expect(rpgNotes({ data: {} }, [])).toMatch(/not built on the RPG template/);
     expect(rpgProblems({ data: {} }, [])).toEqual([]);
     expect((await tool(env(), "check_game", template())).content[0].text).toMatch(/loads and plays without a problem\.[\s\S]*only 4 people can be talked to/);
