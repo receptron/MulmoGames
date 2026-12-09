@@ -370,6 +370,11 @@ Consequences that span files:
   the browser, off until asked for): a line that is only read is answered for the reader a moment after its speech was
   heard to its end (`speak` tells its caller: `done(true)`), or after the time it takes to read where nothing is said
   (`done(false)`: the voice off or not to be had). A question waits for the reader, and nothing runs before a touch.
+- **A page ended while the voice was being made has the voice off the next time** (`src/speech.ts`: a mark in
+  localStorage, `voiceBusy`, kept while the model loads or lines are made and the page is in view, taken away on
+  `pagehide`; found by the next visit it turns the voice off and the shell says why — `voiceFell`, `data-voice-fell` —
+  until the reader asks again). A page cannot see a telephone's browser end it for want of memory; this is how the
+  reload does not end the same way. Where the pointer is coarse only the first six lines are made ahead.
 - **A view can turn and fade**: `angle`, `scale`, `opacity`, `flipX`, `flipY` are expressions of the entity (also in
   `states`); `bar` is a gauge over it. `camera` takes `zoom` (an expression) and `tilt` (a perspective camera; `pos.z`
   is height). `shake` is an action whose strength leaves `dispatch` like a sound. Under a tilted camera a cell is not

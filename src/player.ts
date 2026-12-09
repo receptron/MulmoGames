@@ -18,7 +18,7 @@ import {
   type Place,
 } from "./engine.ts";
 import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
-import { drop, hush, setVoiceOff, speak, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
+import { drop, hush, setVoiceOff, speak, voiceFell, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
 import { linesAhead, speaks, voiceOf } from "./voice.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
@@ -571,12 +571,16 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // lines nobody claims is learnt (a story's narrator), and for another level.
   let ahead = "";
   let unclaimed: string | undefined;
+  const AHEAD_ON_A_PHONE = 6;
   const makeAhead = () => {
     if (quiet() || voiceOff()) return;
     const key = `${index}\n${unclaimed ?? ""}`;
     if (key === ahead) return;
     ahead = key;
-    warmAll(linesAhead(game, [game, levels[index]], unclaimed));
+    // A telephone makes speech slowly and has little memory to do it in: only the lines that come first are made
+    // ahead there, and each line then has the two after it made as it is shown.
+    const lines = linesAhead(game, [game, levels[index]], unclaimed);
+    warmAll(touch ? lines.slice(0, AHEAD_ON_A_PHONE) : lines);
   };
   // Reading on by itself (the Auto button, in a game with spoken lines): a line that is only read — never a question —
   // is answered for the reader a moment after it was heard to its end, or after the time it takes to read where it
@@ -1371,7 +1375,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           ? `Loading model… ${Math.round(progress * 100)}%`
           : (state === "loading" || state === "ready") && left > 0
             ? `Generating voices… ${Math.max(0, of - left)}/${of}${how}`
-            : "";
+            : state === "off" && voiceFell()
+              ? "Voice turned off: it stopped this page last time. Tap 🗣 to try again."
+              : "";
+      if (voiceFell()) root.dataset.voiceFell = "1";
+      else delete root.dataset.voiceFell;
       const label =
         state === "off"
           ? "Voice off"
