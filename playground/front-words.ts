@@ -66,7 +66,7 @@ const JA: FrontWords = {
   streak: (days) => `🔥 ${days} 日連続`,
   todayDone: (done, of) => `今日：${done} / ${of}`,
   cleared: "✓ クリア済み",
-  playToday: "今日の問題を遊ぶ →",
+  playToday: "今日の問題に挑戦 →",
   practice: (levels) => (levels > 1 ? `練習（${levels} レベル）` : "練習"),
   doublesGoal: "2048 に届くと +5 pt · ハイスコアランキング",
   doublesReached: "✓ 2048 達成（+5 pt）",

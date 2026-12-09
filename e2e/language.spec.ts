@@ -65,7 +65,7 @@ test.describe("in a Japanese browser", () => {
     await expect(page.locator("#all-games-heading")).toHaveText("すべてのゲーム");
     await expect(page.locator(".hub-top .tag")).toContainText("自分で作る");
     await expect(page.locator("#daily-hub h2")).toHaveText("今日のチャレンジ");
-    await expect(page.locator("#daily-hub .hub-card-state").first()).toHaveText("今日の問題を遊ぶ →");
+    await expect(page.locator("#daily-hub .hub-card-state").first()).toHaveText("今日の問題に挑戦 →");
 
     await page.goto("/?lang=en");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
