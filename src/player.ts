@@ -26,6 +26,8 @@ import { cellOf, drawFrame } from "./render/draw.ts";
 import { pack, type Packed } from "./replay.ts";
 import type { Game, Level } from "./schema.ts";
 import { Session } from "./session.ts";
+import { FALLBACK_LANGUAGE, type Language } from "./language.ts";
+import { SHELL_WORDS, type Where } from "./shell-words.ts";
 import { typedKeys } from "./solve.ts";
 import { covers, posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
 
@@ -66,6 +68,8 @@ export type Player = { session: () => Session; dispose: () => void };
  * the day's best apart, and offers the result to hand on (`share`). The clock is read here, never in the simulation.
  */
 export type PlayerOptions = {
+  /** The language of the shell's own words; the page decides it. */
+  language?: Language;
   onExit?: () => void;
   /** Optional icon shown beside the game title in the header. */
   icon?: HTMLElement;
@@ -138,6 +142,7 @@ export type Board = {
 
 /** Mounts a playable game in `container`. Returns a handle to stop it. */
 export function mountGame(container: HTMLElement, game: Game, levels: Level[], startAt = 0, assetUrl?: AssetUrl, options: PlayerOptions = {}): Player {
+  const shellWords = SHELL_WORDS[options.language ?? FALLBACK_LANGUAGE];
   container.replaceChildren();
   const root = el("div", "gs-player");
   root.style.background = game.theme?.background ?? "#16161e";
@@ -189,7 +194,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const hud = el("div", "gs-hud");
   if (options.onExit) {
     const back = el("button", "gs-back", "‹");
-    back.setAttribute("aria-label", "Back to the games");
+    back.setAttribute("aria-label", shellWords.back);
     back.onclick = options.onExit;
     header.append(back);
   }
@@ -226,7 +231,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const footer = el("div", "gs-footer");
   // Folded away on a small screen, where the board needs the room; open where there is space.
   const help = el("details", "gs-help");
-  help.append(el("summary", "gs-help-title", "How to play"), el("div", "gs-help-text", game.howToPlay ?? ""));
+  help.append(el("summary", "gs-help-title", shellWords.howToPlay), el("div", "gs-help-text", game.howToPlay ?? ""));
   help.open = window.matchMedia("(min-width: 761px)").matches;
   help.hidden = !game.howToPlay;
   const buttons = el("div", "gs-buttons");
@@ -317,7 +322,10 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const items = hudValues(game, state);
     // The best a player ended with on this level, beside what the game shows of itself.
     const kept = best();
-    hud.replaceChildren(...items.filter((item) => !item.place).map(chipOf), ...(kept === null ? [] : [chipOf({ label: "Best", value: String(kept) })]));
+    hud.replaceChildren(
+      ...items.filter((item) => !item.place).map(chipOf),
+      ...(kept === null ? [] : [chipOf({ label: shellWords.best, value: String(kept) })]),
+    );
     for (const [name, parts] of placed) parts.hud.replaceChildren(...items.filter((item) => item.place === name).map(chipOf));
     // Buttons that are there only at times, and their labels as the state has them.
     const there = new Map(buttonsOf(game, state).map((button) => [button.name, button]));
@@ -850,7 +858,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         }
       }
       overlay.append(
-        el("div", `gs-result gs-${outcome.result}`, outcome.result === "win" ? "Level complete" : outcome.result === "end" ? "Game over" : "Try again"),
+        el(
+          "div",
+          `gs-result gs-${outcome.result}`,
+          outcome.result === "win" ? shellWords.levelComplete : outcome.result === "end" ? shellWords.gameOver : shellWords.tryAgain,
+        ),
         // Which level it was, where there are several: the name of a puzzle's picture is part of having solved it.
         ...(outcome.result === "win" && levels.length > 1 && day === null ? [el("div", "gs-level-name", levels[index]!.title)] : []),
         ...(day !== null ? [el("div", "gs-level-name", dailyName())] : []),
@@ -858,15 +870,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       );
       const kept = best();
       if (kept !== null) {
-        const words = day !== null ? (beaten ? "Today's new best" : "Today's best") : beaten ? "New best" : "Best";
-        overlay.append(el("div", `gs-best${beaten ? " gs-beaten" : ""}`, `${words}: ${kept}`));
+        overlay.append(el("div", `gs-best${beaten ? " gs-beaten" : ""}`, `${shellWords.bestNow(day !== null, beaten)}: ${kept}`));
       }
       const dailyClearNote = dailyClearOf(session.state);
       if (dailyClearNote) overlay.append(dailyClearNote);
       const told = handedOn();
       if (told !== null) {
         root.dataset.share = told;
-        const share = el("button", "gs-button gs-share", "Share result");
+        const share = el("button", "gs-button gs-share", shellWords.shareResult);
         share.onclick = () => void handOn(told, share);
         overlay.append(share);
       }
@@ -875,7 +886,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (scores) overlay.append(scores);
       // The day's board has no next: tomorrow's is tomorrow's.
       const onward = outcome.result === "win" && day === null && index + 1 < levels.length;
-      const action = el("button", "gs-button gs-primary", onward ? "Next level" : "Play again");
+      const action = el("button", "gs-button gs-primary", onward ? shellWords.nextLevel : shellWords.playAgain);
       action.onclick = () => (onward ? load(index + 1) : send({ type: "input.restart" }));
       // A day the site holds is played once: there is nothing to press but the way out of it.
       const once = heldDay && day !== null;
@@ -888,15 +899,15 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           action.className = "gs-button";
           overlay.append(action);
         } else {
-          overlay.append(el("div", "gs-once", "One play a day — tomorrow's is another."));
+          overlay.append(el("div", "gs-once", shellWords.onePlayADay));
         }
       } else {
-        overlay.append(once ? el("div", "gs-once", "One play a day — tomorrow's is another.") : action);
+        overlay.append(once ? el("div", "gs-once", shellWords.onePlayADay) : action);
       }
       // The overlay covers the game's own Undo, wherever the game put it: the last move can be taken back from here,
       // by a finger as well as by a key.
       if (game.controls.undo && !once) {
-        const back = el("button", "gs-button gs-takeback", "Undo last move");
+        const back = el("button", "gs-button gs-takeback", shellWords.undoLastMove);
         back.onclick = () => send({ type: "input.undo" });
         overlay.append(back);
       }
@@ -908,7 +919,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const dailyClearOf = (state: GameState): HTMLElement | null => {
     if (!options.onDailyClear || day === null || heldDay || state.outcome?.result !== "win") return null;
     if (dailyClearBox?.state === state) return dailyClearBox.node;
-    const node = el("div", "gs-daily-clear", "Recording today's clear…");
+    const node = el("div", "gs-daily-clear", shellWords.recordingClear);
     const run = { daily: day, log: pack(session.log) };
     dailyClearBox = { state, node };
     void options
@@ -917,12 +928,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         if (!res) return node.remove();
         if ("signIn" in res) {
           node.textContent = "";
-          const link = el("a", "gs-signin", "Sign in with X to earn +1 pt");
+          const link = el("a", "gs-signin", shellWords.signInToEarn);
           link.href = res.signIn;
           node.append(link);
           return;
         }
-        node.textContent = res.earned > 0 ? `+${res.earned} pt (${res.total} in all)` : `Cleared today (${res.total} pt in all)`;
+        node.textContent = res.earned > 0 ? shellWords.pointsEarned(res.earned, res.total) : shellWords.clearedToday(res.total);
       })
       .catch(() => node.remove());
     return node;
@@ -954,19 +965,19 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const list = el("ol", "gs-top");
     const form = el("form", "gs-board-name");
     const name = el("input", "gs-name");
-    name.placeholder = "Your name";
+    name.placeholder = shellWords.yourName;
     name.maxLength = 24;
     name.setAttribute("autocomplete", "nickname");
-    name.setAttribute("aria-label", "Your name on the board");
-    const submit = el("button", "gs-button gs-post", "Post score");
+    name.setAttribute("aria-label", shellWords.yourNameOnBoard);
+    const submit = el("button", "gs-button gs-post", shellWords.postScore);
     form.append(name, submit);
-    const again = el("button", "gs-button gs-post gs-again", "Try again");
+    const again = el("button", "gs-button gs-post gs-again", shellWords.tryAgain);
     const aim = el("div", "gs-board-target");
     const showTop = (listed: Listed | null) => {
       list.replaceChildren();
       if (!listed) return;
       // The day's target, where there is one: said plainly, whoever is asking.
-      aim.textContent = listed.target === undefined ? "" : `Today's target: more than ${listed.target}`;
+      aim.textContent = listed.target === undefined ? "" : shellWords.target(listed.target);
       if (listed.target !== undefined && !aim.isConnected) list.before(aim);
       const rows = listed.top.slice(0, TOP_SHOWN).map((row) => ({ ...row, you: listed.you?.rank === row.rank && listed.name === row.name }));
       // Their own place under the first few, when it is further down.
@@ -988,21 +999,21 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const refresh = () => board.list({ ...on, limit: TOP_SHOWN }).then(showTop, () => undefined);
     const offerSignIn = () => {
       if (!signInAt || node.querySelector(".gs-signin")) return;
-      const signIn = el("a", "gs-signin", "or sign in with X");
+      const signIn = el("a", "gs-signin", shellWords.orSignIn);
       signIn.href = signInAt;
       // Where a score needs somebody signed in, it is the one way: no name is typed, and the link is the button.
       if (signInFirst) {
-        signIn.textContent = "Sign in with X";
+        signIn.textContent = shellWords.signIn;
         signIn.classList.add("gs-button", "gs-post");
-        note.textContent = "Sign in to put your scores on the board:";
+        note.textContent = shellWords.signInToPost;
         form.replaceWith(signIn);
       } else form.after(signIn);
     };
-    const place = (where: string, stood: Standing) => `#${stood.rank} of ${stood.of} ${where}`;
+    const place = (where: Where, stood: Standing) => shellWords.place(where, stood.rank, stood.of);
     const post = async (asName?: string) => {
-      note.textContent = "Checking your play…";
+      note.textContent = shellWords.checkingPlay;
       submit.disabled = true;
-      const posted = await board.post({ ...run, ...(asName ? { name: asName } : {}) }).catch(() => ({ error: "The board could not be reached." }));
+      const posted = await board.post({ ...run, ...(asName ? { name: asName } : {}) }).catch(() => ({ error: shellWords.boardUnreachable }));
       submit.disabled = false;
       again.remove();
       if ("error" in posted) {
@@ -1012,7 +1023,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           playerName = null;
           signedInHere = false;
           node.querySelector(".gs-signout")?.remove();
-          note.textContent = "Put your score on the board:";
+          note.textContent = shellWords.putOnBoard;
           node.append(form);
           // The way back in, asked of the site as it is now.
           const now = await board.list({ ...on, limit: TOP_SHOWN }).catch(() => null);
@@ -1032,9 +1043,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       note.classList.remove("gs-refused");
       note.textContent = [
         ...(posted.daily ? [place("today", posted.daily)] : []),
-        place("all time", posted.all),
+        place("all", posted.all),
         // What the play earned, and what they have in all.
-        ...(posted.points?.earned ? [`+${posted.points.earned} pt (${posted.points.total} in all)`] : []),
+        ...(posted.points?.earned ? [shellWords.pointsEarned(posted.points.earned, posted.points.total)] : []),
       ].join(" · ");
       // What the site made of the play, for a check of the page to read.
       root.dataset.rank = JSON.stringify(posted);
@@ -1046,9 +1057,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (name.value.trim()) void post(name.value.trim());
       else name.focus();
     };
-    node.append(el("div", "gs-board-title", day !== null ? "Today's board" : "All-time board"), note, list);
+    node.append(el("div", "gs-board-title", shellWords.boardTitle(day !== null)), note, list);
     if (playerName === null) {
-      note.textContent = "Put your score on the board:";
+      note.textContent = shellWords.putOnBoard;
       node.append(form);
       // Where the site has signing in: the other way to a name, for the plays after this one (the page is left for it).
       offerSignIn();
@@ -1056,7 +1067,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     } else void post();
     // Signed in on the site: the way out is here, where being signed in shows. The next play asks who it is again.
     if (signedInHere && board.signOut) {
-      const out = el("button", "gs-signout", "Sign out");
+      const out = el("button", "gs-signout", shellWords.signOut);
       out.onclick = async () => {
         out.disabled = true;
         const done = await board.signOut!().then(
@@ -1065,7 +1076,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         );
         out.disabled = false;
         // Not signed out (the site could not be reached, or said no): they still are, and the way out is still here.
-        if (!done) return void (out.textContent = "Sign out (try again)");
+        if (!done) return void (out.textContent = shellWords.signOutAgain);
         out.remove();
         // Who plays next is asked of the site afresh, and no board is shown until it has answered: the one kept was
         // made for somebody signed in.
@@ -1099,7 +1110,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     );
   };
 
-  const dailyName = () => `Daily #${dayNumber(daily!.epoch, day!) ?? "–"}`;
+  const dailyName = () => shellWords.dailyName(dayNumber(daily!.epoch, day!) ?? "–");
   const handedOn = (): string | null => {
     const said = shareOf(game, session.state);
     if (said === null) return null;
@@ -1110,14 +1121,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const handOn = async (text: string, button: HTMLButtonElement) => {
     const done = (words: string) => {
       button.textContent = words;
-      window.setTimeout(() => (button.textContent = "Share result"), 1600);
+      window.setTimeout(() => (button.textContent = shellWords.shareResult), 1600);
     };
     try {
       // A phone's own sheet of places to send it; elsewhere, the clipboard.
       if (touch && navigator.share) await navigator.share({ text });
       else {
         await navigator.clipboard.writeText(text);
-        done("Copied");
+        done(shellWords.copied);
       }
     } catch (error) {
       // Put aside by the player: nothing to say. Refused by the browser: the words are shown, to copy by hand.
@@ -1257,7 +1268,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (gone || day !== of || session.state.outcome) return;
       const answer = await options
         .held!.send(of, input)
-        .catch(() => ({ error: "The site could not be reached." }) as { error: string; day?: string; state?: GameState });
+        .catch(() => ({ error: shellWords.siteUnreachable }) as { error: string; day?: string; state?: GameState });
       if (gone || day !== of) return;
       if ("error" in answer) {
         // Past midnight the day asked for is over: today's is begun.
@@ -1334,7 +1345,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const tools = game.controls.tools ? placed.get(game.controls.tools)!.buttons : buttons;
   const tool = game.controls.tools ? "gs-button gs-size-small" : "gs-button";
   if (game.controls.undo) {
-    const undo = el("button", tool, touch ? "Undo" : "Undo (Z)");
+    const undo = el("button", tool, shellWords.undo(touch));
     undo.onclick = () => send({ type: "input.undo" });
     tools.append(undo);
   }
@@ -1364,7 +1375,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     if (declared.pad === undefined) (declared.place ? placed.get(declared.place)!.buttons : buttons).append(node);
   }
   if (game.controls.restart) {
-    const restart = el("button", tool, touch ? "Restart" : "Restart (R)");
+    const restart = el("button", tool, shellWords.restart(touch));
     restart.onclick = () => {
       stopClock();
       send({ type: "input.restart" });
@@ -1379,8 +1390,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       // A note, struck through when off.
       sound.textContent = "♪";
       sound.classList.toggle("gs-off", quiet());
-      sound.setAttribute("aria-label", quiet() ? "Sound off" : "Sound on");
-      sound.title = quiet() ? "Sound off" : "Sound on";
+      sound.setAttribute("aria-label", shellWords.sound(quiet()));
+      sound.title = shellWords.sound(quiet());
       sound.setAttribute("aria-pressed", String(!quiet()));
       root.dataset.quiet = String(quiet());
     };
@@ -1415,22 +1426,22 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const how = by === "webgpu" ? " (GPU)" : by === "wasm" ? " (CPU)" : "";
       busy.textContent =
         state === "loading" && progress < 1
-          ? `Loading model… ${Math.round(progress * 100)}%`
+          ? shellWords.loadingModel(Math.round(progress * 100))
           : (state === "loading" || state === "ready") && left > 0
-            ? `Generating voices… ${Math.max(0, of - left)}/${of}${how}`
+            ? shellWords.generatingVoices(Math.max(0, of - left), of, how)
             : state === "off" && voiceFell()
-              ? "Voice turned off: it stopped this page last time. Tap 🗣 to try again."
+              ? shellWords.voiceFell
               : "";
       if (voiceFell()) root.dataset.voiceFell = "1";
       else delete root.dataset.voiceFell;
       const label =
         state === "off"
-          ? "Voice off"
+          ? shellWords.voiceOff
           : state === "loading"
-            ? `Voice: getting ready (${Math.round(progress * 100)}%)`
+            ? shellWords.voiceGettingReady(Math.round(progress * 100))
             : state === "failed"
-              ? "Voice: not available here"
-              : "Voice on";
+              ? shellWords.voiceUnavailable
+              : shellWords.voiceOn;
       voice.classList.toggle("gs-off", state === "off" || state === "failed");
       voice.classList.toggle("gs-loading", state === "loading");
       voice.style.setProperty("--gs-arrived", `${Math.round(progress * 100)}%`);
@@ -1451,11 +1462,11 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     corner.prepend(busy);
     corner.append(voice);
     // Reading on by itself, on or off: off unless the reader asked for it, here or in another story.
-    const autoButton = el("button", "gs-auto", "Auto");
+    const autoButton = el("button", "gs-auto", shellWords.auto);
     const autoShown = () => {
       autoButton.classList.toggle("gs-on", auto);
       autoButton.setAttribute("aria-pressed", String(auto));
-      autoButton.title = auto ? "Reading on by itself: on" : "Read on by itself after each line";
+      autoButton.title = shellWords.autoTitle(auto);
       root.dataset.auto = String(auto);
     };
     autoButton.onclick = () => {
@@ -1487,7 +1498,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   // A day the site holds: its button is there once the site has said it holds one, and leads to signing in for
   // anybody it does not know — the day's play is somebody's.
   if (daily && heldDay) {
-    const button = el("button", "gs-daily", "Daily");
+    const button = el("button", "gs-daily", shellWords.daily);
     button.hidden = true;
     let free = index;
     let signIn: string | null = null;
@@ -1495,13 +1506,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       const on = day !== null;
       button.setAttribute("aria-pressed", String(on));
       button.classList.toggle("gs-on", on);
-      button.textContent = signIn === null ? "Daily" : "Daily: sign in";
-      button.title =
-        signIn !== null
-          ? "Today's, the same for everyone, is played signed in: one play a day"
-          : on
-            ? `${dailyName()}: today's, the same for everyone, played once. Press for a free play.`
-            : "Today's, the same for everyone: one play a day";
+      button.textContent = signIn === null ? shellWords.daily : shellWords.dailySignIn;
+      button.title = signIn !== null ? shellWords.heldSignInTitle : on ? shellWords.heldOnTitle(dailyName()) : shellWords.heldOffTitle;
       picker.hidden = on || levels.length < 2;
     };
     const took = (play: Awaited<ReturnType<Held["open"]>>, begin: boolean) => {
@@ -1528,14 +1534,14 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     corner.prepend(button);
     void asked().then((play) => took(play, options.daily === true));
   } else if (daily) {
-    const button = el("button", "gs-daily", "Daily");
+    const button = el("button", "gs-daily", shellWords.daily);
     let free = index;
     const shown = () => {
       const on = day !== null;
       button.setAttribute("aria-pressed", String(on));
       button.classList.toggle("gs-on", on);
-      button.title = on ? `${dailyName()}: today's board, the same for everyone. Press for a free play.` : "Today's board, the same for everyone";
-      button.setAttribute("aria-label", on ? `${dailyName()}, on` : "Daily board, off");
+      button.title = on ? shellWords.dailyOnTitle(dailyName()) : shellWords.dailyOffTitle;
+      button.setAttribute("aria-label", on ? shellWords.dailyOnLabel(dailyName()) : shellWords.dailyOffLabel);
       picker.hidden = on || levels.length < 2;
     };
     button.onclick = () => {

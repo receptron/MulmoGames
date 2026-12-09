@@ -17,8 +17,9 @@
    `<html lang>`, and makes the footer select (a choice takes `lang` out of the address, so the address does not
    override it, and reloads; a browser that keeps nothing carries the choice as `?lang=` instead). `playground/share.ts`'s `t()` goes through it.
 2. **The shell** — `src/player.ts` takes `language` in `PlayerOptions` (the playground decides; the shell reads no
-   storage for it) and its words come from a dictionary in `src/`.
-3. **The front page, the boards and the held day** — `main.ts`, `index.html`, `scores.ts`, `held.ts`.
+   storage for it) and its words come from `SHELL_WORDS` in `src/shell-words.ts`. The boards of scores and the Daily
+   button are drawn by the shell, so their words are here too. The English is pinned to the old literals.
+3. **The front page and what is left** — `main.ts`, `index.html`, and the two fallback messages of `held.ts`.
 
 ## Changes in behaviour of step 1
 

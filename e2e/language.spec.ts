@@ -47,6 +47,18 @@ test.describe("in an English browser", () => {
 test.describe("in a Japanese browser", () => {
   test.use({ locale: "ja-JP" });
 
+  test("the shell around a game speaks Japanese, and English where English was chosen", async ({ page }) => {
+    await page.goto("/#lantern-keeper");
+    const player = page.locator(".gs-player");
+    await expect(player.locator(".gs-help-title")).toHaveText("遊び方");
+    await expect(player.getByRole("button", { name: /^元に戻す/ })).toBeVisible();
+    await expect(player.getByRole("button", { name: /^やり直す/ })).toBeVisible();
+
+    await page.goto("/?lang=en#lantern-keeper");
+    await expect(player.locator(".gs-help-title")).toHaveText("How to play");
+    await expect(player.getByRole("button", { name: /^Undo/ })).toBeVisible();
+  });
+
   test("the make page speaks Japanese with nothing chosen", async ({ page }) => {
     await page.goto("/make");
     await expect(page.locator("h1")).toContainText("ゲームを作る");
