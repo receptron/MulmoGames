@@ -12,11 +12,12 @@ const keptChoice = (): string | null => {
   }
 };
 
-const keep = (language: Language): void => {
+const keep = (language: Language): boolean => {
   try {
     localStorage.setItem(KEPT_KEY, language);
+    return true;
   } catch {
-    // A browser that keeps nothing still shows the language chosen, until the page is left.
+    return false;
   }
 };
 
@@ -32,17 +33,16 @@ export const markLanguage = (): void => {
 const NAMES: Record<Language, string> = { en: "English", ja: "日本語" };
 const LABELS: Record<Language, string> = { en: "Language", ja: "言語" };
 
-// The address would override the choice on the reload, so `lang` is taken out of it.
-const addressWithoutAsked = (): string => {
+// A kept choice is read on the reload only if the address does not override it, so `lang` is taken out of it; a
+// browser that keeps nothing carries the choice in the address instead.
+const addressFor = (chosen: Language, kept: boolean): string => {
   const address = new URL(location.href);
-  address.searchParams.delete(ASKED_PARAM);
+  if (kept) address.searchParams.delete(ASKED_PARAM);
+  else address.searchParams.set(ASKED_PARAM, chosen);
   return address.toString();
 };
 
-const choose = (chosen: Language): void => {
-  keep(chosen);
-  location.replace(addressWithoutAsked());
-};
+const choose = (chosen: Language): void => location.replace(addressFor(chosen, keep(chosen)));
 
 /** A small select of the languages, for a page's footer. */
 export function languagePicker(): HTMLElement {

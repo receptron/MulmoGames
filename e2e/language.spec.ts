@@ -30,6 +30,18 @@ test.describe("in an English browser", () => {
     expect(new URL(page.url()).searchParams.has("lang")).toBe(false);
     await expect(page.locator("h1")).toContainText("ゲームを作る");
   });
+
+  test("a browser that keeps nothing carries the choice in the address", async ({ page }) => {
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("kept nowhere", "QuotaExceededError");
+      };
+    });
+    await page.goto("/make");
+    await Promise.all([page.waitForEvent("load"), page.locator(".lang-pick").selectOption("ja")]);
+    expect(new URL(page.url()).searchParams.get("lang")).toBe("ja");
+    await expect(page.locator("h1")).toContainText("ゲームを作る");
+  });
 });
 
 test.describe("in a Japanese browser", () => {
