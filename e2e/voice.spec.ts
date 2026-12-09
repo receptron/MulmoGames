@@ -37,6 +37,41 @@ test("the voice is turned off with its button, and the browser keeps that", asyn
   await expect(page.locator(".gs-player")).not.toHaveAttribute("data-voice", "off");
 });
 
+test("a page ended while the voice was being made has the voice off the next time, and says why", async ({ page, context }) => {
+  // The model is asked for and never comes: the voice stays at its loading for as long as the page lives.
+  await context.route("**/api/voice/**", () => undefined);
+  await page.goto("/#foghorn-night");
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-voice", "loading");
+  // While it is at that, and the page in view, the browser keeps a mark of it.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mulmogamescript.voiceBusy"))).toBe("1");
+  // A page that never took the mark away — ended by the browser in the middle, as a telephone short of memory ends
+  // one — leaves it for the next visit: stood in for here by a second page, opened while the first still is.
+  const next = await context.newPage();
+  await next.goto("/#foghorn-night");
+  const player = next.locator(".gs-player");
+  await expect(player).toHaveAttribute("data-voice", "off");
+  await expect(player).toHaveAttribute("data-voice-fell", "1");
+  await expect(next.locator(".gs-voicing")).toHaveText(/Voice turned off: it stopped this page last time/);
+  // The story is read all the same.
+  const first = await next.locator(".gs-text").textContent();
+  await next.keyboard.press("Enter");
+  await expect(next.locator(".gs-text")).not.toHaveText(first!);
+  // Asked for again, it is tried again, and nothing more is said of last time.
+  await next.locator(".gs-voice").click();
+  await expect(player).not.toHaveAttribute("data-voice", "off");
+  await expect(player).not.toHaveAttribute("data-voice-fell", "1");
+  expect(await next.evaluate(() => localStorage.getItem("mulmogamescript.voiceFell"))).toBeNull();
+});
+
+test("a page left in the ordinary way while the voice was being made leaves no mark", async ({ page, context }) => {
+  await context.route("**/api/voice/**", () => undefined);
+  await page.goto("/#foghorn-night");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mulmogamescript.voiceBusy"))).toBe("1");
+  await page.reload();
+  await expect(page.locator(".gs-player")).toHaveAttribute("data-voice", "loading");
+  await expect(page.locator(".gs-player")).not.toHaveAttribute("data-voice-fell", "1");
+});
+
 test("a game that says nothing aloud has no voice button", async ({ page }) => {
   await page.goto("/#lantern-keeper");
   await expect(page.locator(".gs-player")).toBeVisible();

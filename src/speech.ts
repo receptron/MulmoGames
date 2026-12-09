@@ -10,24 +10,68 @@ import makerFile from "./speech-worker.ts?worker&url";
 export type Voicing = "off" | "idle" | "loading" | "ready" | "failed";
 
 const KEPT = "mulmogamescript.voiceOff";
+// The model is large, and making speech is the heaviest thing a page here does: on a telephone with little memory the
+// browser may end the page for it. A page cannot see that happen, but the next visit can: a mark is kept while the
+// model is being loaded or lines are being made and the page is in view, and taken away when the work is done or the
+// page is left in the ordinary way. A visit that finds the mark knows the last one was ended in the middle — and has
+// the voice off, until the reader asks for it again.
+const BUSY = "mulmogamescript.voiceBusy";
+const FELL = "mulmogamescript.voiceFell";
+const keep = (key: string, value: string | null): void => {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // A browser that keeps nothing: there is no next visit to tell.
+  }
+};
+const had = (key: string): boolean => {
+  try {
+    return window.localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+};
 let off: boolean | null = null;
+let fell = false;
 /** Whether the player has turned the voice off (kept by the browser from one visit to the next). */
 export function voiceOff(): boolean {
   if (off === null) {
-    try {
-      off = window.localStorage.getItem(KEPT) === "1";
-    } catch {
-      off = false;
+    if (had(BUSY)) {
+      keep(BUSY, null);
+      keep(FELL, "1");
+      keep(KEPT, "1");
     }
+    fell = had(FELL);
+    off = had(KEPT);
   }
   return off;
 }
+/** Whether the voice is off because the page was ended while it was being made, the last time it was tried here. */
+export const voiceFell = (): boolean => voiceOff() && fell;
+let marked = false;
+/** Keeps the mark while there is such work and the page is in view. */
+const mark = (): void => {
+  const working = !voiceOff() && (state === "loading" || asked.size > 0) && document.visibilityState === "visible";
+  if (working === marked) return;
+  marked = working;
+  keep(BUSY, working ? "1" : null);
+};
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => mark());
+  window.addEventListener("pagehide", () => {
+    marked = false;
+    keep(BUSY, null);
+  });
+  window.addEventListener("pageshow", () => mark());
+}
 export function setVoiceOff(next: boolean): void {
   off = next;
-  try {
-    window.localStorage.setItem(KEPT, next ? "1" : "0");
-  } catch {
-    // A browser that keeps nothing: it holds for this visit.
+  keep(KEPT, next ? "1" : "0");
+  if (!next) {
+    // Asked for again: tried again.
+    fell = false;
+    keep(FELL, null);
   }
   if (next) {
     hush();
@@ -41,6 +85,7 @@ let progress = 0;
 /** Told whenever the voice is nearer to ready, ready, or lost. */
 export const voiceWatchers = new Set<() => void>();
 const tell = () => {
+  mark();
   for (const told of [...voiceWatchers]) told();
 };
 let said = 0;

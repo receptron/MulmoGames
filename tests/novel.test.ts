@@ -366,6 +366,20 @@ describe("the sound novel maker", () => {
     expect(noted([8, 10, 14, 9, 16, 8], (i) => (i % 3 === 0 ? 1 + (i % 2) : 0))).not.toMatch(
       /are calm in|every scene has exactly|no scene is longer|is remembered/,
     );
+    // A question that leaves a reader without the flag one answer is named; two open choices, or a twin that lacks
+    // the flag, are not.
+    const asking = (choices: object[]) => {
+      const story = sketch([8, 10, 14, 9, 16, 8], (i) => (i % 3 === 0 ? 1 + (i % 2) : 0));
+      Object.assign((story.data.story as Record<string, object>).s0!, { choices });
+      return storyNotes(story);
+    };
+    const open = { label: "Go on", to: "s1" };
+    const kept = { label: "Take it", to: "s1", flag: "kept" };
+    expect(asking([kept, open])).not.toMatch(/a single answer/);
+    expect(asking([{ label: "Open the box", to: "s1", needs: "kept" }, open])).toMatch(/the question in scene "s0" offers some readers a single answer/);
+    expect(asking([{ label: "Open the box", to: "s1", needs: "kept" }, { label: "Try the box", to: "s1", lacks: "kept" }, open])).not.toMatch(
+      /a single answer/,
+    );
     // Seldom anything but calm, and one expression never: said with the count and which.
     expect(noted([8, 10, 14, 9, 16, 8], (i) => (i === 0 ? 1 + (i % 2) : 0))).toMatch(
       /its people are calm in 59 of their 65 lines, and nobody is ever glad or grave/,
