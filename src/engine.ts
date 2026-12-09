@@ -468,6 +468,9 @@ export function dispatch(game: Game, state: GameState, input: GameEvent, options
     // Whether the input counts now is worked out by the script's own expressions, which can fail like any other.
     if (!accept(ctx, game, state, input)) return idle(state);
     drain(ctx);
+    // A game that offers starting again and has no rule of its own for it starts again: the button is never dead.
+    if (input.type === "input.restart" && !ctx.request && game.controls.restart && !game.rules.some((rule) => rule.on === "input.restart"))
+      ctx.request = "restart";
     if (ctx.request) return { ...idle(state), sounds: ctx.sounds, ...tunedOf(ctx), request: ctx.request };
     settleOutcome(ctx);
   } catch (error) {

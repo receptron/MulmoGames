@@ -395,7 +395,8 @@ test("a story's words are written out as they are read: a key shows the rest of 
   doc.game.assets.sheets = {
     harbor: { cell: 128, draw: [cell("#1b2a3a")] },
     lamp: { cell: 128, draw: [cell("#3a2a1b")] },
-    faces: { cell: 128, draw: [cell("#c9a27a"), cell("#a27ac9"), cell("#7ac9a2"), cell("#c97a7a")] },
+    mira: { cell: 128, draw: [cell("#c9a27a"), cell("#a27ac9"), cell("#7ac9a2"), cell("#c97a7a")] },
+    tam: { cell: 128, draw: [cell("#7a8fc9"), cell("#c9c27a"), cell("#7ac9c2"), cell("#9a7ac9")] },
   };
   const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
     GAMES: store,

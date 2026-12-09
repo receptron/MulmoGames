@@ -553,19 +553,23 @@ defineAction("sound", z.union([z.string(), z.object({ name: expr, pitch: expr.op
 
 // Messages: the one piece of interface a game can raise from its rules. Talk, shops and
 // turn-based fights are all a message, or a message with choices.
-/** A face shown beside a message: a frame of a sheet, worked out when it is said. No face for a frame of null. */
-const portrait = z.object({ sheet: z.string(), frame: expr }).strict();
+/**
+ * A face shown beside a message: a frame of a sheet, worked out when it is said. No face for a frame of null. The sheet
+ * is a name, or a `{…}` that gives one (each speaker's own sheet of expressions).
+ */
+const portrait = z.object({ sheet: template, frame: expr }).strict();
 function faceOf(ctx: Ctx, face: z.infer<typeof portrait> | undefined, scope: Scope): { portrait?: { sheet: string; frame: number } } {
   if (!face) return {};
   const frame = evalExpr(ctx, face.frame, scope);
   if (frame === null || frame === undefined) return {};
   if (typeof frame !== "number" || !Number.isInteger(frame) || frame < 0)
     throw new MulmoGameScriptError(`'portrait.frame' must be a frame number or null, got ${JSON.stringify(frame)}`);
-  if (!ctx.game.assets?.sheets[face.sheet])
+  const sheet = face.sheet.includes("{") ? fill(ctx, face.sheet, scope) : face.sheet;
+  if (!Object.hasOwn(ctx.game.assets?.sheets ?? {}, sheet))
     throw new MulmoGameScriptError(
-      `'portrait.sheet' names '${face.sheet}' — sheets in assets: ${Object.keys(ctx.game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
+      `'portrait.sheet' names '${sheet}' — sheets in assets: ${Object.keys(ctx.game.assets?.sheets ?? {}).join(", ") || "none declared"}`,
     );
-  return { portrait: { sheet: face.sheet, frame } };
+  return { portrait: { sheet, frame } };
 }
 
 /**

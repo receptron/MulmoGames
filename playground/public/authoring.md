@@ -301,7 +301,7 @@ Each takes `fill` (a colour `#rrggbb`, `{ from, to, colors }` shading across, or
 exactly one of the seven. At most 64 cells a sheet, 200 shapes a cell, 4000 shapes in a game.
 
 A drawn sheet is used like any sheet: a view's `sprite: { sheet, frames }` (with `by` to choose a cell by a component), a
-`portrait: { sheet, frame }` beside a `say` or an `ask`, a `texture`. **A scene behind a story** is one entity covering the board —
+`portrait: { sheet, frame }` beside a `say` or an `ask` (`sheet` a name, or `{…}` in quotes giving one: each speaker's own sheet), a `texture`. **A scene behind a story** is one entity covering the board —
 a level with `board: { width: 16, height: 9 }`, an archetype with `components: { cells: { w: 16, h: 9 }, picture: 'cape' }` and
 `sprite: { sheet: 'scenes', by: 'picture', frames: { cape: 0, room: 1 } }` — and the story changes it with
 `{ update: { entity, set: { picture } } }`. Draw a scene with a sky or a wall across the whole cell first, then a few large
@@ -746,7 +746,7 @@ of actions, and functions and procedures may call each other 40 deep.
 | `cancel` | `string` | Stops the timers waiting to raise that event. |
 | `sound` | `string \| { name: expr, pitch?: expr, gain?: expr }` | Plays a sound declared in `sounds`; { name: expr } plays the one an expression names (a tune kept in `data`, note by note on its ticks). `pitch` and `gain` (expressions) play it higher or lower, louder or softer than written: 1 is as written, pitch 2 an octave up (held between 0.25 and 4), gain between 0 and 2. |
 | `say` | `text with {expr} \| { who?: text with {expr}, text: text with {expr}, yomi?: text with {expr}, voice?: text with {expr}, portrait?: { sheet: …, frame: … }, then?: string }` | Shows a message the player reads and dismisses; `then` raises an event once it is read. |
-| `ask` | `{ who?: text with {expr}, text: text with {expr}, yomi?: text with {expr}, voice?: text with {expr}, portrait?: { sheet: string, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
+| `ask` | `{ who?: text with {expr}, text: text with {expr}, yomi?: text with {expr}, voice?: text with {expr}, portrait?: { sheet: text with {expr}, frame: expr }, choices: [{ label: …, emit: …, with?: … }] \| { in: …, as?: …, label: …, emit: …, with?: … } }` | Asks a question; each choice raises its event. Choices may be made from a list. |
 | `travel` | `{ to: expr, at: expr }` | Moves every entity with `travels: true` to another map of the level. |
 | `undo` | `true` | Takes back the last input (the shell does it). |
 | `restart` | `true` | Starts the level again. |
