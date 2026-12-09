@@ -2,7 +2,7 @@
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
 import { dayCount, dayOf } from "../src/daily.ts";
 import { mountGame, type Player } from "../src/player.ts";
-import { languagePicker } from "./language.ts";
+import { language, languagePicker } from "./language.ts";
 import { heldOf } from "./held.ts";
 import { gameIcon } from "./icons.ts";
 import { boardOf } from "./scores.ts";
@@ -340,6 +340,7 @@ function open(entry: Entry, opts?: { daily?: boolean }): void {
   history.replaceState(null, "", `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}#${entry.game.id}`);
 
   player = mountGame(stage, entry.game, entry.levels, startAt, (src) => entry.assets[src], {
+    language: language(),
     onExit: close,
     icon: gameIcon(entry.game.id, "game-icon gs-header-icon"),
     address,

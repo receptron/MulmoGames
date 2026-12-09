@@ -317,7 +317,7 @@ export function playBundle(container: HTMLElement, bundle: Bundle): Player {
         .catch(() => undefined);
     }
   }
-  const player = mountGame(container, game, levels, 0, (src) => retained[src] ?? bundle.assets?.[src], {});
+  const player = mountGame(container, game, levels, 0, (src) => retained[src] ?? bundle.assets?.[src], { language: language() });
   const originalDispose = player.dispose.bind(player);
   player.dispose = () => {
     disposed = true;
