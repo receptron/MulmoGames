@@ -2,6 +2,7 @@
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
 import { dayCount, dayOf } from "../src/daily.ts";
 import { mountGame, type Player } from "../src/player.ts";
+import { languagePicker } from "./language.ts";
 import { heldOf } from "./held.ts";
 import { gameIcon } from "./icons.ts";
 import { boardOf } from "./scores.ts";
@@ -25,6 +26,7 @@ const DAILY_SUBTITLES: Record<string, string> = {
 };
 
 const nav = document.getElementById("games")!;
+document.getElementById("hub")!.append(languagePicker());
 const stage = document.getElementById("stage")!;
 const script = document.getElementById("script")!;
 const hubAccount = document.getElementById("hub-account")!;

@@ -2,6 +2,7 @@
 // maker holds, and how a game somebody wrote is put on the page.
 import { loadGame, loadLevel, MulmoGameScriptError } from "../src/index.ts";
 import { mountGame, type Player } from "../src/player.ts";
+import { language } from "./language.ts";
 
 const WORDS = {
   en: {
@@ -193,7 +194,6 @@ const WORDS = {
   },
 } as const;
 export type Word = keyof (typeof WORDS)["en"];
-const language = (): "en" | "ja" => (/^ja\b/i.test(new URLSearchParams(location.search).get("lang") ?? navigator.language) ? "ja" : "en");
 /** A phrase of these pages in the reader's language. */
 export const t = (word: Word): string => WORDS[language()][word];
 

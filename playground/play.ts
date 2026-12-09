@@ -1,7 +1,9 @@
 // A game somebody shared, played from its address (/p/<id>): the game, who says they made it, that it is a user's
 // and not ours, and three things to do about it — make one from it, report it, make your own.
+import { markLanguage } from "./language.ts";
 import { api, el, playBundle, problemsOf, t } from "./share.ts";
 
+markLanguage();
 const bar = document.getElementById("bar")!;
 const stage = document.getElementById("stage")!;
 const id = /\/(?:p|games\/[^/]+)\/([A-Za-z0-9]+)/.exec(location.pathname)?.[1] ?? new URLSearchParams(location.search).get("id") ?? "";

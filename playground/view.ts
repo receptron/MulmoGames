@@ -2,11 +2,13 @@
 // Claude — shows this page in a frame and hands it the result of play_game, share_game or show_game; the game in it
 // is put on the page exactly as on the site, checked again and with no picture fetched for it.
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
+import { markLanguage } from "./language.ts";
 import { copier, el, playBundle, problemsOf, t, type Bundle } from "./share.ts";
 import type { Player } from "../src/player.ts";
 
 type Play = Bundle & { title?: string; id?: string; address?: string; author?: string };
 
+markLanguage();
 const bar = document.getElementById("bar")!;
 const stage = document.getElementById("stage")!;
 const app = new App({ name: "mulmogames-play", version: "1.0.0" }, {}, { autoResize: true });

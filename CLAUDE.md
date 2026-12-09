@@ -274,6 +274,12 @@ Consequences that span files:
   in a few lines a tune — and kept quiet (`gain` about 0.2). The shell gives every game with sounds a Sound on/off button
   (`.gs-sound`, `data-quiet`), kept by the browser — in its header beside the levels, not among the game's own buttons,
   where it crowded a phone's bottom row and made the board resize.
+- **The pages speak English or Japanese** (`plans/feat-i18n.md`, #67). `languageOf` (`src/language.ts`, pure) chooses:
+  `?lang=`, then the reader's choice kept by the browser (`mulmogames.language`), then the first of the browser's
+  languages that is ours. `playground/language.ts` reads those, sets `<html lang>` (`markLanguage`) and makes the
+  footer's select (`languagePicker`: the front page and the make page; a game screen has none and follows the choice).
+  A choice takes `lang` out of the address and reloads. The words of the pages about shared games are `WORDS` in
+  `playground/share.ts` (`t`); the shell, the front page, the boards and the held day are still English only.
 - **Games people make are shared by address only** (`SHARING_PLAN.md` is the brief). `share/api.ts` is the service —
   check, share, read, take down, report — as a function from a Request and a store, with no Cloudflare in it:
   `tests/share.test.ts` runs it with a Map, `functions/api/[[path]].ts` runs it on Pages with a KV namespace (`GAMES`
