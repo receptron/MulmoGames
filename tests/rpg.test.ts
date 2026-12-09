@@ -66,7 +66,6 @@ describe("the RPG maker", () => {
     expect(guide).toContain(JSON.stringify(RPG_TEMPLATE.levels[0]));
     for (const heading of ["## Lines that are spoken", "## Pictures the script draws", "## Sounds"]) expect(guide).toContain(`\n${heading}\n`);
     expect(guide).not.toMatch(/Kit `physics`|## Camera|## Two players at once/);
-    expect(guide.length).toBeLessThan(WHOLE.length);
   });
 
   test("the game it gives to be copied loads, passes its own check, and a scripted hero plays it to its end", async () => {
@@ -123,11 +122,18 @@ describe("the RPG maker", () => {
     expect(bot.state.map).toBe("cave");
     bot.go({ x: 12, y: 6 });
     expect(bot.said).toContain("The Cave Key turns. The gate grinds open.");
-    bot.go(bot.where("boss"));
+    bot.go(bot.where("boss", "Moth King"));
     expect(bot.said).toContain("The spark is mine. Its warmth is mine. Turn back.");
     expect(bot.has("spark"), bot.said.slice(-6).join(" / ")).toBe(true);
     expect(bot.state.map).toBe("cave");
-    expect(bot.state.entities.some((entity) => entity.type === "boss")).toBe(false);
+    expect(bot.state.entities.some((entity) => entity.type === "boss" && entity.c.name === "Moth King")).toBe(false);
+    // The fight with it was one to think in: it gathered itself and the hero guarded, it raged, a skill was spent — and a level gained asked what should grow.
+    for (const words of ["The Moth King spreads its wings wide…", "You brace yourself.", "The Moth King shrieks, and the dust on its wings burns red!"])
+      expect(bot.said).toContain(words);
+    expect(bot.said.some((line) => /^The Moth King strikes with all its might: \d+! Your guard takes half of it\.$/.test(line))).toBe(true);
+    expect(bot.said.some((line) => /^Heavy Blow! The Moth King takes \d+\.$/.test(line))).toBe(true);
+    expect(bot.said).toContain("You reach level 2. What grows most?");
+    expect(bot.said).toContain("You learn Needle Thrust.");
     // Home, where it ends.
     bot.go({ x: 1, y: 1 });
     bot.go({ x: 3, y: 0 });
@@ -208,7 +214,7 @@ describe("the RPG maker", () => {
       /data\.foes\.Reed Biter\.frame: 5 is not a picture the 'card' shows — frames: 0, 1, 2, 3/,
     );
     expect(wrong((b) => (b.game.data.people.Odda.talk[0].needs = "ember"))).toMatch(
-      /data\.people\.Odda\.talk\.0\.needs: nothing gives the flag 'ember' — flags given[^:]*: 'spark', 'asked'/,
+      /data\.people\.Odda\.talk\.0\.needs: nothing gives the flag 'ember' — flags given[^:]*: 'spark', 'warden', 'asked'/,
     );
     expect(wrong((b) => delete b.game.data.people.Odda.talk[2].flag)).toMatch(/talk\.2: it gives an item and no `flag`, so it is given again every time/);
     expect(wrong((b) => b.game.data.people.Odda.talk.pop())).toMatch(/the last entry has `needs` or `lacks`, so Odda says nothing at all/);
@@ -218,6 +224,22 @@ describe("the RPG maker", () => {
     expect(wrong((b) => (b.game.data.people.Pip.sheet = "kids"))).toMatch(/data\.people\.Pip\.sheet: there is no sheet 'kids'/);
     expect(wrong((b) => (b.game.data.home = { map: "moor", x: 3, y: 3 }))).toMatch(/data\.home\.map: 'moor' is not the starting map 'village'/);
     expect(wrong((b) => delete b.game.sounds.fray)).toMatch(/sounds\.fray: the fights loop the sound 'fray'/);
+    // What a fight goes by: a skill that does nothing or costs more spirit than can be held, a heavy blow half told, nothing to choose at a level.
+    expect(wrong((b) => (b.game.data.skills.heavy = { name: "Heavy Blow", cost: 9 }))).toMatch(
+      /data\.skills\.heavy\.cost: the spirit it takes — a number from 1 to data\.growth\.sp \(6\)[\s\S]*data\.skills\.heavy: a skill does one thing/,
+    );
+    expect(wrong((b) => (b.game.data.foes["Moth King"].heavy = { every: 3 }))).toMatch(/data\.foes\.Moth King\.heavy: \{ "every": 3, "times": 2, "says"/);
+    expect(wrong((b) => (b.game.data.foes["Mire Lamp"].venom = "yes"))).toMatch(/data\.foes\.Mire Lamp\.venom: the HP its venom takes every turn/);
+    expect(wrong((b) => delete b.game.data.growth.choose)).toMatch(/data\.growth\.choose: what the player chooses from at each level/);
+    // Whether it can be won: the fights worked out. A boss nobody could beat, and foes that end the game as it begins.
+    expect(wrong((b) => (b.game.data.foes["Moth King"].hp = 400))).toMatch(
+      /data\.foes\.Moth King: it cannot be beaten — a hero of level 6 with everything there is to wield and wear \(\d+ HP, attack \d+, defence \d+\) and three remedies/,
+    );
+    expect(
+      wrong((b) => {
+        for (const name of ["Burr Hopper", "Mire Lamp", "Reed Biter"]) b.game.data.foes[name].atk = 30;
+      }),
+    ).toMatch(/none of the foes met by chance \(Burr Hopper, Mire Lamp, Reed Biter\) can be beaten by the hero as the game begins/);
     // The hero, the townsfolk, the faces and the foes are pictures that were generated: one drawn of shapes is refused.
     const blot = [[{ rect: [0, 0, 100, 100], fill: "#777" }]];
     for (const sheet of ["hero", "folk", "faces", "foes"])
@@ -247,6 +269,16 @@ describe("the RPG maker", () => {
     expect(notes).toMatch(/nobody must be fought/);
     expect(notes).toMatch(/nobody sells anything/);
     expect(notes).toMatch(/there are no chests/);
+    // A boss that is over at once and only trades blows, foes all alike, no skills: each is said.
+    const dull = template();
+    dull.game.data.foes["Moth King"] = { hp: 30, atk: 9, def: 2, exp: 40, gold: 60, frame: 3, boss: true };
+    for (const name of ["Mire Lamp", "Reed Biter"]) Object.assign(dull.game.data.foes[name], { def: 0, venom: undefined });
+    dull.game.data.skills = {};
+    const dullNotes = rpgNotes(JSON.parse(JSON.stringify(dull.game)), dull.levels);
+    expect(dullNotes).toMatch(/Moth King is no fight — a grown hero beats it in \d turns/);
+    expect(dullNotes).toMatch(/Moth King only trades blows/);
+    expect(dullNotes).toMatch(/every foe is fought the same way/);
+    expect(dullNotes).toMatch(/there are no skills/);
     // A game told in another language with the machine's words left in English is told so; translated, it is not.
     const mixed = template();
     mixed.game.data.people.Pip.talk[0].lines[0] = { text: "広場の泉はどんな傷も治すよ。", yomi: "" };

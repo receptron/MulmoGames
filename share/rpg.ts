@@ -199,6 +199,42 @@ export function rpgProblems(game: unknown, levels: unknown): string[] {
     if (foe.music !== undefined && (!named(foe.music) || !sounds.includes(foe.music)))
       problems.push(`data.foes.${name}.music: there is no sound '${String(foe.music)}' — sounds: ${among(sounds)}`);
   }
+  // What a fight goes by: spirit and skills, what a level gives, and what a foe does besides strike.
+  const num = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+  const growth = record(data.growth) ?? {};
+  const skills = Object.entries(record(data.skills) ?? {}).map(([name, skill]) => [name, record(skill) ?? {}] as const);
+  if (record(doc.procedures)?.fight && record(doc.functions)?.skills) {
+    if (!num(growth.sp) || growth.sp < 1) problems.push("data.growth.sp: the most spirit (SP) that can be held — a number, 6 in the template");
+    const gifts = list(growth.choose).map(record);
+    if (gifts.length === 0 || gifts.some((gift) => !named(gift?.name) || !["atk", "def", "hp"].some((field) => num(gift?.[field]))))
+      problems.push(
+        'data.growth.choose: what the player chooses from at each level — a list of at least one { "name", and one of "atk", "def", "hp": a number }',
+      );
+    for (const [name, skill] of skills) {
+      const at = `data.skills.${name}`;
+      if (!named(skill.name)) problems.push(`${at}.name: every skill has a name to show`);
+      if (!num(skill.cost) || skill.cost < 1 || (num(growth.sp) && skill.cost > growth.sp))
+        problems.push(`${at}.cost: the spirit it takes — a number from 1 to data.growth.sp (${String(growth.sp)}): more could never be held`);
+      if (!(num(skill.times) && skill.times > 1) && skill.pierce !== true && !(num(skill.heal) && skill.heal > 0))
+        problems.push(
+          `${at}: a skill does one thing — "times": 2 (strikes so many times as hard), "pierce": true (strikes past the foe's defence) or "heal": 14`,
+        );
+    }
+    for (const [name, foe] of Object.entries(foes)) {
+      const heavy = record(foe.heavy);
+      if (foe.heavy !== undefined && !(heavy && num(heavy.every) && heavy.every >= 2 && num(heavy.times) && heavy.times > 1 && named(heavy.says)))
+        problems.push(
+          `data.foes.${name}.heavy: { "every": 3, "times": 2, "says": "<what is seen as it gathers itself>" } — \`every\` 2 or more, \`times\` more than 1`,
+        );
+      const rage = record(foe.rage);
+      if (foe.rage !== undefined && !(rage && num(rage.atk) && named(rage.says)))
+        problems.push(`data.foes.${name}.rage: { "atk": 3, "says": "<what is seen as it rages>" } — its attack rises by \`atk\` once half its HP is gone`);
+      if (foe.venom !== undefined && !(num(foe.venom) && foe.venom >= 1))
+        problems.push(`data.foes.${name}.venom: the HP its venom takes every turn — a number, 1 or 2`);
+    }
+    // Whether it can be won at all: the fights worked out with every roll at its middle.
+    problems.push(...balanceOf(found).problems);
+  }
   // The hero, the townsfolk, the faces and the foes are pictures that were generated: shapes make none of them.
   const all = record(record(doc.assets)?.sheets) ?? {};
   const shown = [
@@ -274,6 +310,138 @@ export function rpgProblems(game: unknown, levels: unknown): string[] {
   return problems;
 }
 
+type Fighter = { hp: number; maxHp: number; atk: number; def: number; level: number; sp: number; remedies: number[] };
+type Told = { won: boolean; turns: number; left: number; used: number };
+const amount = (value: unknown, otherwise = 0) => (typeof value === "number" && Number.isFinite(value) ? value : otherwise);
+
+/**
+ * A fight worked out with every roll at its middle (a blow's 0 to 2 is 1; no venom, nothing run from), the hero playing
+ * as somebody who has understood it would: guarding the blow that was announced, mending when low, spending spirit on
+ * the skill that does most. Not the play itself — an estimate that says when a fight cannot be won, or is no fight.
+ */
+function duel(hero: Fighter, foe: Json, skills: Json[], most: number): Told {
+  const n = amount;
+  const me = { ...hero, remedies: [...hero.remedies] };
+  const heavy = record(foe.heavy);
+  const rage = record(foe.rage);
+  let foeHp = n(foe.hp, 1);
+  let omen = false;
+  let raged = false;
+  let used = 0;
+  for (let turn = 1; turn <= 200; turn++) {
+    // The hero's turn.
+    let guard = false;
+    const known = skills.filter((skill) => me.level >= n(skill.level, 1) && me.sp >= n(skill.cost, 99));
+    const plain = Math.max(1, me.atk + 1 - n(foe.def));
+    const done = (skill: Json) => Math.max(1, me.atk * n(skill.times, 1) + 1 - (skill.pierce === true ? 0 : n(foe.def)));
+    const blow = known.filter((skill) => skill.heal === undefined).sort((one, other) => done(other) - done(one))[0];
+    const cure = known.find((skill) => n(skill.heal) > 0);
+    if (omen) {
+      guard = true;
+      me.sp = Math.min(most, me.sp + 2);
+    } else if (me.hp <= me.maxHp * 0.45 && me.remedies.length > 0) {
+      me.hp = Math.min(me.maxHp, me.hp + me.remedies.pop()!);
+      used++;
+    } else if (me.hp <= me.maxHp * 0.45 && cure) {
+      me.hp = Math.min(me.maxHp, me.hp + n(cure.heal));
+      me.sp -= n(cure.cost);
+    } else if (blow && done(blow) > plain * 1.25 && foeHp > plain) {
+      foeHp -= done(blow);
+      me.sp -= n(blow.cost);
+    } else {
+      foeHp -= plain;
+      me.sp = Math.min(most, me.sp + 1);
+    }
+    if (foeHp <= 0) return { won: true, turns: turn, left: me.hp, used };
+    // The foe's.
+    if (rage && !raged && foeHp * 2 <= n(foe.hp)) raged = true;
+    const power = n(foe.atk) + (raged ? n(rage?.atk) : 0);
+    if (!omen && heavy && turn % Math.max(2, n(heavy.every, 3)) === 0) omen = true;
+    else {
+      const strike = Math.max(1, power * (omen ? n(heavy?.times, 1) : 1) + 1 - me.def);
+      me.hp -= guard ? Math.ceil(strike / 2) : strike;
+      omen = false;
+    }
+    if (me.hp <= 0) return { won: false, turns: turn, left: Math.max(0, foeHp), used };
+  }
+  return { won: false, turns: 200, left: foeHp, used };
+}
+
+/** What the fights come to: the hero as the game begins against its weakest foe, and a hero grown and equipped against each that must be beaten. */
+function balanceOf(found: NonNullable<ReturnType<typeof tablesOf>>): { problems: string[]; notes: string[] } {
+  const { doc, data, foes, items, people, maps } = found;
+  const n = amount;
+  const state = record(doc.state) ?? {};
+  const growth = record(data.growth) ?? {};
+  const skills = Object.values(record(data.skills) ?? {}).map((skill) => record(skill) ?? {});
+  const most = n(growth.sp, 6);
+  const heals = (names: unknown[]) => names.filter(named).flatMap((name) => (n(items[name]?.heal) > 0 ? [n(items[name]?.heal)] : []));
+  const fresh: Fighter = {
+    hp: n(state.hp, 1),
+    maxHp: n(state.maxHp, 1),
+    atk: n(state.atk),
+    def: n(state.def),
+    level: 1,
+    sp: 0,
+    remedies: heals(list(state.items)),
+  };
+  // Grown: five levels gained, choosing strength and life in turn; everything there is to wield and wear; three of the best remedy sold.
+  const gifts = list(growth.choose).map((gift) => record(gift) ?? {});
+  const strong = [...gifts].sort((one, other) => n(other.atk) - n(one.atk))[0] ?? {};
+  const hale = [...gifts].sort((one, other) => n(other.hp) - n(one.hp))[0] ?? {};
+  const LEVELS = 5;
+  const sold = Object.values(people).flatMap((person) => list(person.talk).flatMap((entry) => list(record(entry)?.shop)));
+  const remedy = Math.max(0, ...heals(sold));
+  const worn = Object.values(items);
+  const maxHp = n(state.maxHp, 1) + LEVELS * n(growth.hp) + 2 * n(hale.hp);
+  const ripe: Fighter = {
+    hp: maxHp,
+    maxHp,
+    atk: n(state.atk) + LEVELS * n(growth.atk) + 3 * n(strong.atk) + worn.reduce((sum, item) => sum + n(item.atk), 0),
+    def: n(state.def) + LEVELS * n(growth.def) + 3 * n(strong.def) + 2 * n(hale.def) + worn.reduce((sum, item) => sum + n(item.def), 0),
+    level: 1 + LEVELS,
+    sp: Math.floor(most / 2),
+    remedies: remedy > 0 ? [remedy, remedy, remedy] : [],
+  };
+  const problems: string[] = [];
+  const notes: string[] = [];
+  const met = [...new Set(Object.values(found.lands).flatMap((land) => list(land.foes).filter(named)))].filter((name) => foes[name]);
+  if (met.length > 0 && met.every((name) => !duel(fresh, foes[name]!, skills, most).won))
+    problems.push(
+      `data.foes: none of the foes met by chance (${met.join(", ")}) can be beaten by the hero as the game begins (${fresh.maxHp} HP, attack ${fresh.atk}, defence ${fresh.def}) — the first land's foes fall in three or four blows and leave the hero standing: lower their \`hp\` and \`atk\``,
+    );
+  const guarded = [
+    ...new Set(Object.values(maps).flatMap((map) => map.things.filter((thing) => thing.type === "boss").map((thing) => thing.with.name))),
+  ].filter((name): name is string => named(name) && !!foes[name]);
+  for (const name of guarded) {
+    const foe = foes[name]!;
+    const told = duel(ripe, foe, skills, most);
+    const atOnce = duel(fresh, foe, skills, most).won;
+    if (!told.won)
+      problems.push(
+        `data.foes.${name}: it cannot be beaten — a hero of level ${ripe.level} with everything there is to wield and wear (${ripe.maxHp} HP, attack ${ripe.atk}, defence ${ripe.def}) and three remedies, guarding its heavy blows, falls after ${told.turns} turns with ${told.left} of its ${n(foe.hp)} HP left. Lower its \`hp\` or \`atk\`, or sell something stronger`,
+      );
+    else if (foe.boss === true && (told.turns <= 4 || atOnce))
+      notes.push(
+        ` Note: ${name} is no fight — ${atOnce ? "the hero beats it as the game begins" : `a grown hero beats it in ${told.turns} turns`}. A boss lasts eight to twelve turns, long enough for its heavy blow to come twice: raise its \`hp\`.`,
+      );
+    if (foe.boss === true && foe.heavy === undefined)
+      notes.push(
+        ` Note: ${name} only trades blows. Give a boss \`heavy\` (it gathers itself, and strikes twice as hard the turn after: the turn to guard) and \`rage\`, as the template's has — that is what makes its fight one to think in.`,
+      );
+  }
+  const same = Object.values(foes).every((foe) => foe.heavy === undefined && foe.rage === undefined && foe.venom === undefined && n(foe.def) < 3);
+  if (Object.keys(foes).length >= 3 && same)
+    notes.push(
+      " Note: every foe is fought the same way. Give some a nature of their own: a hard shell (`def` 4 or 5, so a skill that pierces is the answer), `venom`, a `heavy` blow to guard against.",
+    );
+  if (skills.length === 0)
+    notes.push(
+      " Note: there are no skills (`data.skills`), so spirit buys nothing and guarding is all it is for. Keep three: a heavy blow, one that pierces, one that heals.",
+    );
+  return { problems, notes };
+}
+
 const MIN_MAPS = 3;
 const MIN_PEOPLE = 5;
 const MIN_FOES = 4;
@@ -304,6 +472,10 @@ export function rpgNotes(game: unknown, levels: unknown): string {
     "You slip away",
     "'Fight'",
     "'Run'",
+    "'Guard'",
+    "You brace yourself",
+    "Which skill",
+    "What grows most",
     "Nothing today",
     "You have {gold} gold",
   ].filter((words) => machine.includes(words));
@@ -335,14 +507,15 @@ export function rpgNotes(game: unknown, levels: unknown): string {
     sells && worn === 0
       ? " Note: no item has `atk` or `def`. Sell at least one thing to wield and one to wear: buying them is how a player feels stronger."
       : "",
+    ...(record(found.doc.functions)?.skills ? balanceOf(found).notes : []),
     count("chest") === 0 ? " Note: there are no chests. Hide two or three off the straight way: a reason to walk the whole map." : "",
   ].join("");
 }
 
 export const RPG_INSTRUCTIONS = [
-  "This is the MulmoGames RPG Maker: it makes one kind of work — an original role-playing game: a hero walking maps seen from above (a town, the country, a cave), people to talk to who say something new as the quest moves on, a shop, chests, a locked gate, foes met by chance and fought by choosing what to do, levels gained, a boss, and an ending. The game is pure data (MulmoGameScript), played by the MulmoGames engine inside this conversation.",
+  "This is the MulmoGames RPG Maker: it makes one kind of work — an original role-playing game: a hero walking maps seen from above (a town, the country, a cave), people to talk to who say something new as the quest moves on, a shop, chests, a locked gate, foes met by chance and fought turn by turn (strike, guard, a skill, a remedy, run), levels gained with something chosen at each, a boss whose heavy blow must be guarded, and an ending. The game is pure data (MulmoGameScript), played by the MulmoGames engine inside this conversation.",
   "When the user asks for an RPG, a role-playing game, a quest or an adventure with fights while this is connected, make it here and show it with play_game — never as raw HTML, a canvas or custom code, and never as text alone.",
-  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete RPG to copy: keep its rules, procedures, functions, state and controls exactly and write only the tables of data (people, foes, items, lands, maps, endings), the level's maps, the pictures and the sounds; 2) plan before writing: a premise and what the quest is for, 3 to 5 maps, 5 to 8 people, 4 to 8 foes and a boss, what is sold, and the flags that move the quest on; 3) generate the four pictures, each square — the hero's walk (a 4×4 grid: four ways faced, four steps each), four townsfolk (2×2), four faces (2×2), four foes (2×2) — and attach each with upload_image; 4) write the maps row by row and count each row's length; 5) call check_game and mend everything it reports, notes included; 6) show it with play_game; 7) share_game only when the user asks.",
+  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete RPG to copy: keep its rules, procedures, functions, state and controls exactly and write only the tables of data (people, foes, skills, growth, items, lands, maps, endings), the level's maps, the pictures and the sounds; 2) plan before writing: a premise and what the quest is for, 3 to 5 maps, 5 to 8 people, 4 to 8 foes and a boss, what is sold, and the flags that move the quest on; 3) generate the four pictures, each square — the hero's walk (a 4×4 grid: four ways faced, four steps each), four townsfolk (2×2), four faces (2×2), four foes (2×2) — and attach each with upload_image; 4) write the maps row by row and count each row's length; 5) call check_game and mend everything it reports, notes included; 6) show it with play_game; 7) share_game only when the user asks.",
   "The lines people say are spoken by the player's own browser, inside this conversation too: the voice is made ready from the moment the game is shown (its model is fetched once, which takes a minute or so the first time). Write `yomi` for every line somebody says, and tell the user in a line that the voices begin shortly.",
   "The hero, the townsfolk, the faces and the foes are always generated pictures attached with upload_image — never drawn with `draw`, however short the request: check_game refuses one that is drawn. Generate the four pictures before writing the script.",
 ].join("\n");
@@ -374,23 +547,28 @@ export const RPG_FIRST = [
   "",
   "- `home` — `{ map, x, y }`: where the hero wakes, healed and with half their gold, after falling in a fight. The town, beside the spring — on the level's `start` map, where the game begins.",
   "- `maps` — one entry for every map but `arena`: `{ music }`, the name of the sound looped there.",
-  "- `lands` — `{ danger, foes }`: `danger` is the chance in a hundred that a step there meets something (8 to 12), `foes` the names of those met. Each land has its own, stronger the farther from town.",
-  "- `foes` — by name: `{ hp, atk, def, exp, gold, frame }`, `frame` its picture in the sheet `foes` (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right). `boss: true` cannot be run from; `music` names a sound for that fight alone.",
+  "- `lands` — `{ danger, foes }`: `danger` is the chance in a hundred that a step there meets something (5 to 8: more is a chore), `foes` the names of those met. Each land has its own, stronger the farther from town.",
+  '- `foes` — by name: `{ hp, atk, def, exp, gold, frame }`, `frame` its picture in the sheet `foes` (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right). `boss: true` cannot be run from; `music` names a sound for that fight alone. **A foe may have a nature of its own**, so that one way of fighting does not beat them all: a hard shell (`def` 4 or 5: a plain blow does 1 or 2, a skill that pierces does its all); `venom: 1` (its blow may poison: so many HP every turn until a remedy or a healing skill is used); `heavy: { every: 3, times: 2, says: "The Moth King spreads its wings wide…" }` (every third turn it does not strike but is seen to gather itself — `says` — and the turn after strikes twice as hard: the turn to guard); `rage: { atk: 3, says: "…" }` (half beaten, its attack rises). Give at least two foes a nature, and the boss `heavy` and `rage`.',
   "- `items` — by a short name: `{ name, price }` and what it is: `heal` (so many HP; used up, in a fight or with the Heal button), `atk` or `def` (worn from the moment it is had; bought once), or neither (a key, a letter: something a gate `needs` — given by somebody's talk or found in a chest). Leave `price` out of what is never sold.",
   "- `people` — by the name shown: `{ sheet, frame, talk }`. `sheet` and `frame` are their portrait (the sheet `faces`, 0 to 3; leave both out for nobody's face). `talk` is a list tried from the top: the first entry whose `needs` (a flag the player has) and `lacks` (a flag they have not) both hold is said. An entry is `{ needs?, lacks?, lines, flag?, item?, gold?, heal?, shop?, end? }`: `lines` are `[{ text, yomi }]`, one or two sentences each; then `flag` is remembered, `item` and `gold` are given, `heal: true` mends, `shop` (a list of item names) offers them for sale, `end` (the name of an entry of `endings`) ends the game. **The last entry has no `needs` or `lacks`** — what they say to anybody. **An entry that gives an `item` or `gold` has a `flag`**, and an entry above it with `needs` of that flag says what they say afterwards: otherwise it is given again every time. One entry may do several of these at once. Somebody fought (a `boss`) has an entry here too, by the same name, for what they say before the fight: lines only.",
   '- `endings` — by name, the words shown as the game ends: `"home": "The Quiet Mill — the wheel turns again."`',
-  "- `growth` — what a level gained adds (`hp`, `atk`, `def`) and how fast levels come (`exp`: level × level × this is the experience the next one takes).",
+  "- `growth` — what every level adds (`hp`, `atk`, `def`), how fast levels come (`exp`: level × level × this is the experience the next one takes), the most spirit that can be held (`sp`), and `choose`: what the player picks one of at each level — `[{ name, atk }, { name, def }, { name, hp }]`, each a way to grow (strength, guard, life), with names of your world.",
+  "- `skills` — what spirit (SP) is spent on in a fight, by a short name: `{ name, cost, level? }` and one thing it does — `times: 2` (strikes twice as hard), `pierce: true` (strikes past the foe's defence) or `heal: 14`. `level` is the level it is learnt at (left out: known from the start). Keep three, renamed for your world. Spirit comes from fighting (1 a blow) and from guarding (2), and is kept from one fight to the next.",
+  "",
+  "**A fight is five choices**: strike; guard (the blow that comes is halved, and spirit gathers); a skill; a remedy; run. It is worth thinking in only if the foes differ — see `foes` above.",
+  "",
+  "**Somebody who stands in the way** is a `boss` thing, and need not be the last one: put an ordinary strong foe (without `boss: true`, so it can be run from) before a chest or on a bridge — seen from afar, fought when the player chooses to, gone once beaten. Two or three of these and fewer fights by chance make a map a place of decisions.",
   "",
   "**The quest is flags.** In the template: Odda's last entry gives the key and the flag `asked`; the boss beaten gives `spark`; Odda's first entry `needs: 'spark'` and has `end`. Write yours the same way and longer: somebody who will not help until something is brought (`needs`), a second gate with a second key from a chest, a rumour that changes once the boss has fallen.",
   "",
   "## How strong",
   "",
-  "The hero begins with what `state` says (22 HP, attack 5, defence 1) and each level adds `growth`. A blow does the striker's `atk`, plus 0 to 2, less the other's `def`, and never less than 1. So that it can be won and is not won at once:",
+  "The hero begins with what `state` says (22 HP, attack 5, defence 1) and each level adds `growth` and one of `growth.choose`. A blow does the striker's `atk`, plus 0 to 2, less the other's `def`, and never less than 1; guarded, half. So that it can be won and is not won at once:",
   "",
   "- The first land's foes: 6 to 10 HP, `atk` 4 or 5, `def` 0, 2 or 3 `exp`, 4 to 6 gold — three or four blows to beat, and three fights can be survived on the way back to the spring.",
   "- Each land farther on: about half as much again of everything.",
   "- What is sold costs four to eight fights' gold; a weapon adds 3 to 5 `atk`, something worn 2 or 3 `def`, a remedy heals 15 and costs two fights' gold.",
-  "- The boss: 40 to 60 HP, `atk` 9 to 12, `def` 2 — beaten at level 4 or 5 with what the shop sells and two or three remedies, not before.",
+  "- The boss: 80 to 110 HP, `atk` 8 to 10, `def` 2 or 3, `heavy` every third turn and `rage` — eight to twelve turns at level 4 or 5 with what the shop sells and two or three remedies, lost by whoever does not guard. check_game works the fights out and says when one cannot be won or is over at once.",
   "",
   "## The pictures",
   "",

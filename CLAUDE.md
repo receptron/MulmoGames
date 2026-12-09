@@ -309,7 +309,11 @@ Consequences that span files:
   the check: offered as a way out for a host that cannot attach, it was the way an assistant took every time. `rpgProblems` reads the
   maps against the tables (a door to no map or onto something solid, somebody not in the tables, a flag nothing gives,
   talk that gives a thing every time, nothing that ends the game); `tests/bots-rpg.ts` is a hero that plays any game
-  built on the template, and `tests/rpg.test.ts` plays the template to its end with it.
+  built on the template, and `tests/rpg.test.ts` plays the template to its end with it. A fight is a turn each: strike, guard
+  (the blow halved, spirit gathered), a skill (`data.skills`, paid in spirit kept from fight to fight), a remedy, run — and a foe may have
+  a nature (`heavy`: a turn of warning, then a blow to guard; `rage`; `venom`; a hard shell), so one way does not beat them all. A level
+  gained asks what grows (`data.growth.choose`). `balanceOf` works the fights out with every roll at its middle — an estimate, not
+  the play — and the check refuses a boss a grown hero cannot beat and foes that end the game as it begins.
 - **A picture file is cut by `cell` (pixels) or by `grid: [columns, rows]`**, one of the two: a picture attached with
   `upload_image` has whatever size its maker gave it, and a cell of at most 1024 pixels could not hold one. With `cutout: true`
   the plain ground around each cell's figure is made see-through when the picture has loaded (`src/render/cutout.ts`: arithmetic
