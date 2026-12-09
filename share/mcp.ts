@@ -396,8 +396,23 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const fromId = typeof args.from === "string" && args.from ? args.from : undefined;
     const assetUrls =
       refs.length > 0 && env.ASSETS_BUCKET && env.ASSET_SECRET ? await signPreviewUrls(env.ASSETS_BUCKET, origin, env.ASSET_SECRET, refs, fromId) : undefined;
+    // A picture referred to and not here would be shown as nothing, and nobody would know why: said, not shown.
+    const lost = assetUrls ? refs.filter((id) => assetUrls[`asset:${id}`] === undefined) : [];
+    if (lost.length > 0)
+      return failed(
+        `The game was not shown: ${lost.length} of the ${refs.length} pictures it refers to ${lost.length === 1 ? "is" : "are"} not here — ${lost
+          .slice(0, 12)
+          .map((id) => `"asset:${id}"`)
+          .join(
+            ", ",
+          )}. A reference is exactly what upload_image answered ("asset:" and twelve letters and digits), and an attached picture is kept a day: write the references as they were given, or attach those pictures again with upload_image, then call play_game again. Do not replace them with drawn pictures.`,
+      );
     return text(
-      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published${shares(env) ? "; share_game does that if they ask" : ", and this site shares nothing yet"}.`,
+      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published${shares(env) ? "; share_game does that if they ask" : ", and this site shares nothing yet"}.${
+        refs.length > 0
+          ? " If the user says its pictures are not seen, call play_game again with the same game (the pictures' addresses are good for an hour; the player says so when one could not be loaded) — never replace attached pictures with drawn ones unless the user asks."
+          : ""
+      }`,
       {
         structuredContent: { title, shared: false },
         // The documents go to the view only: the model wrote them and need not read them again.

@@ -232,6 +232,12 @@ const view = z
     opacity: expr.optional(),
     flipX: expr.optional(),
     flipY: expr.optional(),
+    /**
+     * Seconds over which what is drawn gives place to what is drawn next — another picture, another frame chosen
+     * `by` a component, seen where it was unseen: the old fades away over the new (a story's place changing, a
+     * face appearing). How it looks only: the state changes at once, as ever.
+     */
+    fade: z.number().min(0).max(2).optional(),
     bar: gauge.optional(),
     /** With a camera that looks from the side (`camera.tilt`), drawn standing up and facing the viewer instead of lying on the ground. */
     stand: z.literal(true).optional(),
@@ -786,6 +792,11 @@ export const gameSchema = z
         buttonText: hex.optional(),
         buttonShape: buttonShape.optional(),
         readout: z.enum(["pill", "plate", "plain"]).optional(),
+        /**
+         * `letters`: the words of a `say` and an `ask` appear so many letters a second, as if being written, and a
+         * tap or a key while they do shows the rest at once — the next one reads on. Without it they are there whole.
+         */
+        letters: z.number().min(5).max(120).optional(),
         /**
          * How the end of a play is announced: `cover` (the default) lays it over the whole picture; `strip` puts it in a
          * strip along the bottom and leaves the picture in view — for a game whose finished board is the reward.

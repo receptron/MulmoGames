@@ -620,6 +620,8 @@ export type ResolvedView = {
   opacity: number;
   flipX: boolean;
   flipY: boolean;
+  /** Seconds over which what was drawn gives place to this. */
+  fade?: number;
   /** A gauge over it: how full, from 0 to 1. */
   bar?: { fraction: number; color: string; back: string };
   /** Drawn standing up when the camera is tilted. */
@@ -732,6 +734,7 @@ export function resolveView(game: Game, state: GameState, entity: Entity): Resol
     flipX: truthy(worked(flipX)),
     flipY: truthy(worked(flipY)),
     stand: view.stand === true,
+    ...(view.fade ? { fade: view.fade } : {}),
     ...(bar
       ? { bar: { fraction: full > 0 ? numberOr(worked(bar.value), 0, 0, full) / full : 0, color: bar.color ?? "#9ece6a", back: bar.back ?? "#1a1b26" } }
       : {}),

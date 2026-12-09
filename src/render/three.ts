@@ -35,7 +35,11 @@ type Visual = {
   parts?: Moving[];
   /** When it was last seen going somewhere, in seconds: legs walk and wheels turn for a moment after. */
   movedAt: number;
+  /** Coming into sight (`fade`, where nothing was seen before): for how long, how far along, and the picture of its own it does so with. */
+  rising?: { seconds: number; age: number; material?: THREE.MeshBasicMaterial };
 };
+/** What a view with `fade` drew until now, fading away over what it draws next. */
+type Ghost = { group: THREE.Group; seconds: number; age: number; materials: { material: THREE.Material; from: number }[] };
 /** A part of a model that moves by itself: the node turned, about which axis, and how. */
 type Moving = { node: THREE.Object3D; axis: "x" | "y" | "z"; swing?: { radians: number; phase: number }; seconds: number; moving: boolean };
 type Sheet = { texture: THREE.Texture; columns: number; rows: number; cell: [number, number] };
@@ -388,30 +392,41 @@ export class GridRenderer {
 
   /** A sheet is cut by the pixels of a cell, or into so many columns and rows of whatever size the picture turns out to be. */
   private loadSheet(name: string, url: string, cut: { cell: [number, number] } | { grid: [number, number] }, pixelated: boolean): void {
-    new THREE.TextureLoader().load(url, (texture) => {
-      if (this.disposed) return texture.dispose();
-      const image = texture.image as { width: number; height: number };
-      if (pixelated) {
-        // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
-        texture.magFilter = THREE.NearestFilter;
-        texture.minFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-      } else {
-        this.smoothed(texture);
-      }
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const [columns, rows] =
-        "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
-      const cell: [number, number] = "grid" in cut ? [Math.max(1, Math.floor(image.width / columns)), Math.max(1, Math.floor(image.height / rows))] : cut.cell;
-      this.sheets.set(name, { texture, columns, rows, cell });
-      // Redraw what is on screen, now with pictures.
-      for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
-      if (this.shown) {
-        this.buildBoard();
-        this.setState(this.shown);
-      }
-      this.onSheet?.();
-    });
+    new THREE.TextureLoader().load(
+      url,
+      (texture) => {
+        if (this.disposed) return texture.dispose();
+        const image = texture.image as { width: number; height: number };
+        if (pixelated) {
+          // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
+          texture.magFilter = THREE.NearestFilter;
+          texture.minFilter = THREE.LinearFilter;
+          texture.generateMipmaps = false;
+        } else {
+          this.smoothed(texture);
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const [columns, rows] =
+          "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
+        const cell: [number, number] =
+          "grid" in cut ? [Math.max(1, Math.floor(image.width / columns)), Math.max(1, Math.floor(image.height / rows))] : cut.cell;
+        this.sheets.set(name, { texture, columns, rows, cell });
+        // Redraw what is on screen, now with pictures.
+        for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
+        if (this.shown) {
+          this.buildBoard();
+          this.setState(this.shown);
+        }
+        this.onSheet?.();
+      },
+      undefined,
+      () => {
+        // Refused, gone or unreachable: its sprites stay shapes, and whoever shows the game is told.
+        if (this.disposed) return;
+        this.lost.add(name);
+        this.onSheet?.();
+      },
+    );
   }
 
   /** The material showing one cell of a sheet, or nothing while the sheet is not there (or has no such cell). */
@@ -600,6 +615,14 @@ export class GridRenderer {
       this.zoom = this.zoomTo;
       this.project();
     }
+    if (instant) {
+      // Shown as it is, at once (a play begun again, a step taken back): nothing of before lingers.
+      for (const ghost of this.leaving) {
+        this.scene.remove(ghost.group);
+        for (const { material } of ghost.materials) material.dispose();
+      }
+      this.leaving = [];
+    }
     const follow = this.game.camera?.follow;
     this.followId = follow ? (state.entities.find((e) => e.type === follow)?.id ?? null) : null;
     const alive = new Set<number>();
@@ -655,6 +678,11 @@ export class GridRenderer {
       visual.target = target;
       if (instant) visual.group.position.copy(target);
       if (visual.signature !== signature) {
+        // With `fade`, what was drawn stays a moment and fades over what is drawn now; where nothing was seen, the new comes into sight.
+        const fading = !instant && view.fade !== undefined && view.fade > 0 && visual.signature !== "";
+        const ghost = fading && visual.opacity > 0.05 ? this.ghostOf(visual, view.fade!) : false;
+        this.settle(visual);
+        if (fading && !ghost) visual.rising = { seconds: view.fade!, age: 0 };
         visual.signature = signature;
         visual.group.clear();
         visual.body = new THREE.Group();
@@ -752,6 +780,41 @@ export class GridRenderer {
         this.visuals.delete(id);
       } else this.vanish(visual);
     }
+  }
+
+  private leaving: Ghost[] = [];
+
+  /** Leaves what a visual draws in the scene, with materials of its own that can fade, a little nearer than what replaces it. */
+  private ghostOf(visual: Visual, seconds: number): boolean {
+    const group = new THREE.Group();
+    group.position.copy(visual.group.position);
+    group.position.z += 0.02 * this.step;
+    group.scale.copy(visual.group.scale);
+    group.add(visual.body);
+    const materials: Ghost["materials"] = [];
+    visual.body.traverse((child) => {
+      if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) return;
+      // (A picture coming into sight has a material of its own already: it is taken over as it is.)
+      const own = child.material === visual.rising?.material;
+      const material = own ? (child.material as THREE.Material) : (child.material as THREE.Material).clone();
+      if (own) delete visual.rising!.material;
+      material.transparent = true;
+      material.depthWrite = false;
+      // (A picture's edge is cut where it is half seen; fading, it must be seen fainter than that.)
+      if (material.alphaTest > 0.05) material.alphaTest = 0.05;
+      child.material = material;
+      materials.push({ material, from: material.opacity });
+    });
+    if (materials.length === 0) return false;
+    this.scene.add(group);
+    this.leaving.push({ group, seconds, age: 0, materials });
+    return true;
+  }
+
+  /** Ends a coming into sight: the material made for it is given up. */
+  private settle(visual: Visual): void {
+    visual.rising?.material?.dispose();
+    delete visual.rising;
   }
 
   private vanish(visual: Visual): void {
@@ -885,7 +948,25 @@ export class GridRenderer {
         visual.group.position.set(visual.target.x + this.carried.dx, visual.target.y - this.carried.dy, visual.target.z + this.step);
       if (visual.sprite) {
         const picture = this.picture(visual.sprite.play.sheet, this.frameOf(visual.sprite.play, seconds, visual.walkFrom), visual.opacity);
-        if (picture) visual.sprite.mesh.material = picture;
+        if (visual.rising && picture) {
+          // Coming into sight: the same picture in a material of its own, seen a little more on every frame.
+          visual.rising.age += dt;
+          const t = visual.rising.age / visual.rising.seconds;
+          if (t >= 1) {
+            this.settle(visual);
+            visual.sprite.mesh.material = picture;
+          } else {
+            if (visual.rising.material?.map !== picture.map) {
+              visual.rising.material?.dispose();
+              visual.rising.material = picture.clone();
+              visual.rising.material.transparent = true;
+              visual.rising.material.depthWrite = false;
+              visual.rising.material.alphaTest = 0.05;
+            }
+            visual.rising.material.opacity = visual.opacity * t;
+            visual.sprite.mesh.material = visual.rising.material;
+          }
+        } else if (picture) visual.sprite.mesh.material = picture;
       }
       // The camera looks along the heading, so what faces it looks back along it.
       if (visual.faces) visual.body.rotation.z = -this.heading - Math.PI / 2;
@@ -894,6 +975,15 @@ export class GridRenderer {
       visual.scale += (1 - visual.scale) * (1 - Math.exp(-dt * 16));
       visual.group.scale.setScalar(Math.max(visual.scale, 0.001));
     }
+    this.leaving = this.leaving.filter((ghost) => {
+      ghost.age += dt;
+      const t = ghost.age / ghost.seconds;
+      for (const { material, from } of ghost.materials) material.opacity = from * Math.max(0, 1 - t);
+      if (t < 1) return true;
+      this.scene.remove(ghost.group);
+      for (const { material } of ghost.materials) material.dispose();
+      return false;
+    });
     this.popping = this.popping.filter((pop) => {
       pop.age += dt;
       const t = pop.age / POP_SECONDS;
@@ -1044,6 +1134,12 @@ export class GridRenderer {
     return this.tiles.size;
   }
 
+  private readonly lost = new Set<string>();
+  /** The sheets whose pictures could not be loaded, by name. */
+  get lostSheets(): string[] {
+    return [...this.lost].sort();
+  }
+
   /** The sheets whose pictures are being drawn, by name. */
   get loadedSheets(): string[] {
     return [...this.sheets.keys()].sort();
@@ -1075,6 +1171,10 @@ export class GridRenderer {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.disposed = true;
+    // What was fading when the page was left has materials of its own, in no list below.
+    for (const ghost of this.leaving) for (const { material } of ghost.materials) material.dispose();
+    this.leaving = [];
+    for (const visual of this.visuals.values()) this.settle(visual);
     this.materials.forEach((m) => m.dispose());
     this.lit.forEach((m) => m.dispose());
     this.flashes.forEach((m) => m.dispose());

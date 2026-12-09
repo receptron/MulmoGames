@@ -355,6 +355,12 @@ Consequences that span files:
   the screen with a way back; `src/player.ts` adds a direction pad under the thumb (shown where the pointer is
   coarse), large action buttons, and folds the instructions away. A game of one level shows no picker, and a game
   with no `win` outcome (Grove Doubles) is endless — `tests/games.test.ts` skips the "can be won" test for it.
+- **A story's motion is the shell's and the renderer's, never state**: a view's `fade` (seconds) leaves what was drawn in
+  the scene a moment, fading over what is drawn next (`ghostOf` in `src/render/three.ts`; where nothing was seen the new
+  picture comes into sight instead), and `theme.letters` writes a message out so many letters a second — the whole text
+  is in the page from the start, the rest in `.gs-unwritten`, `data-writing` while it lasts; a tap or a key then shows
+  the rest and does not read on (`hurried` in `src/player.ts`). A browser test waits for `data-writing` to go before it
+  presses a key to read on. The novel maker's template has both.
 - **A view can turn and fade**: `angle`, `scale`, `opacity`, `flipX`, `flipY` are expressions of the entity (also in
   `states`); `bar` is a gauge over it. `camera` takes `zoom` (an expression) and `tilt` (a perspective camera; `pos.z`
   is height). `shake` is an action whose strength leaves `dispatch` like a sound. Under a tilted camera a cell is not

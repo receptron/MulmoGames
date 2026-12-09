@@ -386,6 +386,42 @@ test("a shared game's pictures are drawn by its own script, with nothing fetched
   expect(elsewhere).toEqual([]);
 });
 
+test("a story's words are written out as they are read: a key shows the rest of them, and the next one reads on", async ({ page }) => {
+  const doc = JSON.parse(JSON.stringify({ game: TEMPLATE.game, levels: TEMPLATE.levels }));
+  // Slowly, so that the key is pressed while they are being written however slow the machine is.
+  doc.game.theme.letters = 5;
+  // (Its pictures are references to uploads that are not there: they are drawn by the script here.)
+  const cell = (fill: string) => [{ rect: [0, 0, 100, 100], fill }];
+  doc.game.assets.sheets = {
+    harbor: { cell: 128, draw: [cell("#1b2a3a")] },
+    lamp: { cell: 128, draw: [cell("#3a2a1b")] },
+    faces: { cell: 128, draw: [cell("#c9a27a"), cell("#a27ac9"), cell("#7ac9a2"), cell("#c97a7a")] },
+  };
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
+    GAMES: store,
+    SHARE_WITHOUT_SIGN_IN: "1",
+  });
+  const { path, problems: told } = (await made.json()) as { path?: string; problems?: string[] };
+  expect(told ?? []).toEqual([]);
+  await page.goto(`${path}?lang=en`);
+  const vars = async () => JSON.parse((await playing(page).getAttribute("data-state"))!).vars as { scene: string; line: number };
+  await page.getByRole("button", { name: "Begin" }).click();
+  await expect.poll(vars).toMatchObject({ scene: "start", line: 0 });
+  // Being written: all its words are in the page, the rest of them unseen, and there is nothing yet to read on to.
+  await expect(playing(page)).toHaveAttribute("data-writing", "1");
+  await expect(page.locator(".gs-text")).toHaveText("The last ferry left an hour ago.");
+  await expect(page.locator(".gs-unwritten")).not.toBeEmpty();
+  await expect(page.locator(".gs-more")).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(playing(page)).not.toHaveAttribute("data-writing", "1");
+  await expect(page.locator(".gs-unwritten")).toBeEmpty();
+  await expect(page.locator(".gs-more")).toBeVisible();
+  expect(await vars()).toMatchObject({ scene: "start", line: 0 });
+  await page.keyboard.press("Enter");
+  await expect.poll(vars).toMatchObject({ scene: "start", line: 1 });
+  await expect(page.locator(".gs-text")).toHaveText("Then who lit the lamp on the pier?");
+});
+
 test("a site with no signing in shares nothing: the make page says so, and still checks and plays a game", async ({ page }) => {
   // The same pages over a service that was not told to share for anybody (the site of the other tests was).
   const closed: Env = { GAMES: store };
@@ -563,6 +599,8 @@ test("inside an assistant's conversation a story's voice is made in a frame of t
   expect(elsewhere.filter((address) => !address.startsWith(elsewhereOrigin))).toEqual([]);
   // What it was handed is no model: the story has no voice this time, says so, and is read on all the same.
   await expect(player).toHaveAttribute("data-voice", "failed");
+  // (Its words are written out letter by letter, and a key meanwhile would only show the rest of them.)
+  await expect(player).not.toHaveAttribute("data-writing", "1");
   const before = await line();
   await page.keyboard.press("Enter");
   await expect.poll(line).not.toBe(before);

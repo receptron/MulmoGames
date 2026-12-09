@@ -14,6 +14,7 @@ import {
   type Bucket,
   type BucketObject,
 } from "../share/assets.ts";
+import { serve } from "../share/mcp.ts";
 import { game, levels } from "./helpers.ts";
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
@@ -188,5 +189,43 @@ describe("game sharing promotes only referenced assets and cleans them up on tak
     expect(withParent[uploaded.asset]).toContain(`/api/assets/g/Parent123456/${uploaded.id}`);
     const served = await serveAsset(new Request(withParent[uploaded.asset]!), bucket, "sec", ["assets", "g", "Parent123456", uploaded.id], 2000);
     expect(served.status).toBe(200);
+  });
+});
+
+describe("a game is not shown with pictures that are not here", () => {
+  test("play_game names the references it cannot find, and shows the game once they are right", async () => {
+    const { bucket } = memoryBucket();
+    const env = {
+      GAMES: memoryStore(),
+      ASSETS_BUCKET: bucket,
+      ASSET_SECRET: "secret-123",
+      SHARE_WITHOUT_SIGN_IN: "1",
+      guide: async () => "",
+      view: async () => "",
+    };
+    const used = await uploadFromUrl(bucket, "https://cdn.oaiusercontent.com/a.png", async () => new Response(PNG_BYTES, { status: 200 }));
+    if (typeof used === "string") throw new Error("upload failed");
+    const play = async (src: string) => {
+      const doc = JSON.parse(JSON.stringify(game("lantern-keeper")));
+      doc.assets.sheets[Object.keys(doc.assets.sheets)[0]!] = { src, cell: 64 };
+      const body = {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "play_game", arguments: { game: doc, levels: levels(game("lantern-keeper")).slice(0, 1) } },
+      };
+      const answer = await serve(new Request("https://games.example/mcp", { method: "POST", body: JSON.stringify(body) }), env);
+      return ((await answer.json()) as { result: { isError?: boolean; content: { text: string }[]; _meta?: { play?: { assets?: Record<string, string> } } } })
+        .result;
+    };
+    const lost = await play("asset:Nowhere12345");
+    expect(lost.isError).toBe(true);
+    expect(lost.content[0]!.text).toMatch(
+      /not shown: 1 of the 1 pictures it refers to is not here — "asset:Nowhere12345"\..*Do not replace them with drawn pictures/,
+    );
+    const shown = await play(used.asset);
+    expect(shown.isError).toBeUndefined();
+    expect(Object.keys(shown._meta!.play!.assets!)).toEqual([used.asset]);
+    expect(shown.content[0]!.text).toMatch(/call play_game again with the same game/);
   });
 });

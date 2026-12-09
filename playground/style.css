@@ -321,6 +321,21 @@ body.playing {
 .gs-text {
   white-space: pre-wrap;
 }
+/* The part of a message not yet written out: it has its room already, so nothing moves as the words come. */
+.gs-unwritten {
+  visibility: hidden;
+}
+/* Said when a game's picture was refused or is gone: over the top of the player, and it stays. */
+.gs-lost {
+  padding: 6px 12px;
+  background: #3b1d24;
+  color: #ffd7dc;
+  font-size: 13px;
+  text-align: center;
+}
+.gs-more[hidden] {
+  display: none;
+}
 .gs-more {
   position: absolute;
   right: 14px;
