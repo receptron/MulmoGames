@@ -7,6 +7,7 @@
 import { check, countedToday, handle, MOST_BYTES, shares, type Env, type Shared } from "./api.ts";
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
+import { spokenProblems } from "./spoken.ts";
 import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
 import { RPG_INSTRUCTIONS, rpgGuide, rpgNotes, rpgProblems } from "./rpg.ts";
 
@@ -470,7 +471,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
   if (name === "check_game") {
     const loaded = check({ game, levels });
     // What a maker finds comes first: it says where a story is broken, which playing it only stumbles over.
-    const more = maker.problems(game, levels);
+    const more = [...maker.problems(game, levels), ...spokenProblems(game, levels)];
     const checked = more.length > 0 ? { ok: false as const, problems: [...more, ...(loaded.ok ? [] : loaded.problems)], won: false } : loaded;
     return checked.ok
       ? text(
@@ -500,7 +501,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     }
     // Lightly: that it loads, starts and plays a few steps. Whether it can be won is check_game's to find, and costly.
     const loaded = check({ game: playGame, levels: playLevels }, true);
-    const problems = [...maker.problems(playGame, playLevels), ...(loaded.ok ? [] : loaded.problems)];
+    const problems = [...maker.problems(playGame, playLevels), ...spokenProblems(playGame, playLevels), ...(loaded.ok ? [] : loaded.problems)];
     if (problems.length > 0) return failed(`The game was not shown: it has problems. Mend them and try again:\n${listed(problems)}`);
     const title = titleOf(playGame);
     const refs = referencedAssets(playGame, playLevels);

@@ -241,6 +241,17 @@ describe("its tools", () => {
     }
   });
 
+  test("English said with the stress on a weak vowel is not shown: check_game and play_game say which words", async () => {
+    const wrong = bundle();
+    wrong.game.data = { ...wrong.game.data, said: "en-US /aɪ<t:I> wɑz<t: was> ˈəloʊn<t: alone.> ↘/" };
+    for (const name of ["check_game", "play_game"]) {
+      const answer = await tool(env(), name, wrong);
+      // (check_game answers with the problems; play_game refuses.)
+      if (name === "play_game") expect(answer.isError).toBe(true);
+      expect(answer.content[0].text, name).toContain('data.said: "alone" is written ˈəloʊn');
+    }
+  });
+
   test("a game is shared: an address, a key told once, and the same key shares the next under the same name", async () => {
     const e = env();
     const first = await tool(e, "share_game", { ...bundle(), name: "Hazel" });
