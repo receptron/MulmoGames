@@ -166,7 +166,8 @@ export function checkNames(game: Game): Problem[] {
       // A face beside a message names a sheet: known now, not when the line is first spoken.
       const face =
         (name === "say" || name === "ask") && typeof params === "object" && params !== null ? (params as { portrait?: { sheet: string } }).portrait : undefined;
-      if (face && !game.assets?.sheets[face.sheet])
+      // (One worked out as it is said — `{…}` — is known only then.)
+      if (face && !face.sheet.includes("{") && !game.assets?.sheets[face.sheet])
         problems.push({
           path: `${here}.portrait.sheet`,
           message: `unknown sheet '${face.sheet}' — sheets in assets: ${Object.keys(game.assets?.sheets ?? {}).join(", ") || "none declared"}`,

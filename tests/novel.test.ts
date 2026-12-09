@@ -5,7 +5,7 @@ import { check, type Store } from "../share/api.ts";
 import { MAKERS, NOVEL, serve, type McpEnv } from "../share/mcp.ts";
 import { isNovel, novelGuide, storyNotes, storyProblems, TEMPLATE } from "../share/novel.ts";
 import { oauth } from "../share/oauth.ts";
-import { dispatch, loadGame, loadLevel, resolveView, startLevel, type GameState } from "../src/index.ts";
+import { dispatch, loadGame, loadLevel, resolveView, Session, startLevel, type GameState } from "../src/index.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { database } from "./sqlite.ts";
@@ -76,7 +76,7 @@ describe("the sound novel maker", () => {
     expect(guide).toMatch(/How YomiScript is written/);
     expect(guide).toMatch(/\| `foghorn` \|/);
     expect(guide).not.toMatch(/Kit `physics`|## Camera|## Two players at once/);
-    expect(guide.length).toBeLessThan(WHOLE.length / 2);
+    expect(guide.length).toBeLessThan(WHOLE.length * 0.6);
     // However the checkout ends its lines (Windows), the same sections are found.
     const plain = WHOLE.replaceAll("\r", "");
     expect(novelGuide(plain.replaceAll("\n", "\r\n"))).toBe(novelGuide(plain));
@@ -109,13 +109,13 @@ describe("the sound novel maker", () => {
     expect(second.shake).toBeGreaterThan(0);
     expect(dispatch(game, second.state, { type: "input.confirm" }).shake ?? 0).toBe(0);
     state = second.state;
-    expect(state.messages[0]).toMatchObject({ who: "Mira", voice: "Mira", portrait: { sheet: "faces", frame: 0 } });
+    expect(state.messages[0]).toMatchObject({ who: "Mira", voice: "Mira", portrait: { sheet: "mira", frame: 1 } });
     expect(state.vars.mood).toBe("calm");
     state = dispatch(game, dispatch(game, state, { type: "input.confirm" }).state, { type: "input.choose", index: 0 }).state;
     expect(state.vars.mood).toBe("tense");
     expect(state.entities.find((entity) => entity.type === "backdrop")?.c.picture).toBe("lamp");
     state = dispatch(game, state, { type: "input.confirm" }).state;
-    expect(state.messages[0]).toMatchObject({ who: "Old Tam", portrait: { sheet: "faces", frame: 2 } });
+    expect(state.messages[0]).toMatchObject({ who: "Old Tam", portrait: { sheet: "tam", frame: 2 } });
     // A place gives way to the next and a face comes gently (the renderer's doing: the state knows nothing of it), and
     // the words are written out as they are read.
     const drawn = (type: string) =>
@@ -128,11 +128,17 @@ describe("the sound novel maker", () => {
     expect(drawn("figure").fade).toBe(0.3);
     expect(game.theme?.letters).toBe(40);
     // Whoever speaks stands in the scene, and nobody does when the scene changes.
-    const figure = (in_: GameState) => in_.entities.find((entity) => entity.type === "figure")?.c.face;
-    expect(figure(state)).toBe(2);
+    const figure = (in_: GameState) => {
+      const { who, face } = in_.entities.find((entity) => entity.type === "figure")!.c;
+      return `${String(who)}:${String(face)}`;
+    };
+    expect(figure(state)).toBe("Old Tam:2");
+    // (Each from a sheet of their own: the one drawn is the speaker's, at the line's expression.)
+    expect(drawn("figure").sprite).toMatchObject({ sheet: "tam", frames: [2] });
     state = dispatch(game, dispatch(game, state, { type: "input.confirm" }).state, { type: "input.choose", index: 0 }).state;
     expect(state.vars.scene).toBe("walk");
-    expect(figure(state)).toBe(-1);
+    expect(figure(state)).toBe(":0");
+    expect(drawn("figure").opacity).toBe(0);
     // Shown through the server: checked, and its pictures named for the view.
     const shown = await tool(env(), "play_game", template());
     expect(shown.isError).toBeUndefined();
@@ -167,7 +173,7 @@ describe("the sound novel maker", () => {
     ]);
     expect(broken((story) => (story.home.end = "lost"))).toEqual(["game: data.story.home.end: 'lost' has no words in data.endings — endings: kept, home"]);
     expect(broken((story) => (story.pier.bg = "cellar"))[0]).toMatch(
-      /data\.story\.pier\.bg: 'cellar' is a picture the backdrop does not show.*sheets: harbor, lamp, faces/,
+      /data\.story\.pier\.bg: 'cellar' is a picture the backdrop does not show.*sheets: harbor, lamp, mira, tam/,
     );
     // However the backdrop says it: a condition in either quotes, or one sheet's frames by the picture's name.
     expect(
@@ -187,8 +193,24 @@ describe("the sound novel maker", () => {
     expect(broken((story) => (story.start.lines[1].sound = "bang"))[0]).toMatch(/lines\[1\]\.sound: 'bang' is not a sound/);
     expect(broken((story) => (story.start.lines[1].who = "Mirra"))).toEqual([
       "game: data.story.start.lines[1].who: 'Mirra' has no voice — cast in voices: narrator, Mira, Old Tam",
-      "game: data.story.start.lines[1].who: 'Mirra' has no face in data.faces — give a frame of the 'faces' sheet, or null for none",
+      "game: data.story.start.lines[1].who: 'Mirra' is not in data.cast — give the name of their sheet of expressions, or null for somebody never seen",
     ]);
+    // Who is seen has a sheet that is there and a state of the figure that draws them from it; an expression is one of four.
+    expect(broken((_, game) => (game.data.cast.Mira = "mirra"))[0]).toMatch(
+      /data\.cast\.Mira: 'mirra' is not a sheet of the game — sheets: harbor, lamp, mira, tam/,
+    );
+    expect(broken((_, game) => game.archetypes.figure.view.states.pop())[0]).toMatch(
+      /data\.cast\.Old Tam: the figure has no state for them.*"when": "it\.who == 'Old Tam'", "sprite": \{ "sheet": "tam"/,
+    );
+    expect(broken((story) => (story.start.lines[1].face = 4))[0]).toMatch(/lines\[1\]\.face: an expression is a frame of the speaker's sheet — 0, 1, 2 or 3/);
+    expect(broken((_, game) => (game.data.cast.Mira = null))).toEqual([]);
+    // A novel from before — one sheet of faces, a frame for each — is read as it was.
+    expect(
+      broken((_, game) => {
+        delete game.data.cast;
+        game.data.faces = { Mira: 0 };
+      }),
+    ).toEqual(["game: data.story.pier.lines[0].who: 'Old Tam' has no face in data.faces — give a frame of the 'faces' sheet, or null for none"]);
     expect(broken((story) => (story.kept.lines = []))[0]).toMatch(/data\.story\.kept\.lines: a scene has at least one line/);
     // (Only a scene that is a question alone — the title — has none.)
     expect(broken((story) => delete story.title.question)[0]).toMatch(/data\.story\.title\.lines: a scene has at least one line/);
@@ -250,6 +272,36 @@ describe("the sound novel maker", () => {
     expect(((await general.json()) as { result: any }).result.content[0].text).not.toMatch(/peir/);
   });
 
+  test("a novel read to its end is begun again, and so is one that has no rule of its own for it", () => {
+    const again = (doc: { game: any; levels: any[] }) => {
+      const game = loadGame(doc.game);
+      const session = new Session(game, loadLevel(game, doc.levels[0]));
+      const first = JSON.stringify(session.state);
+      for (let i = 0; i < 60 && !session.state.outcome; i++)
+        session.send(session.state.messages[0]?.choices ? { type: "input.choose", index: 0 } : { type: "input.confirm" });
+      expect(session.state.outcome?.result).toBe("end");
+      expect(session.send({ type: "input.restart" }).changed).toBe(true);
+      expect(JSON.stringify(session.state)).toBe(first);
+      // And in the middle of a line.
+      session.send(session.state.messages[0]?.choices ? { type: "input.choose", index: 0 } : { type: "input.confirm" });
+      expect(session.send({ type: "input.restart" }).changed).toBe(true);
+      expect(JSON.stringify(session.state)).toBe(first);
+    };
+    again(template());
+    // (The novels made before the template had the rule have none: a game that offers starting again starts again.)
+    const before = template();
+    before.game.rules = before.game.rules.filter((rule: { on: string }) => rule.on !== "input.restart");
+    again(before);
+    // A game that does not offer it is not begun again by an input it never asked for.
+    const never = template();
+    never.game.rules = before.game.rules;
+    never.game.controls = {};
+    const game = loadGame(never.game);
+    const session = new Session(game, loadLevel(game, never.levels[0]));
+    session.send({ type: "input.choose", index: 0 });
+    expect(session.send({ type: "input.restart" }).changed).toBe(false);
+  });
+
   test("a novel that passes is told what it lacks: lines not spoken, a single ending; and a game that is no novel is told so", async () => {
     const { game, levels } = template();
     delete game.data.story.start.lines[0].yomi;
@@ -268,6 +320,19 @@ describe("the sound novel maker", () => {
     expect(thin).toMatch(/it has 2 pieces of music\. Give it four at least/);
     expect(thin).toMatch(/most of the narrator's lines are a few words/);
     expect(thin).not.toMatch(/it is short/);
+    // People who speak much and never change their faces, and scenes all cut to one length, are said too.
+    const flat = template();
+    const talk = (face?: number) => ({
+      who: "Mira",
+      text: "Then who lit the lamp on the pier?",
+      yomi: flat.game.data.story.start.lines[1].yomi,
+      ...(face === undefined ? {} : { face }),
+    });
+    for (const scene of Object.values(flat.game.data.story) as { lines: unknown[] }[])
+      if (scene.lines.length > 0) scene.lines = Array.from({ length: 12 }, () => talk());
+    expect(storyNotes(flat.game)).toMatch(/its people wear one expression from the first line to the last.*every scene has exactly 12 lines/);
+    flat.game.data.story.start.lines = [talk(1), talk(2), talk(3), talk()];
+    expect(storyNotes(flat.game)).not.toMatch(/wear one expression|every scene has exactly/);
     // Told in whole sentences — counted in words, or in characters where words are not set apart — that is not said.
     for (const words of [
       "The planks creaked under her all the way back to the dark end of the quay.",

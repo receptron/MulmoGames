@@ -460,7 +460,7 @@ function guide(): string {
     "exactly one of the seven. At most 64 cells a sheet, 200 shapes a cell, 4000 shapes in a game.",
     "",
     "A drawn sheet is used like any sheet: a view's `sprite: { sheet, frames }` (with `by` to choose a cell by a component), a",
-    "`portrait: { sheet, frame }` beside a `say` or an `ask`, a `texture`. **A scene behind a story** is one entity covering the board —",
+    "`portrait: { sheet, frame }` beside a `say` or an `ask` (`sheet` a name, or `{…}` in quotes giving one: each speaker's own sheet), a `texture`. **A scene behind a story** is one entity covering the board —",
     "a level with `board: { width: 16, height: 9 }`, an archetype with `components: { cells: { w: 16, h: 9 }, picture: 'cape' }` and",
     "`sprite: { sheet: 'scenes', by: 'picture', frames: { cape: 0, room: 1 } }` — and the story changes it with",
     "`{ update: { entity, set: { picture } } }`. Draw a scene with a sky or a wall across the whole cell first, then a few large",

@@ -11,7 +11,7 @@
 const line = (who: string | null, text: string, yomi: string, more: Record<string, unknown> = {}) => ({ who, text, yomi, ...more });
 
 /**
- * A whole sound novel, small: a title to begin from, two pictures of places, a sheet of faces, two voices, two moods of
+ * A whole sound novel, small: a title to begin from, two pictures of places, a sheet of expressions for each of two people, their voices, two moods of
  * music, a sound and a shake of the picture, a choice that is remembered and two endings. It loads and plays as it is (`tests/novel.test.ts`), so what an assistant
  * is given to copy is known to work. Its pictures are references to uploads that do not exist: they are to be replaced.
  */
@@ -27,7 +27,9 @@ export const TEMPLATE = {
       sheets: {
         harbor: { src: "asset:REPLACEharb1", grid: [1, 1] },
         lamp: { src: "asset:REPLACElamp1", grid: [1, 1] },
-        faces: { src: "asset:REPLACEface1", grid: [2, 2] },
+        // A sheet for each character: four expressions of the same person, the first the one usually worn.
+        mira: { src: "asset:REPLACEmira1", grid: [2, 2] },
+        tam: { src: "asset:REPLACEtam01", grid: [2, 2] },
       },
     },
     data: {
@@ -53,7 +55,7 @@ export const TEMPLATE = {
               "Mira",
               "Then who lit the lamp on the pier?",
               "en-US /ˈðɛn<t:Then> ˈhuː<t: who> ˈlɪt<t: lit> ðə<t: the> ˈlæmp<t: lamp> ɑn<t: on> ðə<t: the> ˈpɪɹ<t: pier?> ↗/",
-              { sound: "knock", shake: true },
+              { sound: "knock", shake: true, face: 1 },
             ),
           ],
           question: "What will you do?",
@@ -104,7 +106,8 @@ export const TEMPLATE = {
           end: "home",
         },
       },
-      faces: { Mira: 0, "Old Tam": 1 },
+      // Who is drawn from which sheet; null for somebody never seen. A line's `face` is the expression worn as it is said.
+      cast: { Mira: "mira", "Old Tam": "tam" },
       endings: {
         kept: "Ending 1: The Letter — she carried it home, and the lamp burned until morning.",
         home: "Ending 2: The Dark Pier — by dawn the lamp was out, and nobody spoke of it.",
@@ -117,7 +120,7 @@ export const TEMPLATE = {
         do: [
           { let: { s: "data.story[scene]" } },
           { update: { entity: "'backdrop'", set: { picture: "s.bg" } } },
-          { update: { entity: "'figure'", set: { face: "-1" } } },
+          { update: { entity: "'figure'", set: { who: "''", face: "0" } } },
           { set: { line: "0", mood: "s.music == null ? mood : s.music" } },
           { call: "tell" },
         ],
@@ -131,8 +134,9 @@ export const TEMPLATE = {
               when: "line < length(s.lines)",
               then: [
                 { let: { l: "s.lines[line]" } },
-                { let: { f: "l.who == null ? null : l.face != null ? l.face : data.faces[l.who]" } },
-                { if: { when: "f != null", then: [{ update: { entity: "'figure'", set: { face: "f" } } }] } },
+                { let: { sheet: "l.who == null ? null : data.cast[l.who]" } },
+                { let: { f: "sheet == null ? null : l.face != null ? l.face : 0" } },
+                { if: { when: "f != null", then: [{ update: { entity: "'figure'", set: { who: "l.who", face: "f" } } }] } },
                 { if: { when: "l.sound != null", then: [{ sound: { name: "l.sound" } }] } },
                 { if: { when: "l.shake == true", then: [{ shake: 0.5 }] } },
                 {
@@ -141,7 +145,7 @@ export const TEMPLATE = {
                     text: "{l.text}",
                     yomi: "{l.yomi}",
                     voice: "{l.who == null ? 'narrator' : l.who}",
-                    portrait: { sheet: "faces", frame: "f" },
+                    portrait: { sheet: "{sheet}", frame: "f" },
                     then: "read",
                   },
                 },
@@ -200,10 +204,10 @@ export const TEMPLATE = {
           ],
         },
       },
-      // Whoever spoke last in the scene stands in it: the same sheet as the faces, drawn large over the place, its
+      // Whoever spoke last in the scene stands in it, wearing the expression of the line: their own sheet, drawn large over the place, its
       // lower edge on the picture's lower edge (the level puts it there) so that nobody is cut off in mid-air.
       figure: {
-        components: { face: -1 },
+        components: { who: "", face: 0 },
         view: {
           shape: "square",
           color: "#10151c",
@@ -211,14 +215,18 @@ export const TEMPLATE = {
           layer: 2,
           fade: 0.3,
           scale: "1.3",
-          opacity: "it.face < 0 ? 0 : 1",
-          sprite: { sheet: "faces", by: "face", frames: { "0": 0, "1": 1, "2": 2, "3": 3 } },
+          opacity: "it.who == '' ? 0 : 1",
+          states: [
+            { when: "it.who == 'Mira'", sprite: { sheet: "mira", by: "face", frames: { "0": 0, "1": 1, "2": 2, "3": 3 } } },
+            { when: "it.who == 'Old Tam'", sprite: { sheet: "tam", by: "face", frames: { "0": 0, "1": 1, "2": 2, "3": 3 } } },
+          ],
         },
       },
     },
     legend: {},
     rules: [
       { on: "start", do: [{ call: "show" }] },
+      { on: "input.restart", do: [{ restart: true }] },
       { on: "read", do: [{ set: { line: "line + 1" } }, { call: "tell" }] },
       {
         on: "chosen",
@@ -334,12 +342,33 @@ export function storyProblems(game: unknown): string[] {
   if (!found) return [];
   const { story, first, data, doc } = found;
   const problems: string[] = [];
+  const some = (names: string[]): string => (names.length > 0 ? names.join(", ") : "none");
   const scenes = Object.keys(story);
   const sheets = Object.keys(record(record(doc.assets)?.sheets) ?? {});
   const sounds = Object.keys(record(doc.sounds) ?? {});
   const voices = Object.keys(record(doc.voices) ?? {});
   const endings = record(data.endings);
+  // Who is drawn from which sheet (`data.cast`); a novel from before had one sheet of faces and a frame for each (`data.faces`).
   const faces = record(data.faces);
+  const cast = record(data.cast);
+  const stands = list(record(record(record(doc.archetypes)?.figure)?.view)?.states).map(record);
+  if (cast)
+    for (const [who, sheet] of Object.entries(cast)) {
+      if (sheet === null) continue;
+      if (!named(sheet) || !sheets.includes(sheet)) {
+        problems.push(`data.cast.${who}: '${String(sheet)}' is not a sheet of the game — sheets: ${some(sheets)} (or null for somebody never seen)`);
+        continue;
+      }
+      const quoted = [`'${who}'`, `"${who}"`];
+      if (
+        !stands.some(
+          (state) => typeof state?.when === "string" && quoted.some((name) => (state.when as string).includes(name)) && record(state.sprite)?.sheet === sheet,
+        )
+      )
+        problems.push(
+          `data.cast.${who}: the figure has no state for them, so they would not be seen standing — give archetypes.figure.view.states { "when": "it.who == '${who}'", "sprite": { "sheet": "${sheet}", "by": "face", "frames": { "0": 0, "1": 1, "2": 2, "3": 3 } } }`,
+        );
+    }
   // What the backdrop can show: a picture named by a state's condition (`it.picture == 'harbor'`, in either quotes), or a
   // frame of one sheet chosen by the picture's name (`sprite: { by: "picture", frames: { harbor: 0 } }`).
   const view = record(record(record(doc.archetypes)?.backdrop)?.view);
@@ -348,7 +377,6 @@ export function storyProblems(game: unknown): string[] {
   const shown = (picture: string): boolean =>
     framed.includes(picture) ||
     states.some((state) => typeof state?.when === "string" && (state.when.includes(`'${picture}'`) || state.when.includes(`"${picture}"`)));
-  const some = (names: string[]): string => (names.length > 0 ? names.join(", ") : "none");
   if (!Object.hasOwn(story, first)) problems.push(`state.scene: the story begins at '${first}', which is not a scene — scenes: ${some(scenes)}`);
 
   const leads = new Map<string, string[]>();
@@ -371,8 +399,19 @@ export function storyProblems(game: unknown): string[] {
       if (!said || !named(said.text)) return void problems.push(`${at}.lines[${i}]: a line is { who (a name, or null for the narrator), text, yomi }`);
       if (said.who !== null && said.who !== undefined && !named(said.who)) problems.push(`${at}.lines[${i}].who: a name, or null for the narrator`);
       if (named(said.who) && !voices.includes(said.who)) problems.push(`${at}.lines[${i}].who: '${said.who}' has no voice — cast in voices: ${some(voices)}`);
-      if (named(said.who) && said.face === undefined && faces && faces[said.who] === undefined)
+      if (named(said.who) && said.face === undefined && !cast && faces && faces[said.who] === undefined)
         problems.push(`${at}.lines[${i}].who: '${said.who}' has no face in data.faces — give a frame of the 'faces' sheet, or null for none`);
+      if (named(said.who) && cast && cast[said.who] === undefined)
+        problems.push(
+          `${at}.lines[${i}].who: '${said.who}' is not in data.cast — give the name of their sheet of expressions, or null for somebody never seen`,
+        );
+      if (
+        cast &&
+        said.face !== undefined &&
+        said.face !== null &&
+        !(typeof said.face === "number" && Number.isInteger(said.face) && said.face >= 0 && said.face <= 3)
+      )
+        problems.push(`${at}.lines[${i}].face: an expression is a frame of the speaker's sheet — 0, 1, 2 or 3`);
       if (said.sound !== null && said.sound !== undefined && !(named(said.sound) && sounds.includes(said.sound)))
         problems.push(`${at}.lines[${i}].sound: '${String(said.sound)}' is not a sound of the game — sounds: ${some(sounds)}`);
     });
@@ -506,6 +545,11 @@ export function storyNotes(game: unknown): string {
   const lines = Object.values(found.story).flatMap((scene) => list(scene.lines).map((written) => record(written) ?? {}));
   const silent = lines.filter((written) => !named(written.yomi)).length;
   const scenes = Object.values(found.story);
+  // What the people wear as they speak, and whether every scene was cut to one length.
+  const spoken = lines.filter((written) => named(written.who));
+  const worn = new Set(spoken.map((written) => (typeof written.face === "number" ? written.face : 0))).size;
+  const counts = scenes.map((scene) => list(scene.lines).length).filter((count) => count > 0);
+  const even = counts.length >= 5 && counts.every((count) => count === counts[0]);
   const places = new Set(scenes.map((scene) => scene.bg).filter(named)).size;
   const tunes = new Set(scenes.map((scene) => scene.music).filter(named)).size;
   // The narrator's lines, and those of them long enough to show something: a text in kana or kanji is counted by its
@@ -526,6 +570,12 @@ export function storyNotes(game: unknown): string {
     tunes < MIN_TUNES && lines.length >= MIN_LINES
       ? ` Note: it has ${tunes} piece${tunes === 1 ? "" : "s"} of music. Give it four at least: the everyday, the uneasy, the climax and the ending.`
       : "",
+    record(found.data.cast) && spoken.length >= 20 && worn < 3
+      ? ` Note: its people wear ${worn <= 1 ? "one expression" : "two expressions"} from the first line to the last. Each has a sheet of four: give a line its \`face\` (1, 2 or 3) wherever what is said is not said calmly — surprise, gladness, anger or resolve.`
+      : "",
+    even
+      ? ` Note: every scene has exactly ${counts[0]} lines. Let the telling breathe: a passing scene may be short, and the scenes the story turns on are 12 to 16 lines.`
+      : "",
     lines.length >= MIN_LINES && told.length > 0 && long < told.length / 3
       ? " Note: most of the narrator's lines are a few words. Tell it as a novel: whole sentences of what is seen, heard and felt (40 to 70 characters in Japanese, 12 to 25 words in English)."
       : "",
@@ -538,15 +588,15 @@ export function storyNotes(game: unknown): string {
 export const NOVEL_INSTRUCTIONS = [
   "This is the MulmoGames Sound Novel Maker: it makes one kind of work — an original sound novel (a visual novel): a story read line by line over painted scenes, with characters' portraits and voices, background music, sound effects, choices that are remembered and several endings. The novel is pure data (MulmoGameScript), played in the conversation and, if the user asks, shared as a page anyone can open.",
   "When the user asks for a story, a sound novel, a visual novel, an interactive story or a mystery to read while this is connected, make it here and show it with play_game — never as raw HTML, a canvas or custom code, and never as text alone.",
-  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete novel to copy: keep its procedures and rules exactly and write only the story table, the pictures, the cast and the sounds; 2) plan the story before writing it: a premise, 2 to 4 characters, 8 to 12 scenes of 8 to 16 lines each — a quarter of an hour's reading, 60 lines at the very least, the narrator's lines whole sentences that show the place and what is felt; a few short lines are a synopsis, not a novel — with two or three choices, at least one whose consequence comes later, and 2 to 4 endings, in the language the user writes in; 3) generate the pictures and attach each with upload_image: a landscape picture for each place — five or six in a novel, so that the picture changes as the story moves — one more for the moment the story turns on, and ONE picture holding all the characters in a 2×2 grid, each from the waist up on a transparent background — whoever speaks is shown standing in the scene from it. Write down one art style (medium, palette, light, era) and one description of each character (hair, eyes, clothes, age) and repeat them word for word in every image prompt, so that every picture belongs to the same story; 4) cast a voice for each character and write `yomi` for every line; give each mood of the story its own quiet music and add sound effects where something is heard; 5) call check_game and mend what it reports until it passes; 6) call play_game.",
+  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete novel to copy: keep its procedures and rules exactly and write only the story table, the pictures, the cast and the sounds; 2) plan the story before writing it: a premise, 2 to 4 characters, 8 to 12 scenes of 8 to 16 lines each — a quarter of an hour's reading, 60 lines at the very least, the narrator's lines whole sentences that show the place and what is felt; a few short lines are a synopsis, not a novel — with two or three choices, at least one whose consequence comes later, and 2 to 4 endings, in the language the user writes in; 3) generate the pictures and attach each with upload_image: a landscape picture for each place — five or six in a novel, so that the picture changes as the story moves — one more for the moment the story turns on, and for EACH character one picture of their own: four expressions of the same person in a 2×2 grid (calm, surprised, glad, grave), each from the waist up on a transparent background — whoever speaks is shown standing in the scene, wearing the expression of the line. Write down one art style (medium, palette, light, era) and one description of each character (hair, eyes, clothes, age) and repeat them word for word in every image prompt, so that every picture belongs to the same story; 4) cast a voice for each character and write `yomi` for every line; give each mood of the story its own quiet music and add sound effects where something is heard; 5) call check_game and mend what it reports until it passes; 6) call play_game.",
   "The lines are spoken by the player's own browser, inside this conversation too: the voice is made ready from the moment the novel is shown (its model is fetched once, which takes a minute or so the first time), so the first lines may pass in silence. Write `yomi` for every line, and tell the user in a line that the voices begin a little after they start reading, and are heard at the shared address as well.",
-  "If image generation or upload_image is not available, say so in a line and draw the scenes and faces with `draw` sheets as the guide tells — a novel is never shown as plain shapes.",
+  "If image generation or upload_image is not available, say so in a line and draw the scenes and the characters' sheets with `draw` sheets as the guide tells — a novel is never shown as plain shapes.",
 ].join("\n");
 
 export const NOVEL_FIRST = [
   "# Writing a sound novel",
   "",
-  "A sound novel here is always the same small machine and a story it reads. **Copy the template below whole. Keep `procedures`, `rules`, `outcomes`, `controls`, `legend`, `kits`, `music` and the level exactly as they are** — they walk any story — and write your own: `id`, `title`, `description`, `howToPlay`, `assets.sheets`, `data` (the story, the faces, the endings), `state.mood` (the music it begins with), the `states` of `archetypes.backdrop`, `sounds`, `voices` and `theme`. Keep `archetypes.figure` and the name of the `faces` sheet as they are, and keep `fade` on both archetypes (one place gives way to the next, a face comes and goes) and `theme.letters` (the words are written out as they are read; a tap shows the rest). The level's `game` is the game's `id`.",
+  "A sound novel here is always the same small machine and a story it reads. **Copy the template below whole. Keep `procedures`, `rules`, `outcomes`, `controls`, `legend`, `kits`, `music` and the level exactly as they are** — they walk any story — and write your own: `id`, `title`, `description`, `howToPlay`, `assets.sheets`, `data` (the story, the cast, the endings), `state.mood` (the music it begins with), the `states` of `archetypes.backdrop`, `sounds`, `voices` and `theme`. Keep `archetypes.figure` as it is but for its `states` — one for each character who is seen, naming their sheet — and keep `fade` on both archetypes (one place gives way to the next, a face comes and goes) and `theme.letters` (the words are written out as they are read; a tap shows the rest). The level's `game` is the game's `id`.",
   "",
   "## The story table: `data.story`",
   "",
@@ -554,13 +604,13 @@ export const NOVEL_FIRST = [
   "",
   '- `bg` — the picture behind it: the name of a sheet in `assets.sheets`, which must also have a state in `archetypes.backdrop.view.states` (`{ "when": "it.picture == \'harbor\'", "sprite": { "sheet": "harbor", "frames": 0 } }` — one for every place).',
   "- `music` — the name of a sound to loop from this scene on; leave it out (or null) to keep what is playing. Change it when the mood changes.",
-  "- `lines` — what is read, in order: `{ who, text, yomi, sound?, face?, shake? }`. `who` is a character's name as cast in `voices`, or null for the narrator. `text` is one or two sentences: a long passage is several lines. `yomi` is the line as YomiScript (below): write it for every line. `sound` is the name of a sound played as the line appears (a knock, thunder). `shake: true` shakes the picture as the line appears — a blow, a bell struck, the ground giving way: once or twice in a novel. `face` is a frame of the `faces` sheet for this line alone (another expression); without it the character's own (`data.faces`) is shown.",
+  "- `lines` — what is read, in order: `{ who, text, yomi, sound?, face?, shake? }`. `who` is a character's name as cast in `voices`, or null for the narrator. `text` is one or two sentences: a long passage is several lines. `yomi` is the line as YomiScript (below): write it for every line. `sound` is the name of a sound played as the line appears (a knock, thunder). `shake: true` shakes the picture as the line appears — a blow, a bell struck, the ground giving way: once or twice in a novel. `face` is the expression the speaker wears as they say it — a frame of their own sheet: 0 calm (what is shown without `face`), 1 surprised or afraid, 2 glad, 3 grave: angry, resolved or grieving. **Use it**: a line said in surprise, in joy or in anger shows it, and a face that never changes through a whole story is a mask.",
   "- then **exactly one** way on:",
   "  - `choices` — `[{ label, to, flag?, needs?, lacks? }]`, at most 6: the reader picks one and the story goes to scene `to`. `flag` is remembered once chosen. A choice with `needs` is offered only to a reader who has that flag, with `lacks` only to one who has not; leave one choice that is always there. `question` and `questionYomi` on the scene are the words asked above the choices.",
   "  - `next` — `[{ needs?, to }]`: no question; the story goes to the first entry whose `needs` the reader has, and the last entry has none. This is how a choice made early changes a scene much later.",
   '  - `end` — the name of an ending in `data.endings`, whose text is shown as the story closes: `"endings": { "kept": "Ending 1: The Letter — …" }`.',
   "",
-  "`data.faces` gives each character a frame of the `faces` sheet (0 is top-left, 1 top-right, 2 bottom-left, 3 bottom-right of a 2×2 picture), or null for somebody never seen (a voice on the radio). **Whoever speaks stands in the scene**: the speaker's frame is drawn large over the place and stays until the scene changes, and small beside their words — so give every character who is seen a frame, and let them speak in the scenes they are in.",
+  '`data.cast` gives each character the name of their own sheet of expressions (`{ "Mira": "mira", "Old Tam": "tam" }`), or null for somebody never seen (a voice on the radio); and `archetypes.figure.view.states` has one entry for each who is seen: `{ "when": "it.who == \'Mira\'", "sprite": { "sheet": "mira", "by": "face", "frames": { "0": 0, "1": 1, "2": 2, "3": 3 } } }`. **Whoever speaks stands in the scene**, wearing the line\'s expression: drawn large over the place until the scene changes, and small beside their words — so let people speak in the scenes they are in.',
   "",
   "## How long",
   "",
@@ -570,13 +620,13 @@ export const NOVEL_FIRST = [
   "",
   "## The pictures",
   "",
-  '- **Generate them, and attach each with `upload_image`**; put the reference it returns in `assets.sheets.<name>.src` with `"grid": [columns, rows]` — how many cells the picture is cut into, whatever its size: `[1, 1]` for a place, `[2, 2]` for the faces.',
+  '- **Generate them, and attach each with `upload_image`**; put the reference it returns in `assets.sheets.<name>.src` with `"grid": [columns, rows]` — how many cells the picture is cut into, whatever its size: `[1, 1]` for a place, `[2, 2]` for the sheet of a character.',
   "- **A place**: one landscape picture (3:2, e.g. 1536×1024), no people in it and no text, and the lower third calm — the words are shown over it. One for each place, **5 or 6 in a novel**: no more than two scenes running should share a picture, and the same place at another hour (night, rain) is another picture. The level's board is 3 wide and 2 high to fit; keep it.",
-  "- **The characters**: ONE square picture (1024×1024) divided into a 2×2 grid of four equal quarters, in each one figure from the waist up, facing the viewer, centred, with nothing reaching into the next quarter, **on a transparent background** (PNG), no borders and no text — up to four characters, or fewer with another expression of one. Generated together they match each other. This one sheet, named `faces`, is both the figure standing in the scene and the face beside the words.",
+  "- **The characters**: for EACH character who is seen, one square picture (1024×1024) of that one person four times, in a 2×2 grid of four equal quarters — top-left calm, top-right surprised or afraid, bottom-left glad, bottom-right grave (angry, resolved, grieving) — the same clothes, hair and framing in all four, from the waist up, facing the viewer, centred, with nothing reaching into the next quarter, **on a transparent background** (PNG), no borders and no text. Two to four characters in a novel: with the places that is 8 to 10 pictures. A sheet is both the figure standing in the scene and the face beside the words.",
   "- **The moment the story turns on** (an event picture): one more landscape picture, of the climax as it happens — the people in it, seen from where the reader stands. Use it as that scene's `bg` and tell the scene in the narrator's lines (`who` null), so that nobody is drawn standing over it.",
   "- **One style, repeated**: decide the art style once (for example: 'soft watercolour and ink, muted teal and amber, lantern light, 1920s harbour town') and put the very same words in every prompt. Describe each character once (hair, eyes, clothes, age) and repeat that too wherever they appear.",
-  "- At most 12 pictures in a novel, each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG for the places. If the characters' PNG is refused as too large, make it again smaller (768×768) before giving up its transparency. An address of the internet in `src` shows nothing.",
-  "- If no picture can be generated or attached, draw them: a `draw` sheet (below) for the places and one for the faces, with `cell` in place of `grid`. Never leave a novel without pictures.",
+  "- At most 12 pictures in a novel and 6 MB in all, each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG for the places. If a character's PNG is refused as too large, make it again smaller (768×768) before giving up its transparency. An address of the internet in `src` shows nothing.",
+  "- If no picture can be generated or attached, draw them: a `draw` sheet (below) for the places and one for each character (four cells: the four expressions), with `cell` in place of `grid`. Never leave a novel without pictures.",
   "",
   "## The voices, the music and the sounds",
   "",
