@@ -216,6 +216,8 @@ describe("the RPG maker", () => {
     expect(wrong((b) => (b.game.data.people.Odda.talk[0].end = "dawn"))).toMatch(/there is no ending 'dawn' in data\.endings — endings: 'home'/);
     expect(wrong((b) => delete b.game.data.people.Odda.talk[0].end)).toMatch(/nothing ends the game/);
     expect(wrong((b) => (b.game.data.people.Pip.sheet = "kids"))).toMatch(/data\.people\.Pip\.sheet: there is no sheet 'kids'/);
+    expect(wrong((b) => (b.game.data.home = { map: "moor", x: 3, y: 3 }))).toMatch(/data\.home\.map: 'moor' is not the starting map 'village'/);
+    expect(wrong((b) => delete b.game.sounds.fray)).toMatch(/sounds\.fray: the fights loop the sound 'fray'/);
     // The hero, the townsfolk, the faces and the foes are pictures that were generated: one drawn of shapes is refused.
     const blot = [[{ rect: [0, 0, 100, 100], fill: "#777" }]];
     for (const sheet of ["hero", "folk", "faces", "foes"])

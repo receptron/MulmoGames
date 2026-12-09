@@ -127,6 +127,14 @@ export function rpgProblems(game: unknown, levels: unknown): string[] {
       `data.home: the cell (${String(home.x)}, ${String(home.y)}) on '${home.map}' is outside the map or on something solid — a fallen hero wakes there`,
     );
 
+  // (The rules take the first map to be the one a fallen hero wakes on: begun elsewhere, the first fight would end on the wrong map.)
+  if (home && named(home.map) && maps[home.map] && found.start !== "" && home.map !== found.start)
+    problems.push(
+      `data.home.map: '${home.map}' is not the starting map '${found.start}' — the game begins on the map a fallen hero wakes on: make \`levels.0.start\` and \`data.home.map\` the same map`,
+    );
+  // The music of a fight that has none of its own.
+  if (Object.values(foes).some((foe) => foe.music === undefined) && !sounds.includes("fray"))
+    problems.push(`sounds.fray: the fights loop the sound 'fray' (a foe without \`music\` of its own) and there is none — sounds: ${among(sounds)}`);
   // Every map has its music.
   const told = record(data.maps) ?? {};
   for (const name of names.filter((map) => map !== "arena")) {
@@ -364,7 +372,7 @@ export const RPG_FIRST = [
   "",
   "## The tables: `data`",
   "",
-  "- `home` — `{ map, x, y }`: where the hero wakes, healed and with half their gold, after falling in a fight. The town, beside the spring.",
+  "- `home` — `{ map, x, y }`: where the hero wakes, healed and with half their gold, after falling in a fight. The town, beside the spring — on the level's `start` map, where the game begins.",
   "- `maps` — one entry for every map but `arena`: `{ music }`, the name of the sound looped there.",
   "- `lands` — `{ danger, foes }`: `danger` is the chance in a hundred that a step there meets something (8 to 12), `foes` the names of those met. Each land has its own, stronger the farther from town.",
   "- `foes` — by name: `{ hp, atk, def, exp, gold, frame }`, `frame` its picture in the sheet `foes` (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right). `boss: true` cannot be run from; `music` names a sound for that fight alone.",

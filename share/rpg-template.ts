@@ -583,7 +583,7 @@ export const RPG_TEMPLATE = {
               when: "hp == 0",
               then: [
                 // Fallen: home again, mended, with half the gold.
-                { set: { fighting: "0", hp: "maxHp", gold: "floor(gold / 2)" } },
+                { set: { fighting: "0", hp: "maxHp", gold: "floor(gold / 2)", won: "''" } },
                 { travel: { to: "data.home.map", at: "cell(data.home.x, data.home.y)" } },
                 { update: { entity: "'hero'", set: { hidden: "false" } } },
                 { say: "Your strength gives out… You wake at home, with half your gold gone." },
