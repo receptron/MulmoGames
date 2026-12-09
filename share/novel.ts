@@ -674,7 +674,7 @@ export const NOVEL_FIRST = [
 const SECTIONS = ["### Lines that are spoken", "### Pictures the script draws", "## Sounds"];
 
 /** One section of a guide in Markdown: from its heading to the next of its own depth or above. */
-function sectionOf(guide: string, heading: string): string {
+export function sectionOf(guide: string, heading: string): string {
   // (A guide checked out on Windows has its lines ended as Windows ends them.)
   const rows = guide.split(/\r?\n/);
   const from = rows.indexOf(heading);

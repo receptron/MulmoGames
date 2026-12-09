@@ -248,6 +248,9 @@ async function start(): Promise<void> {
       // The work's own address, as the site gives it now (under its maker's handle, or /p/).
       const path = typeof answer.body.path === "string" && answer.body.path.startsWith("/") ? answer.body.path : `/p/${from}`;
       sourceAt = `${location.origin}${path}`;
+      // A role-playing game is made again by the maker of those (its tables and the procedure that reads them say it is one).
+      const made = source.game as { data?: { people?: unknown }; procedures?: { talk?: unknown } } | null;
+      if (made?.data?.people && made.procedures?.talk) connectorAt.textContent = `${location.origin}/mcp/rpg`;
       // A story is asked about as a story.
       const told = (source.game as { data?: { story?: unknown } } | null)?.data?.story;
       if (typeof told === "object" && told !== null) idea.placeholder = t("changeHintStory");
