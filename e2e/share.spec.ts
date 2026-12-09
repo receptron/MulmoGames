@@ -507,7 +507,9 @@ test("the role-playing game the RPG maker gives to be copied is played in the pa
   // Fought to its end, one way or the other, the play is back on a map of the world.
   for (let turn = 0; turn < 60 && (await told()).vars.fighting === 1; turn++) {
     await read();
-    if (await page.getByRole("button", { name: "Fight" }).count()) await page.getByRole("button", { name: "Fight" }).click();
+    // (A choice just taken is still in the page for a moment, and gone before it can be pressed again: that is no failure.)
+    const fight = page.getByRole("button", { name: "Fight" });
+    if (await fight.count()) await fight.click({ timeout: 2000 }).catch(() => undefined);
   }
   await read();
   expect(["moor", "village"]).toContain((await told()).map);

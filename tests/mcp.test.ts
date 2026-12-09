@@ -1,7 +1,7 @@
 // The MCP server an assistant makes games through, asked as an assistant's host asks it: JSON-RPC over one POST.
 import { describe, expect, test } from "vitest";
 import type { Store } from "../share/api.ts";
-import { serve, VIEW, type McpEnv } from "../share/mcp.ts";
+import { MAKERS, serve, VIEW, type McpEnv } from "../share/mcp.ts";
 import { game, levels } from "./helpers.ts";
 
 function memory(): Store {
@@ -141,12 +141,104 @@ describe("its tools", () => {
   });
 
   test("a game is shown to be played: the view gets its documents, the model is not handed them again", async () => {
-    const shown = await tool(env(), "play_game", bundle());
+    const e = env();
+    const shown = await tool(e, "play_game", bundle());
     expect(shown.isError).toBeUndefined();
     expect(shown.content[0].text).toContain('"Lantern Keeper" is shown to the user');
-    expect(shown.structuredContent).toEqual({ title: "Lantern Keeper", shared: false });
+    expect(shown.structuredContent).toMatchObject({ title: "Lantern Keeper", shared: false });
+    expect(shown.structuredContent.draft).toMatch(/^[A-Za-z0-9]{12}$/);
+    expect(shown.content[0].text).toContain(shown.structuredContent.draft);
     expect(shown._meta.play.game.title).toBe("Lantern Keeper");
     expect(shown._meta.play.levels).toHaveLength(1);
+
+    // Replaying by draft id returns the same game without resending game and levels.
+    const replayed = await tool(e, "play_game", { draft: shown.structuredContent.draft });
+    expect(replayed.isError).toBeUndefined();
+    expect(replayed.structuredContent.draft).toBe(shown.structuredContent.draft);
+    expect(replayed._meta.play.game.title).toBe("Lantern Keeper");
+    expect(replayed._meta.play.levels).toHaveLength(1);
+  });
+
+  test("a draft saved by play_game can be shared by id alone, and respects its owner", async () => {
+    const e = env();
+    const original = await tool(e, "share_game", { ...bundle(), name: "Hazel" });
+    const shown = await tool(e, "play_game", { ...bundle(), from: original.structuredContent.id });
+    const draft = shown.structuredContent.draft as string;
+    expect(draft).toMatch(/^[A-Za-z0-9]{12}$/);
+
+    // Sharing by draft id alone preserves `from` and publishes without resending game and levels.
+    const published = await tool(e, "share_game", { draft, name: "Mina" });
+    expect(published.isError).toBeUndefined();
+    expect(published.structuredContent).toMatchObject({ shared: true, author: "Mina", title: "Lantern Keeper" });
+    const opened = await tool(e, "show_game", { id: published.structuredContent.id });
+    expect(opened._meta.play.from).toEqual({ id: original.structuredContent.id, title: "Lantern Keeper", author: "Hazel" });
+
+    // Invalid or unknown drafts are refused cleanly.
+    expect((await tool(e, "share_game", { draft: "not-a-draft!" })).isError).toBe(true);
+    expect((await tool(e, "share_game", { draft: "missing12345" })).content[0].text).toContain("not found or has expired");
+    expect((await tool(e, "share_game", {})).content[0].text).toContain("pass either `draft`");
+    expect((await tool(e, "play_game", {})).content[0].text).toContain("pass either `draft`");
+  });
+
+  test("a draft is never what showing a game depends on, and the same game shown again writes nothing", async () => {
+    // A store that refuses the write (a day's writes used up): the game is shown all the same, with no id.
+    const refusing = env();
+    const kept = refusing.GAMES!;
+    refusing.GAMES = {
+      ...kept,
+      put: async (key, value, options) => {
+        if (key.startsWith("draft:")) throw new Error("no more writes today");
+        return kept.put(key, value, options);
+      },
+    };
+    const shown = await tool(refusing, "play_game", bundle());
+    expect(shown.isError).toBeUndefined();
+    expect(shown.structuredContent).toEqual({ title: "Lantern Keeper", shared: false });
+    expect(shown.content[0].text).not.toContain("draft");
+    expect(shown._meta.play.game.title).toBe("Lantern Keeper");
+
+    // Shown five times, a game is written once: the id is made of what is kept.
+    const counting = env();
+    const store = counting.GAMES!;
+    const written: string[] = [];
+    counting.GAMES = {
+      ...store,
+      put: async (key, value, options) => {
+        written.push(key);
+        return store.put(key, value, options);
+      },
+    };
+    const ids = new Set<string>();
+    for (let i = 0; i < 5; i++) ids.add((await tool(counting, "play_game", bundle())).structuredContent.draft);
+    expect(ids.size).toBe(1);
+    expect(written).toEqual([`draft:${[...ids][0]}`]);
+    // Another game is another draft.
+    const other = bundle();
+    other.game.title = "Lantern Keeper, Again";
+    expect((await tool(counting, "play_game", other)).structuredContent.draft).not.toBe([...ids][0]);
+
+    // A site that shares nothing keeps no draft: there is nothing it would be for.
+    const closed: McpEnv = { ...env(), SHARE_WITHOUT_SIGN_IN: undefined };
+    const there = await tool(closed, "play_game", bundle());
+    expect(there.structuredContent).toEqual({ title: "Lantern Keeper", shared: false });
+    expect(await closed.GAMES!.list({ prefix: "draft:" })).toEqual({ keys: [] });
+  });
+
+  test("every maker says of its own tools that a work is shared by its draft", async () => {
+    for (const maker of MAKERS) {
+      const listed = (await (
+        await serve(
+          new Request(`https://example.test${maker.path}`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }),
+          env(),
+          maker,
+        )
+      ).json()) as { result: { tools: { name: string; description: string }[] } };
+      for (const name of ["play_game", "share_game"]) {
+        const described = listed.result.tools.find((one) => one.name === name)!.description;
+        expect(described, `${maker.path} ${name}`).toContain("draft");
+        expect(described, `${maker.path} ${name}`).not.toContain("Nothing is kept");
+      }
+    }
   });
 
   test("a game is shared: an address, a key told once, and the same key shares the next under the same name", async () => {

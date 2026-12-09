@@ -342,7 +342,8 @@ describe("the MCP server, with somebody signed in through the host", () => {
       expect(tool._meta.securitySchemes, tool.name).toEqual(schemes);
     }
     const share = tools.find((tool) => tool.name === "share_game");
-    expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["from", "game", "levels"]);
+    expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["draft", "from", "game", "levels"]);
+    expect(share.description).toContain("draft");
     expect(share._meta.ui).toBeDefined();
     expect((await result(await mcp("initialize", {}))).instructions).toMatch(/signed in to MulmoGames with X/);
     // With no token a game is checked as ever.
@@ -378,6 +379,23 @@ describe("the MCP server, with somebody signed in through the host", () => {
       address: expect.stringMatching(/^https:\/\/example\.test\/games\/Sato_K\/[A-Za-z0-9]{12}$/),
     });
     expect(shared.content[0].text).not.toMatch(/key/i);
+
+    // A draft saved by play_game while signed in is owned by that user: they can share it by id alone, and nobody else can.
+    const played = await result(await mcp("tools/call", { name: "play_game", arguments: bundle() }, token));
+    const draft = played.structuredContent.draft as string;
+    expect(draft).toMatch(/^[A-Za-z0-9]{12}$/);
+    // (Nobody signed in is shown a game as ever, and nothing is kept of it: only somebody known writes here.)
+    const before = (await env.GAMES!.list({ prefix: "draft:" })).keys.length;
+    const unknown = await result(await mcp("tools/call", { name: "play_game", arguments: bundle() }));
+    expect(unknown.isError).toBeUndefined();
+    expect(unknown.structuredContent.draft).toBeUndefined();
+    expect((await env.GAMES!.list({ prefix: "draft:" })).keys).toHaveLength(before);
+    const anonPlay = await result(await mcp("tools/call", { name: "play_game", arguments: { draft } }));
+    expect(anonPlay.isError).toBe(true);
+    expect(anonPlay.content[0].text).toContain("belongs to another account");
+    const byDraft = await result(await mcp("tools/call", { name: "share_game", arguments: { draft } }, token));
+    expect(byDraft.isError).toBeUndefined();
+    expect(byDraft.structuredContent).toMatchObject({ shared: true, author: "@Sato_K" });
     expect(shared.content[0].text).toContain(`${SITE}/make`);
     const kept = JSON.parse((await env.GAMES!.get(`g:${shared.structuredContent.id}`))!) as { owner: string };
     expect(kept.owner).toBe("u:sato000000000001");
