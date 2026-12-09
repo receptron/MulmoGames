@@ -219,6 +219,25 @@ body.playing {
   text-decoration: line-through;
   opacity: 0.55;
 }
+/* Reading on by itself: a word, lit while it is on. */
+.gs-auto {
+  flex: none;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.gs-auto.gs-on {
+  border-color: #e0af68;
+  color: #e0af68;
+  opacity: 1;
+}
 /* The voice's model on its way: the button fills from the left as it arrives. */
 .gs-voice {
   padding: 0;

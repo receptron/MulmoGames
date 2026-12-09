@@ -423,6 +423,44 @@ test("a story's words are written out as they are read: a key shows the rest of 
   await expect(page.locator(".gs-text")).toHaveText("Then who lit the lamp on the pier?");
 });
 
+test("a story reads on by itself when asked to: line after line, as far as the next question", async ({ page }) => {
+  const doc = JSON.parse(JSON.stringify({ game: TEMPLATE.game, levels: TEMPLATE.levels }));
+  const cell = (fill: string) => [{ rect: [0, 0, 100, 100], fill }];
+  doc.game.assets.sheets = {
+    harbor: { cell: 128, draw: [cell("#1b2a3a")] },
+    lamp: { cell: 128, draw: [cell("#3a2a1b")] },
+    mira: { cell: 128, draw: [cell("#c9a27a"), cell("#a27ac9"), cell("#7ac9a2"), cell("#c97a7a")] },
+    tam: { cell: 128, draw: [cell("#7a8fc9"), cell("#c9c27a"), cell("#7ac9c2"), cell("#9a7ac9")] },
+  };
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
+    GAMES: store,
+    SHARE_WITHOUT_SIGN_IN: "1",
+  });
+  const { path } = (await made.json()) as { path: string };
+  await page.goto(`${path}?lang=en`);
+  const vars = async () => JSON.parse((await playing(page).getAttribute("data-state"))!).vars as { scene: string; line: number };
+  // The voice is turned off: a line waits for its speech while that is on its way, and how long a model takes to
+  // come is the machine's, not the page's. Off, each line is given the time it takes to read.
+  await page.locator(".gs-voice").click();
+  await expect(playing(page)).toHaveAttribute("data-voice", "off");
+  // Off until asked for; and a question is the reader's to answer.
+  await expect(playing(page)).toHaveAttribute("data-auto", "false");
+  await page.getByRole("button", { name: "Begin" }).click();
+  await expect.poll(vars).toMatchObject({ scene: "start", line: 0 });
+  await page.locator(".gs-auto").click();
+  await expect(playing(page)).toHaveAttribute("data-auto", "true");
+  await expect(page.locator(".gs-auto")).toHaveAttribute("aria-pressed", "true");
+  // No key is pressed: both lines are read on from, and the story waits at what it asks.
+  await expect.poll(vars, { timeout: 30_000 }).toMatchObject({ scene: "start", line: 2 });
+  await expect(page.getByRole("button", { name: "Walk out to the lamp" })).toBeVisible();
+  // Asked for once, it is on in the next story too — and turned off, the line shown stays.
+  await page.getByRole("button", { name: "Walk out to the lamp" }).click();
+  await expect.poll(vars).toMatchObject({ scene: "pier", line: 0 });
+  await page.locator(".gs-auto").click();
+  await expect(playing(page)).toHaveAttribute("data-auto", "false");
+  expect(await page.evaluate(() => localStorage.getItem("mulmogamescript:auto"))).toBe("0");
+});
+
 test("a site with no signing in shares nothing: the make page says so, and still checks and plays a game", async ({ page }) => {
   // The same pages over a service that was not told to share for anybody (the site of the other tests was).
   const closed: Env = { GAMES: store };

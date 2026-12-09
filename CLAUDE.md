@@ -366,6 +366,10 @@ Consequences that span files:
   is in the page from the start, the rest in `.gs-unwritten`, `data-writing` while it lasts; a tap or a key then shows
   the rest and does not read on (`hurried` in `src/player.ts`). A browser test waits for `data-writing` to go before it
   presses a key to read on. The novel maker's template has both.
+- **A story can read on by itself** (the shell's Auto button, `.gs-auto`, in a game with spoken lines; `data-auto`; kept by
+  the browser, off until asked for): a line that is only read is answered for the reader a moment after its speech was
+  heard to its end (`speak` tells its caller: `done(true)`), or after the time it takes to read where nothing is said
+  (`done(false)`: the voice off or not to be had). A question waits for the reader, and nothing runs before a touch.
 - **A view can turn and fade**: `angle`, `scale`, `opacity`, `flipX`, `flipY` are expressions of the entity (also in
   `states`); `bar` is a gauge over it. `camera` takes `zoom` (an expression) and `tilt` (a perspective camera; `pos.z`
   is height). `shake` is an action whose strength leaves `dispatch` like a sound. Under a tilted camera a cell is not

@@ -310,15 +310,18 @@ export function hush(): void {
 
 /**
  * Says a line: at once if its speech is made, otherwise as soon as it is — unless another line, or silence, was
- * asked for in between. Only one line is heard at a time.
+ * asked for in between. Only one line is heard at a time. `done` is told how it went, while the line is still the one
+ * asked for: true once it has been heard to its end, false where it could not be said at all (the voice off, or not
+ * to be had here). A line cut short by another, or by silence, tells nothing.
  */
-export function speak(yomi: string, voice: string, gain = 1): void {
+export function speak(yomi: string, voice: string, gain = 1, done?: (heard: boolean) => void): void {
   hush();
-  if (voiceOff()) return;
+  if (voiceOff()) return done?.(false);
   const mine = turn;
   void make(yomi, voice, true).then((speech) => {
-    if (!speech || mine !== turn || voiceOff()) return;
-    stopNow = playSamples(speech.samples, speech.rate, gain);
+    if (mine !== turn) return;
+    if (!speech || voiceOff()) return done?.(false);
+    stopNow = playSamples(speech.samples, speech.rate, gain, () => mine === turn && done?.(true));
     said++;
     tell();
   });
