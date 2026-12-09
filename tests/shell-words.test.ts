@@ -69,6 +69,10 @@ const SAYINGS: [keyof ShellWords, (words: ShellWords) => string, string][] = [
   ["dailyOffTitle", (w) => w.dailyOffTitle, "Today's board, the same for everyone"],
   ["dailyOnLabel", (w) => w.dailyOnLabel("Daily #8"), "Daily #8, on"],
   ["dailyOffLabel", (w) => w.dailyOffLabel, "Daily board, off"],
+  ["picturesLost", (w) => w.picturesLost(1), "A picture could not be loaded."],
+  ["picturesLost", (w) => w.picturesLost(3), "3 pictures could not be loaded."],
+  ["dayPoints", (w) => w.dayPoints(1, 5), "+1 point — 5 in all"],
+  ["dayPoints", (w) => w.dayPoints(2, 5), "+2 points — 5 in all"],
 ];
 
 const JAPANESE = /[぀-ヿ一-鿿]/;

@@ -258,7 +258,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       lostSaid = lost;
       root.dataset.lost = String(lost);
       root.querySelector(".gs-lost")?.remove();
-      root.prepend(el("div", "gs-lost", lost === 1 ? "A picture could not be loaded." : `${lost} pictures could not be loaded.`));
+      root.prepend(el("div", "gs-lost", shellWords.picturesLost(lost)));
     }
     if (pending.length === 0) refresh();
   };
@@ -1280,10 +1280,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
         return notify([answer.error]);
       }
       heldState = session.state = answer.state;
-      const earned =
-        answer.points && answer.points.earned > 0
-          ? [`+${answer.points.earned} ${answer.points.earned === 1 ? "point" : "points"} — ${answer.points.total} in all`]
-          : [];
+      const earned = answer.points && answer.points.earned > 0 ? [shellWords.dayPoints(answer.points.earned, answer.points.total)] : [];
       notify([...answer.toasts, ...earned]);
       if (answer.shake > 0) renderer.shake(answer.shake);
       sound(answer.sounds, 0);
