@@ -2,7 +2,8 @@
 import { loadGame, loadLevel, type Game, type Level } from "../src/index.ts";
 import { dayCount, dayOf } from "../src/daily.ts";
 import { mountGame, type Player } from "../src/player.ts";
-import { language, languagePicker } from "./language.ts";
+import { FRONT_WORDS } from "./front-words.ts";
+import { language, languagePicker, markLanguage } from "./language.ts";
 import { heldOf } from "./held.ts";
 import { gameIcon } from "./icons.ts";
 import { boardOf } from "./scores.ts";
@@ -18,13 +19,15 @@ const byId = new Map(entries.map((entry) => [entry.game.id, entry]));
 
 const DAILY_ORDER = ["letter-loom", "pebble-pop", "lantern-keeper", "mosaic-drop"] as const;
 const DAILY_PUZZLE_IDS = new Set(["lantern-keeper", "mosaic-drop"]);
-const DAILY_SUBTITLES: Record<string, string> = {
-  "letter-loom": "Word of the day · 1 attempt",
-  "pebble-pop": "Beat today's target score",
-  "lantern-keeper": "Today's lantern puzzle",
-  "mosaic-drop": "Today's mosaic puzzle",
-};
 
+markLanguage();
+const frontWords = FRONT_WORDS[language()];
+// The words the page's markup holds are written in the reader's language once, before anything is drawn.
+document.querySelectorAll<HTMLElement>("[data-word]").forEach((node) => {
+  const word = node.dataset.word;
+  const said = word === undefined ? undefined : Object.entries(frontWords).find(([key]) => key === word)?.[1];
+  if (typeof said === "string") node.textContent = said;
+});
 const nav = document.getElementById("games")!;
 document.getElementById("hub")!.append(languagePicker());
 const stage = document.getElementById("stage")!;
@@ -141,14 +144,18 @@ function renderHub(): void {
   if (status.signedIn) {
     const pill = document.createElement("span");
     pill.className = "hub-pill";
-    const parts = [status.handle ? `@${status.handle}` : "Signed in", `${status.playerPoints} pt`, ...(status.streak > 0 ? [`🔥 ${status.streak}d`] : [])];
+    const parts = [
+      status.handle ? `@${status.handle}` : frontWords.signedIn,
+      frontWords.points(status.playerPoints),
+      ...(status.streak > 0 ? [frontWords.streakShort(status.streak)] : []),
+    ];
     pill.textContent = parts.join(" · ");
     hubAccount.append(pill);
   } else if (status.signIn) {
     const link = document.createElement("a");
     link.className = "hub-signin";
     link.href = `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search)}`;
-    link.textContent = "Sign in with X";
+    link.textContent = frontWords.signIn;
     hubAccount.append(link);
   }
 
@@ -160,12 +167,12 @@ function renderHub(): void {
     dailyMeta.replaceChildren();
     const prog = document.createElement("span");
     prog.className = `hub-badge${doneCount === dailyEntries.length ? " is-done" : ""}`;
-    prog.textContent = `Today: ${doneCount} / ${dailyEntries.length}`;
+    prog.textContent = frontWords.todayDone(doneCount, dailyEntries.length);
     dailyMeta.append(prog);
     if (status.streak > 0) {
       const streak = document.createElement("span");
       streak.className = "hub-badge hub-streak";
-      streak.textContent = `🔥 ${status.streak} ${status.streak === 1 ? "day" : "days"}`;
+      streak.textContent = frontWords.streak(status.streak);
       dailyMeta.append(streak);
     }
 
@@ -187,10 +194,10 @@ function renderHub(): void {
       title.textContent = entry.game.title;
       const sub = document.createElement("span");
       sub.className = "hub-card-sub";
-      sub.textContent = DAILY_SUBTITLES[entry.game.id] ?? entry.game.description ?? "";
+      sub.textContent = frontWords.dailySubtitles[entry.game.id] ?? entry.game.description ?? "";
       const state = document.createElement("span");
       state.className = `hub-card-state${done ? " is-done" : ""}`;
-      state.textContent = done ? "✓ Cleared" : "Play today →";
+      state.textContent = done ? frontWords.cleared : frontWords.playToday;
       body.append(title, sub, state);
       main.append(body);
       main.onclick = () => open(entry, { daily: true });
@@ -200,7 +207,7 @@ function renderHub(): void {
       const practice = document.createElement("button");
       practice.type = "button";
       practice.className = "hub-practice-link";
-      practice.textContent = entry.levels.length > 1 ? `Practice (${entry.levels.length} levels)` : "Practice";
+      practice.textContent = frontWords.practice(entry.levels.length);
       practice.onclick = () => open(entry, { daily: false });
       foot.append(practice);
 
@@ -228,10 +235,10 @@ function renderHub(): void {
     title.textContent = doubles.game.title;
     const sub = document.createElement("span");
     sub.className = "hub-card-sub";
-    sub.textContent = "Reach 2048 for +5 pt · High-score board";
+    sub.textContent = frontWords.doublesGoal;
     const state = document.createElement("span");
     state.className = `hub-card-state${reached ? " is-done" : ""}`;
-    state.textContent = reached ? "✓ 2048 Reached (+5 pt)" : "Play →";
+    state.textContent = reached ? frontWords.doublesReached : frontWords.play;
     body.append(title, sub, state);
     main.append(body);
     main.onclick = () => open(doubles, { daily: false });
@@ -268,10 +275,10 @@ function nextDailyFor(currentId: string): { label: string; go: () => void } | nu
   const nextId = candidates[0];
   if (nextId) {
     const nextEntry = byId.get(nextId)!;
-    return { label: `Next daily: ${nextEntry.game.title} →`, go: () => open(nextEntry, { daily: true }) };
+    return { label: frontWords.nextDaily(nextEntry.game.title), go: () => open(nextEntry, { daily: true }) };
   }
   return {
-    label: status.completed[currentId] ? "All daily challenges done · Back to Home" : "Back to Today's Challenges",
+    label: status.completed[currentId] ? frontWords.allDailiesDone : frontWords.backToChallenges,
     go: close,
   };
 }
@@ -345,7 +352,7 @@ function open(entry: Entry, opts?: { daily?: boolean }): void {
     icon: gameIcon(entry.game.id, "game-icon gs-header-icon"),
     address,
     ...(board ? { board } : {}),
-    ...(entry.game.daily?.secret ? { held: heldOf(entry.game.id) } : {}),
+    ...(entry.game.daily?.secret ? { held: heldOf(entry.game.id, frontWords) } : {}),
     ...(onDailyClear ? { onDailyClear } : {}),
     onCleared: ({ daily, won, score }) => {
       if (!daily) return;
@@ -378,7 +385,7 @@ for (const entry of entries) {
   const name = document.createElement("strong");
   name.textContent = entry.game.title;
   const about = document.createElement("span");
-  about.textContent = `${entry.game.description ?? ""}${entry.levels.length > 1 ? ` · ${entry.levels.length} levels` : ""}`;
+  about.textContent = `${entry.game.description ?? ""}${entry.levels.length > 1 ? ` · ${frontWords.levels(entry.levels.length)}` : ""}`;
   text.append(name, about);
   button.append(text);
   button.onclick = () => open(entry);
@@ -406,7 +413,7 @@ void (async () => {
     const name = document.createElement("strong");
     name.textContent = one.title;
     const about = document.createElement("span");
-    about.textContent = `${one.author ? `by ${one.author} · ` : ""}♥ ${one.likeCount}`;
+    about.textContent = `${one.author ? `${frontWords.by(one.author)} · ` : ""}♥ ${one.likeCount}`;
     link.append(name, about);
     const item = document.createElement("li");
     item.append(link);

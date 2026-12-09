@@ -283,7 +283,9 @@ Consequences that span files:
   day) are `SHELL_WORDS` in `src/shell-words.ts`, chosen by `PlayerOptions.language` (the page decides; English when
   none is given); the English is pinned to what the shell always said (`tests/shell-words.test.ts`), because browser
   tests and shared results read it. Words the site sends (a refusal of a score) stay as the site wrote them. The front
-  page is still English only.
+  page's words are `FRONT_WORDS` in `playground/front-words.ts` (pinned the same way, `tests/front-words.test.ts`); its
+  markup marks each with `data-word`, written over once before anything is drawn. Key names beside a button (`Z`,
+  `Space`) and a game's own words are never translated.
 - **Games people make are shared by address only** (`SHARING_PLAN.md` is the brief). `share/api.ts` is the service —
   check, share, read, take down, report — as a function from a Request and a store, with no Cloudflare in it:
   `tests/share.test.ts` runs it with a Map, `functions/api/[[path]].ts` runs it on Pages with a KV namespace (`GAMES`

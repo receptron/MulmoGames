@@ -59,6 +59,19 @@ test.describe("in a Japanese browser", () => {
     await expect(player.getByRole("button", { name: /^Undo/ })).toBeVisible();
   });
 
+  test("the front page speaks Japanese, its markup included, and says so in <html lang>", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+    await expect(page.locator("#all-games-heading")).toHaveText("すべてのゲーム");
+    await expect(page.locator(".hub-top .tag")).toContainText("自分で作る");
+    await expect(page.locator("#daily-hub h2")).toHaveText("今日のチャレンジ");
+    await expect(page.locator("#daily-hub .hub-card-state").first()).toHaveText("今日の問題を遊ぶ →");
+
+    await page.goto("/?lang=en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("#all-games-heading")).toHaveText("All Games");
+  });
+
   test("the make page speaks Japanese with nothing chosen", async ({ page }) => {
     await page.goto("/make");
     await expect(page.locator("h1")).toContainText("ゲームを作る");
