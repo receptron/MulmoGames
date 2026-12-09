@@ -63,23 +63,6 @@ const THINGS: Shape[][] = [
   ],
 ];
 
-/** Somebody on a map, small: the head, the hair and what they wear. The first is the hero. */
-const person = (cloth: string, hair: string, skin = "#f1c9a5"): Shape[] => [
-  ellipse(50, 92, 26, 6, "#000000", { opacity: 0.25 }),
-  rect(28, 52, 44, 38, cloth, { round: 14 }),
-  circle(50, 36, 22, skin),
-  { path: "M28 36 Q 30 10 50 12 Q 70 10 72 36 Q 60 22 50 24 Q 40 22 28 36 Z", fill: hair },
-  circle(42, 40, 3, "#1a1a1a"),
-  circle(58, 40, 3, "#1a1a1a"),
-];
-const PEOPLE: Shape[][] = [
-  person("#2f5fd0", "#5a3a1a"),
-  person("#7b5ea7", "#e8e4dc"),
-  person("#b9812e", "#3a2a1a"),
-  person("#c0564a", "#8a4a2a"),
-  person("#4f9a8a", "#f2c14e"),
-];
-
 const said = (text: string, yomi: string) => ({ text, yomi });
 
 export const RPG_TEMPLATE = {
@@ -127,13 +110,16 @@ export const RPG_TEMPLATE = {
     },
     assets: {
       sheets: {
-        // The ground, the things and the people on a map are drawn by the script.
+        // The ground and the things on a map are drawn by the script.
         tiles: { cell: 96, draw: TILES },
         things: { cell: 96, draw: THINGS },
-        people: { cell: 96, draw: PEOPLE },
         // Generated pictures, each cut in a 2 × 2 grid: the faces of those who speak, and what is fought.
         faces: { src: "asset:REPLACEface1", grid: [2, 2] },
-        foes: { src: "asset:REPLACEfoes1", grid: [2, 2] },
+        foes: { src: "asset:REPLACEfoes1", grid: [2, 2], cutout: true },
+        // The hero walking: four rows (down, left, right, up) of four steps.
+        hero: { src: "asset:REPLACEhero1", grid: [4, 4], cutout: true },
+        // Four of the people who stand on the maps.
+        folk: { src: "asset:REPLACEfolk1", grid: [2, 2], cutout: true },
       },
     },
     data: {
@@ -380,10 +366,10 @@ export const RPG_TEMPLATE = {
       },
       // Stepped on, it heals.
       spring: { view: { shape: "ring", color: "#7dcfff", size: 1, layer: 1, sprite: { sheet: "things", frames: 3 } } },
-      // Somebody to talk to: `name` is an entry of `data.people`, `look` their picture in the sheet `people`.
+      // Somebody to talk to: `name` is an entry of `data.people`, `look` their picture in the sheet `folk`.
       person: {
-        components: { solid: true, name: "", look: 3 },
-        view: { shape: "circle", color: "#ff9e64", size: 1, layer: 2, sprite: { sheet: "people", by: "look", frames: { 1: 1, 2: 2, 3: 3, 4: 4 } } },
+        components: { solid: true, name: "", look: 0 },
+        view: { shape: "circle", color: "#ff9e64", size: 1, layer: 2, sprite: { sheet: "folk", by: "look", frames: { 0: 0, 1: 1, 2: 2, 3: 3 } } },
       },
       // Somebody who must be fought: `name` is an entry of `data.foes` (and of `data.people`, for what they say first);
       // beaten, they are gone and the player has `flag`.
@@ -392,8 +378,22 @@ export const RPG_TEMPLATE = {
         view: { shape: "diamond", color: "#3b1d3f", size: 1.2, layer: 3, sprite: { sheet: "things", frames: 4 } },
       },
       hero: {
-        components: { solid: true, travels: true, hidden: false },
-        view: { shape: "circle", color: "#2f5fd0", size: 1, layer: 4, opacity: "it.hidden ? 0 : 1", sprite: { sheet: "people", frames: 0 } },
+        components: { solid: true, travels: true, hidden: false, facing: "down" },
+        view: {
+          shape: "circle",
+          color: "#2f5fd0",
+          size: 1,
+          layer: 4,
+          opacity: "it.hidden ? 0 : 1",
+          // Walking: the row of the way faced, its four steps played while the hero moves, the first at rest.
+          sprite: {
+            sheet: "hero",
+            by: "facing",
+            frames: { down: [0, 1, 2, 3], left: [4, 5, 6, 7], right: [8, 9, 10, 11], up: [12, 13, 14, 15] },
+            fps: 8,
+            animate: "moving",
+          },
+        },
       },
       // The picture of what is fought, on the map `arena`.
       card: {
@@ -406,7 +406,11 @@ export const RPG_TEMPLATE = {
       { on: "start", do: [{ set: { here: "data.home.map" } }] },
       { on: "map.entered", do: [{ set: { here: "event.map" } }] },
       { on: "input.restart", do: [{ restart: true }] },
-      { on: "input.move", when: "fighting == 0", do: [{ "grid.step": { entity: "'hero'", dir: "event.dir" } }] },
+      {
+        on: "input.move",
+        when: "fighting == 0",
+        do: [{ update: { entity: "'hero'", set: { facing: "event.dir" } } }, { "grid.step": { entity: "'hero'", dir: "event.dir" } }],
+      },
       // A step: a way to another map, a spring, or something met.
       {
         on: "grid.moved",
@@ -832,9 +836,9 @@ export const RPG_TEMPLATE = {
           ],
           things: [
             { type: "hero", at: [7, 6] },
-            { type: "person", at: [4, 4], with: { name: "Odda", look: 1 } },
-            { type: "person", at: [11, 4], with: { name: "Fenn", look: 2 } },
-            { type: "person", at: [3, 7], with: { name: "Pip", look: 4 } },
+            { type: "person", at: [4, 4], with: { name: "Odda", look: 0 } },
+            { type: "person", at: [11, 4], with: { name: "Fenn", look: 1 } },
+            { type: "person", at: [3, 7], with: { name: "Pip", look: 2 } },
             { type: "spring", at: [13, 5] },
             { type: "door", at: [7, 10], with: { to: "moor", tx: 3, ty: 1 } },
           ],

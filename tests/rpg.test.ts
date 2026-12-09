@@ -145,6 +145,18 @@ describe("the RPG maker", () => {
     bot.send({ type: "input.move", dir: "up" });
     bot.send({ type: "input.move", dir: "up" });
     bot.send({ type: "input.move", dir: "left" });
+    // Walked into, she is not passed — and the hero faces her: the row of the walk that is shown.
+    expect(
+      resolveView(
+        game,
+        bot.state,
+        bot.state.entities.find((entity) => entity.type === "hero")!,
+      ).sprite,
+    ).toMatchObject({
+      sheet: "hero",
+      frames: [4, 5, 6, 7],
+      animate: "moving",
+    });
     expect(bot.state.messages[0]).toMatchObject({ who: "Odda", voice: "Odda", portrait: { sheet: "faces", frame: 0 }, yomi: expect.stringMatching(/^en-US /) });
     bot.settle();
     // Walk the moor until something is met.
@@ -204,12 +216,12 @@ describe("the RPG maker", () => {
     expect(wrong((b) => (b.game.data.people.Odda.talk[0].end = "dawn"))).toMatch(/there is no ending 'dawn' in data\.endings — endings: 'home'/);
     expect(wrong((b) => delete b.game.data.people.Odda.talk[0].end)).toMatch(/nothing ends the game/);
     expect(wrong((b) => (b.game.data.people.Pip.sheet = "kids"))).toMatch(/data\.people\.Pip\.sheet: there is no sheet 'kids'/);
-    // A face and a foe are pictures that were generated: one drawn of shapes is refused.
+    // The hero, the townsfolk, the faces and the foes are pictures that were generated: one drawn of shapes is refused.
     const blot = [[{ rect: [0, 0, 100, 100], fill: "#777" }]];
-    expect(wrong((b) => (b.game.assets.sheets.faces = { cell: 128, draw: blot }))).toMatch(
-      /assets\.sheets\.faces: a face and a foe are generated pictures, never `draw`/,
-    );
-    expect(wrong((b) => (b.game.assets.sheets.foes = { cell: 128, draw: blot }))).toMatch(/assets\.sheets\.foes: a face and a foe are generated pictures/);
+    for (const sheet of ["hero", "folk", "faces", "foes"])
+      expect(wrong((b) => (b.game.assets.sheets[sheet] = { cell: 128, draw: blot }))).toContain(
+        `assets.sheets.${sheet}: the hero, the townsfolk, the faces and the foes are generated pictures, never \`draw\``,
+      );
     // Through the server, a game with such a fault is not shown.
     const broken = template();
     broken.levels[0].maps.village.things[5].with.to = "marsh";

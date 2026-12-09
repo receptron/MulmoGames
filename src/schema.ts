@@ -592,6 +592,11 @@ export const gameSchema = z
                   grid: z.tuple([z.number().int().min(1).max(16), z.number().int().min(1).max(16)]).optional(),
                   /** Pixel art: drawn with hard pixels however large. Without it a picture is smoothed. */
                   pixelated: z.boolean().optional(),
+                  /**
+                   * The plain ground behind each cell's figure is made see-through: for a picture that was generated,
+                   * which has no transparency — each figure on one flat colour it does not wear itself.
+                   */
+                  cutout: z.boolean().optional(),
                 })
                 .strict()
                 .refine((sheet) => (sheet.cell === undefined) !== (sheet.grid === undefined), {

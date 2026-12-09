@@ -467,6 +467,9 @@ test("the role-playing game the RPG maker gives to be copied is played in the pa
   const cell = (fill: string) => [{ rect: [0, 0, 100, 100], fill }];
   doc.game.assets.sheets.faces = { cell: 128, draw: ["#7b5ea7", "#b9812e", "#4f9a8a", "#3b1d3f"].map(cell) };
   doc.game.assets.sheets.foes = { cell: 256, draw: ["#6a8f3a", "#3a6f8f", "#8f6a3a", "#5a2a6a"].map(cell) };
+  // (The pictures are generated ones, which a test has none of: drawn here, a cell for each of theirs.)
+  doc.game.assets.sheets.hero = { cell: 96, draw: Array.from({ length: 16 }, () => cell("#2f5fd0")) };
+  doc.game.assets.sheets.folk = { cell: 96, draw: ["#7b5ea7", "#b9812e", "#c0564a", "#4f9a8a"].map(cell) };
   const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
     GAMES: store,
     SHARE_WITHOUT_SIGN_IN: "1",

@@ -2,6 +2,7 @@
 // it, easing each entity from where it was to where it is now. 2D is an orthographic camera
 // looking straight down, so a 3D game changes the camera and the meshes, not this structure.
 import * as THREE from "three";
+import { cutout } from "./cutout.ts";
 import { cellOf, drawSheet } from "./draw.ts";
 import { cameraOf, resolveView, type ResolvedSprite, type ResolvedView } from "../engine.ts";
 import { SOLIDS, type Game, type ModelPart, type Scene, type SolidPart, type Texture } from "../schema.ts";
@@ -221,7 +222,8 @@ export class GridRenderer {
     for (const [name, sheet] of Object.entries(game.assets?.sheets ?? {})) {
       if ("draw" in sheet) continue;
       const url = assetUrl?.(sheet.src);
-      if (url) this.loadSheet(name, url, sheet.grid ? { grid: sheet.grid } : { cell: cellOf({ cell: sheet.cell! }) }, sheet.pixelated === true);
+      if (url)
+        this.loadSheet(name, url, sheet.grid ? { grid: sheet.grid } : { cell: cellOf({ cell: sheet.cell! }) }, sheet.pixelated === true, sheet.cutout === true);
     }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     // Pictures the script draws are there from the start: nothing is fetched for them.
@@ -391,12 +393,32 @@ export class GridRenderer {
   }
 
   /** A sheet is cut by the pixels of a cell, or into so many columns and rows of whatever size the picture turns out to be. */
-  private loadSheet(name: string, url: string, cut: { cell: [number, number] } | { grid: [number, number] }, pixelated: boolean): void {
+  private loadSheet(name: string, url: string, cut: { cell: [number, number] } | { grid: [number, number] }, pixelated: boolean, cleared: boolean): void {
     new THREE.TextureLoader().load(
       url,
-      (texture) => {
-        if (this.disposed) return texture.dispose();
-        const image = texture.image as { width: number; height: number };
+      (loaded) => {
+        if (this.disposed) return loaded.dispose();
+        const image = loaded.image as CanvasImageSource & { width: number; height: number };
+        const [columns, rows] =
+          "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
+        let texture: THREE.Texture = loaded;
+        if (cleared) {
+          // The ground behind each figure goes: the picture is painted again without it.
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const context = canvas.getContext("2d", { willReadFrequently: true })!;
+            context.drawImage(image, 0, 0);
+            const data = context.getImageData(0, 0, canvas.width, canvas.height);
+            cutout(data.data, canvas.width, canvas.height, columns, rows);
+            context.putImageData(data, 0, 0);
+            texture = new THREE.CanvasTexture(canvas);
+            loaded.dispose();
+          } catch {
+            // (A picture whose pixels the page may not read is shown as it came.)
+          }
+        }
         if (pixelated) {
           // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
           texture.magFilter = THREE.NearestFilter;
@@ -406,8 +428,6 @@ export class GridRenderer {
           this.smoothed(texture);
         }
         texture.colorSpace = THREE.SRGBColorSpace;
-        const [columns, rows] =
-          "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
         const cell: [number, number] =
           "grid" in cut ? [Math.max(1, Math.floor(image.width / columns)), Math.max(1, Math.floor(image.height / rows))] : cut.cell;
         this.sheets.set(name, { texture, columns, rows, cell });

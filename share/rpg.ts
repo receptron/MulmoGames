@@ -191,16 +191,17 @@ export function rpgProblems(game: unknown, levels: unknown): string[] {
     if (foe.music !== undefined && (!named(foe.music) || !sounds.includes(foe.music)))
       problems.push(`data.foes.${name}.music: there is no sound '${String(foe.music)}' — sounds: ${among(sounds)}`);
   }
-  // The faces and the foes are pictures that were generated: shapes make neither.
+  // The hero, the townsfolk, the faces and the foes are pictures that were generated: shapes make none of them.
   const all = record(record(doc.assets)?.sheets) ?? {};
   const shown = [
     ...Object.values(people).map((person) => person.sheet),
     ...[cardView, ...list(cardView?.states).map(record)].map((view) => record(view?.sprite)?.sheet),
+    ...["hero", "person"].map((kind) => record(record(record(archetypes[kind])?.view)?.sprite)?.sheet),
   ].filter(named);
   for (const sheet of new Set(shown))
     if (Array.isArray(record(all[sheet])?.draw))
       problems.push(
-        `assets.sheets.${sheet}: a face and a foe are generated pictures, never \`draw\` — generate one square picture of four in a 2×2 grid, attach it with upload_image, and write \`{ "src": "<the reference>", "grid": [2, 2] }\``,
+        `assets.sheets.${sheet}: the hero, the townsfolk, the faces and the foes are generated pictures, never \`draw\` — generate the picture as the guide tells, attach it with upload_image, and write its reference in \`src\` with the template's \`grid\``,
       );
   for (const [name, item] of Object.entries(items)) if (!named(item.name)) problems.push(`data.items.${name}.name: every item has a name to show`);
 
@@ -333,9 +334,9 @@ export function rpgNotes(game: unknown, levels: unknown): string {
 export const RPG_INSTRUCTIONS = [
   "This is the MulmoGames RPG Maker: it makes one kind of work — an original role-playing game: a hero walking maps seen from above (a town, the country, a cave), people to talk to who say something new as the quest moves on, a shop, chests, a locked gate, foes met by chance and fought by choosing what to do, levels gained, a boss, and an ending. The game is pure data (MulmoGameScript), played by the MulmoGames engine inside this conversation.",
   "When the user asks for an RPG, a role-playing game, a quest or an adventure with fights while this is connected, make it here and show it with play_game — never as raw HTML, a canvas or custom code, and never as text alone.",
-  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete RPG to copy: keep its rules, procedures, functions, state and controls exactly and write only the tables of data (people, foes, items, lands, maps, endings), the level's maps, the pictures and the sounds; 2) plan before writing: a premise and what the quest is for, 3 to 5 maps, 5 to 8 people, 4 to 8 foes and a boss, what is sold, and the flags that move the quest on; 3) generate the pictures — one square picture of four faces in a 2×2 grid for those who speak, one square picture of four foes in a 2×2 grid — and attach each with upload_image; 4) write the maps row by row and count each row's length; 5) call check_game and mend everything it reports, notes included; 6) show it with play_game; 7) share_game only when the user asks.",
+  "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete RPG to copy: keep its rules, procedures, functions, state and controls exactly and write only the tables of data (people, foes, items, lands, maps, endings), the level's maps, the pictures and the sounds; 2) plan before writing: a premise and what the quest is for, 3 to 5 maps, 5 to 8 people, 4 to 8 foes and a boss, what is sold, and the flags that move the quest on; 3) generate the four pictures, each square — the hero's walk (a 4×4 grid: four ways faced, four steps each), four townsfolk (2×2), four faces (2×2), four foes (2×2) — and attach each with upload_image; 4) write the maps row by row and count each row's length; 5) call check_game and mend everything it reports, notes included; 6) show it with play_game; 7) share_game only when the user asks.",
   "The lines people say are spoken by the player's own browser, inside this conversation too: the voice is made ready from the moment the game is shown (its model is fetched once, which takes a minute or so the first time). Write `yomi` for every line somebody says, and tell the user in a line that the voices begin shortly.",
-  "The faces and the foes are always generated pictures attached with upload_image — never drawn with `draw`, however short the request: check_game refuses a face or a foe that is drawn. Generate both pictures before writing the script.",
+  "The hero, the townsfolk, the faces and the foes are always generated pictures attached with upload_image — never drawn with `draw`, however short the request: check_game refuses one that is drawn. Generate the four pictures before writing the script.",
 ].join("\n");
 
 export const RPG_FIRST = [
@@ -353,7 +354,7 @@ export const RPG_FIRST = [
   "- **Close every map with solid ground** all round, except where a `door` stands. A town is 14 to 20 across and 10 to 14 down; the country is larger (20 to 30 across); a cave is passages one cell wide with a few rooms. Leave a clear way from every door to everything the quest needs.",
   '- `{ "type": "hero", "at": [x, y] }` — once, on the starting map. `at` is [column, row] from 0.',
   '- `{ "type": "door", "at": [x, y], "with": { "to": "<map>", "tx": x, "ty": y } }` — stepping on it goes to the cell (`tx`, `ty`) of the map `to`. **Arrive on open ground beside the door that leads back, never on it.** Put a door in the gap of a map\'s edge; every map has a door back.',
-  '- `{ "type": "person", "at": [x, y], "with": { "name": "<an entry of data.people>", "look": 1 } }` — walked into, they talk. `look` is their small picture on the map, a cell of the sheet `people` (1 to 4 in the template; cell 0 is the hero). For a fifth, draw one more cell and add it to `archetypes.person.view.sprite.frames` (`"5": 5`).',
+  '- `{ "type": "person", "at": [x, y], "with": { "name": "<an entry of data.people>", "look": 1 } }` — walked into, they talk. `look` is their small picture on the map, a cell of the sheet `folk` (0 to 3); two people may share one.',
   '- `{ "type": "chest", "at": [x, y], "with": { "gold": 12, "item": "herb" } }` — walked into, it gives them (`item` may be `""`) and is gone.',
   '- `{ "type": "gate", "at": [x, y], "with": { "needs": "key", "says": "An iron gate. It is locked." } }` — opens for whoever carries the item `needs`. Put it in a passage one cell wide, so that there is no way round.',
   '- `{ "type": "spring", "at": [x, y] }` — stepped on, it heals. One in the town.',
@@ -385,12 +386,15 @@ export const RPG_FIRST = [
   "",
   "## The pictures",
   "",
-  "- **The ground, the things and the small people on a map are drawn by the script** (the sheets `tiles`, `things`, `people`: `draw`, a list of cells of shapes — see the reference below). Keep the template's, recolour them for your world, and add a cell for each new kind of ground or person.",
+  "- **Four pictures are generated**, all in one style, each square (1024×1024): the hero walking, the townsfolk, the faces, the foes. **The ground and the things on a map are drawn by the script** (the sheets `tiles` and `things`: `draw`, a list of cells of shapes — see the reference below): keep the template's, recolour them for your world, and add a cell for each new kind of ground.",
+  '- **A figure that stands on a map or in a fight is cut out of its picture** (`"cutout": true` on the sheets `hero`, `folk` and `foes`): whatever plain colour is around it in its cell is made see-through. So ask for **one flat background colour that the figure does not wear** — plain magenta (#ff00ff) is safe — with no shadow on the ground, no gradient, no border and no lines between the cells.',
+  '- **The hero walking** (`assets.sheets.hero`, `"grid": [4, 4]`): ask for *a sprite sheet of one character for a top-down role-playing game, seen from a little above, in a 4×4 grid of sixteen equal square cells. Row 1: walking toward the viewer. Row 2: walking to the left. Row 3: walking to the right. Row 4: walking away, seen from behind. In each row, four steps of a walk: standing, left foot forward, standing, right foot forward. The same character, the same size and at the same place in every cell, whole from head to feet, centred, filling most of its cell.* The rules face the hero the way they are sent and play the row while they move; the first cell of a row is the hero at rest.',
+  "- **The townsfolk** (`assets.sheets.folk`, `\"grid\": [2, 2]`): one picture of four different people standing, facing the viewer, each whole from head to feet and centred in its quarter, in the hero's size and style. A person's `look` (0 to 3) says which.",
   '- **The faces**: generate one square picture (1024×1024) of four portraits in a 2×2 grid of four equal quarters — the four who speak most (the boss among them, if it speaks) — each head and shoulders on a plain background, no text, no frame lines. Attach it with `upload_image` and put the reference in `assets.sheets.faces.src`, with `"grid": [2, 2]`. For more than four, a second picture is a second sheet (`faces2`), named by those people\'s `sheet`.',
-  '- **The foes**: one square picture (1024×1024) of four creatures in a 2×2 grid, each whole and centred in its quarter on a dark plain background, in one style, no text. Attach it and put the reference in `assets.sheets.foes.src` with `"grid": [2, 2]`. For more than four, attach a second picture as the sheet `foes2`, give those foes `frame` 4 to 7, and add to `archetypes.card.view` the states `"states": [{ "when": "it.frame >= 4", "sprite": { "sheet": "foes2", "by": "frame", "frames": { "4": 0, "5": 1, "6": 2, "7": 3 } } }]` (name only the frames that are there).',
-  "- **One style, repeated**: decide the art style once (for example: 'storybook gouache, warm earth colours, soft edges') and put the very same words in both prompts.",
+  '- **The foes**: one square picture (1024×1024) of four creatures in a 2×2 grid, each whole and centred in its quarter on the flat background colour, in one style, no text. Attach it and put the reference in `assets.sheets.foes.src` with `"grid": [2, 2]` and `"cutout": true`. For more than four, attach a second picture as the sheet `foes2`, give those foes `frame` 4 to 7, and add to `archetypes.card.view` the states `"states": [{ "when": "it.frame >= 4", "sprite": { "sheet": "foes2", "by": "frame", "frames": { "4": 0, "5": 1, "6": 2, "7": 3 } } }]` (name only the frames that are there).',
+  "- **One style, repeated**: decide the art style once (for example: 'storybook gouache, warm earth colours, soft edges') and put the very same words in all four prompts, with the hero described in the same words wherever they appear.",
   "- Each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG. An address of the internet in `src` shows nothing.",
-  "- **A face and a foe are never drawn with `draw`**: shapes make a face of a dozen blots, and check_game refuses it. Generate the two pictures first, before the script is written, whether or not the user spoke of pictures.",
+  "- **None of the four is ever drawn with `draw`**: shapes make a face of a dozen blots, and check_game refuses it. Generate the four pictures first, before the script is written, whether or not the user spoke of pictures.",
   "",
   "## The voices, the music and the sounds",
   "",
@@ -418,7 +422,7 @@ export function rpgGuide(whole: string): string {
     "```json\n" + JSON.stringify(RPG_TEMPLATE.game) + "\n```",
     "Its one level:",
     "```json\n" + JSON.stringify(RPG_TEMPLATE.levels[0]) + "\n```",
-    "(The `src` of `faces` and `foes` are placeholders: replace each with a reference from upload_image.)",
+    "(The `src` of `hero`, `folk`, `faces` and `foes` are placeholders: replace each with a reference from upload_image.)",
     "# Reference",
     ...SECTIONS.map((heading) => sectionOf(whole, heading).replace(/^#+ /, "## ")),
   ].join("\n\n");

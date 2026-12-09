@@ -199,6 +199,9 @@
                   },
                   "pixelated": {
                     "type": "boolean"
+                  },
+                  "cutout": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
