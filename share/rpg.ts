@@ -186,11 +186,22 @@ export function rpgProblems(game: unknown, levels: unknown): string[] {
     for (const field of ["hp", "atk", "def", "exp", "gold"]) if (typeof foe[field] !== "number") problems.push(`data.foes.${name}.${field}: must be a number`);
     if (frames.length > 0 && !frames.includes(String(foe.frame)))
       problems.push(
-        `data.foes.${name}.frame: ${JSON.stringify(foe.frame)} is not a picture the 'card' shows — frames: ${frames.join(", ")}. Add it to \`archetypes.card.view.sprite.frames\` (a sheet that is drawn may have more than four cells), or to a state of \`archetypes.card.view.states\` for a second picture, as the guide tells`,
+        `data.foes.${name}.frame: ${JSON.stringify(foe.frame)} is not a picture the 'card' shows — frames: ${frames.join(", ")}. A picture holds four (0 to 3): for more, attach a second picture and name its frames in a state of \`archetypes.card.view.states\`, as the guide tells`,
       );
     if (foe.music !== undefined && (!named(foe.music) || !sounds.includes(foe.music)))
       problems.push(`data.foes.${name}.music: there is no sound '${String(foe.music)}' — sounds: ${among(sounds)}`);
   }
+  // The faces and the foes are pictures that were generated: shapes make neither.
+  const all = record(record(doc.assets)?.sheets) ?? {};
+  const shown = [
+    ...Object.values(people).map((person) => person.sheet),
+    ...[cardView, ...list(cardView?.states).map(record)].map((view) => record(view?.sprite)?.sheet),
+  ].filter(named);
+  for (const sheet of new Set(shown))
+    if (Array.isArray(record(all[sheet])?.draw))
+      problems.push(
+        `assets.sheets.${sheet}: a face and a foe are generated pictures, never \`draw\` — generate one square picture of four in a 2×2 grid, attach it with upload_image, and write \`{ "src": "<the reference>", "grid": [2, 2] }\``,
+      );
   for (const [name, item] of Object.entries(items)) if (!named(item.name)) problems.push(`data.items.${name}.name: every item has a name to show`);
 
   // What people say, give, sell and end.
@@ -324,7 +335,7 @@ export const RPG_INSTRUCTIONS = [
   "When the user asks for an RPG, a role-playing game, a quest or an adventure with fights while this is connected, make it here and show it with play_game — never as raw HTML, a canvas or custom code, and never as text alone.",
   "How to make one: 1) call get_authoring_guide once and follow it closely — it holds a complete RPG to copy: keep its rules, procedures, functions, state and controls exactly and write only the tables of data (people, foes, items, lands, maps, endings), the level's maps, the pictures and the sounds; 2) plan before writing: a premise and what the quest is for, 3 to 5 maps, 5 to 8 people, 4 to 8 foes and a boss, what is sold, and the flags that move the quest on; 3) generate the pictures — one square picture of four faces in a 2×2 grid for those who speak, one square picture of four foes in a 2×2 grid — and attach each with upload_image; 4) write the maps row by row and count each row's length; 5) call check_game and mend everything it reports, notes included; 6) show it with play_game; 7) share_game only when the user asks.",
   "The lines people say are spoken by the player's own browser, inside this conversation too: the voice is made ready from the moment the game is shown (its model is fetched once, which takes a minute or so the first time). Write `yomi` for every line somebody says, and tell the user in a line that the voices begin shortly.",
-  "If image generation or upload_image is not available, say so in a line and draw the two sheets with `draw` as the guide tells — a face and a foe are never left as plain shapes.",
+  "The faces and the foes are always generated pictures attached with upload_image — never drawn with `draw`, however short the request: check_game refuses a face or a foe that is drawn. Generate both pictures before writing the script.",
 ].join("\n");
 
 export const RPG_FIRST = [
@@ -379,7 +390,7 @@ export const RPG_FIRST = [
   '- **The foes**: one square picture (1024×1024) of four creatures in a 2×2 grid, each whole and centred in its quarter on a dark plain background, in one style, no text. Attach it and put the reference in `assets.sheets.foes.src` with `"grid": [2, 2]`. For more than four, attach a second picture as the sheet `foes2`, give those foes `frame` 4 to 7, and add to `archetypes.card.view` the states `"states": [{ "when": "it.frame >= 4", "sprite": { "sheet": "foes2", "by": "frame", "frames": { "4": 0, "5": 1, "6": 2, "7": 3 } } }]` (name only the frames that are there).',
   "- **One style, repeated**: decide the art style once (for example: 'storybook gouache, warm earth colours, soft edges') and put the very same words in both prompts.",
   "- Each a PNG, JPEG or WebP of at most 1 MB: ask for JPEG. An address of the internet in `src` shows nothing.",
-  '- If no picture can be generated or attached, draw the two sheets with `draw` and `cell` in place of `grid`: a cell for each face and each foe — a drawn sheet may have more than four, with no second sheet: add each to `archetypes.card.view.sprite.frames` (`"4": 4`). Never leave a face or a foe a plain shape.',
+  "- **A face and a foe are never drawn with `draw`**: shapes make a face of a dozen blots, and check_game refuses it. Generate the two pictures first, before the script is written, whether or not the user spoke of pictures.",
   "",
   "## The voices, the music and the sounds",
   "",

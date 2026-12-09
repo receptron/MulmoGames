@@ -305,7 +305,8 @@ Consequences that span files:
   `data.foes`, `data.items`, `data.lands`, `data.maps`, `data.endings`) and the level's maps. A fight is on a map of its
   own (`arena`: the hero hidden, a `card` showing the foe's picture) and comes back to where it began (`map.entered` keeps
   the map's name in `here`); a hero that falls wakes at `data.home`, so nothing is lost but gold. The ground and the
-  small people are `draw` sheets; the faces and the foes are two generated pictures cut 2 × 2. `rpgProblems` reads the
+  small people are `draw` sheets; the faces and the foes are two generated pictures cut 2 × 2. A face or a foe drawn with `draw` is refused by
+  the check: offered as a way out for a host that cannot attach, it was the way an assistant took every time. `rpgProblems` reads the
   maps against the tables (a door to no map or onto something solid, somebody not in the tables, a flag nothing gives,
   talk that gives a thing every time, nothing that ends the game); `tests/bots-rpg.ts` is a hero that plays any game
   built on the template, and `tests/rpg.test.ts` plays the template to its end with it.

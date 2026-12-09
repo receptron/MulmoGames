@@ -204,6 +204,12 @@ describe("the RPG maker", () => {
     expect(wrong((b) => (b.game.data.people.Odda.talk[0].end = "dawn"))).toMatch(/there is no ending 'dawn' in data\.endings — endings: 'home'/);
     expect(wrong((b) => delete b.game.data.people.Odda.talk[0].end)).toMatch(/nothing ends the game/);
     expect(wrong((b) => (b.game.data.people.Pip.sheet = "kids"))).toMatch(/data\.people\.Pip\.sheet: there is no sheet 'kids'/);
+    // A face and a foe are pictures that were generated: one drawn of shapes is refused.
+    const blot = [[{ rect: [0, 0, 100, 100], fill: "#777" }]];
+    expect(wrong((b) => (b.game.assets.sheets.faces = { cell: 128, draw: blot }))).toMatch(
+      /assets\.sheets\.faces: a face and a foe are generated pictures, never `draw`/,
+    );
+    expect(wrong((b) => (b.game.assets.sheets.foes = { cell: 128, draw: blot }))).toMatch(/assets\.sheets\.foes: a face and a foe are generated pictures/);
     // Through the server, a game with such a fault is not shown.
     const broken = template();
     broken.levels[0].maps.village.things[5].with.to = "marsh";
@@ -232,7 +238,7 @@ describe("the RPG maker", () => {
     mixed.game.data.people.Pip.talk[0].lines[0] = { text: "広場の泉はどんな傷も治すよ。", yomi: "" };
     expect(rpgNotes(mixed.game, mixed.levels)).toMatch(/the game's own words are still in English \("bars the way…", "You strike the…"/);
     expect(rpgNotes(template().game, template().levels)).not.toMatch(/still in English/);
-    // More foes than four: a drawn sheet with more cells, or a second sheet named by a state of the card.
+    // More foes than four: a second picture named by a state of the card.
     const more = template();
     more.game.data.foes["Reed Biter"].frame = 5;
     more.game.archetypes.card.view.states = [{ when: "it.frame >= 4", sprite: { sheet: "foes", by: "frame", frames: { 4: 0, 5: 1 } } }];
