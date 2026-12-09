@@ -528,6 +528,43 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     loop();
   };
 
+  // One play is heard at a time. An assistant's conversation holds a view for every version of a work it showed, each
+  // a page of its own that goes on playing its music when the reader has moved to the next: a play that is touched says
+  // so to the others of its origin, and one that hears it, or has gone out of sight, falls silent until it is touched
+  // again — its music, its voice and its reading on by itself. (Looks and sounds only: the play itself is where it was.)
+  const mine = `${Date.now()}.${Math.random()}`;
+  let others: BroadcastChannel | null = null;
+  const quieten = () => {
+    if (!touched) return;
+    touched = false;
+    stopMusic();
+    window.clearTimeout(autoTimer);
+    saying = "";
+    hush();
+    root.dataset.hushed = "1";
+  };
+  const touchedNow = () => {
+    if (!touched) others?.postMessage(mine);
+    touched = true;
+    delete root.dataset.hushed;
+  };
+  try {
+    others = new BroadcastChannel("mulmogamescript.heard");
+    others.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data !== mine) quieten();
+    };
+  } catch {
+    // (A page that has no such channel: each play sounds for itself.)
+  }
+  // Out of sight is all of it: a view scrolled away in a conversation, not one a corner of which has left the screen.
+  const seen =
+    typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => entries.some((entry) => !entry.isIntersecting) && quieten());
+  seen?.observe(root);
+  disposals.push(() => {
+    others?.close();
+    seen?.disconnect();
+  });
+
   // Steps of the last input still waiting to be shown. The session is already at the final state;
   // only the picture lags behind, so a new input may cut the rest short.
   let pending: Frame[] = [];
@@ -672,6 +709,12 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const hurried = (): boolean => {
     if (!writing) return false;
     wrote(true);
+    // (Hurrying the words is a touch too: a play that had fallen silent is heard again from it.)
+    if (!touched) {
+      touchedNow();
+      music();
+      if (voiced) say();
+    }
     return true;
   };
   const showMessage = () => {
@@ -1242,7 +1285,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
 
   const send = (input: GameEvent) => {
     flush();
-    touched = true;
+    touchedNow();
     // A message answered, or a play begun again: the line shown after it is another, even with the same words.
     if (input.type === "input.confirm" || input.type === "input.choose" || input.type === "input.restart") {
       saying = "";
@@ -1397,7 +1440,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     };
     voice.onclick = () => {
       setVoiceOff(!voiceOff());
-      touched = true;
+      touchedNow();
       // Turned off, the lines still to be made were given up: turned on again, they are asked for anew.
       ahead = "";
       say();
@@ -1427,7 +1470,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
       if (!auto) return;
       // Asking for it is a touch: the line shown is said now if it was waiting for one, and read on from when it ends
       // — or from now, if it was heard already or is not spoken.
-      touched = true;
+      touchedNow();
       const before = saying;
       say();
       if (saying !== before) return;
