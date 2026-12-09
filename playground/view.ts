@@ -105,19 +105,81 @@ const playIn = (value: unknown): Play | null => {
   return typeof play.game === "object" && play.game !== null && Array.isArray(play.levels) ? (play as Play) : null;
 };
 
-// What the assistant asked for: for play_game and share_game the game itself is in the arguments, before any result.
+// A game is told twice: as what the assistant asked for (the game, in the arguments) and as what the tool answered (the
+// game again, with the addresses of its pictures). A game with attached pictures waits for the answer — begun from the
+// arguments it would be played without them, and a host that hands the answer over late, or in pieces, left it so.
+type Bridge = { toolResponseMetadata?: { play?: unknown }; toolOutput?: { assets?: unknown } };
+const bridge = (): Bridge | undefined => (window as unknown as { openai?: Bridge }).openai;
+const addresses = (value: unknown): Record<string, string> | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length > 0 ? (value as Record<string, string>) : null;
+/** What was asked for and is not yet shown: a game whose pictures' addresses have not come. */
+let held: Play | null = null;
+let waited = 0;
+/** True once a held game was shown without its pictures, for want of them: they are still taken if they come. */
+let bare = false;
+/** How long a held game waits for its pictures before it is shown without them, and how often the host's bridge is looked at meanwhile. */
+const WAIT_MS = 12_000;
+const LOOK_MS = 250;
+
+/** What the host has of the answer by now: the whole of it, or the pictures' addresses for the game that is held. */
+function answered(result?: { _meta?: unknown; structuredContent?: unknown }): Play | null {
+  const meta = (result?._meta ?? {}) as { play?: unknown };
+  const structured = (result?.structuredContent ?? {}) as { play?: unknown; assets?: unknown };
+  // ChatGPT also keeps what only the view is to see, and what the tool answered, where its own bridge has them.
+  const whole = playIn(meta.play) ?? playIn(structured.play) ?? playIn(bridge()?.toolResponseMetadata?.play);
+  if (whole) return whole;
+  const assets = addresses(structured.assets) ?? addresses(bridge()?.toolOutput?.assets);
+  return held && assets ? { ...held, assets } : null;
+}
+function settle(play: Play, without = false): void {
+  held = null;
+  bare = without;
+  window.clearInterval(waited);
+  show(play);
+}
+/** Looks at the host's bridge until the answer is there, and shows the held game as it is when it never comes. */
+function wait(): void {
+  window.clearInterval(waited);
+  const from = Date.now();
+  waited = window.setInterval(() => {
+    const play = answered();
+    if (play) settle(play);
+    else if (Date.now() - from > WAIT_MS) {
+      window.clearInterval(waited);
+      // (What it was waiting for may come yet: it is kept in mind, and the game is shown again with its pictures then.)
+      if (held) {
+        const shown = held;
+        settle(shown, true);
+        held = shown;
+      }
+    }
+  }, LOOK_MS);
+}
+
 app.addEventListener("toolinput", (params) => {
   const play = playIn(params.arguments);
-  if (play) show(play);
+  if (!play) return;
+  // (Attached pictures are written "asset:…": only such a game has anything to wait for.)
+  if (!JSON.stringify((play.game as { assets?: unknown }).assets ?? null).includes('"asset:')) return settle(play);
+  held = play;
+  wait();
 });
 app.addEventListener("toolresult", (result) => {
-  const meta = (result._meta ?? {}) as { play?: unknown };
-  const structured = (result.structuredContent ?? {}) as { play?: unknown };
-  // ChatGPT also keeps what only the view is to see where its own bridge has it.
-  const kept = (window as unknown as { openai?: { toolResponseMetadata?: { play?: unknown } } }).openai?.toolResponseMetadata?.play;
-  const play = playIn(meta.play) ?? playIn(structured.play) ?? playIn(kept);
-  if (play) show(play);
-  else if (result.isError && !player) say(t("notShown"));
+  const play = answered(result);
+  if (play) return settle(play);
+  if (result.isError) {
+    // Refused: what was asked for is not played as if it had been shown.
+    held = null;
+    window.clearInterval(waited);
+    if (!player) say(t("notShown"));
+    return;
+  }
+  // The answer is here and the game is not in it yet: the host's bridge may still be filling.
+  wait();
+});
+window.addEventListener("openai:set_globals", () => {
+  const play = answered();
+  if (play && (held || !player || bare)) settle(play);
 });
 app.addEventListener("hostcontextchanged", fit);
 window.addEventListener("resize", fit);

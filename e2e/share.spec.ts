@@ -466,9 +466,9 @@ const policyOf = (csp: { resourceDomains: string[]; connectDomains: string[]; fr
 };
 
 /** The host's half: the view in a frame, told what the tool was asked and what it answered; what the view says is kept in `seen`. */
-const hosted = (page: Page, args: unknown, result: unknown, at: string): Promise<void> =>
+const hosted = (page: Page, args: unknown, result: unknown, at: string, late = 0): Promise<void> =>
   page.evaluate(
-    ({ args, result, at }) => {
+    ({ args, result, at, late }) => {
       const seen = ((window as any).seen = [] as any[]);
       const frame = document.createElement("iframe");
       frame.id = "view";
@@ -496,13 +496,14 @@ const hosted = (page: Page, args: unknown, result: unknown, at: string): Promise
           });
         else if (message.method === "ui/notifications/initialized") {
           send({ method: "ui/notifications/tool-input", params: { arguments: args } });
-          send({ method: "ui/notifications/tool-result", params: result });
+          // (A host may take its time over the answer.)
+          setTimeout(() => send({ method: "ui/notifications/tool-result", params: result }), late);
         } else if (message.id !== undefined && message.method) send({ id: message.id, result: {} });
       });
       frame.src = at;
       document.body.replaceChildren(frame);
     },
-    { args, result, at },
+    { args, result, at, late },
   );
 
 test("inside an assistant's conversation: the MCP server's view is handed a game and plays it", async ({ page, baseURL }) => {
@@ -554,6 +555,56 @@ test("inside an assistant's conversation: the MCP server's view is handed a game
   await expect.poll(async () => (await seen()).find((m) => m.method === "ui/open-link")?.params.url).toBe(result.structuredContent.address);
   expect((await seen()).some((m) => m.method === "ui/notifications/size-changed")).toBe(true);
   expect(problems, "the view reported problems under the host's policy").toEqual([]);
+});
+
+test("inside an assistant's conversation a game with attached pictures waits for their addresses, however the host hands them over", async ({
+  page,
+  baseURL,
+}) => {
+  const rpc = async (method: string, params: unknown) => {
+    const response = await serve(new Request(`${baseURL}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), mcpEnv());
+    return ((await response.json()) as { result: any }).result;
+  };
+  const resource = (await rpc("resources/read", { uri: "ui://mulmogames/play.html" })).contents[0];
+  const elsewhereOrigin = baseURL!.replace("localhost", "127.0.0.1");
+  await page.route(`${elsewhereOrigin}/__view`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": policyOf(resource._meta.ui.csp) }, body: resource.text }),
+  );
+  // A game one of whose sheets is an attached picture, and where that picture is: a file of the site's own here.
+  const picture = readdirSync(new URL("../playground/dist/assets/", import.meta.url)).find((name) => name.endsWith(".png"))!;
+  const args = bundle();
+  const sheet = Object.keys(args.game.assets.sheets)[0]!;
+  args.game.assets.sheets[sheet] = { src: "asset:Attached1234", cell: 64 };
+  const assets = { "asset:Attached1234": `${baseURL}/assets/${picture}` };
+  const words = { content: [{ type: "text", text: "shown" }] };
+  const sheets = async () => JSON.parse((await page.frameLocator("#view").locator(".gs-player").getAttribute("data-state"))!).sheets as string[];
+  const begun = () => page.frameLocator("#view").locator(".gs-player[data-state]");
+
+  // The whole answer, late: nothing is played from the arguments alone meanwhile, and then it has its picture.
+  await page.goto("/admin");
+  await hosted(
+    page,
+    args,
+    { ...words, structuredContent: { title: "x", shared: false }, _meta: { play: { ...args, assets } } },
+    `${elsewhereOrigin}/__view`,
+    1500,
+  );
+  await expect(page.frameLocator("#view").locator("#message")).toBeVisible();
+  await expect(begun()).toHaveCount(1);
+  await expect.poll(sheets).toContain(sheet);
+
+  // Only the part the model sees too (no `_meta`): the addresses are in it, and go with the game that was asked for.
+  await page.goto("/admin");
+  await hosted(page, args, { ...words, structuredContent: { title: "x", shared: false, assets } }, `${elsewhereOrigin}/__view`);
+  await expect(begun()).toHaveCount(1);
+  await expect.poll(sheets).toContain(sheet);
+
+  // A tool that refused the game: what was asked for is not played as if it had been shown.
+  await page.goto("/admin");
+  await hosted(page, args, { content: [{ type: "text", text: "The game was not shown" }], isError: true }, `${elsewhereOrigin}/__view`);
+  await expect(page.frameLocator("#view").locator("#message")).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(begun()).toHaveCount(0);
 });
 
 test("inside an assistant's conversation a story's voice is made in a frame of the site's own, from the model the site hands on", async ({ page, baseURL }) => {

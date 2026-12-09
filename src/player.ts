@@ -431,7 +431,6 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
   };
   // Faces beside messages are cut from a sheet by the page's styles; how many columns a sheet has is known once it has loaded.
-  const sheetSizes = new Map<string, { width: number; height: number }>();
   const face = (portrait: { sheet: string; frame: number }): HTMLElement | null => {
     const sheet = game.assets?.sheets[portrait.sheet];
     if (!sheet) return null;
@@ -452,28 +451,31 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     }
     const url = assetUrl?.(sheet.src);
     if (!url) return null;
-    const node = el("div", "gs-face");
+    // Its cell of the sheet, drawn on a canvas — from the picture the renderer has loaded already, where it has: the
+    // board's pictures are then the face's too, with nothing asked for again and nothing left to a style to fetch.
+    const node = el("canvas", "gs-face");
     node.style.width = `${side}px`;
-    // A sheet cut into a grid has cells of whatever the picture gives: how tall a face is, is known once it has loaded.
     const given = sheet.grid ? null : cellOf({ cell: sheet.cell! });
-    if (given) node.style.height = `${(side * given[1]) / given[0]}px`;
-    const place = (size: { width: number; height: number }) => {
-      const [cw, ch] = given ?? [size.width / sheet.grid![0], size.height / sheet.grid![1]];
-      const columns = sheet.grid ? sheet.grid[0] : Math.max(1, Math.round(size.width / cw));
-      const scale = side / cw;
-      node.style.height = `${ch * scale}px`;
-      node.style.backgroundImage = `url("${url}")`;
-      node.style.backgroundSize = `${size.width * scale}px ${size.height * scale}px`;
-      node.style.backgroundPosition = `-${(portrait.frame % columns) * side}px -${Math.floor(portrait.frame / columns) * ch * scale}px`;
+    node.style.height = `${given ? (side * given[1]) / given[0] : side}px`;
+    const paint = (image: CanvasImageSource, width: number, height: number) => {
+      // A sheet cut into a grid has cells of whatever the picture gives.
+      const [cw, ch] = given ?? [width / sheet.grid![0], height / sheet.grid![1]];
+      const columns = sheet.grid ? sheet.grid[0] : Math.max(1, Math.round(width / cw));
+      const dense = Math.min(window.devicePixelRatio || 1, 3);
+      node.width = Math.round(side * dense);
+      node.height = Math.round(((side * ch) / cw) * dense);
+      node.style.height = `${(side * ch) / cw}px`;
+      const pen = node.getContext("2d")!;
+      pen.imageSmoothingEnabled = !sheet.pixelated;
+      pen.drawImage(image, (portrait.frame % columns) * cw, Math.floor(portrait.frame / columns) * ch, cw, ch, 0, 0, node.width, node.height);
     };
-    const known = sheetSizes.get(portrait.sheet);
-    if (known) place(known);
+    const loaded = renderer.pictureOf(portrait.sheet);
+    if (loaded) paint(loaded.image, loaded.width, loaded.height);
     else {
+      // Not on the board (yet): asked for as the renderer asks, so that the two are one request to the browser.
       const image = new Image();
-      image.onload = () => {
-        sheetSizes.set(portrait.sheet, { width: image.naturalWidth, height: image.naturalHeight });
-        place(sheetSizes.get(portrait.sheet)!);
-      };
+      image.crossOrigin = "anonymous";
+      image.onload = () => paint(image, image.naturalWidth, image.naturalHeight);
       image.src = url;
     }
     return node;

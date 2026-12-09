@@ -285,6 +285,11 @@ Consequences that span files:
   kept; an address of the internet is counted by its hash. `e2e/share.spec.ts` runs the service inside the test and
   plays the host's half of MCP Apps under the content security policy the view declares. `wrangler pages dev` reads
   `.env` into the functions' environment locally: never print that environment.
+- **The view waits for a game's pictures** (`playground/view.ts`): a game is told to it twice — in the tool's arguments, then
+  in its answer, which alone has the addresses of attached pictures (`_meta.play.assets`, and again in
+  `structuredContent.assets`, since a host may hand over that part alone or first). A game that refers to `asset:…` is
+  held until they come — from the answer, or from ChatGPT's own bridge as it fills (`window.openai`, `openai:set_globals`)
+  — and shown without them only after twelve seconds; a tool that refused is not played from its arguments.
 - **A maker is the MCP server for one kind of work** (`Maker` in `share/mcp.ts`; `MAKERS`): the same tools and the same
   view, with its own name, instructions, guide, words for each tool, and a check of its own on top of the general one.
   `/mcp` is for any game; `/mcp/novel` (`share/novel.ts`, `functions/mcp/novel.ts`) is the Sound Novel Maker — its guide

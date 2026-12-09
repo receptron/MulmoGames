@@ -330,9 +330,50 @@ describe("the sound novel maker", () => {
     });
     for (const scene of Object.values(flat.game.data.story) as { lines: unknown[] }[])
       if (scene.lines.length > 0) scene.lines = Array.from({ length: 12 }, () => talk());
-    expect(storyNotes(flat.game)).toMatch(/its people wear one expression from the first line to the last.*every scene has exactly 12 lines/);
-    flat.game.data.story.start.lines = [talk(1), talk(2), talk(3), talk()];
-    expect(storyNotes(flat.game)).not.toMatch(/wear one expression|every scene has exactly/);
+    expect(storyNotes(flat.game)).toMatch(
+      /its people are calm in 60 of their 60 lines, and nobody is ever surprised or glad or grave\..*about one spoken line in three.*every scene has exactly 12 lines/,
+    );
+    // The same of stories sketched here: so many lines a scene, each wearing what `face` says, a choice remembered or not.
+    const sketch = (lengths: number[], face: (i: number) => number, remembered = true) => ({
+      state: { scene: "s0" },
+      data: {
+        cast: { Mira: "mira" },
+        endings: { a: "A", b: "B" },
+        story: Object.fromEntries(
+          lengths.map((length, n) => [
+            `s${n}`,
+            {
+              bg: `place${n % 5}`,
+              music: `tune${n % 4}`,
+              lines: Array.from({ length }, (_, i) => ({ who: "Mira", text: "Then who lit the lamp on the pier?", yomi: "x", face: face(i) })),
+              ...(n === 0
+                ? {
+                    choices: [
+                      { label: "One", to: "s1", flag: "kept" },
+                      { label: "Other", to: "s1" },
+                    ],
+                  }
+                : n < lengths.length - 1
+                  ? { next: remembered && n === 1 ? [{ needs: "kept", to: "s2" }, { to: "s2" }] : [{ to: `s${n + 1}` }] }
+                  : { end: n % 2 === 0 ? "a" : "b" }),
+            },
+          ]),
+        ),
+      },
+    });
+    const noted = (lengths: number[], face: (i: number) => number, remembered = true) => storyNotes(sketch(lengths, face, remembered));
+    // One line in three worn otherwise, scenes of several lengths with a long one, a choice remembered: nothing is said.
+    expect(noted([8, 10, 14, 9, 16, 8], (i) => (i % 3 === 0 ? 1 + (i % 2) : 0))).not.toMatch(
+      /are calm in|every scene has exactly|no scene is longer|is remembered/,
+    );
+    // Seldom anything but calm, and one expression never: said with the count and which.
+    expect(noted([8, 10, 14, 9, 16, 8], (i) => (i === 0 ? 1 + (i % 2) : 0))).toMatch(
+      /its people are calm in 59 of their 65 lines, and nobody is ever glad or grave/,
+    );
+    // Scenes of several lengths and none of them long.
+    expect(noted([11, 10, 11, 9, 11, 10], () => 1)).toMatch(/no scene is longer than 11 lines\. The scenes the story turns on/);
+    // No choice remembered.
+    expect(noted([8, 10, 14, 9, 16, 8], () => 1, false)).toMatch(/nothing the reader chooses is remembered: every choice only picks the next scene/);
     // Told in whole sentences — counted in words, or in characters where words are not set apart — that is not said.
     for (const words of [
       "The planks creaked under her all the way back to the dark end of the quay.",
