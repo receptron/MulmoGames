@@ -245,7 +245,16 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const renderer = new GridRenderer(canvas, game, assetUrl);
   // A sheet can arrive in the middle of a move. The renderer redraws what it is showing by itself; drawing the
   // final state here would jump ahead of the frames still to play, which end with a refresh of their own.
+  let lostSaid = 0;
   renderer.onSheet = () => {
+    // A picture that could not be loaded is said once, and stays said: a board of bare shapes is otherwise a riddle.
+    const lost = renderer.lostSheets.length;
+    if (lost > lostSaid) {
+      lostSaid = lost;
+      root.dataset.lost = String(lost);
+      root.querySelector(".gs-lost")?.remove();
+      root.prepend(el("div", "gs-lost", lost === 1 ? "A picture could not be loaded." : `${lost} pictures could not be loaded.`));
+    }
     if (pending.length === 0) refresh();
   };
   let index = startAt;

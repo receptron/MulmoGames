@@ -325,6 +325,14 @@ body.playing {
 .gs-unwritten {
   visibility: hidden;
 }
+/* Said when a game's picture was refused or is gone: over the top of the player, and it stays. */
+.gs-lost {
+  padding: 6px 12px;
+  background: #3b1d24;
+  color: #ffd7dc;
+  font-size: 13px;
+  text-align: center;
+}
 .gs-more[hidden] {
   display: none;
 }

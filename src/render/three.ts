@@ -392,30 +392,41 @@ export class GridRenderer {
 
   /** A sheet is cut by the pixels of a cell, or into so many columns and rows of whatever size the picture turns out to be. */
   private loadSheet(name: string, url: string, cut: { cell: [number, number] } | { grid: [number, number] }, pixelated: boolean): void {
-    new THREE.TextureLoader().load(url, (texture) => {
-      if (this.disposed) return texture.dispose();
-      const image = texture.image as { width: number; height: number };
-      if (pixelated) {
-        // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
-        texture.magFilter = THREE.NearestFilter;
-        texture.minFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-      } else {
-        this.smoothed(texture);
-      }
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const [columns, rows] =
-        "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
-      const cell: [number, number] = "grid" in cut ? [Math.max(1, Math.floor(image.width / columns)), Math.max(1, Math.floor(image.height / rows))] : cut.cell;
-      this.sheets.set(name, { texture, columns, rows, cell });
-      // Redraw what is on screen, now with pictures.
-      for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
-      if (this.shown) {
-        this.buildBoard();
-        this.setState(this.shown);
-      }
-      this.onSheet?.();
-    });
+    new THREE.TextureLoader().load(
+      url,
+      (texture) => {
+        if (this.disposed) return texture.dispose();
+        const image = texture.image as { width: number; height: number };
+        if (pixelated) {
+          // Pixel art: no smoothing, and no mipmaps to blur one cell into the next.
+          texture.magFilter = THREE.NearestFilter;
+          texture.minFilter = THREE.LinearFilter;
+          texture.generateMipmaps = false;
+        } else {
+          this.smoothed(texture);
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const [columns, rows] =
+          "grid" in cut ? cut.grid : [Math.max(1, Math.floor(image.width / cut.cell[0])), Math.max(1, Math.floor(image.height / cut.cell[1]))];
+        const cell: [number, number] =
+          "grid" in cut ? [Math.max(1, Math.floor(image.width / columns)), Math.max(1, Math.floor(image.height / rows))] : cut.cell;
+        this.sheets.set(name, { texture, columns, rows, cell });
+        // Redraw what is on screen, now with pictures.
+        for (const visual of this.visuals.values()) if (!visual.dying) visual.signature = "";
+        if (this.shown) {
+          this.buildBoard();
+          this.setState(this.shown);
+        }
+        this.onSheet?.();
+      },
+      undefined,
+      () => {
+        // Refused, gone or unreachable: its sprites stay shapes, and whoever shows the game is told.
+        if (this.disposed) return;
+        this.lost.add(name);
+        this.onSheet?.();
+      },
+    );
   }
 
   /** The material showing one cell of a sheet, or nothing while the sheet is not there (or has no such cell). */
@@ -1121,6 +1132,12 @@ export class GridRenderer {
   }
   get texturesCut(): number {
     return this.tiles.size;
+  }
+
+  private readonly lost = new Set<string>();
+  /** The sheets whose pictures could not be loaded, by name. */
+  get lostSheets(): string[] {
+    return [...this.lost].sort();
   }
 
   /** The sheets whose pictures are being drawn, by name. */
