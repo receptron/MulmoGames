@@ -87,20 +87,27 @@ describe("the sound novel maker", () => {
     expect(isNovel(TEMPLATE.game)).toBe(true);
     expect(storyProblems(TEMPLATE.game)).toEqual([]);
     // (The one thing said of it: it is a sample, and short.)
-    expect(storyNotes(TEMPLATE.game)).toMatch(/^ Note: it is short — 7 lines in 5 scenes\. .* at least 60 lines.*$/);
-    const kept = read(template(), ["Walk out to the lamp", "Take it"]);
+    expect(storyNotes(TEMPLATE.game)).toMatch(/^ Note: it is short — 7 lines in 6 scenes\. .* at least 60 lines.*$/);
+    const kept = read(template(), ["Begin", "Walk out to the lamp", "Take it"]);
     expect(kept.outcome).toMatchObject({ result: "end", message: expect.stringMatching(/^Ending 1/) });
     expect(kept.vars.flags).toEqual(["letter"]);
-    expect(read(template(), ["Walk out to the lamp", "Refuse"]).outcome?.message).toMatch(/^Ending 2/);
-    expect(read(template(), ["Go home"]).outcome?.message).toMatch(/^Ending 2/);
+    expect(read(template(), ["Begin", "Walk out to the lamp", "Refuse"]).outcome?.message).toMatch(/^Ending 2/);
+    expect(read(template(), ["Begin", "Go home"]).outcome?.message).toMatch(/^Ending 2/);
     // A line is said in its speaker's voice with its face, the narrator's with none, and one line may have another face.
     const game = loadGame(template().game);
     let state = startLevel(game, loadLevel(game, template().levels[0]));
+    // It begins at its title: the first place behind it, the title asked, and one thing to choose.
+    expect(state.messages[0]).toMatchObject({ text: "The Lamp on the Pier", choices: [{ label: "Begin" }] });
+    expect(state.entities.find((entity) => entity.type === "backdrop")?.c.picture).toBe("harbor");
+    state = dispatch(game, state, { type: "input.choose", index: 0 }).state;
     expect(state.messages[0]).toMatchObject({ text: "The last ferry left an hour ago.", voice: "narrator" });
     expect(state.messages[0]).not.toHaveProperty("who");
     expect(state.messages[0]).not.toHaveProperty("portrait");
     const second = dispatch(game, state, { type: "input.confirm" });
     expect(second.sounds).toContain("knock");
+    // (A line may shake the picture as it is said.)
+    expect(second.shake).toBeGreaterThan(0);
+    expect(dispatch(game, second.state, { type: "input.confirm" }).shake ?? 0).toBe(0);
     state = second.state;
     expect(state.messages[0]).toMatchObject({ who: "Mira", voice: "Mira", portrait: { sheet: "faces", frame: 0 } });
     expect(state.vars.mood).toBe("calm");
@@ -131,9 +138,9 @@ describe("the sound novel maker", () => {
       return storyProblems(game);
     };
     expect(broken((story) => (story.start.choices[0].to = "peir"))).toEqual([
-      "game: data.story.start.choices[0].to: leads to 'peir', which is not a scene — scenes: start, pier, walk, kept, home",
-      "game: data.story.pier: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
-      "game: data.story.kept: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.start.choices[0].to: leads to 'peir', which is not a scene — scenes: title, start, pier, walk, kept, home",
+      "game: data.story.pier: no reader comes here from 'title' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.kept: no reader comes here from 'title' — lead to it (by a way whose flags can be had), or take it out",
     ]);
     expect(broken((story) => delete story.walk.next)[0]).toMatch(
       /data\.story\.walk: a scene goes on in exactly one way — choices, next, or end — and this one has none/,
@@ -141,10 +148,10 @@ describe("the sound novel maker", () => {
     expect(broken((story) => (story.kept.choices = [{ label: "Again", to: "start" }]))[0]).toMatch(/exactly one way.*has choices, end/);
     expect(broken((story) => (story.walk.next = [{ needs: "letter", to: "kept" }]))).toEqual([
       "game: data.story.walk.next: the last entry has no 'needs' — it is where the story goes when no other fits",
-      "game: data.story.home: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.home: no reader comes here from 'title' — lead to it (by a way whose flags can be had), or take it out",
     ]);
     expect(broken((story) => (story.pier.choices = story.pier.choices.map((c: object) => ({ ...c, needs: "key" }))))).toEqual([
-      "game: data.story.kept: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.kept: no reader comes here from 'title' — lead to it (by a way whose flags can be had), or take it out",
       "game: data.story.pier.choices: a reader is offered none of these, and the story stops — leave one choice that is always there",
     ]);
     expect(broken((story) => (story.home.end = "lost"))).toEqual(["game: data.story.home.end: 'lost' has no words in data.endings — endings: kept, home"]);
@@ -172,6 +179,8 @@ describe("the sound novel maker", () => {
       "game: data.story.start.lines[1].who: 'Mirra' has no face in data.faces — give a frame of the 'faces' sheet, or null for none",
     ]);
     expect(broken((story) => (story.kept.lines = []))[0]).toMatch(/data\.story\.kept\.lines: a scene has at least one line/);
+    // (Only a scene that is a question alone — the title — has none.)
+    expect(broken((story) => delete story.title.question)[0]).toMatch(/data\.story\.title\.lines: a scene has at least one line/);
     expect(broken((_, game) => (game.state.scene = "opening"))[0]).toMatch(/state\.scene: the story begins at 'opening', which is not a scene/);
     const never = broken((story) => {
       for (const name of ["kept", "home"]) {
@@ -198,7 +207,7 @@ describe("the sound novel maker", () => {
     ).toEqual(round("walk", "home"));
     // A scene only a flag leads to is not reached where the flag is never given.
     expect(broken((story) => delete story.pier.choices[0].flag)).toEqual([
-      "game: data.story.kept: no reader comes here from 'start' — lead to it (by a way whose flags can be had), or take it out",
+      "game: data.story.kept: no reader comes here from 'title' — lead to it (by a way whose flags can be had), or take it out",
     ]);
     // A choice offered only to a reader without a flag, to one who has it.
     expect(
@@ -238,6 +247,24 @@ describe("the sound novel maker", () => {
     const text = (await tool(env(), "check_game", { game, levels })).content[0].text as string;
     expect(text).toMatch(/1 of its 7 lines have no `yomi`/);
     expect(text).toMatch(/it has one ending/);
+    // A novel of full length is told what makes it thin: the same picture scene after scene, two pieces of music,
+    // a narrator who writes notes. (The sample is short, and is told only that.)
+    const long = template();
+    const said = (words: string) => ({ who: null, text: words, yomi: long.game.data.story.walk.lines[0].yomi });
+    long.game.data.story.walk.lines = Array.from({ length: 60 }, () => said("The planks creaked."));
+    const thin = storyNotes(long.game);
+    expect(thin).toMatch(/it has 2 pictures of places for 6 scenes/);
+    expect(thin).toMatch(/it has 2 pieces of music\. Give it four at least/);
+    expect(thin).toMatch(/most of the narrator's lines are a few words/);
+    expect(thin).not.toMatch(/it is short/);
+    // Told in whole sentences — counted in words, or in characters where words are not set apart — that is not said.
+    for (const words of [
+      "The planks creaked under her all the way back to the dark end of the quay.",
+      "桟橋の板は、暗い岸壁の端まで歩くあいだずっと、彼女の足の下できしみ続けていた。",
+    ]) {
+      long.game.data.story.walk.lines = Array.from({ length: 60 }, () => said(words));
+      expect(storyNotes(long.game)).not.toMatch(/a few words/);
+    }
     const other = template();
     other.game.data.tale = other.game.data.story;
     other.game = JSON.parse(JSON.stringify(other.game).replaceAll("data.story", "data.tale"));
