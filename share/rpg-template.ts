@@ -103,6 +103,13 @@ export const RPG_TEMPLATE = {
       foe: "",
       foeHp: 0,
       won: "",
+      // In a fight: spirit for skills, whether guarding, the turn, a heavy blow coming, a foe enraged, venom in the blood.
+      sp: 0,
+      guard: 0,
+      turn: 0,
+      omen: 0,
+      raged: 0,
+      venom: 0,
       backMap: "",
       backX: 0,
       backY: 0,
@@ -126,20 +133,55 @@ export const RPG_TEMPLATE = {
       // Where the hero wakes after falling in a fight.
       home: { map: "village", x: 7, y: 6 },
       // What each level gained adds, and how much experience the next one takes (level × level × `exp`).
-      growth: { hp: 6, atk: 2, def: 1, exp: 5 },
+      growth: {
+        hp: 4,
+        atk: 1,
+        def: 0,
+        exp: 5,
+        // The most spirit that can be held.
+        sp: 6,
+        // At each level the player chooses one.
+        choose: [
+          { name: "Strength", atk: 2 },
+          { name: "Guard", def: 1 },
+          { name: "Life", hp: 8 },
+        ],
+      },
+      // What spirit (SP) is spent on in a fight: `cost`, from which `level` it is known, and what it does — strikes
+      // `times` as hard, strikes past the foe's defence (`pierce`), or heals.
+      skills: {
+        heavy: { name: "Heavy Blow", cost: 3, times: 2 },
+        needle: { name: "Needle Thrust", cost: 2, pierce: true, level: 2 },
+        breath: { name: "Second Wind", cost: 4, heal: 14, level: 3 },
+      },
       // Every map of the level: the music that loops there.
       maps: { village: { music: "town" }, moor: { music: "field" }, cave: { music: "deep" } },
       // Ground where something may be met: how often in a hundred steps, and what.
       lands: {
-        moor: { danger: 10, foes: ["Burr Hopper", "Mire Lamp"] },
-        cave: { danger: 11, foes: ["Mire Lamp", "Reed Biter"] },
+        moor: { danger: 7, foes: ["Burr Hopper", "Mire Lamp"] },
+        cave: { danger: 8, foes: ["Mire Lamp", "Reed Biter"] },
       },
       // What is fought: `frame` is its picture in the sheet `foes`. `boss: true` cannot be run from.
       foes: {
         "Burr Hopper": { hp: 7, atk: 4, def: 0, exp: 2, gold: 4, frame: 0 },
-        "Mire Lamp": { hp: 10, atk: 5, def: 0, exp: 3, gold: 6, frame: 1 },
-        "Reed Biter": { hp: 16, atk: 7, def: 1, exp: 7, gold: 10, frame: 2 },
-        "Moth King": { hp: 46, atk: 10, def: 2, exp: 40, gold: 60, frame: 3, boss: true, music: "battle" },
+        // Its touch may poison (`venom`: so much every turn until a remedy is used).
+        "Mire Lamp": { hp: 10, atk: 4, def: 0, exp: 3, gold: 6, frame: 1, venom: 1 },
+        // A hard shell (`def` high): a plain blow does little, a skill that pierces does much.
+        "Reed Biter": { hp: 14, atk: 6, def: 5, exp: 7, gold: 10, frame: 2 },
+        // Every third turn it gathers itself (`heavy.says`), and the turn after strikes `times` as hard: the turn to guard.
+        // Half beaten, it rages (`rage`): its attack rises.
+        "Moth King": {
+          hp: 96,
+          atk: 9,
+          def: 3,
+          exp: 40,
+          gold: 60,
+          frame: 3,
+          boss: true,
+          music: "battle",
+          heavy: { every: 3, times: 2, says: "The Moth King spreads its wings wide…" },
+          rage: { atk: 3, says: "The Moth King shrieks, and the dust on its wings burns red!" },
+        },
       },
       // What is carried: `heal` is used up to mend; `atk` or `def` is worn from the moment it is had; neither is a key.
       items: {
@@ -245,6 +287,11 @@ export const RPG_TEMPLATE = {
       // Whether somebody may be told an entry of talk, a choice or a way: by the flags they have.
       open: { args: ["t"], value: "(t.needs == null || contains(flags, t.needs)) && (t.lacks == null || !contains(flags, t.lacks))" },
       remedies: { args: [], value: "filter(items, i => data.items[i].heal != null)" },
+      // The skills known and affordable now.
+      skills: {
+        args: [],
+        value: "filter(keys(data.skills), k => level >= (data.skills[k].level == null ? 1 : data.skills[k].level) && sp >= data.skills[k].cost)",
+      },
     },
     procedures: {
       // Says what somebody has to say now, and does what comes of it.
@@ -324,7 +371,22 @@ export const RPG_TEMPLATE = {
         args: ["name", "flag"],
         do: [
           { let: { h: "first(entities('hero'))" } },
-          { set: { foe: "name", foeHp: "data.foes[name].hp", won: "flag", fighting: "1", backMap: "here", backX: "h.pos.x", backY: "h.pos.y" } },
+          {
+            set: {
+              foe: "name",
+              foeHp: "data.foes[name].hp",
+              won: "flag",
+              fighting: "1",
+              guard: "0",
+              turn: "0",
+              omen: "0",
+              raged: "0",
+              venom: "0",
+              backMap: "here",
+              backX: "h.pos.x",
+              backY: "h.pos.y",
+            },
+          },
           { travel: { to: "'arena'", at: "cell(7, 9)" } },
           { update: { entity: "'hero'", set: { hidden: "true" } } },
           { update: { entity: "'card'", set: { frame: "data.foes[name].frame" } } },
@@ -520,16 +582,18 @@ export const RPG_TEMPLATE = {
         ],
       },
       // The fight, a turn at a time.
+      // A fight, a turn at a time: what the player does, then what the foe does.
       {
         on: "battle.menu",
         do: [
           {
             ask: {
-              text: "{foe}: {foeHp} HP.   You: {hp} / {maxHp} HP.",
+              text: "{foe}: {foeHp} HP.   You: {hp} / {maxHp} HP, {sp} SP.{omen == 1 ? '   It is about to strike hard!' : ''}",
               choices: {
-                in: "concat(['fight'], length(remedies()) > 0 ? ['mend'] : [], ['run'])",
+                in: "concat(['fight', 'guard'], length(skills()) > 0 ? ['skill'] : [], length(remedies()) > 0 ? ['mend'] : [], ['run'])",
                 as: "c",
-                label: "{c == 'fight' ? 'Fight' : c == 'run' ? 'Run' : data.items[first(remedies())].name + ' (' + length(remedies()) + ')'}",
+                label:
+                  "{c == 'fight' ? 'Fight' : c == 'guard' ? 'Guard' : c == 'skill' ? 'Skill' : c == 'run' ? 'Run' : data.items[first(remedies())].name + ' (' + length(remedies()) + ')'}",
                 emit: "battle.chose",
                 with: { what: "c" },
               },
@@ -545,7 +609,7 @@ export const RPG_TEMPLATE = {
             if: {
               when: "event.what == 'fight'",
               then: [
-                { set: { foeHp: "max(0, foeHp - d)" } },
+                { set: { foeHp: "max(0, foeHp - d)", sp: "min(data.growth.sp, sp + 1)" } },
                 { sound: "hit" },
                 { shake: 0.3 },
                 { say: "You strike the {foe} for {d}." },
@@ -553,7 +617,33 @@ export const RPG_TEMPLATE = {
               ],
             },
           },
-          { if: { when: "event.what == 'mend'", then: [{ call: "mend" }, { emit: "battle.foe" }] } },
+          // Guarding halves the blow that comes and gathers spirit for a skill.
+          {
+            if: {
+              when: "event.what == 'guard'",
+              then: [{ set: { guard: "1", sp: "min(data.growth.sp, sp + 2)" } }, { say: "You brace yourself." }, { emit: "battle.foe" }],
+            },
+          },
+          {
+            if: {
+              when: "event.what == 'skill'",
+              then: [
+                {
+                  ask: {
+                    text: "Which skill? You have {sp} SP.",
+                    choices: {
+                      in: "concat(skills(), ['back'])",
+                      as: "k",
+                      label: "{k == 'back' ? 'Back' : data.skills[k].name + ' (' + data.skills[k].cost + ' SP)'}",
+                      emit: "battle.cast",
+                      with: { skill: "k" },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+          { if: { when: "event.what == 'mend'", then: [{ call: "mend" }, { set: { venom: "0" } }, { emit: "battle.foe" }] } },
           {
             if: {
               when: "event.what == 'run'",
@@ -570,20 +660,86 @@ export const RPG_TEMPLATE = {
           },
         ],
       },
+      // A skill: spirit is spent; it heals, or strikes `times` as hard, or past the foe's defence (`pierce`).
+      {
+        on: "battle.cast",
+        do: [
+          {
+            if: {
+              when: "event.skill == 'back'",
+              then: [{ emit: "battle.menu" }],
+              else: [
+                { let: { k: "data.skills[event.skill]" } },
+                { set: { sp: "sp - k.cost" } },
+                {
+                  if: {
+                    when: "k.heal != null",
+                    then: [
+                      { set: { hp: "min(maxHp, hp + k.heal)", venom: "0" } },
+                      { sound: "heal" },
+                      { say: "{k.name}! HP is now {hp}." },
+                      { emit: "battle.foe" },
+                    ],
+                    else: [
+                      { let: { d: "max(1, atk * (k.times == null ? 1 : k.times) + random(3) - (k.pierce == true ? 0 : data.foes[foe].def))" } },
+                      { set: { foeHp: "max(0, foeHp - d)" } },
+                      { sound: "hit" },
+                      { shake: 0.6 },
+                      { say: "{k.name}! The {foe} takes {d}." },
+                      { if: { when: "foeHp == 0", then: [{ emit: "battle.won" }], else: [{ emit: "battle.foe" }] } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      // The foe's turn. One that is hurt may rage (`rage`); one with `heavy` gathers itself a turn, then strikes
+      // `times` as hard — the turn to guard; one with `venom` may poison, which burns every turn until mended.
       {
         on: "battle.foe",
-        let: { d: "max(1, data.foes[foe].atk + random(3) - def)" },
+        let: { f: "data.foes[foe]" },
         do: [
-          { set: { hp: "max(0, hp - d)" } },
-          { sound: "hurt" },
-          { shake: 0.5 },
-          { say: "The {foe} hits you for {d}." },
+          { set: { turn: "turn + 1" } },
+          {
+            if: {
+              when: "f.rage != null && raged == 0 && foeHp * 2 <= f.hp",
+              then: [{ set: { raged: "1" } }, { sound: "foe" }, { say: "{f.rage.says}" }],
+            },
+          },
+          { let: { power: "f.atk + (raged == 1 ? f.rage.atk : 0)" } },
+          {
+            if: {
+              when: "omen == 0 && f.heavy != null && turn % f.heavy.every == 0",
+              then: [{ set: { omen: "1" } }, { sound: "foe" }, { say: "{f.heavy.says}" }],
+              else: [
+                { let: { blow: "max(1, power * (omen == 1 ? f.heavy.times : 1) + random(3) - def)" } },
+                { let: { d: "guard == 1 ? ceil(blow / 2) : blow", bites: "f.venom != null && venom == 0 && guard == 0 && omen == 0 && random(3) == 0" } },
+                { set: { hp: "max(0, hp - d)" } },
+                { sound: "hurt" },
+                { shake: 0.6 },
+                {
+                  say: "{omen == 1 ? 'The ' + foe + ' strikes with all its might: ' + d + '!' : 'The ' + foe + ' hits you for ' + d + '.'}{guard == 1 ? ' Your guard takes half of it.' : ''}",
+                },
+                { set: { omen: "0" } },
+                { if: { when: "bites && hp > 0", then: [{ set: { venom: "f.venom" } }, { say: "Venom is in the wound!" }] } },
+              ],
+            },
+          },
+          {
+            if: {
+              when: "venom > 0 && hp > 0",
+              then: [{ set: { hp: "max(0, hp - venom)" } }, { say: "The venom burns for {venom}." }],
+            },
+          },
+          { set: { guard: "0" } },
           {
             if: {
               when: "hp == 0",
               then: [
                 // Fallen: home again, mended, with half the gold.
-                { set: { fighting: "0", hp: "maxHp", gold: "floor(gold / 2)", won: "''" } },
+                { set: { fighting: "0", hp: "maxHp", gold: "floor(gold / 2)", won: "''", sp: "0", venom: "0" } },
                 { travel: { to: "data.home.map", at: "cell(data.home.x, data.home.y)" } },
                 { update: { entity: "'hero'", set: { hidden: "false" } } },
                 { say: "Your strength gives out… You wake at home, with half your gold gone." },
@@ -597,9 +753,12 @@ export const RPG_TEMPLATE = {
         on: "battle.won",
         let: { f: "data.foes[foe]" },
         do: [
-          { set: { exp: "exp + f.exp", gold: "gold + f.gold" } },
+          { set: { exp: "exp + f.exp", gold: "gold + f.gold", venom: "0" } },
           { sound: "win" },
           { say: "The {foe} is beaten. You gain {f.exp} experience and {f.gold} gold." },
+          { call: "leave" },
+          { if: { when: "won != ''", then: [{ destroy: "filter(entities('boss'), it.flag == won)" }, { set: { flags: "concat(flags, [won])", won: "''" } }] } },
+          // A level gained: a little of everything, and one thing the player chooses.
           {
             if: {
               when: "exp >= level * level * data.growth.exp",
@@ -614,18 +773,43 @@ export const RPG_TEMPLATE = {
                   },
                 },
                 { sound: "heal" },
-                { say: "You reach level {level}. You feel stronger." },
+                {
+                  ask: {
+                    text: "You reach level {level}. What grows most?",
+                    choices: { in: "data.growth.choose", as: "g", label: "{g.name}", emit: "hero.grew", with: { name: "g.name" } },
+                  },
+                },
               ],
             },
           },
-          { call: "leave" },
-          { if: { when: "won != ''", then: [{ destroy: "filter(entities('boss'), it.flag == won)" }, { set: { flags: "concat(flags, [won])", won: "''" } }] } },
+        ],
+      },
+      {
+        on: "hero.grew",
+        let: { g: "first(filter(data.growth.choose, c => c.name == event.name))" },
+        do: [
+          {
+            set: {
+              atk: "atk + (g.atk == null ? 0 : g.atk)",
+              def: "def + (g.def == null ? 0 : g.def)",
+              maxHp: "maxHp + (g.hp == null ? 0 : g.hp)",
+              hp: "g.hp == null ? hp : maxHp + g.hp",
+            },
+          },
+          {
+            each: {
+              in: "filter(keys(data.skills), k => data.skills[k].level == level)",
+              as: "k",
+              do: [{ say: "You learn {data.skills[k].name}." }],
+            },
+          },
         ],
       },
     ],
     outcomes: [{ result: "end", when: "ending != ''", message: "{data.endings[ending]}" }],
     hud: [
       { label: "HP", value: "hp + ' / ' + maxHp", place: "top-left", size: "large", color: "#f7768e" },
+      { label: "SP", value: "sp + ' / ' + data.growth.sp", place: "top-left", size: "small", color: "#7dcfff" },
       { label: "Lv", value: "level", place: "top-left", size: "small" },
       { label: "Gold", value: "gold", place: "top-right", size: "medium", color: "#e0af68" },
     ],
@@ -879,10 +1063,13 @@ export const RPG_TEMPLATE = {
           ],
           things: [
             { type: "door", at: [1, 1], with: { to: "moor", tx: 18, ty: 10 } },
-            { type: "chest", at: [3, 3], with: { gold: 20, item: "" } },
+            { type: "chest", at: [3, 3], with: { gold: 30, item: "" } },
             { type: "gate", at: [12, 6], with: { needs: "key", says: "An iron gate. It is locked." } },
             { type: "boss", at: [9, 7], with: { name: "Moth King", flag: "spark" } },
             { type: "chest", at: [7, 8], with: { gold: 0, item: "herb" } },
+            // Somebody in the way who is no boss: seen from afar, fought when the player chooses to (it can be run from),
+            // gone once beaten — here, before a chest.
+            { type: "boss", at: [4, 3], with: { name: "Reed Biter", flag: "warden" } },
           ],
         },
         // Where every fight is: the size of what the camera shows, with the picture of what is fought.

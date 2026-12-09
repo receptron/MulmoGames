@@ -9,6 +9,7 @@ const DIRS: [string, number, number][] = [
   ["right", 1, 0],
 ];
 const pos = (e: Entity) => e.c.pos as Cell;
+type Skill = { name: string; cost: number; level?: number; times?: number; pierce?: boolean; heal?: number };
 
 export class Hero {
   state: GameState;
@@ -39,6 +40,32 @@ export class Hero {
     return result.changed;
   }
 
+  private skills(): Record<string, Skill> {
+    return ((this.game.data as { skills?: Record<string, Skill> } | undefined)?.skills ?? {}) as Record<string, Skill>;
+  }
+
+  /** The skill worth its spirit now, if any: one that heals when low with nothing to mend with, one that pierces a hard foe, a heavy blow on what will stand it. */
+  private skill(): string | null {
+    const foe = ((this.game.data as { foes: Record<string, { def: number; boss?: boolean }> }).foes[this.state.vars.foe as string] ?? { def: 0 }) as {
+      def: number;
+      boss?: boolean;
+    };
+    const known = Object.entries(this.skills()).filter(([, skill]) => this.num("level") >= (skill.level ?? 1) && this.num("sp") >= skill.cost);
+    const find = (test: (skill: Skill) => boolean) => known.find(([, skill]) => test(skill))?.[0] ?? null;
+    const low = this.num("hp") <= this.num("maxHp") * 0.45;
+    const remedies = (this.state.vars.items as string[]).some(
+      (item) => (this.game.data as { items: Record<string, { heal?: number }> }).items[item]?.heal !== undefined,
+    );
+    if (low && !remedies) return find((skill) => skill.heal !== undefined);
+    // The blow that does most for its spirit — where it is worth it: a boss, a hard foe, or spirit to spare.
+    const plain = Math.max(1, this.num("atk") + 1 - foe.def);
+    const done = (skill: Skill) => Math.max(1, this.num("atk") * (skill.times ?? 1) + 1 - (skill.pierce === true ? 0 : foe.def));
+    const blows = known.filter(([, skill]) => skill.heal === undefined).sort((one, other) => done(other[1]) - done(one[1]));
+    const best = blows[0];
+    if (best && done(best[1]) > plain * 1.25 && this.num("foeHp") > plain && (foe.boss === true || foe.def >= 3 || this.num("sp") >= 5)) return best[0];
+    return null;
+  }
+
   /** Reads every waiting message; in a fight, heals when low and otherwise strikes; in a shop, buys what `want` names. */
   settle(want: string | null = null): void {
     for (let guard = 0; this.state.messages.length > 0 && !this.state.outcome; guard++) {
@@ -52,8 +79,31 @@ export class Hero {
       const labels = message.choices.map((c) => c.label);
       const pick = (start: string) => labels.findIndex((label) => label.startsWith(start));
       if (pick("Fight") >= 0) {
+        // A turn of a fight: guard the blow that was announced, mend when low, spend spirit where it tells, else strike.
         const mend = labels.findIndex((label) => /\(\d+\)$/.test(label));
-        this.send({ type: "input.choose", index: mend >= 0 && this.num("hp") <= this.num("maxHp") * 0.45 ? mend : pick("Fight") });
+        const low = this.num("hp") <= this.num("maxHp") * 0.45;
+        const choice =
+          this.num("omen") === 1 && pick("Guard") >= 0
+            ? pick("Guard")
+            : low && mend >= 0
+              ? mend
+              : this.skill() !== null && pick("Skill") >= 0
+                ? pick("Skill")
+                : pick("Fight");
+        this.send({ type: "input.choose", index: choice });
+        continue;
+      }
+      if (pick("Back") >= 0) {
+        const skill = this.skill();
+        const at = skill === null ? -1 : pick(this.skills()[skill]!.name);
+        this.send({ type: "input.choose", index: at >= 0 ? at : pick("Back") });
+        continue;
+      }
+      // A level gained: strength first, then life and strength in turn.
+      if (message.text.startsWith("You reach level")) {
+        const strength = pick("Strength");
+        const life = pick("Life");
+        this.send({ type: "input.choose", index: this.num("level") % 2 === 0 || life < 0 ? Math.max(0, strength) : life });
         continue;
       }
       const index = want ? pick(want) : -1;
