@@ -555,6 +555,19 @@ export function storyNotes(game: unknown): string {
   const ways = scenes.flatMap((scene) => [...list(scene.choices), ...list(scene.next)].map((way) => record(way) ?? {}));
   const asked = scenes.filter((scene) => list(scene.choices).length > 1).length;
   const remembered = ways.filter((way) => named(way.needs) || named(way.lacks)).length;
+  // A question some reader is left one answer to (or none): several choices written, and all but one for those who
+  // chose something earlier. A pair that shares a flag (`needs` it, `lacks` it) is one that is always there.
+  const lone = Object.entries(found.story)
+    .filter(([, scene]) => {
+      const choices = list(scene.choices).map((choice) => record(choice) ?? {});
+      if (choices.length < 2) return false;
+      const open = choices.filter((choice) => !named(choice.needs) && !named(choice.lacks)).length;
+      const paired = new Set(
+        choices.filter((choice) => named(choice.needs) && choices.some((other) => other.lacks === choice.needs)).map((choice) => choice.needs),
+      ).size;
+      return open + paired < 2;
+    })
+    .map(([name]) => name);
   const counts = scenes.map((scene) => list(scene.lines).length).filter((count) => count > 0);
   const even = counts.length >= 5 && counts.every((count) => count === counts[0]);
   const places = new Set(scenes.map((scene) => scene.bg).filter(named)).size;
@@ -585,6 +598,9 @@ export function storyNotes(game: unknown): string {
       : lines.length >= MIN_LINES && longest < 12
         ? ` Note: no scene is longer than ${longest} lines. The scenes the story turns on — the climax, the last meeting — are the longest: tell them in 12 to 16 lines.`
         : "",
+    lone.length > 0
+      ? ` Note: the question in scene ${lone.map((name) => `"${name}"`).join(", ")} offers some readers a single answer: its other choices have \`needs\` (or \`lacks\`) and are not shown to a reader without that flag, and a question with one answer reads as a fault. Keep at least two choices open to everybody, or give the hidden choice a twin with \`lacks\` of the same flag (the same wish, refused: "Try the box — it is locked").`
+      : "",
     lines.length >= MIN_LINES && asked > 0 && remembered === 0
       ? " Note: nothing the reader chooses is remembered: every choice only picks the next scene. Give one choice a `flag`, and let a later scene go by it (`next: [{ needs, to }, { to }]`, or a choice with `needs`): what was chosen early then changes how it ends."
       : "",
@@ -618,7 +634,7 @@ export const NOVEL_FIRST = [
   "- `music` — the name of a sound to loop from this scene on; leave it out (or null) to keep what is playing. Change it when the mood changes.",
   "- `lines` — what is read, in order: `{ who, text, yomi, sound?, face?, shake? }`. `who` is a character's name as cast in `voices`, or null for the narrator. `text` is one or two sentences: a long passage is several lines. `yomi` is the line as YomiScript (below): write it for every line. `sound` is the name of a sound played as the line appears (a knock, thunder). `shake: true` shakes the picture as the line appears — a blow, a bell struck, the ground giving way: once or twice in a novel. `face` is the expression the speaker wears as they say it — a frame of their own sheet: 0 calm (what is shown without `face`), 1 surprised or afraid, 2 glad, 3 grave: angry, resolved or grieving. **Use it**: a line said in surprise, in joy or in anger shows it — about one spoken line in three wears something other than calm, and all four expressions appear in the novel. A face that never changes through a whole story is a mask.",
   "- then **exactly one** way on:",
-  "  - `choices` — `[{ label, to, flag?, needs?, lacks? }]`, at most 6: the reader picks one and the story goes to scene `to`. `flag` is remembered once chosen. A choice with `needs` is offered only to a reader who has that flag, with `lacks` only to one who has not; leave one choice that is always there. `question` and `questionYomi` on the scene are the words asked above the choices.",
+  "  - `choices` — `[{ label, to, flag?, needs?, lacks? }]`, at most 6: the reader picks one and the story goes to scene `to`. `flag` is remembered once chosen. Every question must leave every reader at least two answers: a choice with `needs` is not there for a reader without the flag, so keep two choices open to all, or pair it with a choice that `lacks` the same flag. A choice with `needs` is offered only to a reader who has that flag, with `lacks` only to one who has not; leave one choice that is always there. `question` and `questionYomi` on the scene are the words asked above the choices.",
   "  - `next` — `[{ needs?, to }]`: no question; the story goes to the first entry whose `needs` the reader has, and the last entry has none. This is how a choice made early changes a scene much later.",
   '  - `end` — the name of an ending in `data.endings`, whose text is shown as the story closes: `"endings": { "kept": "Ending 1: The Letter — …" }`.',
   "",
