@@ -15,7 +15,7 @@ function memory(): Store {
 }
 const PAGE =
   '<!doctype html><html><head><script type="module" crossorigin src="/assets/view-abc.js"></script><link rel="stylesheet" href="/assets/view.css"></head><body></body></html>';
-const env = (): McpEnv => ({ GAMES: memory(), guide: async () => "# Writing a game\n…", view: async () => PAGE });
+const env = (): McpEnv => ({ GAMES: memory(), SHARE_WITHOUT_SIGN_IN: "1", guide: async () => "# Writing a game\n…", view: async () => PAGE });
 const bundle = () => ({ game: JSON.parse(JSON.stringify(game("lantern-keeper"))), levels: levels(game("lantern-keeper")).slice(0, 1) });
 
 const post = (e: McpEnv, body: unknown) =>

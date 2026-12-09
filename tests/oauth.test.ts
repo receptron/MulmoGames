@@ -124,17 +124,38 @@ describe("what a host reads first", () => {
     expect(await oauth(new Request(`${SITE}/api/check`), env)).toBeNull();
   });
 
-  test("a site that signs nobody in has none of it, and its MCP server goes on with keys", async () => {
+  test("a site that signs nobody in has none of it, and its MCP server keeps nothing for anybody", async () => {
     const without: McpEnv = { ...env };
     delete without.X_CLIENT_ID;
     expect((await ask("/.well-known/oauth-protected-resource", {}, without)).status).toBe(404);
     expect((await ask("/oauth/register", { method: "POST", body: "{}" }, without)).status).toBe(404);
+    // Nothing is put there by nobody: there is no tool that shares a game or attaches a picture, and the words say so.
     const tools = (await result(await mcp("tools/list", {}, undefined, without))).tools as any[];
-    const share = tools.find((tool) => tool.name === "share_game");
+    expect(tools.map((tool) => tool.name).sort()).toEqual(["check_game", "get_authoring_guide", "play_game", "show_game"]);
+    const said = (await result(await mcp("initialize", { protocolVersion: "2025-06-18" }, undefined, without))).instructions as string;
+    expect(said).toMatch(/Sharing is not open on this site yet/);
+    expect(said).not.toMatch(/Call share_game only when/);
+    // Asked all the same (a host that kept an old list), each says no — whatever token is sent, which is not read.
+    for (const [name, args] of [
+      ["share_game", bundle()],
+      ["upload_image", { image: { download_url: "https://files.oaiusercontent.com/a.png" } }],
+    ] as const) {
+      const refused = await result(await mcp("tools/call", { name, arguments: args }, "mgo_" + "x".repeat(48), without));
+      expect(refused.isError, name).toBe(true);
+      expect(refused.content[0].text, name).toMatch(/needs the user signed in, which is not set up here/);
+      expect(refused._meta, name).toBeUndefined();
+    }
+    const played = await result(await mcp("tools/call", { name: "play_game", arguments: bundle() }, undefined, without));
+    expect(played.content[0].text).toMatch(/this site shares nothing yet/);
+
+    // A site that says so itself (a machine of one's own, a test) goes on with keys, as before there was signing in.
+    const open: McpEnv = { ...without, SHARE_WITHOUT_SIGN_IN: "1" };
+    const offered = (await result(await mcp("tools/list", {}, undefined, open))).tools as any[];
+    const share = offered.find((tool) => tool.name === "share_game");
     expect(Object.keys(share.inputSchema.properties)).toContain("key");
     expect(share.securitySchemes).toBeUndefined();
-    // Whatever token a host sends there is not read: the game is shared with a key, as ever.
-    const shared = await result(await mcp("tools/call", { name: "share_game", arguments: bundle() }, "mgo_" + "x".repeat(48), without));
+    expect(offered.some((tool) => tool.name === "upload_image")).toBe(true);
+    const shared = await result(await mcp("tools/call", { name: "share_game", arguments: bundle() }, "mgo_" + "x".repeat(48), open));
     expect(shared.content[0].text).toMatch(/keep this key/);
   });
 });
@@ -313,10 +334,10 @@ describe("the code is traded for a token", () => {
 });
 
 describe("the MCP server, with somebody signed in through the host", () => {
-  test("every tool but sharing is for anybody; sharing says it needs somebody, and asks no name and no key", async () => {
+  test("what keeps nothing is for anybody; attaching a picture and sharing say they need somebody, and sharing asks no name and no key", async () => {
     const tools = (await result(await mcp("tools/list", {}))).tools as any[];
     for (const tool of tools) {
-      const schemes = tool.name === "share_game" ? [{ type: "oauth2", scopes: [SCOPE] }] : [{ type: "noauth" }];
+      const schemes = ["share_game", "upload_image"].includes(tool.name) ? [{ type: "oauth2", scopes: [SCOPE] }] : [{ type: "noauth" }];
       expect(tool.securitySchemes, tool.name).toEqual(schemes);
       expect(tool._meta.securitySchemes, tool.name).toEqual(schemes);
     }
@@ -334,6 +355,18 @@ describe("the MCP server, with somebody signed in through the host", () => {
     expect(asked._meta["mcp/www_authenticate"]).toEqual([
       `Bearer resource_metadata="${SITE}/.well-known/oauth-protected-resource", scope="${SCOPE}", error="insufficient_scope", error_description="Sign in to MulmoGames with X to share this game"`,
     ]);
+    // A picture attached is kept here too, so it is somebody's in the same way: nobody attaches one.
+    const picture = { name: "upload_image", arguments: { image: { download_url: "https://files.oaiusercontent.com/a.png" } } };
+    const attached = await result(await mcp("tools/call", picture));
+    expect(attached.isError).toBe(true);
+    expect(attached.content[0].text).toMatch(/Not attached yet: the user needs to sign in/);
+    expect(attached._meta["mcp/www_authenticate"]).toEqual([
+      `Bearer resource_metadata="${SITE}/.well-known/oauth-protected-resource", scope="${SCOPE}", error="insufficient_scope", error_description="Sign in to MulmoGames with X to attach a picture"`,
+    ]);
+    // Somebody signed in is let through to the pictures (this site of the test keeps none: it says that, not "sign in").
+    const let_ = await result(await mcp("tools/call", picture, await tokenFor()));
+    expect(let_.content[0].text).toMatch(/Image uploads are not set up on this site yet/);
+    expect(let_._meta).toBeUndefined();
 
     const token = await tokenFor();
     // A key sent along says nothing: who shares is who signed in.

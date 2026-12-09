@@ -44,11 +44,12 @@ let elsewhere: string[];
 
 // The pages as they were built: read from the build, since the server under test has no clean addresses of its own.
 const file = async (path: string) => readFileSync(new URL(`../playground/dist${path}`, import.meta.url), "utf8");
-const mcpEnv = () => ({ GAMES: store, ADMIN_TOKEN: TOKEN, guide: () => file("/authoring.md"), view: () => file("/view.html") });
+// (The site of these tests has no signing in, and shares for anybody: it says so itself, as share/api.ts asks.)
+const mcpEnv = () => ({ GAMES: store, ADMIN_TOKEN: TOKEN, SHARE_WITHOUT_SIGN_IN: "1", guide: () => file("/authoring.md"), view: () => file("/view.html") });
 
 /** The site's service and its clean addresses, answered by the test. */
 async function site(page: Page): Promise<void> {
-  const env = { GAMES: store, ADMIN_TOKEN: TOKEN };
+  const env = { GAMES: store, ADMIN_TOKEN: TOKEN, SHARE_WITHOUT_SIGN_IN: "1" };
   const asked = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
     const request = route.request();
     const body = request.postData();
@@ -131,6 +132,9 @@ test("a game is asked for, pasted, mended, played, shared, and played again from
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#who")).toHaveText("by Hazel");
   await expect(page.locator("#notice")).toContainText("Made by a user of MulmoGames, not by MulmoGames");
+  // The site's name is first on the bar, and leads to its front page.
+  await expect(page.locator("#bar > :first-child")).toHaveText("MulmoGames");
+  await expect(page.locator("#home")).toHaveAttribute("href", "/");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   await expect(page).toHaveTitle("Lantern Keeper — MulmoGames");
   await page.keyboard.press("ArrowRight");
@@ -331,7 +335,10 @@ test("a stranger's game asks nothing of any other site, and its words are only e
   doc.game.title = '<img src="https://tracker.test/pixel.png" onerror="window.pwned = 1">';
   doc.game.description = "See https://phish.test/login";
   doc.game.assets = { sheets: { art: { src: "https://tracker.test/sheet.png", cell: 64 } } };
-  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), { GAMES: store });
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
+    GAMES: store,
+    SHARE_WITHOUT_SIGN_IN: "1",
+  });
   const { path, error, problems: told } = (await made.json()) as { path?: string; error?: string; problems?: string[] };
   // Either it is refused as it stands, or it is kept and played without a picture fetched: both are safe. What is not
   // allowed is a request leaving the site or its words becoming a page.
@@ -363,13 +370,41 @@ test("a shared game's pictures are drawn by its own script, with nothing fetched
   };
   const keeper = Object.keys(doc.game.archetypes)[0]!;
   doc.game.archetypes[keeper].view.sprite = { sheet: "art", frames: 0 };
-  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), { GAMES: store });
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
+    GAMES: store,
+    SHARE_WITHOUT_SIGN_IN: "1",
+  });
   const { path, problems: told } = (await made.json()) as { path?: string; problems?: string[] };
   expect(told ?? []).toEqual([]);
   await page.goto(`${path}?lang=en`);
   await expect(playing(page)).toHaveCount(1);
   await expect.poll(async () => JSON.parse((await playing(page).getAttribute("data-state"))!).sheets).toEqual(["art"]);
   expect(elsewhere).toEqual([]);
+});
+
+test("a site with no signing in shares nothing: the make page says so, and still checks and plays a game", async ({ page }) => {
+  // The same pages over a service that was not told to share for anybody (the site of the other tests was).
+  const closed: Env = { GAMES: store };
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const response = await handle(
+      new Request(request.url(), { method: request.method(), headers: request.headers(), ...(body === null ? {} : { body }) }),
+      closed,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  await page.goto("/make?lang=en");
+  await expect(page.locator("#account")).toContainText("Sharing is not open on this site yet");
+  await expect(page.locator("#sign-in")).toHaveCount(0);
+  await page.fill("#pasted", answered(bundle()));
+  await page.click("#check");
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#share")).toBeHidden();
+  // Asked all the same, the service keeps nothing.
+  const refused = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(bundle()) }), closed);
+  expect(refused.status).toBe(403);
+  expect(await store.list({ prefix: "g:" })).toEqual({ keys: [] });
 });
 
 /** The policy a host makes of what a view declares, as the specification writes it out. */

@@ -295,7 +295,10 @@ describe("signing in with X", () => {
       const one = browser();
       expect((await one.ask("GET", "/api/auth/x/start")).status).toBe(503);
       expect((await one.ask("GET", "/api/auth/x/callback?code=a&state=b")).status).toBe(503);
-      expect(await (await one.ask("GET", "/api/auth/me")).json()).toEqual({ user: null, signIn: false });
+      // (And that nothing is shared there: a site with no signing in shares only where it says so itself.)
+      expect(await (await one.ask("GET", "/api/auth/me")).json()).toEqual({ user: null, signIn: false, sharing: false });
+      env = { ...without, SHARE_WITHOUT_SIGN_IN: "1" };
+      expect(await (await browser().ask("GET", "/api/auth/me")).json()).toEqual({ user: null, signIn: false, sharing: true });
       expect((await one.ask("POST", "/api/auth/logout", { origin: SITE })).status).toBe(200);
     }
   });
@@ -373,6 +376,7 @@ describe("sharing a game as somebody signed in", () => {
     const assisted = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle(), name: "Sato" }) }), {
       ...env,
       X_CLIENT_ID: undefined,
+      SHARE_WITHOUT_SIGN_IN: "1",
     });
     const made = (await assisted.json()) as { id: string; path: string; key: string; author: string };
     expect(made).toMatchObject({ path: `/p/${made.id}`, author: "Sato" });
@@ -385,11 +389,16 @@ describe("sharing a game as somebody signed in", () => {
     const named = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle(), name: "@Sato_K" }) }), {
       ...env,
       X_CLIENT_ID: undefined,
+      SHARE_WITHOUT_SIGN_IN: "1",
     });
     expect(named.status).toBe(400);
 
-    // A site with no signing in yet goes on with names and keys: nothing stops before there is a way in.
+    // A site with no signing in shares nothing: nobody puts anything here without it being known whose it is.
     delete env.X_CLIENT_ID;
+    const closed = await browser().ask("POST", "/api/games", {}, { ...bundle(), name: "Lark" });
+    expect([closed.status, await closed.json()]).toEqual([403, expect.objectContaining({ sharing: false, error: expect.stringMatching(/not open/) })]);
+    // Unless it says so itself (a machine of one's own, a test): then with names and keys.
+    env.SHARE_WITHOUT_SIGN_IN = "1";
     const before = await browser().ask("POST", "/api/games", {}, { ...bundle(), name: "Lark" });
     expect([before.status, await before.json()]).toEqual([201, expect.objectContaining({ author: "Lark", key: expect.any(String) })]);
   });
@@ -443,7 +452,11 @@ describe("sharing a game as somebody signed in", () => {
 
     // A game shared with a key is at /p/, and nowhere under a handle.
     const keyed = (await (
-      await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), { ...env, X_CLIENT_ID: undefined })
+      await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify(bundle()) }), {
+        ...env,
+        X_CLIENT_ID: undefined,
+        SHARE_WITHOUT_SIGN_IN: "1",
+      })
     ).json()) as {
       id: string;
     };

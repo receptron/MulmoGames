@@ -42,6 +42,8 @@ export type Env = {
   ASSET_SECRET?: string;
   /** The app this site is to X (share/auth.ts): its id, and its secret where it was registered with one. */
   X_CLIENT_ID?: string;
+  /** "1": a site with no signing in shares for anybody, under a name and a key (`sharesOpenly`). Not set where people come. */
+  SHARE_WITHOUT_SIGN_IN?: string;
   X_CLIENT_SECRET?: string;
   /** How another site is asked (X, when somebody signs in). A test gives its own; the site uses `fetch`. */
   outside?: (input: string, init?: RequestInit) => Promise<Response>;
@@ -53,10 +55,17 @@ export type Env = {
 };
 
 /**
- * Whether sharing a game and posting a score need somebody signed in: wherever the site has signing in. A site
- * without it (none set up yet) goes on with names and keys, so nothing stops before there is a way in.
+ * Whether sharing a game and posting a score need somebody signed in: wherever the site has signing in.
  */
 export const signInNeeded = (env: Env): boolean => Boolean(env.SCORES && env.X_CLIENT_ID);
+/**
+ * Whether a game is shared here for somebody not signed in, under a name and a key: only on a site that has no
+ * signing in and says so itself (`SHARE_WITHOUT_SIGN_IN`: a machine of one's own, a test). A site with no signing in
+ * that does not say so shares nothing: nobody puts anything here without it being known whose it is.
+ */
+export const sharesOpenly = (env: Env): boolean => !signInNeeded(env) && env.SHARE_WITHOUT_SIGN_IN === "1";
+/** Whether a game can be shared here at all: by somebody signed in, or openly. */
+export const shares = (env: Env): boolean => signInNeeded(env) || sharesOpenly(env);
 
 /** What is kept of a shared game. */
 export type Shared = {
@@ -281,6 +290,8 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   if (user && !env.asUser && !fromHere(request)) return refused(403, "not from this site");
   if (user?.blocked) return refused(403, "this account cannot share games here");
   if (!user && signInNeeded(env)) return refused(401, "sign in with X to share a game", { signIn: true });
+  if (!user && !sharesOpenly(env))
+    return refused(403, "sharing is not open on this site yet: it needs signing in, which is not set up here", { sharing: false });
   const key = given ?? drawn(32);
   const ownerId = user ? `u:${user.id}` : await hashed(key);
   const kept = await store.get(`o:${ownerId}`);

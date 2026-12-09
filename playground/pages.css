@@ -215,6 +215,14 @@ body.page-view {
 .sh-bar a {
   color: #7aa2f7;
 }
+.sh-bar a.sh-made {
+  color: #bb9af7;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sh-bar a.sh-made:hover {
+  border-color: #bb9af7;
+}
 .sh-stage {
   flex: 1;
   display: flex;

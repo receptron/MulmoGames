@@ -44,6 +44,7 @@ const WORDS = {
     pointsFulfilled: "done",
     pointsRejected: "not given: the points are yours again",
     signInFirst: "Sign in to share: what you share is yours under your X name, at an address of your own.",
+    sharingClosed: "Sharing is not open on this site yet. A game can still be checked and played here.",
     takeDown: "Take down",
     sure: "Take this game down? Its address will stop working.",
     by: "by",
@@ -128,6 +129,7 @@ const WORDS = {
     pointsFulfilled: "完了",
     pointsRejected: "見送り: ポイントは戻りました",
     signInFirst: "シェアするには X でログインしてください。シェアしたゲームは X の名前であなたのものになり、あなた専用のアドレスで公開されます。",
+    sharingClosed: "このサイトではまだシェアを受け付けていません。ゲームのチェックとプレイはここでできます。",
     takeDown: "取り下げる",
     sure: "このゲームを取り下げますか。アドレスは使えなくなります。",
     by: "作:",
@@ -317,6 +319,12 @@ export type Account = { id: string; handle: string; displayName: string };
  */
 export async function account(): Promise<{ user: Account | null; line: HTMLElement | null; needed: boolean }> {
   const answer = await api("GET", "/auth/me").catch(() => null);
+  // A site with no signing in that shares nothing says so in the place of the way in: there is nothing to press.
+  if (answer?.status === 200 && answer.body.signIn === false && answer.body.sharing === false) {
+    const closed = el("p", "sh-hint sh-account", t("sharingClosed"));
+    closed.id = "account";
+    return { user: null, line: closed, needed: true };
+  }
   if (answer?.status !== 200 || answer.body.signIn === false) return { user: null, line: null, needed: false };
   const user = (answer.body.user as Account | null) ?? null;
   const line = el("p", "sh-hint sh-account");

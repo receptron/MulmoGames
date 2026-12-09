@@ -247,6 +247,8 @@ describe("the boards", () => {
 
   test("the key and the name of the boards are the same person's where games are shared", async () => {
     const kept = new Map<string, string>();
+    // (A site with no signing in that shares for anybody says so itself.)
+    env.SHARE_WITHOUT_SIGN_IN = "1";
     env.GAMES = {
       get: async (key) => kept.get(key) ?? null,
       put: async (key, value) => void kept.set(key, value),

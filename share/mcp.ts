@@ -4,7 +4,7 @@
 //
 // Stateless JSON-RPC over HTTP: one POST, one JSON answer, no session. Written out by hand — there is little to it —
 // so that it runs anywhere a Request can be answered.
-import { check, countedToday, handle, type Env, type Shared } from "./api.ts";
+import { check, countedToday, handle, shares, type Env, type Shared } from "./api.ts";
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
 import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
@@ -20,7 +20,15 @@ const SHARING =
   "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.";
 /** The same where the site signs an assistant in for the user (share/oauth.ts): no key, and the address says whose it is. */
 const SHARING_SIGNED_IN =
-  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it immediately with no sign-in. Sharing is the one thing that needs the user signed in to MulmoGames with X — the host asks them to connect when it is needed; every other tool works without. Give the user the URL; they can take the work down from the Make page of the site, signed in.";
+  "Call share_game only when the user asks to share or publish: it publishes the work to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it immediately with no sign-in. Attaching a picture (upload_image) and sharing are the two things that need the user signed in to MulmoGames with X — the host asks them to connect when it is needed; every other tool works without. Give the user the URL; they can take the work down from the Make page of the site, signed in.";
+
+/** And where nothing is shared (a site with no signing in set up: share/api.ts `shares`): there is no such tool to call. */
+const SHARING_CLOSED =
+  "Sharing is not open on this site yet (it needs the user signed in, which is not set up here), so there is no share_game tool and no upload_image: a work is played in this conversation with play_game, its pictures drawn by the script (`draw` sheets), and has no address to give anybody. If the user asks to share or publish it, tell them so plainly.";
+/** What a site says of sharing: as it stands there. */
+/** The tools that put something here, and so are somebody's: a picture attached, a game shared. */
+const KEPT_TOOLS = new Set(["upload_image", "share_game"]);
+const sharingOf = (env: Env): string => (signsIn(env) ? SHARING_SIGNED_IN : shares(env) ? SHARING : SHARING_CLOSED);
 
 const INSTRUCTIONS = [
   "MulmoGames is built primarily for creating original, voiced, illustrated sound novels and short RPGs — purely out of data (MulmoGameScript JSON and its levels, played by one engine). Because there is no code, any work created here is safe to share and play in any browser.",
@@ -159,10 +167,11 @@ export type Maker = {
  */
 function toolsOf(env: Env, maker: Maker): unknown[] {
   // A maker of one kind of work says of each tool what it is for there; what a tool takes is the same.
-  const told = TOOLS.map((tool) => ({ ...tool, ...maker.tools[tool.name] }));
+  // (A site that shares nothing has no tool for it: an assistant then offers nothing it cannot do.)
+  const told = TOOLS.filter((tool) => !KEPT_TOOLS.has(tool.name) || shares(env)).map((tool) => ({ ...tool, ...maker.tools[tool.name] }));
   if (!signsIn(env)) return told;
   return told.map((tool) => {
-    const schemes = tool.name === "share_game" ? [{ type: "oauth2", scopes: [SCOPE] }] : [{ type: "noauth" }];
+    const schemes = KEPT_TOOLS.has(tool.name) ? [{ type: "oauth2", scopes: [SCOPE] }] : [{ type: "noauth" }];
     const meta = { ...("_meta" in tool ? tool._meta : {}), securitySchemes: schemes };
     if (tool.name !== "share_game") return { ...tool, securitySchemes: schemes, _meta: meta };
     const properties = Object.fromEntries(Object.entries(tool.inputSchema.properties).filter(([field]) => field !== "name" && field !== "key"));
@@ -175,6 +184,16 @@ function toolsOf(env: Env, maker: Maker): unknown[] {
     };
   });
 }
+
+/**
+ * What a tool that needs somebody answers nobody: the host is told to sign them in (what it reads is
+ * `mcp/www_authenticate`, with an error and its description both), and then calls again.
+ */
+const signInFirst = (origin: string, maker: Maker, what: string, not: string): ToolResult =>
+  text(`${not} yet: the user needs to sign in to MulmoGames with X first. Ask them to connect MulmoGames (the host shows the way), then try again.`, {
+    isError: true,
+    _meta: { "mcp/www_authenticate": [challenge(origin, "insufficient_scope", `Sign in to MulmoGames with X to ${what}`, maker.path)] },
+  });
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 type ToolResult = {
@@ -330,6 +349,12 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
   const { game, levels } = args;
   if (name === "get_authoring_guide") return text(maker.guide(await env.guide()));
   if (name === "upload_image") {
+    // A picture kept here is somebody's, as a game shared is: nobody attaches one without being signed in.
+    if (!shares(env))
+      return failed(
+        "Not attached: pictures cannot be attached on this site yet (it needs the user signed in, which is not set up here). Draw the pictures in the script with `draw` sheets instead, and tell the user so in a line.",
+      );
+    if (signsIn(env) && !env.asUser) return signInFirst(origin, maker, "attach a picture", "Not attached");
     if (!env.ASSETS_BUCKET) return failed("Image uploads are not set up on this site yet. Use script-drawn `draw` sheets instead.");
     if (env.GAMES && (await countedToday(env.GAMES, request, "upload")) > MOST_UPLOADS_A_DAY)
       return failed(`At most ${MOST_UPLOADS_A_DAY} images a day can be uploaded from one place: try tomorrow.`);
@@ -370,7 +395,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const assetUrls =
       refs.length > 0 && env.ASSETS_BUCKET && env.ASSET_SECRET ? await signPreviewUrls(env.ASSETS_BUCKET, origin, env.ASSET_SECRET, refs, fromId) : undefined;
     return text(
-      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published; share_game does that if they ask.`,
+      `"${title}" is shown to the user, ready to play: a MulmoGames game, written in MulmoGameScript (the view is marked "MulmoGames" and shows its data on request). Tell the user so in a line. Nothing was published${shares(env) ? "; share_game does that if they ask" : ", and this site shares nothing yet"}.`,
       {
         structuredContent: { title, shared: false },
         // The documents go to the view only: the model wrote them and need not read them again.
@@ -379,16 +404,13 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     );
   }
   if (name === "share_game") {
+    if (!shares(env))
+      return failed(
+        "Not shared: sharing is not open on this site yet (it needs the user signed in, which is not set up here). Tell the user so; the game can still be played in this conversation with play_game.",
+      );
     // Where the site signs an assistant in, a game is shared by somebody: the host is told to sign them in (what it
     // reads is `mcp/www_authenticate`, with an error and its description both), and then calls again.
-    if (signsIn(env) && !env.asUser)
-      return text(
-        "Not shared yet: the user needs to sign in to MulmoGames with X first. Ask them to connect MulmoGames (the host shows the way), then share again.",
-        {
-          isError: true,
-          _meta: { "mcp/www_authenticate": [challenge(origin, "insufficient_scope", "Sign in to MulmoGames with X to share this game", maker.path)] },
-        },
-      );
+    if (signsIn(env) && !env.asUser) return signInFirst(origin, maker, "share this game", "Not shared");
     const made = await api(
       env,
       origin,
@@ -470,7 +492,7 @@ async function answer(message: Rpc, env: McpEnv, request: Request, maker: Maker)
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
         serverInfo: { ...maker.server, version: "1.0.0" },
-        instructions: signsIn(env) ? maker.instructions.replace(SHARING, SHARING_SIGNED_IN) : maker.instructions,
+        instructions: maker.instructions.replace(SHARING, sharingOf(env)),
       };
     }
     case "ping":
