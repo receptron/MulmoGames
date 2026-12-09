@@ -4,13 +4,16 @@
  * A picture somebody generated has no transparency: a figure stands on one flat colour. For every cell of
  * the sheet, the colour of the cell's rim is taken as that ground, and everything of about that colour
  * that can be reached from the rim is cleared — so the white of an eye stays on a white ground, since
- * nothing reaches it. The edge left is softened by how near each pixel on it is to the ground's colour.
+ * nothing reaches it. On a vivid ground (magenta), what the figure shuts in is cleared as well. The edge left is softened by how near each pixel on it is to the ground's colour.
  *
  * Arithmetic on pixels alone (RGBA, row by row): no canvas here, so a test can run it.
  */
 
 /** How far a colour may be from the ground's (the largest difference of a channel) and still be ground. */
 const NEAR = 56;
+/** How far apart a ground's channels are for it to be a colour no figure wears, and how near to it what is shut in must be. */
+const VIVID = 120;
+const SAME = 40;
 
 function middle(values: number[]): number {
   values.sort((a, b) => a - b);
@@ -42,15 +45,31 @@ export function cutout(pixels: Uint8ClampedArray, width: number, height: number,
           queue.push(at);
         }
       };
+      const spread = () => {
+        while (queue.length > 0) {
+          const at = queue.pop()!;
+          const x = at % width;
+          const y = (at - x) / width;
+          if (x > left) reach(at - 1);
+          if (x < right - 1) reach(at + 1);
+          if (y > top) reach(at - width);
+          if (y < bottom - 1) reach(at + width);
+        }
+      };
       for (const at of rim) reach(at);
-      while (queue.length > 0) {
-        const at = queue.pop()!;
-        const x = at % width;
-        const y = (at - x) / width;
-        if (x > left) reach(at - 1);
-        if (x < right - 1) reach(at + 1);
-        if (y > top) reach(at - width);
-        if (y < bottom - 1) reach(at + width);
+      spread();
+      // A ground of a vivid colour (the magenta such a picture is asked for on) is nothing a figure wears: what is
+      // shut in by the figure — between an arm and a side, among tentacles — is cleared too, where it is that colour.
+      if (Math.max(...ground) - Math.min(...ground) >= VIVID) {
+        for (let y = top; y < bottom; y++)
+          for (let x = left; x < right; x++) {
+            const at = y * width + x;
+            if (cleared[at] === 0 && far(at) <= SAME) {
+              cleared[at] = 1;
+              queue.push(at);
+            }
+          }
+        spread();
       }
       // The edge: the two pixels nearest what was cleared are part ground (a picture is never sharp). Each takes
       // the colour four pixels in from the ground, and the outer one is as solid as it is far from the ground's

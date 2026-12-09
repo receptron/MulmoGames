@@ -369,7 +369,7 @@ export const RPG_TEMPLATE = {
       // Somebody to talk to: `name` is an entry of `data.people`, `look` their picture in the sheet `folk`.
       person: {
         components: { solid: true, name: "", look: 0 },
-        view: { shape: "circle", color: "#ff9e64", size: 1, layer: 2, sprite: { sheet: "folk", by: "look", frames: { 0: 0, 1: 1, 2: 2, 3: 3 } } },
+        view: { shape: "circle", color: "#ff9e64", size: 1.5, layer: 2, sprite: { sheet: "folk", by: "look", frames: { 0: 0, 1: 1, 2: 2, 3: 3 } } },
       },
       // Somebody who must be fought: `name` is an entry of `data.foes` (and of `data.people`, for what they say first);
       // beaten, they are gone and the player has `flag`.
@@ -382,7 +382,7 @@ export const RPG_TEMPLATE = {
         view: {
           shape: "circle",
           color: "#2f5fd0",
-          size: 1,
+          size: 1.5,
           layer: 4,
           opacity: "it.hidden ? 0 : 1",
           // Walking: the row of the way faced, its four steps played while the hero moves, the first at rest.

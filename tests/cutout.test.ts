@@ -38,9 +38,9 @@ test("the ground around a figure is cleared in every cell, by that cell's own co
     expect(made.alpha(cell, 0, 0)).toBe(0);
     expect(made.alpha(cell, 5, 20)).toBe(0);
     expect(made.alpha(cell, 39, 39)).toBe(0);
-    // The figure, and the hole in it that nothing reached.
     expect(made.alpha(cell, 15, 15)).toBe(255);
-    expect(made.alpha(cell, 20, 20)).toBe(255);
+    // The hole in the figure, which nothing reached: on white it may be an eye and stays; on magenta it is ground.
+    expect(made.alpha(cell, 20, 20)).toBe(cell === 0 ? 0 : 255);
     // Its edge is the figure's own colour, far from the ground's: solid.
     expect(made.alpha(cell, 10, 10)).toBe(255);
   }
