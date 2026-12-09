@@ -578,6 +578,40 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     ahead = key;
     warmAll(linesAhead(game, [game, levels[index]], unclaimed));
   };
+  // Reading on by itself (the Auto button, in a game with spoken lines): a line that is only read — never a question —
+  // is answered for the reader a moment after it was heard to its end, or after the time it takes to read where it
+  // is not spoken. Whatever the reader does meanwhile counts as ever, and a question waits for them.
+  const AUTO_KEY = "mulmogamescript:auto";
+  const AFTER_A_LINE = 700;
+  const readingTime = (text: string): number => Math.min(9000, 1400 + 70 * Array.from(text).length);
+  let auto = false;
+  try {
+    auto = localStorage.getItem(AUTO_KEY) === "1";
+  } catch {
+    // (No storage here: it is off until asked for.)
+  }
+  let autoTimer = 0;
+  /** The line the timer is running for. */
+  let autoFor = "";
+  /** The line whose speech has been heard to its end, or could not be said. */
+  let heardLine = "";
+  const lineNow = (): string => {
+    const message = session.state.messages[0];
+    return message && !message.choices && !session.state.outcome ? `${session.state.messages.length}\n${message.who ?? ""}\n${message.text}` : "";
+  };
+  const onward = (after: number): void => {
+    window.clearTimeout(autoTimer);
+    const line = lineNow();
+    autoFor = line;
+    // (Not before the reader has touched anything: a story left on from another visit does not run off unread.)
+    if (!auto || !line || !touched) return;
+    autoTimer = window.setTimeout(() => {
+      if (!auto || lineNow() !== line) return;
+      // (Its words are still being written out: a little longer.)
+      if (root.dataset.writing) return onward(300);
+      send({ type: "input.confirm" });
+    }, after);
+  };
   const say = () => {
     const [message, ...later] = session.state.messages;
     if (message?.yomi && !message.who && message.voice) unclaimed = message.voice;
@@ -585,9 +619,17 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const line = message?.yomi && touched && !quiet() && !voiceOff() ? `${session.state.messages.length}\n${message.voice ?? ""}\n${message.yomi}` : "";
     if (line === saying) return;
     saying = line;
-    if (!line || !message?.yomi) return hush();
+    heardLine = "";
+    if (!line || !message?.yomi) {
+      return hush();
+    }
     const { voice, gain } = voiceOf(game, message.voice);
-    speak(message.yomi, voice, gain);
+    window.clearTimeout(autoTimer);
+    speak(message.yomi, voice, gain, (heard) => {
+      if (saying !== line) return;
+      heardLine = line;
+      onward(heard ? AFTER_A_LINE : readingTime(message.text));
+    });
     // What is read next is made meanwhile.
     for (const next of later.slice(0, 2)) if (next.yomi) warm(next.yomi, voiceOf(game, next.voice).voice);
   };
@@ -632,6 +674,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     const message = session.state.messages[0];
     dialog.classList.toggle("gs-show", message !== undefined);
     if (voiced) say();
+    // A line nothing is said of (no voice for it, or the voice off) is read on from by its length, once.
+    if (voiced && auto && message && saying === "" && autoFor !== lineNow()) onward(readingTime(message.text));
     if (!message) {
       showing = null;
       page = null;
@@ -1198,6 +1242,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     // A message answered, or a play begun again: the line shown after it is another, even with the same words.
     if (input.type === "input.confirm" || input.type === "input.choose" || input.type === "input.restart") {
       saying = "";
+      // (Reading on by itself begins again with the line that comes.)
+      window.clearTimeout(autoTimer);
+      autoFor = "";
       // (And its words are written out again, though they be the same.)
       wrote(false);
       written = "";
@@ -1352,6 +1399,36 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     shown();
     corner.prepend(busy);
     corner.append(voice);
+    // Reading on by itself, on or off: off unless the reader asked for it, here or in another story.
+    const autoButton = el("button", "gs-auto", "Auto");
+    const autoShown = () => {
+      autoButton.classList.toggle("gs-on", auto);
+      autoButton.setAttribute("aria-pressed", String(auto));
+      autoButton.title = auto ? "Reading on by itself: on" : "Read on by itself after each line";
+      root.dataset.auto = String(auto);
+    };
+    autoButton.onclick = () => {
+      auto = !auto;
+      try {
+        localStorage.setItem(AUTO_KEY, auto ? "1" : "0");
+      } catch {
+        // (Kept for this visit only.)
+      }
+      autoShown();
+      window.clearTimeout(autoTimer);
+      if (!auto) return;
+      // Asking for it is a touch: the line shown is said now if it was waiting for one, and read on from when it ends
+      // — or from now, if it was heard already or is not spoken.
+      touched = true;
+      const before = saying;
+      say();
+      if (saying !== before) return;
+      if (saying === "") onward(readingTime(session.state.messages[0]?.text ?? ""));
+      else if (heardLine === saying) onward(AFTER_A_LINE);
+    };
+    autoShown();
+    corner.append(autoButton);
+    disposals.push(() => window.clearTimeout(autoTimer));
     // The model and the first lines are on their way from here on, whether or not anything was touched yet.
     makeAhead();
   }
