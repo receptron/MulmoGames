@@ -8,6 +8,7 @@ import { check, countedToday, handle, shares, type Env, type Shared } from "./ap
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
 import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
+import { RPG_INSTRUCTIONS, rpgGuide, rpgNotes, rpgProblems } from "./rpg.ts";
 
 /** What this needs beyond the store: the guide a model writes games from, and the page that plays one in a conversation. */
 export type McpEnv = Env & { guide: () => Promise<string>; view: () => Promise<string> };
@@ -341,8 +342,52 @@ export const NOVEL: Maker = {
   view: "A sound novel, shown ready to read: the user taps to read on, hears the lines, and chooses where the story goes.",
 };
 
+/** The RPG maker (share/rpg.ts): one kind of work, one template, and a check of its tables against its maps. */
+export const RPG: Maker = {
+  path: "/mcp/rpg",
+  server: { name: "mulmogames-rpg", title: "MulmoGames RPG Maker" },
+  work: "a role-playing game",
+  instructions: [RPG_INSTRUCTIONS, SHARING, INSTRUCTIONS.split("\n").at(-1)!].join("\n"),
+  tools: {
+    get_authoring_guide: {
+      title: "Read how an RPG is written",
+      description:
+        "Returns the RPG guide: a complete, working role-playing game to copy (its people, foes, items, lands and endings are tables of data; its maps are rows of signs), how strong to make what is fought, how the pictures are generated and attached, how each line is given a voice (`voices` + YomiScript `yomi`), and how music and sounds are written. Call it once before writing an RPG, and build on its template.",
+    },
+    upload_image: {
+      title: "Attach a generated picture",
+      description:
+        'Attaches a generated picture for an RPG — the faces of those who speak, or the foes that are fought (each one square picture of four in a 2×2 grid) — as PNG, JPEG or WebP, up to 1 MB. Returns a reference (e.g. "asset:AbCdEf123456") to put in `assets.sheets.<name>.src` with `"grid": [2, 2]`. Give the file itself in `image`.',
+    },
+    check_game: {
+      title: "Check an RPG",
+      description:
+        "Checks a role-playing game without showing or keeping it: that it loads and plays, and that its maps and tables hold together — every door leads to a map and arrives on open ground, everybody on a map has something to say, every foe, item, flag and ending named is there. Returns the problems to mend, and notes on what would make it more of a game.",
+    },
+    play_game: {
+      title: "Play the RPG here",
+      description:
+        "Shows the role-playing game to the user, ready to play in the conversation. Nothing is kept or published. An RPG with problems is not shown: they are returned instead.",
+    },
+    share_game: {
+      title: "Share the RPG as a standalone URL",
+      description:
+        "Publishes the role-playing game to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. Returns the URL and — the first time — a key to keep for taking it down later.",
+    },
+    show_game: {
+      title: "Open a shared RPG",
+      description:
+        "Opens a work somebody shared, by its id (the last part of its address), shows it, and returns its documents so that a new role-playing game can be made from it.",
+    },
+  },
+  guide: rpgGuide,
+  problems: (game, levels) => rpgProblems(game, levels),
+  notes: (game, levels) => `${picturesOf(game, levels)}${rpgNotes(game, levels)}${musicOf(game)}`,
+  view: "A role-playing game, shown ready to play: the user walks with the keys or the pad, talks, trades and fights.",
+};
+
 /** The makers there are, by where each is served. */
-export const MAKERS: Maker[] = [GENERAL, NOVEL];
+export const MAKERS: Maker[] = [GENERAL, NOVEL, RPG];
 
 async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request, maker: Maker): Promise<ToolResult> {
   const origin = new URL(request.url).origin;

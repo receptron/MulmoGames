@@ -33,7 +33,7 @@ export const resourceOf = (origin: string): string => `${origin}/mcp`;
  * The makers under it (share/mcp.ts: `/mcp/novel`) are the same resource by other doors: a host connected to one asks
  * for it by that address and is told about it there, and the token it gets is the site's MCP server's, good at each.
  */
-const DOORS = ["/mcp", "/mcp/novel"];
+const DOORS = ["/mcp", "/mcp/novel", "/mcp/rpg"];
 const isDoor = (origin: string, resource: string): boolean => DOORS.some((door) => resource.replace(/\/+$/, "") === `${origin}${door}`);
 export const metadataOf = (origin: string, door = "/mcp"): string =>
   `${origin}/.well-known/oauth-protected-resource${door === "/mcp" || !DOORS.includes(door) ? "" : door}`;

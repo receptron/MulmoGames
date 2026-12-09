@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { handle, type Env, type Store } from "../share/api.ts";
 import { NOVEL, serve, VIEW } from "../share/mcp.ts";
 import { TEMPLATE } from "../share/novel.ts";
+import { RPG_TEMPLATE } from "../share/rpg.ts";
 import { voiceFile } from "../share/voice.ts";
 import { database } from "../tests/sqlite.ts";
 
@@ -459,6 +460,51 @@ test("a story reads on by itself when asked to: line after line, as far as the n
   await page.locator(".gs-auto").click();
   await expect(playing(page)).toHaveAttribute("data-auto", "false");
   expect(await page.evaluate(() => localStorage.getItem("mulmogamescript:auto"))).toBe("0");
+});
+
+test("the role-playing game the RPG maker gives to be copied is played in the page: talk with a face, a fight on a map of its own", async ({ page }) => {
+  const doc = JSON.parse(JSON.stringify(RPG_TEMPLATE));
+  const cell = (fill: string) => [{ rect: [0, 0, 100, 100], fill }];
+  doc.game.assets.sheets.faces = { cell: 128, draw: ["#7b5ea7", "#b9812e", "#4f9a8a", "#3b1d3f"].map(cell) };
+  doc.game.assets.sheets.foes = { cell: 256, draw: ["#6a8f3a", "#3a6f8f", "#8f6a3a", "#5a2a6a"].map(cell) };
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
+    GAMES: store,
+    SHARE_WITHOUT_SIGN_IN: "1",
+  });
+  const { path } = (await made.json()) as { path: string };
+  await page.goto(`${path}?lang=en`);
+  const told = async () => JSON.parse((await playing(page).getAttribute("data-state"))!) as { map: string; messages: number; vars: Record<string, unknown> };
+  const read = async () => {
+    // (A message is written out letter by letter: a key then shows the rest, and the next reads on.)
+    for (let i = 0; i < 40 && (await told()).messages > 0 && (await page.locator(".gs-choice").count()) === 0; i++) {
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(60);
+    }
+  };
+  await expect.poll(async () => (await told()).vars.here).toBe("village");
+  // To the one who gives the quest: her words beside her face, and the key.
+  for (const key of ["ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowUp", "ArrowLeft"]) await page.keyboard.press(key);
+  await expect(page.locator(".gs-who")).toHaveText("Odda");
+  await expect(page.locator(".gs-face")).toBeVisible();
+  await read();
+  await expect.poll(async () => (await told()).vars.items).toEqual(["herb", "key"]);
+  // Out of the village and onto the moor, until something is met: the fight is on a map of its own.
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown"]) await page.keyboard.press(key);
+  await expect.poll(async () => (await told()).map).toBe("moor");
+  for (const key of ["ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+  for (let step = 0; step < 300 && (await told()).vars.fighting !== 1; step++) await page.keyboard.press(step % 2 === 0 ? "ArrowRight" : "ArrowLeft");
+  expect(await told()).toMatchObject({ map: "arena", vars: { fighting: 1 } });
+  await read();
+  await expect(page.getByRole("button", { name: "Fight" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Herb (1)" })).toBeVisible();
+  // Fought to its end, one way or the other, the play is back on a map of the world.
+  for (let turn = 0; turn < 60 && (await told()).vars.fighting === 1; turn++) {
+    await read();
+    if (await page.getByRole("button", { name: "Fight" }).count()) await page.getByRole("button", { name: "Fight" }).click();
+  }
+  await read();
+  expect(["moor", "village"]).toContain((await told()).map);
+  expect((await told()).vars.fighting).toBe(0);
 });
 
 test("a site with no signing in shares nothing: the make page says so, and still checks and plays a game", async ({ page }) => {

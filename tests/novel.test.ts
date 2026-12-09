@@ -64,7 +64,7 @@ describe("the sound novel maker", () => {
     // What a tool takes, and how a host is to treat it, is as at /mcp.
     expect(tools[1]._meta).toEqual({ "openai/fileParams": ["image"] });
     expect(tools[3]._meta["openai/outputTemplate"]).toBeDefined();
-    expect(MAKERS.map((maker) => maker.path)).toEqual(["/mcp", "/mcp/novel"]);
+    expect(MAKERS.map((maker) => maker.path)).toEqual(["/mcp", "/mcp/novel", "/mcp/rpg"]);
   });
 
   test("its guide is a novel to copy and the parts of the whole guide a novel draws on, and nothing of other games", async () => {

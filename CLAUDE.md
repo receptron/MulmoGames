@@ -299,6 +299,16 @@ Consequences that span files:
   scene never reached, no ending, a picture, voice or sound that is not there. A new maker is a `Maker`, a function
   under `functions/mcp/` (and `featured/functions/mcp/`) and a door in `share/oauth.ts` (`DOORS`: a host is told the
   resource is the address it is connected to; the token is the site's, good at every door).
+- **The RPG maker is `/mcp/rpg`** (`share/rpg.ts`, `share/rpg-template.ts`, `functions/mcp/rpg.ts`): its guide is a whole
+  small role-playing game to copy — rules and procedures that run any such game (walking maps, talk that goes by flags,
+  a shop, chests, a gate, fights met by chance and a boss), with all that is a game's own in tables (`data.people`,
+  `data.foes`, `data.items`, `data.lands`, `data.maps`, `data.endings`) and the level's maps. A fight is on a map of its
+  own (`arena`: the hero hidden, a `card` showing the foe's picture) and comes back to where it began (`map.entered` keeps
+  the map's name in `here`); a hero that falls wakes at `data.home`, so nothing is lost but gold. The ground and the
+  small people are `draw` sheets; the faces and the foes are two generated pictures cut 2 × 2. `rpgProblems` reads the
+  maps against the tables (a door to no map or onto something solid, somebody not in the tables, a flag nothing gives,
+  talk that gives a thing every time, nothing that ends the game); `tests/bots-rpg.ts` is a hero that plays any game
+  built on the template, and `tests/rpg.test.ts` plays the template to its end with it.
 - **A picture file is cut by `cell` (pixels) or by `grid: [columns, rows]`**, one of the two: a picture attached with
   `upload_image` has whatever size its maker gave it, and a cell of at most 1024 pixels could not hold one.
 - **A script can draw its own pictures**: a sheet in `assets.sheets` is an image file (`src`) or `draw` — a list of cells,
