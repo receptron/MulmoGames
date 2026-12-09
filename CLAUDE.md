@@ -348,8 +348,10 @@ Consequences that span files:
 - **English stress is checked where a work is made** (`share/spoken.ts`; `spokenProblems`, in `check_game` and `play_game` of
   every maker). An assistant that puts `ˈ` at the head of every word writes "today" as `ˈtədeɪ`, and the voice says exactly
   that. A stressed syllable of English never has the weak vowel (`ə`, `ɚ`), so a mark before one is refused, with the words
-  named and how stress is written — found without a dictionary, and only part of what can be wrong (`ˈbɪfɔɹ` passes). Not
-  where a work is played: one already shared is still said as it was written.
+  named and how stress is written — found without a dictionary, and only part of what can be wrong (`ˈbɪfɔɹ` passes). A mark
+  inside a word with no `.` before it is refused too: the voice moves a mark to its vowel only at the head of a syllable
+  (`enSyl` in `@yomiscript/kokoro`), and `.` is what divides syllables (`tə.ˈdeɪ`). British `əʊ` (go, home) is a whole
+  vowel, not the weak one. Not where a work is played: one already shared is still said as it was written.
 - **The voice inside an assistant's conversation** (the MCP view stands at its host's origin, under its host's policy). The
   model is asked of the site the worker's file came from — `/api/voice/…` (`share/voice.ts`, `functions/api/voice/`): the
   model's own files handed on from where they are published, readable from any origin — and of the place it is
