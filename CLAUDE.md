@@ -304,7 +304,7 @@ Consequences that span files:
   (only `@yomiscript/core`, its parser): the checks, `voiceOf`, `linesAhead`. A message carries `yomi` and `voice` in the state,
   so a game that gains spoken lines changes its fingerprint. `src/speech.ts` and `src/speech-worker.ts` (browser only) make
   the speech: Kokoro-82M run by `onnxruntime-web` in a worker, the model fetched from one fixed address and kept by the
-  browser, every line written out whole made ahead of time from the first touch and kept too (the Cache API), so a line is
+  browser, every line written out whole made ahead of time from the moment the game is opened (only sounding a line waits for a touch) and kept too (the Cache API), so a line is
   heard when it is shown. The shell's Voice button (`.gs-voice`) turns it off; it writes `data-voice` and `data-said`. The
   site is served isolated from other origins (`_headers`, the vite config) so the synthesizer has threads: one thread is
   several times slower. Where the browser has WebGPU the model's largest part runs on the graphics processor (several

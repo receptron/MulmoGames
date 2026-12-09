@@ -516,7 +516,7 @@ test("inside an assistant's conversation a story's voice is made in a frame of t
   const player = view.locator(".gs-player[data-state]");
   await expect(player).toHaveCount(1);
   const line = () => view.locator(".gs-text").first().textContent();
-  // A touch begins the voice: the view's own thread is refused, and the site's page in a frame asks the site.
+  // The voice is begun as the story is shown: the view's own thread is refused, and the site's page in a frame asks the site.
   await view.locator(".gs-canvas").click();
   await page.keyboard.press("Enter");
   await expect(player).toHaveAttribute("data-voice-via", "frame");

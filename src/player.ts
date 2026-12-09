@@ -555,12 +555,13 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   const voiced = speaks(game) || levels.some((level) => linesAhead(game, [level], undefined).length > 0);
   let saying = "";
   // Every line written out whole — the game's, and this level's people's — is made into speech ahead of time, from the
-  // player's first touch: by the time somebody is spoken to, what they say is ready. Made again when the voice of the
+  // moment the game is opened (the model is on its way before anything is touched; only sounding a line waits for a
+  // touch): by the time somebody is spoken to, what they say is ready. Made again when the voice of the
   // lines nobody claims is learnt (a story's narrator), and for another level.
   let ahead = "";
   let unclaimed: string | undefined;
   const makeAhead = () => {
-    if (!touched || quiet() || voiceOff()) return;
+    if (quiet() || voiceOff()) return;
     const key = `${index}\n${unclaimed ?? ""}`;
     if (key === ahead) return;
     ahead = key;
@@ -1222,7 +1223,7 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     corner.append(sound);
   }
   // Voice on or off: only a game with spoken lines has it. On unless the player turned it off; the model that
-  // speaks is fetched when the game is first touched, and the button shows how far that is.
+  // speaks is fetched when the game is opened, and the button shows how far that is.
   const heard = () => {
     const { state, progress, said, left, of, by, via } = voicing();
     // For an automated check: how the voice stands, what makes it, and how many lines it has said.
@@ -1275,6 +1276,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     shown();
     corner.prepend(busy);
     corner.append(voice);
+    // The model and the first lines are on their way from here on, whether or not anything was touched yet.
+    makeAhead();
   }
   picker.onchange = () => load(Number(picker.value));
   // A day the site holds: its button is there once the site has said it holds one, and leads to signing in for

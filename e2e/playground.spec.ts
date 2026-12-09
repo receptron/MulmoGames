@@ -71,6 +71,10 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
   });
   page.on("requestfailed", (request) => {
+    // A page left while the voice was on its way (it is begun as a game with spoken lines is opened): what was being
+    // fetched of the synthesizer is given up, which is no failure of the page's.
+    if (request.failure()?.errorText === "net::ERR_ABORTED" && /\/assets\/(ort|speech-worker)[^/]*$|\/api\/voice\//.test(new URL(request.url()).pathname))
+      return;
     if (!request.url().startsWith("https://huggingface.co/receptron/yomiscript-kokoro/")) problems.push(`request failed: ${request.url()}`);
   });
   page.on("response", (response) => {
