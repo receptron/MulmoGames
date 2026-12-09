@@ -299,6 +299,13 @@ Consequences that span files:
   scene never reached, no ending, a picture, voice or sound that is not there. A new maker is a `Maker`, a function
   under `functions/mcp/` (and `featured/functions/mcp/`) and a door in `share/oauth.ts` (`DOORS`: a host is told the
   resource is the address it is connected to; the token is the site's, good at every door).
+- **A game shown is kept a day as a draft, so that it is shared by an id** (`saveDraft`, `loadDraft` in `share/mcp.ts`): a
+  host may no longer hold a long work's documents on the turn it is asked to share it, so `play_game` answers with a
+  `draft` id and `share_game` (or `play_game` again) takes `{ draft }` in place of `game` and `levels`. A draft is kept
+  only for somebody `share_game` would publish for — where the site signs people in, whoever is signed in, and it is
+  theirs alone; a site that shares nothing keeps none — under an id made of what is kept and the day, so the same game
+  shown again writes nothing. Showing a game never depends on it: a draft that could not be kept is a game shown with
+  no id. A game asked for by its draft is in the tool's answer alone (`_meta.play`), not in its arguments.
 - **The RPG maker is `/mcp/rpg`** (`share/rpg.ts`, `share/rpg-template.ts`, `functions/mcp/rpg.ts`): its guide is a whole
   small role-playing game to copy — rules and procedures that run any such game (walking maps, talk that goes by flags,
   a shop, chests, a gate, fights met by chance and a boss), with all that is a game's own in tables (`data.people`,

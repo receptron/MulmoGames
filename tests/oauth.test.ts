@@ -343,6 +343,7 @@ describe("the MCP server, with somebody signed in through the host", () => {
     }
     const share = tools.find((tool) => tool.name === "share_game");
     expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["draft", "from", "game", "levels"]);
+    expect(share.description).toContain("draft");
     expect(share._meta.ui).toBeDefined();
     expect((await result(await mcp("initialize", {}))).instructions).toMatch(/signed in to MulmoGames with X/);
     // With no token a game is checked as ever.
@@ -383,6 +384,12 @@ describe("the MCP server, with somebody signed in through the host", () => {
     const played = await result(await mcp("tools/call", { name: "play_game", arguments: bundle() }, token));
     const draft = played.structuredContent.draft as string;
     expect(draft).toMatch(/^[A-Za-z0-9]{12}$/);
+    // (Nobody signed in is shown a game as ever, and nothing is kept of it: only somebody known writes here.)
+    const before = (await env.GAMES!.list({ prefix: "draft:" })).keys.length;
+    const unknown = await result(await mcp("tools/call", { name: "play_game", arguments: bundle() }));
+    expect(unknown.isError).toBeUndefined();
+    expect(unknown.structuredContent.draft).toBeUndefined();
+    expect((await env.GAMES!.list({ prefix: "draft:" })).keys).toHaveLength(before);
     const anonPlay = await result(await mcp("tools/call", { name: "play_game", arguments: { draft } }));
     expect(anonPlay.isError).toBe(true);
     expect(anonPlay.content[0].text).toContain("belongs to another account");

@@ -154,6 +154,9 @@ function wait(): void {
         const shown = held;
         settle(shown, true);
         held = shown;
+      } else if (!player) {
+        // (A game asked for by a draft's id is in the answer alone: where a host never hands that over, said and not waited for.)
+        say(t("notShown"));
       }
     }
   }, LOOK_MS);
