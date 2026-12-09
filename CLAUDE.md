@@ -396,6 +396,13 @@ Consequences that span files:
   the browser, off until asked for): a line that is only read is answered for the reader a moment after its speech was
   heard to its end (`speak` tells its caller: `done(true)`), or after the time it takes to read where nothing is said
   (`done(false)`: the voice off or not to be had). A question waits for the reader, and nothing runs before a touch.
+- **One play is heard at a time** (`quieten`, `touchedNow` in `src/player.ts`). An assistant's conversation holds a view
+  for every version of a work it showed, each a page of its own that went on with its music under the next. A play
+  that is touched says so to the others of its origin (a `BroadcastChannel`), and one that hears it, or has gone wholly
+  out of sight (an `IntersectionObserver`, which sees a view scrolled away inside a host's page), falls silent — music,
+  voice, reading on by itself — until it is touched again (`data-hushed`); hurrying a line's words is a touch too.
+  Looks and sounds only: the play is where it was. Views a host gives origins of their own cannot tell each other, and
+  are silenced by leaving sight alone.
 - **A page ended while the voice was being made has the voice off the next time** (`src/speech.ts`: a mark in
   localStorage, `voiceBusy`, kept while the model loads or lines are made and the page is in view, taken away on
   `pagehide`; found by the next visit it turns the voice off and the shell says why — `voiceFell`, `data-voice-fell` —

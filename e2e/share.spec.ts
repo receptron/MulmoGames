@@ -869,3 +869,53 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
   await expect(page.locator("#community")).toBeHidden();
   expect(problems, "the pages reported problems").toEqual([]);
 });
+
+test("one play is heard at a time: a play that is touched silences the other pages of the site that were playing", async ({ page, context }) => {
+  // (An assistant's conversation holds a view for every version of a work it showed: each went on with its music.)
+  const doc = JSON.parse(JSON.stringify({ game: TEMPLATE.game, levels: TEMPLATE.levels }));
+  const cell = (fill: string) => [{ rect: [0, 0, 100, 100], fill }];
+  doc.game.assets.sheets = {
+    harbor: { cell: 128, draw: [cell("#1b2a3a")] },
+    lamp: { cell: 128, draw: [cell("#3a2a1b")] },
+    mira: { cell: 128, draw: [cell("#c9a27a"), cell("#a27ac9"), cell("#7ac9a2"), cell("#c97a7a")] },
+    tam: { cell: 128, draw: [cell("#7a8fc9"), cell("#c9c27a"), cell("#7ac9c2"), cell("#9a7ac9")] },
+  };
+  const made = await handle(new Request("https://example.test/api/games", { method: "POST", body: JSON.stringify(doc) }), {
+    GAMES: store,
+    SHARE_WITHOUT_SIGN_IN: "1",
+  });
+  const { path } = (await made.json()) as { path: string };
+  test.setTimeout(120_000);
+  // What loops is music: how many tunes a page is sounding, counted where the page hands them to the sound card.
+  await context.addInitScript(() => {
+    const kept = window as unknown as { looping: Set<AudioBufferSourceNode> };
+    kept.looping = new Set();
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...given: [number?, number?, number?]) {
+      if (this.loop) kept.looping.add(this);
+      return start.apply(this, given);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...given: [number?]) {
+      kept.looping.delete(this);
+      return stop.apply(this, given);
+    };
+  });
+  const other = await context.newPage();
+  await site(other);
+  const tunes = (of: typeof page) => of.evaluate(() => (window as unknown as { looping: Set<unknown> }).looping.size);
+  for (const one of [page, other]) await one.goto(`${path}?lang=en`);
+  await page.getByRole("button", { name: "Begin" }).click();
+  await expect.poll(() => tunes(page), { timeout: 30_000 }).toBe(1);
+  // The other is begun: it has the music now, and the first has none and says why.
+  await other.getByRole("button", { name: "Begin" }).click();
+  await expect.poll(() => tunes(other), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => tunes(page)).toBe(0);
+  await expect(playing(page)).toHaveAttribute("data-hushed", "1");
+  await expect(playing(other)).not.toHaveAttribute("data-hushed", "1");
+  // Read on in the first again, it is heard again and the other falls silent: the play itself was where it had been left.
+  await page.keyboard.press("Enter");
+  await expect.poll(() => tunes(page), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => tunes(other)).toBe(0);
+  await expect(playing(other)).toHaveAttribute("data-hushed", "1");
+});
