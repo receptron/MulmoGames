@@ -335,3 +335,9 @@ body.page-view {
   width: 100%;
   box-sizing: border-box;
 }
+body.page > .lang-footer {
+  width: 100%;
+  max-width: 860px;
+  margin: -40px auto 0;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+}

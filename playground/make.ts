@@ -1,10 +1,13 @@
 // Making a game with an assistant: a request to copy, a place to paste the answer, the game checked and played at
 // once, and a button that shares it. `?from=<id>` starts from a game somebody shared.
 import { pointsOf } from "./points.ts";
+import { languagePicker, markLanguage } from "./language.ts";
 import { account, api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Account, type Bundle } from "./share.ts";
 import type { Player } from "../src/player.ts";
 
+markLanguage();
 const page = document.getElementById("page")!;
+document.body.append(languagePicker());
 const from = new URLSearchParams(location.search).get("from");
 // `#key=…`: a maker's key handed to this browser. It is kept and taken out of the address.
 const handed = /^#key=([A-Za-z0-9]+)$/.exec(location.hash)?.[1];
