@@ -161,15 +161,46 @@ export async function maker(request: Request, env: Env, store: Store, parts: str
   }
 
   if (parts[1] === "liked" && method === "GET") {
-    // The works they liked, shown on a page or not: they have each one's address already.
+    // The works they liked, shown on a page or not: they have each one's address already. A work shared with a key
+    // has nothing written of it in the database (it is nobody's signed in), so it is read from where it is kept.
     const rows = await db
       .prepare(
-        `SELECT ${COLUMNS}, u.handle FROM likes l JOIN game_stats s ON s.game_id = l.game_id JOIN users u ON u.id = s.owner_id
-           WHERE l.user_id = ? AND u.blocked = 0 ORDER BY l.created_at DESC, s.game_id ASC LIMIT ?`,
+        `SELECT l.game_id AS liked_id, ${COLUMNS}, u.handle, u.blocked,
+                (SELECT COUNT(*) FROM likes o WHERE o.game_id = l.game_id) AS likes,
+                (SELECT COUNT(*) FROM comments c WHERE c.game_id = l.game_id AND c.deleted_at IS NULL) AS said
+           FROM likes l LEFT JOIN game_stats s ON s.game_id = l.game_id LEFT JOIN users u ON u.id = s.owner_id
+           WHERE l.user_id = ? ORDER BY l.created_at DESC, l.game_id ASC LIMIT ?`,
       )
       .bind(user.id, LIKED_SHOWN)
-      .all<Row>();
-    return json({ works: rows.results.map((row) => workOf(row, shownHandle(row.handle))) });
+      .all<Row & { liked_id: string; blocked: number | null; likes: number; said: number }>();
+    const works = [];
+    for (const row of rows.results) {
+      if (row.game_id !== null) {
+        if (row.blocked !== 1) works.push(workOf(row, shownHandle(row.handle)));
+        continue;
+      }
+      const kept = await store.get(`g:${row.liked_id}`);
+      // (Taken down since: the like is of nothing.)
+      if (!kept) continue;
+      const shared = JSON.parse(kept) as Shared;
+      // (A work of somebody signed in with nothing written of it yet is written down, and listed the next time.)
+      if (shared.owner.startsWith("u:")) {
+        await stand(db, shared);
+        continue;
+      }
+      works.push({
+        id: shared.id,
+        title: shared.title,
+        kind: kindOf(shared.game),
+        path: `/p/${shared.id}`,
+        ...(shared.author ? { author: shared.author } : {}),
+        ...(coverKept(shared) ? { cover: `/api/games/${shared.id}/cover` } : {}),
+        likeCount: row.likes,
+        commentCount: row.said,
+        created: shared.created,
+      });
+    }
+    return json({ works });
   }
   return refused(404, "no such thing here");
 }

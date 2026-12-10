@@ -209,6 +209,32 @@ describe("what is one's own", () => {
     expect(idsOf(await fan("GET", "/api/me/liked"))).toEqual([first]);
     expect(idsOf(await hazel("GET", "/api/me/liked"))).toEqual([]);
   });
+
+  test("a liked work that was shared with a key is among them, and one taken down is not", async () => {
+    // Shared as a site without signing in shares (the whole site's works are found at this one too).
+    const fan = person("fan0000000000001", "fan");
+    const open = { ...env, X_CLIENT_ID: undefined, SHARE_WITHOUT_SIGN_IN: "1" };
+    const made = await handle(new Request(`${SITE}/api/games`, { method: "POST", body: JSON.stringify({ ...bundle("By A Key"), name: "Rowan" }) }), open);
+    const keyed = (await made.json()) as { id: string; key: string };
+    expect(keyed.key).toBeTruthy();
+    expect((await fan("POST", `/api/games/${keyed.id}/like`, { liked: true })).body).toMatchObject({ likeCount: 1 });
+    expect((await fan("GET", "/api/me/liked")).body.works).toEqual([
+      {
+        id: keyed.id,
+        title: "By A Key",
+        kind: "game",
+        path: `/p/${keyed.id}`,
+        author: "Rowan",
+        likeCount: 1,
+        commentCount: 0,
+        created: new Date(NOW).toISOString(),
+      },
+    ]);
+    expect(
+      (await handle(new Request(`${SITE}/api/games/${keyed.id}`, { method: "DELETE", headers: { authorization: `Bearer ${keyed.key}` } }), open)).status,
+    ).toBe(200);
+    expect(idsOf(await fan("GET", "/api/me/liked"))).toEqual([]);
+  });
 });
 
 describe("the page at /games/<handle>", () => {
