@@ -10,6 +10,8 @@ import type { Database } from "./leaderboard.ts";
 
 export const WORKS_SHOWN = 200;
 export const LIKED_SHOWN = 100;
+/** The likes read to find them: a like of a work since taken down is still a like, and is passed over. */
+export const LIKED_READ = 500;
 
 /**
  * Writes down what a list says of a work of somebody signed in — whose it is, its kind, whether it has a cover —
@@ -165,24 +167,33 @@ export async function maker(request: Request, env: Env, store: Store, parts: str
     // has nothing written of it in the database (it is nobody's signed in), so it is read from where it is kept.
     const rows = await db
       .prepare(
-        `SELECT l.game_id AS liked_id, ${COLUMNS}, u.handle, u.blocked,
+        `SELECT ${COLUMNS}, l.game_id AS liked_id, s.game_id AS written, u.handle, u.blocked,
                 (SELECT COUNT(*) FROM likes o WHERE o.game_id = l.game_id) AS likes,
                 (SELECT COUNT(*) FROM comments c WHERE c.game_id = l.game_id AND c.deleted_at IS NULL) AS said
            FROM likes l LEFT JOIN game_stats s ON s.game_id = l.game_id LEFT JOIN users u ON u.id = s.owner_id
            WHERE l.user_id = ? ORDER BY l.created_at DESC, l.game_id ASC LIMIT ?`,
       )
-      .bind(user.id, LIKED_SHOWN)
-      .all<Row & { liked_id: string; blocked: number | null; likes: number; said: number }>();
+      .bind(user.id, LIKED_READ)
+      .all<Row & { liked_id: string; written: string | null; blocked: number | null; likes: number; said: number }>();
     const works = [];
     for (const row of rows.results) {
-      if (row.game_id !== null) {
-        if (row.blocked !== 1) works.push(workOf(row, shownHandle(row.handle)));
+      // (A like of a work taken down, or of somebody set aside, takes no place among those shown.)
+      if (works.length === LIKED_SHOWN) break;
+      if (row.blocked === 1) continue;
+      if (row.written !== null && row.kind !== null) {
+        works.push(workOf(row, shownHandle(row.handle)));
         continue;
       }
       const kept = await store.get(`g:${row.liked_id}`);
       // (Taken down since: the like is of nothing.)
       if (!kept) continue;
       const shared = JSON.parse(kept) as Shared;
+      // A work liked before kinds and covers were written down: they are written now, and said as they are.
+      if (row.written !== null) {
+        await stand(db, shared);
+        works.push(workOf({ ...row, kind: kindOf(shared.game), cover: coverKept(shared) ? 1 : 0 }, shownHandle(row.handle)));
+        continue;
+      }
       // (A work of somebody signed in with nothing written of it yet is written down, and listed the next time.)
       if (shared.owner.startsWith("u:")) {
         await stand(db, shared);

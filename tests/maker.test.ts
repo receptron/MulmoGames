@@ -205,6 +205,11 @@ describe("what is one's own", () => {
       { id: second, title: "Second", author: "@hazel", path: `/games/hazel/${second}`, likeCount: 1 },
       { id: first, title: "First" },
     ]);
+    // A work liked before kinds and covers were written down is said as it is, and written down then.
+    kept.set(`g:${first}`, JSON.stringify({ ...JSON.parse(kept.get(`g:${first}`)!), game: { ...bundle("First").game, data: { story: {} } } }));
+    db.raw.prepare("UPDATE game_stats SET kind = NULL WHERE game_id = ?").run(first);
+    expect((await fan("GET", "/api/me/liked")).body.works[1]).toMatchObject({ id: first, kind: "novel" });
+    expect(db.raw.prepare("SELECT kind FROM game_stats WHERE game_id = ?").get(first)).toEqual({ kind: "novel" });
     await fan("POST", `/api/games/${second}/like`, { liked: false });
     expect(idsOf(await fan("GET", "/api/me/liked"))).toEqual([first]);
     expect(idsOf(await hazel("GET", "/api/me/liked"))).toEqual([]);
