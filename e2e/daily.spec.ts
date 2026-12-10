@@ -32,7 +32,12 @@ async function playOut(page: Page): Promise<Summary> {
   const { width, height } = await summary(page);
   const points: [number, number][] = [];
   for (let y = height - 1; y >= 0; y--) for (let x = 0; x < width; x++) points.push(await cellPoint(page, x, y));
+  // The result is laid over the board a moment after the play ended — when the last step has been shown — and a click
+  // sent to the board just then pressed what lay there instead: "Play again", and the board was dealt again under the
+  // clicks still to come. While the board is played out, nothing of the result takes a click.
+  const through = await page.addStyleTag({ content: ".gs-overlay, .gs-overlay * { pointer-events: none !important; }" });
   for (let pass = 0; pass < 12 && !(await over()); pass++) for (const point of points) if (!(await over())) await page.mouse.click(...point);
+  await through.evaluate((style) => (style as Element).remove());
   await expect.poll(async () => (await summary(page)).outcome?.result).toBe("end");
   return summary(page);
 }
