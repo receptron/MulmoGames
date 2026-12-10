@@ -150,6 +150,125 @@ test("a game is asked for, pasted, mended, played, shared, and played again from
   expect(elsewhere, "nothing is asked of any other site").toEqual([]);
 });
 
+test("a work is on its maker's page only when they put it there; the page is theirs to see whole, with what is new", async ({ page }) => {
+  // Two people in the database; the browser is one of them (the cookie put on its requests, as the jar would) or nobody.
+  const db = database();
+  const at = new Date().toISOString();
+  const tokens = { hazel: "h".repeat(40), fan: "f".repeat(40) };
+  for (const [id, name, token] of [
+    ["user000000000001", "hazel_x", tokens.hazel],
+    ["user000000000002", "fan_x", tokens.fan],
+  ] as const) {
+    db.raw
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, name, name, name === "hazel_x" ? "Hazel" : "Fan", at, at);
+    db.raw
+      .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .run(createHash("sha256").update(token).digest("hex"), id, 4_102_444_800, at);
+  }
+  const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id" };
+  const origin = "https://games.example";
+  const as = async (token: string, path: string, body: unknown) =>
+    (
+      await handle(
+        new Request(`${origin}${path}`, { method: "POST", headers: { cookie: `__Host-mg_session=${token}`, origin }, body: JSON.stringify(body) }),
+        env,
+      )
+    ).json() as Promise<{ id: string }>;
+  const { id } = await as(tokens.hazel, "/api/games", bundle());
+  // Somebody played it and liked it before its maker looked.
+  await as(tokens.fan, `/api/games/${id}/played`, { ended: true });
+  await as(tokens.fan, `/api/games/${id}/like`, { liked: true });
+
+  let signedIn = true;
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const response = await handle(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: { ...request.headers(), ...(signedIn ? { cookie: `__Host-mg_session=${tokens.hazel}` } : {}) },
+        ...(body === null ? {} : { body }),
+      }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  await page.route(/^https?:\/\/[^/]+\/games\/[^/]+\/[A-Za-z0-9]+(\?[^#]*)?$/, async (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: await file("/play.html") }),
+  );
+  await page.route(/^https?:\/\/[^/]+\/games\/[^/?]+(\?[^#]*)?$/, async (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: await file("/maker.html") }),
+  );
+
+  // Nobody in particular: who the maker is, and no work — it was shared, and is on no page.
+  signedIn = false;
+  await page.goto("/games/hazel_x?lang=en");
+  await expect(page).toHaveTitle("@hazel_x — MulmoGames");
+  await expect(page.locator("#maker")).toContainText("Hazel");
+  await expect(page.locator("#maker a")).toHaveAttribute("href", "https://x.com/hazel_x");
+  await expect(page.locator("#none")).toHaveText("No work is shown here yet.");
+  await expect(page.locator("#maker-make")).toHaveAttribute("href", "/make?kind=novel");
+  await expect(page.locator("#mine")).toHaveCount(0);
+
+  // The maker: the same address is "My works" — the work is there, not shown, and a like is news.
+  signedIn = true;
+  await page.goto("/games/hazel_x?lang=en");
+  await expect(page.locator("#mine h2")).toHaveText("My works");
+  await expect(page.locator("#news")).toHaveText("New since you last looked — likes: 1, comments: 0");
+  const mine = page.locator("#my-works .mk-card");
+  await expect(mine).toHaveCount(1);
+  await expect(mine.locator(".mk-title")).toHaveText("Lantern Keeper");
+  await expect(mine.locator(".mk-about")).toHaveText("Game · ♥ 1 · 💬 0");
+  await expect(mine.locator(".mk-link")).toHaveAttribute("href", `/games/hazel_x/${id}`);
+  await expect(mine.locator(".mk-shown")).toHaveText("Not on my page");
+  // The account's list leads here from any page, and says there is news until it was seen — which it now was.
+  await expect(page.locator("#me-works")).toHaveAttribute("href", "/games/hazel_x");
+
+  // On the work's own page its maker — and nobody else — is offered the way to put it on the page.
+  await page.goto(`/games/hazel_x/${id}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await page.click("#more > summary");
+  await expect(page.locator("#show-mine")).toHaveText("Show on my page");
+  await page.click("#show-mine");
+  await expect(page.locator("#told")).toHaveText("It is on your page now.");
+  await expect(page.locator("#show-mine")).toHaveText("Take off my page");
+  await expect(page.locator("#me-news")).toHaveCount(0);
+
+  signedIn = false;
+  await page.goto(`/games/hazel_x/${id}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#like")).toHaveText("♡ 1");
+  await expect(page.locator("#show-mine")).toHaveCount(0);
+  await page.goto("/games/hazel_x?lang=en");
+  const works = page.locator("#works .mk-card");
+  await expect(works).toHaveCount(1);
+  await expect(works.locator(".mk-title")).toHaveText("Lantern Keeper");
+  await expect(works.locator(".mk-link")).toHaveAttribute("href", `/games/hazel_x/${id}`);
+  await expect(works.locator(".mk-shown")).toHaveCount(0);
+
+  // Taken off from My works, it is gone from the page; its address goes on working.
+  signedIn = true;
+  await page.goto("/games/hazel_x?lang=en");
+  await expect(page.locator("#news")).toHaveCount(0);
+  await expect(mine.locator(".mk-shown")).toHaveText("On my page");
+  await mine.locator(".mk-shown").click();
+  await expect(mine.locator(".mk-shown")).toHaveText("Not on my page");
+  signedIn = false;
+  await page.goto("/games/hazel_x?lang=en");
+  await expect(page.locator("#none")).toHaveCount(1);
+  await page.goto(`/games/hazel_x/${id}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+
+  expect(problems, "the pages reported problems").toEqual([]);
+
+  // A name nobody has: the site says so (which the browser notes), and so does the page.
+  await page.goto("/games/nobody_here?lang=en");
+  await expect(page.locator("#nobody")).toHaveText("Nobody here has that name.");
+  expect(problems).toEqual(["error: Failed to load resource: the server responded with a status of 404 (Not Found)"]);
+  expect(elsewhere, "nothing is asked of any other site").toEqual([]);
+});
+
 test("somebody signed in shares with no key, under their handle, at an address of their own", async ({ page, baseURL }) => {
   // Signed in: a user and a term in the database, and the cookie of that term on every request (a page's script
   // never sees it, and here the test stands where the browser's cookie jar would).
@@ -790,7 +909,10 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
       );
   };
   const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id", ADMIN_TOKEN: TOKEN };
-  const { id } = (await (await person("maker00000000001", "hazel_x")("/api/games", bundle())).json()) as { id: string };
+  const maker = person("maker00000000001", "hazel_x");
+  const { id } = (await (await maker("/api/games", bundle())).json()) as { id: string };
+  // (Its maker put it on their page: a work is on no list its maker did not ask for.)
+  await maker(`/api/games/${id}/shown`, { shown: true });
   for (let n = 0; n < 10; n++) {
     // (Each played it, as its page would have said, and then liked it.)
     const fan = person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`);

@@ -411,6 +411,23 @@ body.page > .lang-footer {
   background: #1f2335;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
+/* On a telephone a list opens across the bar, not from its own button: hung from a button in the middle of the bar
+   it ran off the screen's left edge. */
+@media (max-width: 560px) {
+  .sh-bar {
+    position: relative;
+  }
+  .sh-bar .sh-menu {
+    position: static;
+  }
+  .sh-bar .sh-menu-list {
+    top: calc(100% + 4px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
+}
 .sh-menu-item,
 .sh-bar a.sh-menu-item {
   display: block;
@@ -645,4 +662,100 @@ body.page > .lang-footer {
 }
 .sh-top .sh-menu-button {
   max-width: 40vw;
+}
+
+/* A maker's page: who it is, and their works as cards — a cover, a title, what it is and how it was liked. */
+.mk-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 12px 0 4px;
+  color: #c0caf5;
+}
+.mk-who a {
+  color: #7aa2f7;
+  font-size: 14px;
+}
+.mk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 12px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.mk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.mk-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #c0caf5;
+  text-decoration: none;
+}
+.mk-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 1px solid #292e42;
+  border-radius: 10px;
+  background: #1f2335;
+}
+.mk-blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #565f89;
+  font-size: 13px;
+}
+.mk-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mk-link:hover .mk-title,
+.mk-link:focus-visible .mk-title {
+  text-decoration: underline;
+}
+.mk-about {
+  color: #9aa5ce;
+  font-size: 13px;
+}
+.mk-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+/* A work of one's own that is not on the page: there, and plainly not shown to anybody else. */
+.mk-off .mk-cover {
+  opacity: 0.55;
+}
+.mk-shown[aria-pressed="true"] {
+  border-color: #9ece6a;
+  color: #9ece6a;
+}
+/* Something new of one's works: said beside "My works", and by a dot on the button that opens the list. */
+.sh-news {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f7768e;
+  color: #16161e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sh-has-news > .sh-menu-button::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #f7768e;
+  vertical-align: middle;
 }

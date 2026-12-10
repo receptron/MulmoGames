@@ -65,9 +65,23 @@ export function accountEnd(state: Who, items: HTMLElement[] = []): HTMLElement |
     location.reload();
   };
   const name = state.user.handle ? `@${state.user.handle}` : state.user.displayName;
-  const box = menu("me", name, name, [...items, out]);
+  // Their own page: every work of theirs, and what was liked and said of them since they last looked.
+  const works = state.user.handle ? [menuLink("me-works", t("myWorks"), `/games/${state.user.handle}`)] : [];
+  const box = menu("me", name, name, [...works, ...items, out]);
   box.classList.add("sh-me");
+  if (works[0]) void news(box, works[0]);
   return box;
+}
+
+/** Says beside "My works", and by a mark on the button, that there is something new of one's works. */
+async function news(box: HTMLElement, link: HTMLElement): Promise<void> {
+  const answer = await api("GET", "/me/news").catch(() => null);
+  const count = answer?.status === 200 ? Number(answer.body.likes) + Number(answer.body.comments) : 0;
+  if (!(count > 0)) return;
+  const mark = el("span", "sh-news", t("newsCount").replace("{n}", String(count)));
+  mark.id = "me-news";
+  link.append(" ", mark);
+  box.classList.add("sh-has-news");
 }
 
 /** A link as a line of a menu. */

@@ -579,7 +579,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
       `"${title}" is shared at ${address} — anybody with that address can play it; it is listed nowhere.`,
       made.body.author ? `It is shown as made by ${String(made.body.author)}.` : "No maker's name is shown.",
       env.asUser
-        ? `It is the user's own, signed in with X: they can take it down from ${origin}/make, signed in there.`
+        ? `It is the user's own, signed in with X: they can take it down from ${origin}/make, signed in there. It is on no list, not even their own page of works (${address.slice(0, address.lastIndexOf("/"))}), until they put it there: on the work's page, signed in, the "⋯" menu has "Show on my page".`
         : key
           ? `Tell the user to keep this key — it is told only now, and it alone can take the game down or share more under the same name: ${key} (also kept by opening ${origin}/make#key=${key} once in their browser).`
           : "It was shared with the key the user already has.",
