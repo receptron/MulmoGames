@@ -1,0 +1,5 @@
+{
+  "name": "mulmogames-staging",
+  "private": true,
+  "description": "Marks this folder as the staging Cloudflare Pages site (staging.mulmogames.com) so wrangler reads staging/wrangler.toml with its own D1, KV and R2 bindings. Nothing is installed here."
+}

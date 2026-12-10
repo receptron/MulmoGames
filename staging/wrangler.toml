@@ -1,0 +1,39 @@
+# The staging site (staging.mulmogames.com): a separate Cloudflare Pages project with its own D1, KV, and R2
+# resources so unmerged PRs, D1 migrations, X login, OGP cards, and ChatGPT MCP connectors can be tested safely
+# without touching production (mulmogames.com).
+#
+# One-time setup: see docs/STAGING.md.
+# Deploy from the repository root:
+#   yarn migrate:staging   # whenever migrations/ changed
+#   yarn deploy:staging
+name = "mulmogames-staging"
+pages_build_output_dir = "../featured/dist"
+compatibility_date = "2025-09-01"
+
+# Separate D1 database for staging (`wrangler d1 create mulmogames-scores-staging`).
+# Replace database_id with the ID printed by `wrangler d1 create`.
+[[d1_databases]]
+binding = "SCORES"
+database_name = "mulmogames-scores-staging"
+database_id = "REPLACE_WITH_STAGING_D1_ID"
+migrations_dir = "../migrations"
+
+# Separate KV namespace for staging (`wrangler kv namespace create mulmogames-games-staging`).
+# Replace id with the ID printed by `wrangler kv namespace create`.
+[[kv_namespaces]]
+binding = "GAMES"
+id = "REPLACE_WITH_STAGING_KV_ID"
+
+# Separate R2 bucket for staging (`wrangler r2 bucket create mulmogames-assets-staging`).
+# Configure a 24h lifecycle rule on the `draft/` prefix, matching production.
+[[r2_buckets]]
+binding = "ASSETS_BUCKET"
+bucket_name = "mulmogames-assets-staging"
+
+# Secrets to set once on `mulmogames-staging` (never committed here):
+#   wrangler pages secret put X_CLIENT_ID --project-name mulmogames-staging
+#   wrangler pages secret put X_CLIENT_SECRET --project-name mulmogames-staging
+#   wrangler pages secret put ASSET_SECRET --project-name mulmogames-staging
+#   wrangler pages secret put DAILY_SECRET --project-name mulmogames-staging
+#   wrangler pages secret put ADMIN_X_IDS --project-name mulmogames-staging
+# Add https://staging.mulmogames.com/api/auth/x/callback to X Developer Portal's Callback URLs.
