@@ -14,11 +14,14 @@ const SITE = "https://example.test";
 let db: ReturnType<typeof database>;
 let env: Env;
 let kept: Map<string, string>;
+/** People who have not played the game they are about to like or speak of. */
+let unplayed: Set<string>;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   db = database();
   kept = new Map();
+  unplayed = new Set();
   const store: Store = {
     get: async (key) => kept.get(key) ?? null,
     put: async (key, value) => void kept.set(key, value),
@@ -44,6 +47,10 @@ function person(id: string, handleAtX: string, madeAtX = "2015-03-01T00:00:00.00
     .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
     .run(createHash("sha256").update(token).digest("hex"), id, NOW / 1000 + 86_400 * 20, at);
   return async (method: string, path: string, body?: unknown, origin: string | null = SITE): Promise<Answer> => {
+    // Everybody here has played what they like and speak of, unless a test says they have not (`unplayed`).
+    const spoken = /^\/api\/games\/([A-Za-z0-9]+)\/(?:like|comments)$/.exec(path);
+    if (spoken && method === "POST" && !unplayed.has(id))
+      db.raw.prepare("INSERT OR IGNORE INTO plays (game_id, user_id, ended, created_at) VALUES (?, ?, 1, ?)").run(spoken[1]!, id, at);
     const response = await handle(
       new Request(`${SITE}${path}`, {
         method,
@@ -76,7 +83,14 @@ describe("likes", () => {
     const maker = person("maker00000000001", "maker");
     const fan = person("fan0000000000001", "fan");
     const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
-    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toEqual({ likeCount: 0, likedByMe: false, commentCount: 0, comments: [], signIn: true });
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body).toEqual({
+      played: false,
+      likeCount: 0,
+      likedByMe: false,
+      commentCount: 0,
+      comments: [],
+      signIn: true,
+    });
 
     expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
     expect(points("maker00000000001")).toBe(LIKE_POINTS);
@@ -562,5 +576,63 @@ describe("reports, and what the keeper does about them", () => {
     await aside(false, KEEPER);
     expect(await shelved()).toEqual([id]);
     expect((await maker("POST", `/api/games/${id}/comments`, { body: "hello" })).status).toBe(201);
+  });
+});
+
+describe("having played", () => {
+  test("a like and a comment are for somebody who played the game: said by the page, kept by the site, and the maker's without it", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    unplayed.add("fan0000000000001").add("maker00000000001");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    // Somebody who only opened the address: neither, and the page is told why.
+    expect(await fan("POST", `/api/games/${id}/like`, { liked: true })).toMatchObject({ status: 403, body: { played: false } });
+    expect(await fan("POST", `/api/games/${id}/comments`, { body: "first!" })).toMatchObject({ status: 403, body: { played: false } });
+    expect((await fan("GET", `/api/games/${id}/comments`)).body).toMatchObject({ played: false, likeCount: 0, commentCount: 0 });
+    // Said by somebody signed in, from a page of this site.
+    expect(await anybody("POST", `/api/games/${id}/played`, { ended: true })).toMatchObject({ status: 401, body: { signIn: true } });
+    expect((await fan("POST", `/api/games/${id}/played`, { ended: false }, "https://elsewhere.test")).status).toBe(403);
+    expect((await fan("POST", `/api/games/${id}/played`, { ended: false })).body).toEqual({ played: true });
+    expect((await fan("GET", `/api/games/${id}/comments`)).body).toMatchObject({ played: true });
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: true })).body).toEqual({ likeCount: 1, likedByMe: true });
+    expect((await fan("POST", `/api/games/${id}/comments`, { body: "read to the end" })).status).toBe(201);
+    // A play that ended stays ended, whatever is said after.
+    await fan("POST", `/api/games/${id}/played`, { ended: true });
+    await fan("POST", `/api/games/${id}/played`, { ended: false });
+    expect(db.raw.prepare("SELECT game_id, user_id, ended FROM plays").all()).toEqual([{ game_id: id, user_id: "fan0000000000001", ended: 1 }]);
+    // The maker answers on their own work without playing it; nothing of a game that is not there.
+    expect((await maker("GET", `/api/games/${id}/comments`)).body).toMatchObject({ played: true });
+    expect((await maker("POST", `/api/games/${id}/comments`, { body: "thank you" })).status).toBe(201);
+    expect((await fan("POST", "/api/games/nosuchgame00/played", { ended: true })).status).toBe(404);
+  });
+
+  test("a like given before is taken back by somebody who has not played", async () => {
+    const maker = person("maker00000000001", "maker");
+    const fan = person("fan0000000000001", "fan");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    await fan("POST", `/api/games/${id}/like`, { liked: true });
+    db.raw.prepare("DELETE FROM plays").run();
+    expect((await fan("POST", `/api/games/${id}/like`, { liked: false })).body).toEqual({ likeCount: 0, likedByMe: false });
+  });
+
+  test("the way people take is counted by the day: a game that is there, from this site's page, one of four things", async () => {
+    const maker = person("maker00000000001", "maker");
+    const { id } = (await maker("POST", "/api/games", bundle())).body as { id: string };
+    const seen = (what: unknown, origin: string | null = SITE, game = id) =>
+      handle(new Request(`${SITE}/api/games/${game}/seen`, { method: "POST", headers: origin ? { origin } : {}, body: JSON.stringify({ what }) }), env);
+    for (const what of ["open", "open", "end", "share", "make"]) expect((await seen(what)).status).toBe(200);
+    expect((await seen("anything")).status).toBe(400);
+    expect((await seen("open", "https://elsewhere.test")).status).toBe(403);
+    expect((await seen("open", null)).status).toBe(403);
+    expect((await seen("open", SITE, "nosuchgame00")).status).toBe(404);
+    later(86_400);
+    await seen("open");
+    expect(db.raw.prepare("SELECT day, game_id, what, n FROM path_counts ORDER BY day, what").all()).toEqual([
+      { day: "2026-12-08", game_id: id, what: "end", n: 1 },
+      { day: "2026-12-08", game_id: id, what: "make", n: 1 },
+      { day: "2026-12-08", game_id: id, what: "open", n: 2 },
+      { day: "2026-12-08", game_id: id, what: "share", n: 1 },
+      { day: "2026-12-09", game_id: id, what: "open", n: 1 },
+    ]);
   });
 });

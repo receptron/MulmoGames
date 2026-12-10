@@ -342,7 +342,7 @@ describe("the MCP server, with somebody signed in through the host", () => {
       expect(tool._meta.securitySchemes, tool.name).toEqual(schemes);
     }
     const share = tools.find((tool) => tool.name === "share_game");
-    expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["draft", "from", "game", "levels"]);
+    expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["cover", "draft", "from", "game", "levels"]);
     expect(share.description).toContain("draft");
     expect(share._meta.ui).toBeDefined();
     expect((await result(await mcp("initialize", {}))).instructions).toMatch(/signed in to MulmoGames with X/);

@@ -125,6 +125,11 @@ const TOOLS = [
         name: { type: "string", description: "The name the user wants shown as its maker (2 to 24 letters). Optional. Chosen once for a key." },
         key: { type: "string", description: "The key told when the user first shared, if they have one." },
         from: { type: "string", description: "The id of the shared game this one was made from, if any." },
+        cover: {
+          type: "string",
+          description:
+            "The name of the sheet in assets.sheets whose attached picture stands for the work on its card (when its address is posted on X) and in lists: one whole picture (grid [1, 1], no cutout) — a novel's opening scene, an RPG's title picture. Optional: without it the first such picture the game uses is taken, and a work with none has a card of words alone.",
+        },
       },
       additionalProperties: false,
     },
@@ -337,7 +342,7 @@ export const NOVEL: Maker = {
     },
     share_game: {
       title: "Share the sound novel as a standalone URL",
-      description: `Publishes the sound novel to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can read it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.`,
+      description: `Publishes the sound novel to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can read it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Name the opening scene's sheet as \`cover\`: it is the picture shown when the address is posted on X. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.`,
     },
     show_game: {
       title: "Open a shared sound novel",
@@ -379,7 +384,7 @@ export const RPG: Maker = {
     },
     share_game: {
       title: "Share the RPG as a standalone URL",
-      description: `Publishes the role-playing game to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Returns the URL and — the first time — a key to keep for taking it down later.`,
+      description: `Publishes the role-playing game to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. ${BY_DRAFT} The template's four pictures are sheets of cells and none can be a cover: for a card with a picture when the address is posted on X, attach one more — a title picture, wider than tall — as a sheet with \`grid: [1, 1]\` and name it as \`cover\` (nothing in the game need show it). Returns the URL and — the first time — a key to keep for taking it down later.`,
     },
     show_game: {
       title: "Open a shared RPG",
@@ -560,7 +565,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
       request,
       "POST",
       "/api/games",
-      { game: shareGame, levels: shareLevels, name: args.name, from: shareFrom },
+      { game: shareGame, levels: shareLevels, name: args.name, from: shareFrom, ...(args.cover === undefined ? {} : { cover: args.cover }) },
       !env.asUser && typeof args.key === "string" && args.key ? args.key : undefined,
     );
     if (made.status !== 201) {
@@ -578,10 +583,16 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
         : key
           ? `Tell the user to keep this key — it is told only now, and it alone can take the game down or share more under the same name: ${key} (also kept by opening ${origin}/make#key=${key} once in their browser).`
           : "It was shared with the key the user already has.",
+      // A card with a picture is what makes an address posted on X be opened: said, so that one without is mended.
+      made.body.cover
+        ? "Posted on X, its address shows its cover picture."
+        : env.ASSETS_BUCKET
+          ? "It has no cover picture, so its address posted on X shows words alone: to give it one, attach one whole picture (a sheet with grid [1, 1], no cutout) and share again naming that sheet as `cover`."
+          : "",
     ];
     const assetUrls = made.body.assets as Record<string, string> | undefined;
     const hasAssets = Boolean(assetUrls && Object.keys(assetUrls).length > 0);
-    return text(words.join(" "), {
+    return text(words.filter(Boolean).join(" "), {
       structuredContent: {
         title,
         shared: true,

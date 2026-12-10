@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { handle, type Env, type Store } from "../share/api.ts";
 import {
   MOST_ASSET_BYTES,
+  coverOf,
   detectImage,
   promoteAssets,
   referencedAssets,
@@ -227,5 +228,77 @@ describe("a game is not shown with pictures that are not here", () => {
     expect(shown.isError).toBeUndefined();
     expect(Object.keys(shown._meta!.play!.assets!)).toEqual([used.asset]);
     expect(shown.content[0]!.text).toMatch(/call play_game again with the same game/);
+  });
+});
+
+describe("a cover: the one picture that stands for a shared game", () => {
+  test("named by its maker or the first whole picture the game uses, served at an address that does not run out, gone with the game", async () => {
+    const { bucket, keys } = memoryBucket();
+    const store = memoryStore();
+    const env: Env = { GAMES: store, ASSETS_BUCKET: bucket, ASSET_SECRET: "secret-123", SHARE_WITHOUT_SIGN_IN: "1" };
+    const attach = async (name: string) => {
+      const made = await uploadFromUrl(bucket, `https://cdn.oaiusercontent.com/${name}.png`, async () => new Response(PNG_BYTES, { status: 200 }));
+      if (typeof made === "string") throw new Error(made);
+      return made;
+    };
+    const faces = await attach("faces");
+    const title = await attach("title");
+    const doc = JSON.parse(JSON.stringify(game("lantern-keeper")));
+    const used = Object.keys(doc.assets.sheets)[0]!;
+    // What the game shows is a sheet of cells; a picture made for the card is shown by nothing in the game.
+    doc.assets.sheets[used] = { src: faces.asset, grid: [2, 2] };
+    doc.assets.sheets.card = { src: title.asset, grid: [1, 1] };
+    const lvls = levels(game("lantern-keeper")).slice(0, 1);
+    const share = async (cover?: unknown, document: unknown = doc) => {
+      const response = await handle(
+        new Request("https://games.example/api/games", {
+          method: "POST",
+          body: JSON.stringify({ game: document, levels: lvls, ...(cover === undefined ? {} : { cover }) }),
+        }),
+        env,
+      );
+      return { status: response.status, body: (await response.json()) as { id: string; key: string; cover?: string; field?: string; error?: string } };
+    };
+    const coverAt = (id: string) => handle(new Request(`https://games.example/api/games/${id}/cover`), env);
+
+    // None named: a sheet cut into cells is never taken by itself, and a picture nothing shows is not looked at.
+    expect(coverOf(doc, lvls)).toEqual({});
+    const plain = await share();
+    expect(plain.status).toBe(201);
+    expect(plain.body.cover).toBeUndefined();
+    expect((await coverAt(plain.body.id)).status).toBe(404);
+    expect(keys()).not.toContain(`games/${plain.body.id}/${title.id}`);
+
+    // Named: kept though the game shows it nowhere, and served to anybody, to be kept a day.
+    const named = await share("card");
+    expect(named.body.cover).toBe(`/api/games/${named.body.id}/cover`);
+    expect(keys()).toContain(`games/${named.body.id}/${title.id}`);
+    const picture = await coverAt(named.body.id);
+    expect(picture.status).toBe(200);
+    expect(picture.headers.get("content-type")).toBe("image/png");
+    expect(picture.headers.get("cache-control")).toBe("public, max-age=86400");
+    expect(new Uint8Array(await picture.arrayBuffer())).toEqual(PNG_BYTES);
+    // (The addresses a play gets are still signed, and still run out.)
+    expect((await handle(new Request(`https://games.example/api/assets/g/${named.body.id}/${title.id}`), env)).status).toBe(403);
+
+    // A name that is no whole picture is said to be none, with the ones that are.
+    expect(await share(used)).toMatchObject({ status: 400, body: { field: "cover", error: expect.stringContaining("one of: card") } });
+    expect(await share("nothing")).toMatchObject({ status: 400, body: { field: "cover" } });
+    expect(await share(7)).toMatchObject({ status: 400, body: { field: "cover" } });
+
+    // The first whole picture the game itself uses is its cover with nothing said.
+    const whole = JSON.parse(JSON.stringify(doc));
+    whole.assets.sheets[used] = { src: faces.asset, grid: [1, 1] };
+    expect(coverOf(whole, lvls)).toEqual({ id: faces.id });
+    whole.assets.sheets[used] = { src: faces.asset, grid: [1, 1], cutout: true };
+    expect(coverOf(whole, lvls)).toEqual({});
+
+    // Taken down, its cover is gone with it.
+    await handle(
+      new Request(`https://games.example/api/games/${named.body.id}`, { method: "DELETE", headers: { authorization: `Bearer ${named.body.key}` } }),
+      env,
+    );
+    expect((await coverAt(named.body.id)).status).toBe(404);
+    expect(keys()).not.toContain(`games/${named.body.id}/${title.id}`);
   });
 });

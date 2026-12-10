@@ -85,6 +85,11 @@ test.beforeEach(async ({ page, baseURL }) => {
 });
 
 const playing = (page: Page) => page.locator(".gs-player[data-state]");
+/** Presses something kept under the bar's "more" button: the list is opened first. */
+const more = async (page: Page, what: string) => {
+  await page.click("#more > summary");
+  await page.click(what);
+};
 
 test("a game is asked for, pasted, mended, played, shared, and played again from its address", async ({ page, baseURL }) => {
   await page.goto("/make?lang=en");
@@ -203,7 +208,7 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await page.click("#like");
   await expect(page.locator("#like")).toHaveText("♥ 1");
   await expect(page.locator("#like")).toHaveAttribute("aria-pressed", "true");
-  await page.click("#comments");
+  await more(page, "#comments");
   await expect(page.locator("#talk")).toContainText("Nobody has said anything yet.");
   // Typed with the keyboard, letter by letter: the letters are the comment's, not the game's (an 'r' does not start
   // the level again, an arrow moves nobody).
@@ -217,7 +222,7 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await page.locator("#talk .sh-row button:not(#post-comment)").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#talk")).not.toHaveAttribute("open", "");
-  await page.click("#comments");
+  await more(page, "#comments");
   expect(await page.locator(".gs-player").getAttribute("data-state")).toBe(before);
   await page.fill("#comment", "Lovely <img src=x onerror=alert(1)> lanterns");
   await page.click("#post-comment");
@@ -246,8 +251,17 @@ test("somebody signed in shares with no key, under their handle, at an address o
   // Signed out, a heart pressed asks them in, and back to the game afterwards.
   await page.goto(`${address}?lang=en`);
   await expect(page.locator("#like")).toHaveText("♡ 1");
+  // (Nobody is known to have played it here: the heart says what it takes, and asks nothing of the site.)
   await page.click("#like");
-  await expect(page.locator("#talk-sign-in")).toHaveAttribute("href", `/api/auth/x/start?next=${encodeURIComponent(`${new URL(address!).pathname}?lang=en`)}`);
+  await expect(page.locator("#told")).toHaveText("Play it for a while to like it or comment.");
+  // Played a while — counted in the inputs the play took, which the shell says, whatever the game shows of itself —
+  // the heart is theirs to press.
+  await expect(page.locator("#like")).toHaveAttribute("data-may", "false");
+  for (let step = 0; step < 48; step++) await page.keyboard.press(["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"][step % 4]!);
+  await expect.poll(async () => Number(await playing(page).getAttribute("data-inputs"))).toBeGreaterThanOrEqual(30);
+  await expect(page.locator("#like")).toHaveAttribute("data-may", "true");
+  await expect(page.locator("#like")).not.toHaveClass(/sh-not-yet/);
+  await expect(page.locator("#me-sign-in")).toHaveAttribute("href", `/api/auth/x/start?next=${encodeURIComponent(`${new URL(address!).pathname}?lang=en`)}`);
   await page.goto("/make?lang=en");
   // A site with signing in shares for nobody else: a game can be checked and played, and there is nothing to share with.
   await expect(page.locator("#account")).toContainText("Sign in to share");
@@ -256,10 +270,9 @@ test("somebody signed in shares with no key, under their handle, at an address o
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#share")).toBeHidden();
   await expect(page.locator("#name")).toBeHidden();
-  // The two answers of "no" this test asks for on purpose (a comment too soon, a heart pressed signed out) are the
-  // only failures the browser saw.
+  // The one answer of "no" this test asks for on purpose (a comment too soon) is the only failure the browser saw.
   const refusals = problems.filter((problem) => /the server responded with a status of (401|429)/.test(problem));
-  expect(refusals).toHaveLength(2);
+  expect(refusals).toHaveLength(1);
   expect(
     problems.filter((problem) => !refusals.includes(problem)),
     "the pages reported problems",
@@ -282,7 +295,7 @@ test("a shared game is made again from, reported, and taken down by its maker", 
   await site(other);
   await other.goto(`${address}?lang=en`);
   await expect(playing(other)).toHaveCount(1);
-  await other.click("#remix");
+  await more(other, "#remix");
   await expect(other).toHaveURL(new RegExp(`/make\\?from=${id}`));
   await expect(other.locator("#prompt")).toHaveValue(/Here is a game written in it:[\s\S]*Lantern Keeper/);
   await other.fill("#idea", "set it by the sea");
@@ -311,7 +324,7 @@ test("a shared game is made again from, reported, and taken down by its maker", 
 
   // They report the first one; the keeper sees it.
   await other.goto(`${address}?lang=en`);
-  await other.click("#report");
+  await more(other, "#report");
   await other.fill("#reason", "It is unkind.");
   await other.click("#send-report");
   await expect(other.locator("dialog")).toContainText("Thank you");
@@ -778,7 +791,12 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
   };
   const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id", ADMIN_TOKEN: TOKEN };
   const { id } = (await (await person("maker00000000001", "hazel_x")("/api/games", bundle())).json()) as { id: string };
-  for (let n = 0; n < 10; n++) await person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`)(`/api/games/${id}/like`, { liked: true });
+  for (let n = 0; n < 10; n++) {
+    // (Each played it, as its page would have said, and then liked it.)
+    const fan = person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`);
+    await fan(`/api/games/${id}/played`, { ended: true });
+    await fan(`/api/games/${id}/like`, { liked: true });
+  }
 
   await page.route(/\/api\//, async (route) => {
     const request = route.request();
@@ -804,7 +822,9 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
 
   // Somebody signed in reports it, with a reason chosen and a few words; and reports a comment on it.
   const fan = "fan0000000000000".padEnd(40, "t");
-  await person("talker0000000001", "talker")(`/api/games/${id}/comments`, { body: "something unkind" });
+  const talker = person("talker0000000001", "talker");
+  await talker(`/api/games/${id}/played`, { ended: true });
+  await talker(`/api/games/${id}/comments`, { body: "something unkind" });
   await page.route(/\/api\//, async (route) => {
     const request = route.request();
     const body = request.postData();
@@ -819,13 +839,13 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
     await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
   await page.reload();
-  await page.click("#report");
+  await more(page, "#report");
   await page.selectOption("#report-reason", "copyright");
   await page.fill("#report-detail", "the same as another game");
   await page.click("#send-report");
   await expect(page.locator("#report-dialog")).toContainText("Thank you");
   await expect(page.locator("#report-dialog")).toHaveCount(0);
-  await page.click("#comments");
+  await more(page, "#comments");
   await page.click(".sh-comment button");
   await page.selectOption("#report-reason", "harassment");
   await page.click("#send-report");
@@ -918,4 +938,184 @@ test("one play is heard at a time: a play that is touched silences the other pag
   await expect.poll(() => tunes(page), { timeout: 30_000 }).toBe(1);
   await expect.poll(() => tunes(other)).toBe(0);
   await expect(playing(other)).toHaveAttribute("data-hushed", "1");
+});
+
+test("a novel read to its end asks for a like, a word on X and a work of one's own — and signing in does not lose the end", async ({ page }) => {
+  const db = database();
+  const at = new Date().toISOString();
+  const signedInAs = (id: string, handleAtX: string, token: string) => {
+    db.raw
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, handleAtX, handleAtX.toLowerCase(), handleAtX, at, at);
+    db.raw
+      .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .run(createHash("sha256").update(token).digest("hex"), id, 4_102_444_800, at);
+  };
+  signedInAs("maker00000000001", "mira_x", "m".repeat(40));
+  signedInAs("reader0000000001", "reed_x", "r".repeat(40));
+  const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id" };
+
+  // A novel of one line, on a pale page with pale words (as an assistant wrote one): its maker shares it signed in.
+  const doc = JSON.parse(JSON.stringify({ game: TEMPLATE.game, levels: TEMPLATE.levels }));
+  doc.game.data.story.title.choices[0].to = "home";
+  doc.game.theme = { ...doc.game.theme, background: "#f4e8db", text: "#fff4e7" };
+  const cell = (fill: string) => [{ rect: [0, 0, 100, 100], fill }];
+  doc.game.assets.sheets = {
+    harbor: { cell: 128, draw: [cell("#1b2a3a")] },
+    lamp: { cell: 128, draw: [cell("#3a2a1b")] },
+    mira: { cell: 128, draw: [cell("#c9a27a"), cell("#a27ac9"), cell("#7ac9a2"), cell("#c97a7a")] },
+    tam: { cell: 128, draw: [cell("#7a8fc9"), cell("#c9c27a"), cell("#7ac9c2"), cell("#9a7ac9")] },
+  };
+  const made = await handle(
+    new Request("https://example.test/api/games", {
+      method: "POST",
+      headers: { cookie: `__Host-mg_session=${"m".repeat(40)}`, origin: "https://example.test" },
+      body: JSON.stringify(doc),
+    }),
+    env,
+  );
+  const { id, path } = (await made.json()) as { id: string; path: string };
+  expect(path).toBe(`/games/mira_x/${id}`);
+
+  // The reader: nobody at first, then signed in — by the way in, which here stands for X and comes straight back.
+  let reader = false;
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const asked = new URL(request.url());
+    if (asked.pathname === "/api/auth/x/start") {
+      reader = true;
+      // (A page that goes straight on, as X sends somebody back.)
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: `<script>location.replace(${JSON.stringify(asked.searchParams.get("next") ?? "/")})</script>`,
+      });
+    }
+    const response = await handle(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: { ...request.headers(), ...(reader ? { cookie: `__Host-mg_session=${"r".repeat(40)}` } : {}) },
+        ...(body === null ? {} : { body }),
+      }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  await page.route(/^https?:\/\/[^/]+\/games\/[^/]+\/[A-Za-z0-9]+(\?[^#]*)?$/, async (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: await file("/play.html") }),
+  );
+  const counts = () => db.raw.prepare("SELECT what, n FROM path_counts ORDER BY what").all();
+
+  // On a telephone: the bar is one row — the site's name at its left, the way in at its right.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${path}?lang=en`);
+  await expect(playing(page)).toHaveCount(1);
+  await expect(page.locator("#home")).toHaveText("MulmoGames");
+  await expect(page.locator("#who")).toHaveText("by @mira_x");
+  await expect(page.locator("#me-sign-in")).toHaveText("Sign in");
+  expect((await page.locator("#bar").boundingBox())!.height).toBeLessThan(60);
+  const edges = await page.evaluate(() =>
+    ["#home", "#me-sign-in"].map((one) => document.querySelector(one)!.getBoundingClientRect()).map((box) => [box.left, box.right]),
+  );
+  expect(edges[0]![0]).toBeLessThan(40);
+  expect(edges[1]![1]).toBeGreaterThan(350);
+  // The shell's own words can be read on the pale page: its ink is dark there, whatever the game's is.
+  await expect(playing(page)).toHaveAttribute("data-ground", "light");
+  await expect(page.locator(".gs-title")).toHaveCSS("color", "rgb(31, 35, 53)");
+
+  // Not read yet: the heart is dimmed and says why; nothing asks for anything; making one's own is in the menu.
+  await expect(page.locator("#end")).toBeHidden();
+  await expect(page.locator("#like")).toHaveText("♡ 0");
+  await expect(page.locator("#like")).toHaveClass(/sh-not-yet/);
+  await page.click("#like");
+  await expect(page.locator("#told")).toHaveText("Read it to the end to like it or comment.");
+  await page.click("#more > summary");
+  await expect(page.locator("#make-own")).toHaveText("Make your own with ChatGPT");
+  await expect(page.locator("#make-own")).toHaveAttribute("href", "/make?kind=novel");
+  await expect(page.locator("#remix")).toBeVisible();
+  await expect(page.locator("#notice")).toContainText("Made by a user of MulmoGames");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#make-own")).toBeHidden();
+  await more(page, "#comments");
+  await expect(page.locator("#comment")).toBeDisabled();
+  await expect(page.locator("#comment")).toHaveAttribute("placeholder", "Read it to the end to like it or comment.");
+  await page.click("#talk .sh-row button:not(#post-comment)");
+
+  // Read to its end: the card is under the work, with the three things.
+  await page.getByRole("button", { name: "Begin" }).click();
+  await expect(playing(page)).not.toHaveAttribute("data-writing", "1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#end")).toBeVisible();
+  await expect(page.locator("#end-like")).toHaveText("♡ Like 0");
+  await expect(page.locator("#end-make")).toHaveAttribute("href", "/make?kind=novel");
+  const share = new URL((await page.locator("#end-share").getAttribute("href"))!);
+  expect(share.origin + share.pathname).toBe("https://x.com/intent/post");
+  expect(share.searchParams.get("text")).toBe("The Lamp on the Pier — by @mira_x #MulmoGames");
+  expect(share.searchParams.get("url")).toBe(`${new URL(page.url()).origin}${path}`);
+  expect((await page.locator("#end-like").boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  // The card is under the work: the work's last words are still to be seen above it.
+  const card = (await page.locator("#end").boundingBox())!;
+  const work = (await page.locator("#stage").boundingBox())!;
+  expect(work.y + work.height).toBeLessThanOrEqual(card.y + 1);
+  await expect(page.locator(".gs-player")).toContainText("Ending 2: The Dark Pier");
+  expect(counts()).toEqual([
+    { what: "end", n: 1 },
+    { what: "open", n: 1 },
+  ]);
+
+  // The like, pressed by nobody signed in: off to sign in, and back at the end with the like in — the site told of
+  // the play this browser saw.
+  await page.click("#end-like");
+  await expect(page.locator("#me > summary")).toHaveText("@reed_x");
+  await expect(page.locator("#end")).toBeVisible();
+  await expect(page.locator("#end-like")).toHaveText("♥ Like 1");
+  await expect(page.locator("#end-like")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#end-note")).toHaveText("Your like is in. Thank you for reading to the end.");
+  await expect(page.locator("#like")).toHaveText("♥ 1");
+  expect(db.raw.prepare("SELECT user_id, ended FROM plays").all()).toEqual([{ user_id: "reader0000000001", ended: 1 }]);
+  expect(db.raw.prepare("SELECT user_id FROM likes").all()).toEqual([{ user_id: "reader0000000001" }]);
+  expect(await page.evaluate(() => localStorage.getItem("mulmogames.meant"))).toBeNull();
+  // What was meant is done once: the page opened again does not like it again, and has no card until the end.
+  await page.click("#end-like");
+  await expect(page.locator("#end-like")).toHaveText("♡ Like 0");
+  await page.reload();
+  await expect(page.locator("#like")).toHaveText("♡ 0");
+  await expect(page.locator("#like")).not.toHaveClass(/sh-not-yet/);
+  await expect(page.locator("#end")).toBeHidden();
+  // Somebody who read it says something.
+  await more(page, "#comments");
+  await page.fill("#comment", "The lamp stays with me.");
+  await page.click("#post-comment");
+  await expect(page.locator(".sh-comment-body")).toHaveText("The lamp stays with me.");
+  await page.click("#talk .sh-row button:not(#post-comment)");
+  // Their own menu: making one's own, and the way out.
+  await page.click("#me > summary");
+  await expect(page.locator("#me-make")).toHaveAttribute("href", "/make?kind=novel");
+  await expect(page.locator("#me-sign-out")).toBeVisible();
+
+  // Making one's own: where the card and the menus lead. Three steps with ChatGPT — the address of the maker for
+  // this kind of work, where it is added, and words to begin with — and the way by hand folded under them.
+  await page.click("#me-make");
+  await expect(page.locator("h1")).toContainText("Make a sound novel with ChatGPT");
+  await expect(page.locator("#start-address")).toHaveText(`${new URL(page.url()).origin}/mcp/novel`);
+  await page.click("#copy-address");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(page.url()).origin}/mcp/novel`);
+  await expect(page.locator(".sh-step")).toHaveCount(3);
+  await expect(page.locator("#start-ask")).toHaveValue(/^With MulmoGames, make a sound novel:/);
+  await page.click("#copy-ask");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^With MulmoGames, make a sound novel:/);
+  await expect(page.locator("#open-chatgpt")).toHaveAttribute("href", "https://chatgpt.com/");
+  await expect(page.locator("#kind-novel")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#by-hand")).not.toHaveAttribute("open", "");
+  await expect(page.locator("#pasted")).toBeHidden();
+  await page.click("#by-hand > summary");
+  await expect(page.locator("#pasted")).toBeVisible();
+  await page.click("#kind-rpg");
+  await expect(page.locator("h1")).toContainText("Make a role-playing game with ChatGPT");
+  await expect(page.locator("#start-address")).toHaveText(`${new URL(page.url()).origin}/mcp/rpg`);
+  // A phone 390 wide holds it without scrolling sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  expect(problems, "the pages reported problems").toEqual([]);
 });

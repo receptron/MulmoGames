@@ -30,6 +30,7 @@ import { FALLBACK_LANGUAGE, type Language } from "./language.ts";
 import { SHELL_WORDS, type Where } from "./shell-words.ts";
 import { typedKeys } from "./solve.ts";
 import { covers, posOf, type Cell, type GameEvent, type GameState } from "./types.ts";
+import { contrastOf, lightOf } from "./render/ink.ts";
 
 /** The pace of walking while a direction key is held, in milliseconds a step. */
 const WALK_MS = STEP_SECONDS * 1000;
@@ -50,6 +51,11 @@ const KEY_SETS = { arrows: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], 
 
 /** The one pad of `controls.dpad`, among the named ones of `controls.pads`: its direction is `event.dir`. */
 const DPAD = "";
+
+/** The ink the shell writes in on a dark ground, and on a light one. */
+const INK = { dark: "#e8ebf7", light: "#1f2335" };
+/** Words must stand out from their ground at least so much to be read (what is asked of large text). */
+const READABLE = 3;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -158,6 +164,19 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
   };
   if (theme.font) root.style.fontFamily = FONTS[theme.font];
   if (theme.text) root.style.color = theme.text;
+  // The shell's own words — the title, what the voice is busy with, how to play — stand on the game's ground, in the
+  // game's ink. A game may give a ground that ink cannot be read on (light words for its dark box of talk, and a pale
+  // page round it): then the shell's words take an ink that can. What the game draws is as the game said.
+  const ground = lightOf(theme.background ?? "#16161e");
+  if (ground !== null) {
+    const pale = contrastOf(ground, lightOf(INK.light)!) > contrastOf(ground, lightOf(INK.dark)!);
+    root.dataset.ground = pale ? "light" : "dark";
+    const ink = lightOf(theme.text ?? "#c0caf5");
+    if (ink !== null && contrastOf(ground, ink) < READABLE) {
+      root.style.setProperty("--gs-ink", pale ? INK.light : INK.dark);
+      root.dataset.ink = pale ? "light" : "dark";
+    }
+  }
   if (theme.accent) root.style.setProperty("--gs-accent", theme.accent);
   if (theme.button) root.style.setProperty("--gs-button", theme.button);
   if (theme.buttonText) root.style.setProperty("--gs-button-text", theme.buttonText);
@@ -839,6 +858,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           }
         : {}),
     });
+    // How many inputs the play has taken: a page round the shell tells by it that something was played, whatever
+    // the summary above happens to show of the game (a piece moved changes nothing there).
+    root.dataset.inputs = String(session.log.length);
     showMessage();
     music();
     const outcome = session.state.outcome;

@@ -166,6 +166,8 @@ async function read(db: Database, shared: Shared, mine: string | null, admin: bo
   // How many there are in all: more than are shown, on a game much talked about.
   const said = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE game_id = ? AND deleted_at IS NULL").bind(shared.id).first<{ n: number }>())?.n ?? 0;
   return {
+    // Whether whoever asks may like it and speak of it: they played it, or it is theirs (section 3.2 of the plan).
+    played: mine !== null && (mine === maker || (await hasPlayed(db, shared.id, mine))),
     likeCount: likes,
     likedByMe: liked,
     commentCount: said,
@@ -181,6 +183,14 @@ async function read(db: Database, shared: Shared, mine: string | null, admin: bo
     })),
   };
 }
+
+/** Whether somebody's play of a game was told to the site. */
+const hasPlayed = async (db: Database, game: string, user: string): Promise<boolean> =>
+  Boolean(await db.prepare("SELECT 1 AS n FROM plays WHERE game_id = ? AND user_id = ?").bind(game, user).first());
+
+/** What a page counts on the way from a play to a game of one's own (section 3.9): opened, ended, shared on, left to make. */
+export const COUNTED = ["open", "end", "share", "make"] as const;
+const NOT_PLAYED = "play it first: a like and a comment are for somebody who read it to an end, or played it";
 
 const hiddenAt = (code: number): boolean =>
   (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) ||
@@ -219,16 +229,45 @@ export async function community(request: Request, env: Env, store: Store, parts:
   if (parts[2] === "comments" && parts.length === 3 && method === "GET")
     return json({ ...(await read(db, shared, user?.id ?? null, admin)), signIn: Boolean(env.X_CLIENT_ID) });
 
+  // A count of the way people take, and nothing of who: asked of nobody signed in, so only for a game that is there
+  // (found above) and from a page of this site.
+  if (parts[2] === "seen" && parts.length === 3 && method === "POST") {
+    if (!fromHere(request)) return refused(403, "not from this site");
+    const what = ((await request.json().catch(() => null)) as { what?: unknown } | null)?.what;
+    if (!COUNTED.some((one) => one === what)) return refused(400, `"what" is one of: ${COUNTED.join(", ")}`, { field: "what" });
+    await db
+      .prepare("INSERT INTO path_counts (day, game_id, what, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, game_id, what) DO UPDATE SET n = n + 1")
+      .bind(at.slice(0, 10), shared.id, what)
+      .run();
+    return json({ ok: true });
+  }
+
   // Everything else changes something: by somebody signed in, from a page of this site (or by the keeper).
   if (!user && !admin) return refused(401, "sign in with X to like and comment", { signIn: true });
   if (user && !admin && !fromHere(request)) return refused(403, "not from this site");
   if (user?.blocked && !admin) return refused(403, "this account cannot like or comment here");
+
+  // The page that played it says so: the word of a page, which keeps out a like from somebody who only opened the
+  // address, and is no proof. One that ended stays ended.
+  if (parts[2] === "played" && parts.length === 3 && method === "POST" && user) {
+    const ended = ((await request.json().catch(() => null)) as { ended?: unknown } | null)?.ended === true ? 1 : 0;
+    await db
+      .prepare(
+        "INSERT INTO plays (game_id, user_id, ended, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (game_id, user_id) DO UPDATE SET ended = MAX(ended, excluded.ended)",
+      )
+      .bind(shared.id, user.id, ended, at)
+      .run();
+    return json({ played: true });
+  }
+  const mayTalk = async (): Promise<boolean> => !user || user.id === makerOf(shared) || (await hasPlayed(db, shared.id, user.id));
 
   if (parts[2] === "like" && parts.length === 3 && method === "POST" && user) {
     // A page says what it wants — liked, or not — and never "the other way": a press sent twice, or two that cross,
     // end where they were meant to.
     const wanted = ((await request.json().catch(() => null)) as { liked?: unknown } | null)?.liked;
     if (typeof wanted !== "boolean") return refused(400, '"liked" says whether the game is to be liked: true or false', { field: "liked" });
+    // (A like is taken back by anybody who gave one.)
+    if (wanted && !(await mayTalk())) return refused(403, NOT_PLAYED, { played: false });
     if (wanted) await db.prepare("INSERT INTO likes (game_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(shared.id, user.id, at).run();
     else await db.prepare("DELETE FROM likes WHERE game_id = ? AND user_id = ?").bind(shared.id, user.id).run();
     await reconcile(db, shared, user.id, "like", now);
@@ -241,6 +280,7 @@ export async function community(request: Request, env: Env, store: Store, parts:
   if (parts[2] === "comments" && parts.length === 3 && method === "POST" && user) {
     const said = wordsOf(((await request.json().catch(() => null)) as { body?: unknown } | null)?.body);
     if ("problem" in said) return refused(400, said.problem, { field: "body" });
+    if (!(await mayTalk())) return refused(403, NOT_PLAYED, { played: false });
     // Let in and written in one statement, so that comments sent together cannot each find the way clear: one every
     // so often, and so many a day.
     const id = drawn(12);

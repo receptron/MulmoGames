@@ -1,14 +1,27 @@
 // Making a game with an assistant: a request to copy, a place to paste the answer, the game checked and played at
-// once, and a button that shares it. `?from=<id>` starts from a game somebody shared.
+// once, and a button that shares it. `?from=<id>` starts from a game somebody shared. `?kind=novel|rpg|game` is where
+// somebody lands who was told they can make one too (PLAY_MAKE_SHARE_PLAN.md, 3.5): the way with ChatGPT first, in
+// three steps, and the way by copying and pasting folded under it.
+import { accountEnd, who as whoIsIn } from "./chrome.ts";
 import { pointsOf } from "./points.ts";
 import { languagePicker, markLanguage } from "./language.ts";
-import { account, api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Account, type Bundle } from "./share.ts";
+import { account, api, bundleIn, copier, el, heldKey, holdKey, playBundle, problemsOf, t, type Account, type Bundle, type Word } from "./share.ts";
 import type { Player } from "../src/player.ts";
 
 markLanguage();
-const page = document.getElementById("page")!;
+const root = document.getElementById("page")!;
 document.body.append(languagePicker());
 const from = new URLSearchParams(location.search).get("from");
+const KINDS = ["novel", "rpg", "game"] as const;
+type Kind = (typeof KINDS)[number];
+const askedKind = new URLSearchParams(location.search).get("kind");
+/** The kind of work somebody came to make, when they came by "make your own": the page begins with ChatGPT then. */
+const kind: Kind | null = from ? null : (KINDS.find((one) => one === askedKind) ?? null);
+// What is made by hand — everything this page was before — is folded under the way with ChatGPT for somebody who came
+// for that, and is the page itself otherwise.
+const byHand = el("details", "sh-by-hand");
+byHand.id = "by-hand";
+const page: HTMLElement = kind ? el("div") : root;
 // `#key=…`: a maker's key handed to this browser. It is kept and taken out of the address.
 const handed = /^#key=([A-Za-z0-9]+)$/.exec(location.hash)?.[1];
 if (handed) {
@@ -22,11 +35,87 @@ const ANSWER = [
   "Give it its own name. One or two small levels that can be won. No image files: shapes and colours, and where pictures matter (a story's scenes and faces) pictures drawn in the script — `assets.sheets` with `draw`, as the guide tells. A role-playing game or a story is spoken: cast `voices` and write `yomi` (YomiScript) on its lines, as the guide tells. Give it quiet background music (a `jingle` looped by `music`). Write the game's texts in the language of the request.",
 ].join("\n");
 
+// The site's name at the top left, who is signed in at the top right: as on every page of the site.
+const top = el("div", "sh-top");
 const heading = el("h1");
 const home = el("a", "", "MulmoGames");
 home.href = "/";
 heading.append(home, ` · ${t("make")}`);
-page.append(heading, el("p", "sh-lead", t("makeLead")));
+top.append(heading);
+const whoIsHere = whoIsIn();
+void whoIsHere.then((state) => {
+  const right = accountEnd(state);
+  if (right) top.append(right);
+});
+if (kind) {
+  // Where the three steps go: the connector for this kind of work, where it is added, and the first thing to say.
+  const WORDS_OF: Record<Kind, { title: Word; ask: Word; door: string; label: Word }> = {
+    novel: { title: "startNovel", ask: "askNovel", door: "/mcp/novel", label: "kindNovel" },
+    rpg: { title: "startRpg", ask: "askRpg", door: "/mcp/rpg", label: "kindRpg" },
+    game: { title: "startGame", ask: "askGame", door: "/mcp", label: "kindGame" },
+  };
+  const mine = WORDS_OF[kind];
+  heading.replaceChildren(home, ` · ${t(mine.title)}`);
+  const start = el("section", "sh-start");
+  start.id = "start";
+  const kinds = el("div", "sh-kinds");
+  for (const one of KINDS) {
+    const link = el("a", `sh-button sh-small${one === kind ? " sh-chosen" : ""}`, t(WORDS_OF[one].label));
+    link.id = `kind-${one}`;
+    link.href = `/make?kind=${one}`;
+    if (one === kind) link.setAttribute("aria-current", "page");
+    kinds.append(link);
+  }
+  const step = (number: number, title: Word, ...parts: HTMLElement[]): HTMLElement => {
+    const item = el("li", "sh-step");
+    item.append(el("span", "sh-step-number", String(number)), el("h2", "", t(title)), ...parts);
+    return item;
+  };
+  const address = el("code", "sh-address", `${location.origin}${mine.door}`);
+  address.id = "start-address";
+  const copyAddress = copier(t("copyAddress"), () => address.textContent!, "sh-button sh-main");
+  copyAddress.id = "copy-address";
+  const addressRow = el("div", "sh-row");
+  addressRow.append(address, copyAddress);
+  const ask = el("textarea", "sh-prompt sh-short");
+  ask.id = "start-ask";
+  ask.value = t(mine.ask);
+  const copyAsk = copier(t("copyAsk"), () => ask.value, "sh-button sh-main");
+  copyAsk.id = "copy-ask";
+  const chat = el("a", "sh-button", t("openChatGPT"));
+  chat.id = "open-chatgpt";
+  chat.href = "https://chatgpt.com/";
+  chat.target = "_blank";
+  chat.rel = "noopener";
+  const askRow = el("div", "sh-row");
+  askRow.append(copyAsk, chat);
+  // On a telephone the connector cannot be added (it is, on a computer): the page is sent on to oneself.
+  const send = copier(t("copyPage"), () => location.href, "sh-button");
+  send.id = "send-page";
+  if (typeof navigator.share === "function") {
+    send.textContent = t("sendPage");
+    send.onclick = () => void navigator.share({ title: document.title, url: location.href }).catch(() => undefined);
+  }
+  const phone = el("p", "sh-hint sh-on-phone", `${t("onPhone")} `);
+  phone.append(send);
+  const steps = el("ol", "sh-steps");
+  steps.append(
+    step(1, "startStep1", addressRow),
+    step(2, "startStep2", el("p", "sh-hint", t("startStep2Hint")), phone),
+    step(3, "startStep3", el("p", "sh-hint", t("startStep3Hint")), ask, askRow),
+  );
+  start.append(el("p", "sh-lead", t("startLead")), kinds, steps);
+  byHand.append(el("summary", "", t("byHand")), page);
+  root.append(top, start, byHand);
+  document.title = `${t(mine.title)} — MulmoGames`;
+  // A site that signs nobody in shares nothing for ChatGPT either: there the way by hand is the way.
+  void whoIsHere.then((state) => {
+    if (state.signIn) return;
+    start.hidden = true;
+    byHand.open = true;
+  });
+  page.append(el("p", "sh-lead", t("makeLead")));
+} else page.append(top, el("p", "sh-lead", t("makeLead")));
 // Who is signed in, where the site has signing in: what they share is theirs by who they are, with no key.
 let signedIn: Account | null = null;
 const accountAt = el("div");

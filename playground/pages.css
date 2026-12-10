@@ -341,3 +341,308 @@ body.page > .lang-footer {
   margin: -40px auto 0;
   padding: 0 16px calc(16px + env(safe-area-inset-bottom));
 }
+
+/* The bar of a work's page: the site's name, its maker, a heart, what else there is, and who is signed in — one row
+   on a telephone. */
+.page-play .sh-bar {
+  flex-wrap: nowrap;
+  gap: 6px;
+  position: relative;
+  z-index: 20;
+}
+.sh-bar .sh-who {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sh-gap {
+  flex: 1;
+  min-width: 0;
+}
+.sh-bar .sh-like,
+.sh-bar .sh-me {
+  flex: none;
+  white-space: nowrap;
+}
+.sh-like.sh-not-yet {
+  opacity: 0.45;
+}
+/* A button with a short list under it. */
+.sh-menu {
+  position: relative;
+  flex: none;
+}
+.sh-menu-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  max-width: 34vw;
+  padding: 0 10px;
+  border: 1px solid #3b4261;
+  border-radius: 999px;
+  overflow: hidden;
+  color: #c0caf5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.sh-menu-button::-webkit-details-marker {
+  display: none;
+}
+.sh-menu[open] .sh-menu-button {
+  border-color: #7aa2f7;
+}
+.sh-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(320px, 86vw);
+  padding: 6px;
+  border: 1px solid #3b4261;
+  border-radius: 12px;
+  background: #1f2335;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.sh-menu-item,
+.sh-bar a.sh-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #c0caf5;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sh-menu-item:hover,
+.sh-menu-item:focus-visible {
+  background: #292e42;
+}
+.sh-bar a.sh-menu-item.sh-menu-main {
+  margin-bottom: 4px;
+  background: #7aa2f7;
+  color: #16161e;
+  font-weight: 600;
+}
+.sh-menu-words {
+  margin: 6px 0 0;
+  padding: 8px 12px 4px;
+  border-top: 1px solid #292e42;
+  color: #7982a9;
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* A word said for a moment under the bar. */
+.sh-told {
+  position: fixed;
+  top: calc(52px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 40;
+  max-width: 92vw;
+  padding: 10px 14px;
+  border: 1px solid #3b4261;
+  border-radius: 10px;
+  background: #1f2335;
+  color: #c0caf5;
+  font-size: 14px;
+  opacity: 0;
+  transform: translate(-50%, -6px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  pointer-events: none;
+}
+.sh-told.sh-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* The card of the end: under the work, with the three things hoped for next. */
+.sh-end {
+  position: relative;
+  flex: none;
+  padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  border-top: 1px solid #3b4261;
+  background: #1a1b26;
+  text-align: center;
+}
+.sh-end[hidden] {
+  display: none;
+}
+.sh-end-ask {
+  max-width: 560px;
+  margin: 0 auto 10px;
+  padding: 0 28px;
+  color: #c0caf5;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sh-end-three {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.sh-end-three .sh-button {
+  justify-content: center;
+  min-height: 46px;
+  font-size: 15px;
+  text-align: center;
+}
+.sh-end-three .sh-end-like {
+  grid-column: 1 / -1;
+  min-height: 56px;
+  border-color: #f7768e;
+  background: #f7768e1f;
+  color: #f7768e;
+  font-size: 19px;
+  font-weight: 700;
+}
+.sh-end-three .sh-end-like.sh-liked {
+  background: #f7768e;
+  color: #16161e;
+}
+.sh-end-note {
+  min-height: 0;
+  margin: 8px 0 0;
+  color: #9ece6a;
+  font-size: 13px;
+}
+.sh-end-note:empty {
+  display: none;
+}
+.sh-end-small {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.sh-end-fold {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  min-height: 32px;
+  font-size: 18px;
+}
+@media (min-width: 720px) {
+  .sh-end-three {
+    grid-template-columns: 1.3fr 1fr 1.3fr;
+    max-width: 760px;
+  }
+  .sh-end-three .sh-end-like {
+    grid-column: auto;
+    min-height: 52px;
+  }
+  .sh-end-three .sh-button {
+    min-height: 52px;
+  }
+}
+
+/* Making one's own with ChatGPT: three steps, each a number, a few words and one thing to press. */
+.sh-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 4px;
+}
+.sh-kinds .sh-button {
+  min-height: 32px;
+  border-radius: 999px;
+}
+.sh-kinds .sh-chosen {
+  border-color: #7aa2f7;
+  color: #7aa2f7;
+}
+.sh-steps {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sh-step {
+  position: relative;
+  margin-top: 12px;
+  padding: 14px 14px 14px 56px;
+  border: 1px solid #292e42;
+  border-radius: 14px;
+  background: #1a1b26;
+}
+.sh-page .sh-step h2 {
+  margin: 0 0 8px;
+}
+.sh-step-number {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #7aa2f7;
+  color: #16161e;
+  font-weight: 700;
+}
+.sh-step .sh-hint {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.sh-address {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #292e42;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  background: #16161e;
+  color: #9ece6a;
+  font-size: 13.5px;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.sh-on-phone {
+  padding-top: 8px;
+  border-top: 1px solid #292e42;
+}
+.sh-by-hand {
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid #292e42;
+}
+.sh-by-hand > summary {
+  color: #9aa5ce;
+  cursor: pointer;
+}
+
+/* A page's top: its name at the left, who is signed in at the right. */
+.sh-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sh-top h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.sh-top .sh-me {
+  flex: none;
+  margin-top: 4px;
+}
+.sh-top .sh-menu-button {
+  max-width: 40vw;
+}

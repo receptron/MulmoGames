@@ -6,7 +6,7 @@
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
-import { deleteGameAssets, promoteAssets, referencedAssets, serveAsset, signAssetUrls, type Bucket } from "./assets.ts";
+import { coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
 import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
@@ -79,6 +79,8 @@ export type Shared = {
   from?: { id: string; title: string; author?: string };
   /** Promoted R2 image asset IDs owned by this shared game. */
   assets?: string[];
+  /** The one of them that stands for the game on a card and in a list. */
+  cover?: string;
   created: string;
   /** Whose it is: the hash of their key. Never sent to a page. */
   owner: string;
@@ -245,9 +247,14 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       // A game of somebody signed in is theirs under the handle they have now, at the address that says so.
       return json({ ...shown(await asNow(env, shared)), ...(assetUrls ? { assets: assetUrls } : {}) });
     }
+    if (parts[0] === "games" && parts.length === 3 && parts[2] === "cover" && method === "GET") {
+      const kept = await store.get(`g:${parts[1]}`);
+      return await serveCover(env.ASSETS_BUCKET, parts[1]!, kept ? (JSON.parse(kept) as Shared).cover : undefined);
+    }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
-    if (parts[0] === "games" && parts.length >= 3 && (parts[2] === "like" || parts[2] === "comments")) return await community(request, env, store, parts);
+    if (parts[0] === "games" && parts.length >= 3 && ["like", "comments", "played", "seen"].includes(parts[2]!))
+      return await community(request, env, store, parts);
     if (parts[0] === "owner" && method === "GET") return await mine(request, store, env);
     if (parts[0] === "reports" && method === "GET") return await reports(request, store, env);
     if (parts[0] === "reports" && parts.length === 2 && method === "DELETE") {
@@ -273,12 +280,14 @@ function same(one: string, other: string): boolean {
 export const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
 
 async function share(request: Request, store: Store, env: Env): Promise<Response> {
-  const body = (await read(request)) as { name?: unknown; from?: unknown };
+  const body = (await read(request)) as { name?: unknown; from?: unknown; cover?: unknown };
   const bundle = bundleOf(body);
   if (typeof bundle === "string") return refused(400, bundle);
   // A game that does not load is not kept: the address would only show its problems.
   const checked = check(bundle, true);
   if (!checked.ok) return refused(422, "the game does not load or cannot be played", { problems: checked.problems });
+  const cover = coverOf(bundle.game, bundle.levels, body.cover);
+  if ("problem" in cover) return refused(400, cover.problem, { field: "cover" });
   if ((await countedToday(store, request, "share")) > MOST_SHARED_A_DAY)
     return refused(429, `at most ${MOST_SHARED_A_DAY} games a day are shared from one place: try tomorrow`);
 
@@ -338,7 +347,8 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   }
 
   const id = drawn(12);
-  const refs = referencedAssets(bundle.game, bundle.levels);
+  // (A cover its maker named is kept though nothing in the game shows it: a picture made for the card.)
+  const refs = [...new Set([...referencedAssets(bundle.game, bundle.levels), ...(cover.id ? [cover.id] : [])])];
   let promoted: string[] = [];
   if (refs.length > 0) {
     if (!env.ASSETS_BUCKET) return refused(503, "image assets are not set up on this site yet");
@@ -354,6 +364,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     ...(owner.name ? { author: owner.name } : {}),
     ...(from ? { from } : {}),
     ...(promoted.length > 0 ? { assets: promoted } : {}),
+    ...(cover.id && promoted.includes(cover.id) ? { cover: cover.id } : {}),
     created: new Date().toISOString(),
     owner: ownerId,
   };
@@ -370,6 +381,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
       title: shared.title,
       ...(owner.name ? { author: owner.name } : {}),
       ...(assetUrls ? { assets: assetUrls } : {}),
+      ...(shared.cover ? { cover: `/api/games/${id}/cover` } : {}),
       // Somebody signed in needs no key: what they share is theirs by who they are.
       ...(given || user ? {} : { key }),
     },
