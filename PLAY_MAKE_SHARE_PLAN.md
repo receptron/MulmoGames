@@ -273,3 +273,6 @@ maker; anything for a site without `upload_image`.
     a keeper keeps off the lists should leave its maker's own page too (it stays: taking a work down is the way to
     have it seen nowhere); `/novels` and `/rpgs` may be found by a search (the works' own pages are `noindex`).
 - 2026-12-10: the doors to Sound Novels and RPGs are the first thing on the front page, above the day's challenges.
+- 2026-12-10: the work's bar says its title, then `by @handle` as a link to the maker's page (it stood against the
+  site's name, and led nowhere): beside the site's name on a wide screen, on a second row on a telephone (asked for by
+  the user; 3.1 had one row). The card of the end has "More by @handle".

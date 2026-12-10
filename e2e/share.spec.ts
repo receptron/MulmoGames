@@ -240,6 +240,10 @@ test("a work is on its maker's page only when they put it there; the page is the
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#like")).toHaveText("♡ 1");
   await expect(page.locator("#show-mine")).toHaveCount(0);
+  // The bar says what the work is and whose, and its maker's name is the way to their other works.
+  await expect(page.locator("#work-title")).toHaveText("Lantern Keeper");
+  await expect(page.locator("#who")).toHaveText("by @hazel_x");
+  await expect(page.locator("#maker-link")).toHaveAttribute("href", "/games/hazel_x");
   await page.goto("/games/hazel_x?lang=en");
   const works = page.locator("#works .mk-card");
   await expect(works).toHaveCount(1);
@@ -1271,14 +1275,19 @@ test("a novel read to its end asks for a like, a word on X and a work of one's o
   );
   const counts = () => db.raw.prepare("SELECT what, n FROM path_counts ORDER BY what").all();
 
-  // On a telephone: the bar is one row — the site's name at its left, the way in at its right.
+  // On a telephone: the bar is two rows — the site's name at the left and the way in at the right, and under them
+  // the work's title and its maker.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${path}?lang=en`);
   await expect(playing(page)).toHaveCount(1);
   await expect(page.locator("#home")).toHaveText("MulmoGames");
   await expect(page.locator("#who")).toHaveText("by @mira_x");
   await expect(page.locator("#me-sign-in")).toHaveText("Sign in");
-  expect((await page.locator("#bar").boundingBox())!.height).toBeLessThan(60);
+  expect((await page.locator("#bar").boundingBox())!.height).toBeLessThan(90);
+  const rows = await page.evaluate(() =>
+    ["#home", "#about"].map((one) => document.querySelector(one)!.getBoundingClientRect()).map((box) => [box.top, box.bottom]),
+  );
+  expect(rows[1]![0], "the title stands under the site's name").toBeGreaterThanOrEqual(rows[0]![1]!);
   const edges = await page.evaluate(() =>
     ["#home", "#me-sign-in"].map((one) => document.querySelector(one)!.getBoundingClientRect()).map((box) => [box.left, box.right]),
   );
