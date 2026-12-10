@@ -164,8 +164,10 @@ function renderHub(): void {
     hubAccount.append(link);
   }
 
-  // What people made: the lists of sound novels and RPGs, on a site where people sign in and share.
-  document.getElementById("made-hub")!.hidden = !(status.signIn || status.signedIn);
+  // What people made: the lists of sound novels and RPGs, first on the page — on a site where people sign in and
+  // share. The site that shows what is finished is one (known as the page is built, so nothing moves when the
+  // service answers); any other says so when asked.
+  document.getElementById("made-hub")!.hidden = !(import.meta.env.MODE === "featured" || status.signIn || status.signedIn);
 
   // Today's Challenges (4 daily games)
   const dailyEntries = DAILY_ORDER.map((id) => byId.get(id)).filter((e): e is Entry => Boolean(e));
