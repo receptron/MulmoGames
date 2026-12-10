@@ -6,7 +6,7 @@
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
-import { coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
+import { coverKept, coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
 import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
@@ -249,7 +249,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     }
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "cover" && method === "GET") {
       const kept = await store.get(`g:${parts[1]}`);
-      return await serveCover(env.ASSETS_BUCKET, parts[1]!, kept ? (JSON.parse(kept) as Shared).cover : undefined);
+      return await serveCover(env.ASSETS_BUCKET, parts[1]!, kept ? coverKept(JSON.parse(kept) as Shared) : undefined);
     }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);

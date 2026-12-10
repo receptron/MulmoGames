@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { handle, type Env, type Store } from "../share/api.ts";
 import {
   MOST_ASSET_BYTES,
+  coverKept,
   coverOf,
   detectImage,
   promoteAssets,
@@ -292,6 +293,13 @@ describe("a cover: the one picture that stands for a shared game", () => {
     expect(coverOf(whole, lvls)).toEqual({ id: faces.id });
     whole.assets.sheets[used] = { src: faces.asset, grid: [1, 1], cutout: true };
     expect(coverOf(whole, lvls)).toEqual({});
+
+    // A game shared before covers were written down has the one found in it now — where the picture is its own.
+    whole.assets.sheets[used] = { src: faces.asset, grid: [1, 1] };
+    expect(coverKept({ game: whole, levels: lvls, assets: [faces.id] })).toBe(faces.id);
+    expect(coverKept({ game: whole, levels: lvls, assets: [faces.id], cover: title.id })).toBe(title.id);
+    expect(coverKept({ game: whole, levels: lvls })).toBeUndefined();
+    expect(coverKept({ game: doc, levels: lvls, assets: [faces.id] })).toBeUndefined();
 
     // Taken down, its cover is gone with it.
     await handle(

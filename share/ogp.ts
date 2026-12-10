@@ -2,6 +2,7 @@
 // Twitter Card meta tags so shared links show the work's title, creator, and summary on X, LINE,
 // Slack and other messengers, while keeping the page unlisted (noindex) and isolated (COOP/COEP).
 import { asNow, type Env, type Shared } from "./api.ts";
+import { coverKept } from "./assets.ts";
 
 export type OgpEnv = Env & { page: () => Promise<string> };
 
@@ -26,7 +27,7 @@ export function injectOgp(html: string, shared: Shared, url: string): string {
   const ogTitle = shared.author ? `${title} — by ${shared.author}` : title;
   const pageTitle = `${title} — MulmoGames`;
   const description = summaryOf(shared);
-  const image = shared.cover ? `${new URL(url).origin}/api/games/${shared.id}/cover` : undefined;
+  const image = coverKept(shared) ? `${new URL(url).origin}/api/games/${shared.id}/cover` : undefined;
   const tags = [
     `    <meta name="description" content="${escapeHtml(description)}" />`,
     `    <meta property="og:type" content="website" />`,
