@@ -3,21 +3,10 @@
 // Every word somebody wrote is set as text; the one picture fetched of a work is its cover, from this site.
 import { accountEnd, who as whoIsIn } from "./chrome.ts";
 import { markLanguage } from "./language.ts";
-import { api, el, t, type Word } from "./share.ts";
+import { api, el, t } from "./share.ts";
+import { grid, type Work } from "./works.ts";
 
 markLanguage();
-
-type Work = {
-  id: string;
-  title: string;
-  kind: string;
-  path: string;
-  author?: string;
-  cover?: string;
-  likeCount: number;
-  commentCount: number;
-  shown?: boolean;
-};
 
 const handle = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] ?? "");
 const page = document.getElementById("page")!;
@@ -28,35 +17,6 @@ home.href = "/";
 heading.append(home, ` · @${handle}`);
 top.append(heading);
 page.append(top);
-
-const KIND: Record<string, Word> = { novel: "isNovel", rpg: "isRpg", game: "isGame" };
-
-/** One work as a card: its cover (or its kind, where it has none), its title, what it is and how it was liked. */
-function card(work: Work, by: boolean): HTMLElement {
-  const item = el("li", "mk-card");
-  item.dataset.id = work.id;
-  const link = el("a", "mk-link");
-  link.href = work.path;
-  const kind = t(KIND[work.kind] ?? "isGame");
-  if (work.cover) {
-    const picture = el("img", "mk-cover");
-    picture.src = work.cover;
-    picture.alt = "";
-    picture.loading = "lazy";
-    link.append(picture);
-  } else link.append(el("span", "mk-cover mk-blank", kind));
-  link.append(el("span", "mk-title", work.title));
-  const about = el("span", "mk-about", [kind, ...(by && work.author ? [work.author] : []), `♥ ${work.likeCount}`, `💬 ${work.commentCount}`].join(" · "));
-  item.append(link, about);
-  return item;
-}
-
-function grid(id: string, works: Work[], by = false): HTMLUListElement {
-  const list = el("ul", "mk-grid");
-  list.id = id;
-  list.append(...works.map((work) => card(work, by)));
-  return list;
-}
 
 const makeOne = (): HTMLAnchorElement => {
   const link = el("a", "sh-button sh-main", t("makeAnother"));

@@ -98,6 +98,40 @@ async function signedIn(request: Request, db: Database | undefined, now: number)
 export const userOf = async (request: Request, env: Env): Promise<Member | null> =>
   (await signedIn(request, env.SCORES, Math.floor(Date.now() / 1000)))?.user ?? null;
 
+/** The numbers X gives the accounts of the site's keepers (`ADMIN_X_IDS`: told to the server, written nowhere here). */
+const keepers = (env: Env): Set<string> => new Set((env.ADMIN_X_IDS ?? "").split(",").flatMap((one) => (/^\d{1,32}$/.test(one.trim()) ? [one.trim()] : [])));
+
+/** The number X gives the account somebody signed in with, and whether they were set aside; null for nobody signed in. */
+async function accountBy(request: Request, db: Database | undefined, now: number): Promise<{ sub: string; blocked: boolean } | null> {
+  const token = cookieOf(request, SESSION);
+  if (!db || !token || !/^[A-Za-z0-9]{40}$/.test(token)) return null;
+  const row = await db
+    .prepare(
+      `SELECT i.provider_sub AS sub, u.blocked FROM sessions s JOIN users u ON u.id = s.user_id
+         JOIN identities i ON i.user_id = u.id AND i.provider = 'x'
+       WHERE s.token_hash = ? AND s.expires_at > ?`,
+    )
+    .bind(await hashed(token), now)
+    .first<{ sub: string; blocked: number }>();
+  return row ? { sub: row.sub, blocked: row.blocked !== 0 } : null;
+}
+
+/**
+ * Whether a request is a keeper's (PLAY_MAKE_SHARE_PLAN.md, decision 13): somebody signed in whose account at X is
+ * one of those the server was told, asking from a page of this site — a change must say where it comes from, and a
+ * question a browser marks as another site's is not one. A site told of no keeper has none this way.
+ */
+export async function keeperOf(request: Request, env: Env): Promise<boolean> {
+  const ids = keepers(env);
+  if (ids.size === 0 || !env.SCORES) return false;
+  if (request.method === "GET" || request.method === "HEAD") {
+    const site = request.headers.get("sec-fetch-site");
+    if (site !== null && site !== "same-origin") return false;
+  } else if (!fromHere(request)) return false;
+  const account = await accountBy(request, env.SCORES, Math.floor(Date.now() / 1000));
+  return account !== null && !account.blocked && ids.has(account.sub);
+}
+
 /** What X says of an account, when it is what it should be. */
 type Account = { sub: string; handle: string; name: string; avatar: string | null; created: string | null };
 function accountOf(body: unknown): Account | null {
@@ -170,7 +204,12 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
     // A page is told who it is; whether they were set aside is the service's to know.
     const user: User | null = here ? { id: here.user.id, handle: here.user.handle, displayName: here.user.displayName, avatarUrl: here.user.avatarUrl } : null;
     // (A site with no signing in says so, and whether a game can be shared there all the same.)
-    const answer = json({ user, ...(db && env.X_CLIENT_ID ? {} : { signIn: false, sharing: sharesOpenly(env) }) });
+    // (And a keeper, that they are one: their menu has the way to the keeper's pages.)
+    const answer = json({
+      user,
+      ...(here && env.keeper ? { keeper: true } : {}),
+      ...(db && env.X_CLIENT_ID ? {} : { signIn: false, sharing: sharesOpenly(env) }),
+    });
     if (here && here.expires - now < SESSION_SECONDS / 2) {
       await db!
         .prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")
@@ -179,6 +218,13 @@ export async function auth(request: Request, env: Env, parts: string[]): Promise
       answer.headers.append("set-cookie", cookie(SESSION, here.token, SESSION_SECONDS));
     }
     return answer;
+  }
+  // Whether whoever asks is a keeper, and the number X gives their account: what is written in `ADMIN_X_IDS` to make
+  // them one. Told to themselves alone.
+  if (route === "GET keeper") {
+    const account = await accountBy(request, db, now);
+    if (!account) return refused(401, "sign in with X", { signIn: Boolean(db && env.X_CLIENT_ID) });
+    return json({ keeper: env.keeper === true, xId: account.sub });
   }
   if (route === "POST logout") {
     // A cookie goes with a request from any page: this one must come from a page of this site.

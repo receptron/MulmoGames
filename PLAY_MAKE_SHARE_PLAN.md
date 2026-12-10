@@ -241,7 +241,7 @@ maker; anything for a site without `upload_image`.
     read by somebody who has, before they are relied on.
 - 2026-12-10: **Phase 1 is on the site** (#72; `0009` applied). A work shared before it has a cover too, found when
   asked for (#74). The browser job of CI was halved, and the test that failed by chance mended (#73).
-- 2026-12-10: **Phase 2 built** (not yet on the site; `migrations/0010_maker.sql` is to be applied first).
+- 2026-12-10: **Phase 2 built, and on the site** (#75; `0010` applied).
   - `/games/<handle>`: who it is, a link to X, the works shown, each with its cover, kind, likes and comments. To its
     owner the same address is My works: every work with `On my page` / `Not on my page` and Take down, what is new,
     the works they liked.
@@ -257,3 +257,20 @@ maker; anything for a site without `upload_image`.
   - **Not as the plan said**: a handle given up is not sent on to its new one — no handle's history is kept, so the
     page says nobody has that name. **Left**: the maker's page is `noindex` like every page of a shared work (a
     decision: whether a page somebody chose to show may be found by a search); news is two numbers, not which work.
+- 2026-12-10: **Phase 3 built** (not yet on the site; `migrations/0011_keepers.sql` is to be applied first, and
+  `ADMIN_X_IDS` set by the user — `/admin` tells somebody signed in their own number).
+  - Keepers: `ADMIN_X_IDS`, `keeperOf`, `Env.keeper`; `/api/auth/me` says `keeper: true`, `/api/auth/keeper` the
+    number. The account's menu has "Keeper's pages" for one.
+  - `/admin` rebuilt with the common bar: works to choose (Pick / Unpick, Keep off the lists), the three settings of
+    listing by points with which works a number would let in, the path's counts (7 and 30 days, and by work), the
+    reports and what was asked for. A keeper signed in sees all of it at once.
+  - `/novels`, `/rpgs` (`playground/list.ts`): the picks, the works of that kind one liked, the way to make one's
+    own. The front page has a door to each ("Made by people"), under the site's own challenges; its shelf lists the
+    works that are neither.
+  - Listing by points: off from the start (`site_settings`), so **the shelf lists only what a keeper picked** until a
+    keeper turns it on.
+  - **Not as the plan said**: `ADMIN_TOKEN` still works wherever one is set (the plan kept it for a site with no
+    signing in alone); the page asks for it only on such a site, and production has none set. **Left**: where the
+    doors stand on the front page (they are under the daily challenges, a long way down a telephone); whether a work
+    a keeper keeps off the lists should leave its maker's own page too (it stays: taking a work down is the way to
+    have it seen nowhere); `/novels` and `/rpgs` may be found by a search (the works' own pages are `noindex`).

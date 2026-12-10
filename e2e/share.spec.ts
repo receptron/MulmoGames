@@ -883,6 +883,132 @@ test("inside an assistant's conversation a story's voice is made in a frame of t
   await expect.poll(line).not.toBe(before);
 });
 
+test("a keeper signed in chooses the works of the lists; the front page leads to them, and they lead to making one's own", async ({ page }) => {
+  // A maker with a story shown on their page, a keeper (the account X numbers 9001), and somebody who liked the story.
+  const db = database();
+  const at = new Date().toISOString();
+  const tokens = { hazel: "h".repeat(40), keeper: "k".repeat(40), fan: "f".repeat(40) };
+  for (const [id, name, token, sub] of [
+    ["user000000000001", "hazel_x", tokens.hazel, "5001"],
+    ["user000000000002", "keeper_x", tokens.keeper, "9001"],
+    ["user000000000003", "fan_x", tokens.fan, "5003"],
+  ] as const) {
+    db.raw
+      .prepare("INSERT INTO users (id, handle, handle_lower, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, name, name, name, at, at);
+    db.raw
+      .prepare("INSERT INTO identities (provider, provider_sub, provider_created_at, user_id, created_at) VALUES ('x', ?, '2015-01-01T00:00:00.000Z', ?, ?)")
+      .run(sub, id, at);
+    db.raw
+      .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .run(createHash("sha256").update(token).digest("hex"), id, 4_102_444_800, at);
+  }
+  const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id", ADMIN_X_IDS: "9001" };
+  const origin = "https://games.example";
+  const as = async (token: string, path: string, body: unknown) =>
+    (
+      await handle(
+        new Request(`${origin}${path}`, { method: "POST", headers: { cookie: `__Host-mg_session=${token}`, origin }, body: JSON.stringify(body) }),
+        env,
+      )
+    ).json() as Promise<{ id: string }>;
+  // (A story: what makes a work a sound novel is that it has one.)
+  const story = bundle();
+  story.game.title = "A Night Read";
+  story.game.data = { ...(story.game.data ?? {}), story: { start: { text: "Once." } } };
+  const { id } = await as(tokens.hazel, "/api/games", story);
+  await as(tokens.hazel, `/api/games/${id}/shown`, { shown: true });
+  await as(tokens.fan, `/api/games/${id}/played`, { ended: true });
+  await as(tokens.fan, `/api/games/${id}/like`, { liked: true });
+
+  let who: string | null = null;
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const response = await handle(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: { ...request.headers(), ...(who ? { cookie: `__Host-mg_session=${who}` } : {}) },
+        ...(body === null ? {} : { body }),
+      }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+  for (const [address, served] of [
+    [/^https?:\/\/[^/]+\/admin(\?[^#]*)?$/, "/admin.html"],
+    [/^https?:\/\/[^/]+\/(novels|rpgs)(\?[^#]*)?$/, "/list.html"],
+  ] as const)
+    await page.route(address, async (route) => route.fulfill({ status: 200, contentType: "text/html", body: await file(served) }));
+
+  // Nobody signed in is shown the way in; somebody who is no keeper is told so, and the number that would make them one.
+  await page.goto("/admin");
+  await expect(page.locator("#keeper-sign-in")).toBeVisible();
+  await expect(page.locator("#keeper")).toBeHidden();
+  await expect(page.locator("#token")).toHaveCount(0);
+  who = tokens.hazel;
+  await page.goto("/admin");
+  await expect(page.locator("#not-keeper")).toHaveText("@hazel_x is not a keeper of this site.");
+  await expect(page.locator("#x-id")).toContainText("5001");
+  await expect(page.locator("#keeper")).toBeHidden();
+  await expect(page.locator("#me-keeper")).toHaveCount(0);
+
+  // A keeper sees everything at once, with no token: the works makers show, and what listing by points is set to.
+  who = tokens.keeper;
+  await page.goto("/admin");
+  await expect(page.locator("#me-keeper")).toHaveAttribute("href", "/admin");
+  const work = page.locator("#works li");
+  await expect(work).toHaveCount(1);
+  await expect(work).toContainText("A Night Read by @hazel_x · Sound novel · 1 points · ♥ 1");
+  await expect(work).not.toContainText("on the lists");
+  await expect(page.locator("#by-points")).toHaveValue("off");
+  await expect(page.locator("#min-points")).toHaveValue("10");
+  await expect(page.locator("#would")).toHaveText("Turned on at 10 points, no work would be listed by its points.");
+  // Which works a number would let in is said before anything is saved.
+  await page.fill("#min-points", "1");
+  await expect(page.locator("#would")).toHaveText('Turned on at 1 points, these would be listed by their points: "A Night Read".');
+  await expect(page.locator("#counts li").first()).toContainText("Last 7 days: opened 0");
+  await expect(page.locator("#queue")).toContainText("Nothing is waiting.");
+  // Picked, it is on the lists.
+  await work.getByRole("button", { name: "Pick", exact: true }).click();
+  await expect(work).toContainText("picked · on the lists");
+  await expect(work.getByRole("button", { name: "Unpick" })).toBeVisible();
+
+  // The front page has the doors; the list has the pick, and the way to make one's own.
+  who = null;
+  await page.goto("/?lang=en");
+  await expect(page.locator("#to-rpgs")).toHaveAttribute("href", "/rpgs");
+  await page.click("#to-novels");
+  await expect(page).toHaveTitle("Sound Novels — MulmoGames");
+  const picks = page.locator("#picks .mk-card");
+  await expect(picks).toHaveCount(1);
+  await expect(picks.locator(".mk-title")).toHaveText("A Night Read");
+  await expect(picks.locator(".mk-about")).toHaveText("Sound novel · @hazel_x · ♥ 1 · 💬 0");
+  await expect(picks.locator(".mk-link")).toHaveAttribute("href", `/games/hazel_x/${id}`);
+  await expect(page.locator("#list-make")).toHaveAttribute("href", "/make?kind=novel");
+  await expect(page.locator("#liked")).toHaveCount(0);
+  // Whoever liked it finds it among what they liked.
+  who = tokens.fan;
+  await page.reload();
+  await expect(page.locator("#liked .mk-card")).toHaveCount(1);
+  // No role-playing game was chosen: the list says so, and still leads to making one.
+  await page.click("#other-list");
+  await expect(page).toHaveTitle("RPGs — MulmoGames");
+  await expect(page.locator("#none")).toHaveText("Nothing has been chosen yet. Yours could be the first.");
+  await expect(page.locator("#list-make")).toHaveAttribute("href", "/make?kind=rpg");
+
+  // Unpicked, it is on no list again.
+  who = tokens.keeper;
+  await page.goto("/admin");
+  await work.getByRole("button", { name: "Unpick" }).click();
+  await expect(work).not.toContainText("picked");
+  who = null;
+  await page.goto("/novels?lang=en");
+  await expect(page.locator("#none")).toBeVisible();
+  expect(problems, "the pages reported problems").toEqual([]);
+  expect(elsewhere, "nothing is asked of any other site").toEqual([]);
+});
+
 test("a game enough people liked is on the front page's shelf, and the keeper keeps one off it", async ({ page }) => {
   // A maker signed in shares a game; ten others like it (written as the service keeps them).
   const db = database();
@@ -909,6 +1035,8 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
       );
   };
   const env: Env = { GAMES: store, SCORES: db, X_CLIENT_ID: "client-id", ADMIN_TOKEN: TOKEN };
+  // (The keepers of this site let a work on the shelf by its points: off until they say so.)
+  db.raw.prepare("INSERT INTO site_settings (name, value, updated_at) VALUES ('listByPoints', 'auto', ?)").run(at);
   const maker = person("maker00000000001", "hazel_x");
   const { id } = (await (await maker("/api/games", bundle())).json()) as { id: string };
   // (Its maker put it on their page: a work is on no list its maker did not ask for.)
@@ -977,10 +1105,26 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
     { target_type: "comment", reason: "harassment", detail: null },
   ]);
 
-  // The keeper sees both, what was said of each, and deals with them: the comment deleted, its writer set aside.
+  // The keeper — somebody signed in whose number at X the site was told — sees both, what was said of each, and
+  // deals with them: the comment deleted, its writer set aside.
+  person("keeper0000000001", "keeper_x");
+  db.raw.prepare("UPDATE identities SET provider_sub = '9001' WHERE user_id = 'keeper0000000001'").run();
+  env.ADMIN_X_IDS = "9001";
+  const keeper = "keeper0000000001".padEnd(40, "t");
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const response = await handle(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: { ...request.headers(), cookie: `__Host-mg_session=${keeper}` },
+        ...(body === null ? {} : { body }),
+      }),
+      env,
+    );
+    await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
   await page.goto("/admin");
-  await page.fill("#token", TOKEN);
-  await page.click("#load-queue");
   await expect(page.locator("#queue li")).toHaveCount(2);
   const comment = page.locator("#queue li", { hasText: "A comment" });
   await expect(comment).toContainText("something unkind");
@@ -1001,11 +1145,9 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
 
   // The keeper keeps it off the shelf: the front page has no shelf at all, and the game's address still works.
   await page.goto("/admin");
-  await page.fill("#token", TOKEN);
-  await page.click("#load-shelf");
-  await expect(page.locator("#shelf li")).toContainText("Lantern Keeper by @hazel_x · 10 points");
-  await page.click("#shelf button");
-  await expect(page.locator("#shelf li")).toContainText("kept off");
+  await expect(page.locator("#works li")).toContainText("Lantern Keeper by @hazel_x · Game · 10 points · ♥ 10 · on the lists");
+  await page.click('#works button[data-does="hide"]');
+  await expect(page.locator("#works li")).toContainText("kept off");
   await page.goto("/");
   await expect(page.locator("#games button").first()).toBeVisible();
   await expect(page.locator("#community")).toBeHidden();

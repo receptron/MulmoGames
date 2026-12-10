@@ -1,0 +1,46 @@
+// A work somebody made, as a list shows it: a card with its cover (or its kind, where it has none), its title, what
+// it is and how it was liked. Every word somebody wrote is set as text; the one picture is the cover, from this site.
+import { el, t, type Word } from "./share.ts";
+
+export type Work = {
+  id: string;
+  title: string;
+  kind: string;
+  path: string;
+  author?: string;
+  cover?: string;
+  likeCount: number;
+  commentCount: number;
+  shown?: boolean;
+};
+
+const KIND: Record<string, Word> = { novel: "isNovel", rpg: "isRpg", game: "isGame" };
+/** What kind of work it is, in the reader's words. */
+export const kindWord = (kind: string): string => t(KIND[kind] ?? "isGame");
+
+/** One work as a card; `by` says whose it is (a list of several makers' works). */
+export function card(work: Work, by: boolean): HTMLElement {
+  const item = el("li", "mk-card");
+  item.dataset.id = work.id;
+  const link = el("a", "mk-link");
+  link.href = work.path;
+  const kind = kindWord(work.kind);
+  if (work.cover) {
+    const picture = el("img", "mk-cover");
+    picture.src = work.cover;
+    picture.alt = "";
+    picture.loading = "lazy";
+    link.append(picture);
+  } else link.append(el("span", "mk-cover mk-blank", kind));
+  link.append(el("span", "mk-title", work.title));
+  const about = el("span", "mk-about", [kind, ...(by && work.author ? [work.author] : []), `♥ ${work.likeCount}`, `💬 ${work.commentCount}`].join(" · "));
+  item.append(link, about);
+  return item;
+}
+
+export function grid(id: string, works: Work[], by = false): HTMLUListElement {
+  const list = el("ul", "mk-grid");
+  list.id = id;
+  list.append(...works.map((work) => card(work, by)));
+  return list;
+}

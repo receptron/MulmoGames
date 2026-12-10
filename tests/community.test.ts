@@ -29,6 +29,8 @@ beforeEach(() => {
     list: async ({ prefix }) => ({ keys: [...kept.keys()].filter((name) => name.startsWith(prefix ?? "")).map((name) => ({ name })), list_complete: true }),
   };
   env = { SCORES: db, GAMES: store, X_CLIENT_ID: "client-id", ADMIN_TOKEN: "keeper-of-the-site" };
+  // The keepers of this site let a work on the shelf by its points (it is off until they say so: tests/lists.test.ts).
+  db.raw.prepare("INSERT INTO site_settings (name, value, updated_at) VALUES ('listByPoints', 'auto', ?)").run(new Date(NOW).toISOString());
 });
 afterEach(() => void vi.useRealTimers());
 
@@ -387,6 +389,9 @@ describe("the shelf of the front page", () => {
         points: HOMEPAGE_MIN_POINTS,
         likeCount: HOMEPAGE_MIN_POINTS,
         commentCount: 0,
+        kind: "game",
+        picked: false,
+        created: expect.any(String),
       },
     ]);
     await liked(two, HOMEPAGE_MIN_POINTS + 2);

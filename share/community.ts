@@ -7,8 +7,9 @@
 import { fromHere, shownHandle, userOf } from "./auth.ts";
 import { drawn, isAdmin, json, refused, type Env, type Shared, type Store } from "./api.ts";
 import type { Database, Statement } from "./leaderboard.ts";
+import { KINDS, listed } from "./lists.ts";
 import { isShown, stand } from "./maker.ts";
-import { NOT_MUCH_REPORTED, resolved } from "./moderation.ts";
+import { resolved } from "./moderation.ts";
 
 export const LIKE_POINTS = 1;
 export const COMMENT_POINTS = 2;
@@ -328,22 +329,12 @@ export async function community(request: Request, env: Env, store: Store, parts:
 }
 
 export const SHELF_SHOWN = 24;
-type Listed = {
-  game_id: string;
-  title: string;
-  points: number;
-  like_count: number;
-  comment_count: number;
-  hidden: number;
-  listed_at: string;
-  handle: string | null;
-};
 
 /**
- * The shelf of the front page: games people shared that others liked enough. A shared game is on it only when its
- * maker put it on their own page (a work is on no list its maker did not ask for) and its points reach what the
- * shelf asks; from then on it is here while they stay there, unless the keeper took it off. `GET /api/community/games` reads it (the keeper, with `?all`, sees what is kept off too), and
- * `POST /api/community/games/<id>/hidden` with `{ hidden }` is the keeper's way to take one off and put it back.
+ * The shelf of the front page: works people shared that are on the site's lists (share/lists.ts) — shown by their
+ * maker, and picked by a keeper or, where the keepers turned that on, let in by their points. `GET
+ * /api/community/games` reads it (`?kind=` for one kind alone; the keeper, with `?all`, sees what is kept off too),
+ * and `POST /api/community/games/<id>/hidden` with `{ hidden }` is the keeper's way to take one off and put it back.
  */
 export async function shelf(request: Request, env: Env, parts: string[]): Promise<Response> {
   const db = env.SCORES;
@@ -351,31 +342,10 @@ export async function shelf(request: Request, env: Env, parts: string[]): Promis
   if (parts.length === 2 && method === "GET") {
     // A site with nowhere to keep it has an empty shelf.
     if (!db) return json({ games: [] });
-    const all = isAdmin(request, env) && new URL(request.url).searchParams.has("all");
-    const rows = await named(
-      db,
-      `SELECT s.game_id, s.title, s.points, s.like_count, s.comment_count, s.hidden, s.listed_at, u.handle
-         FROM game_stats s JOIN users u ON u.id = s.owner_id
-         WHERE s.listed_at IS NOT NULL AND s.shown = 1 AND s.points >= ?1 AND u.blocked = 0 AND ((s.hidden = 0 AND ${NOT_MUCH_REPORTED}) OR ?2 = 1)
-         ORDER BY s.points DESC, s.listed_at DESC, s.game_id ASC LIMIT ?3`,
-      [HOMEPAGE_MIN_POINTS, all ? 1 : 0, SHELF_SHOWN],
-    ).all<Listed>();
-    return json({
-      games: rows.results.map((row) => {
-        // Under the handle its maker has now; without one for the moment, by nobody in particular.
-        const handle = shownHandle(row.handle);
-        return {
-          id: row.game_id,
-          title: row.title,
-          ...(handle ? { author: `@${handle}` } : {}),
-          path: handle ? `/games/${handle}/${row.game_id}` : `/p/${row.game_id}`,
-          points: row.points,
-          likeCount: row.like_count,
-          commentCount: row.comment_count,
-          ...(all ? { hidden: row.hidden === 1 } : {}),
-        };
-      }),
-    });
+    const asked = new URL(request.url).searchParams;
+    const kind = asked.get("kind");
+    if (kind !== null && !KINDS.some((one) => one === kind)) return refused(400, `"kind" is one of: ${KINDS.join(", ")}`);
+    return json({ games: await listed(db, { ...(kind ? { kind } : {}), all: isAdmin(request, env) && asked.has("all"), limit: SHELF_SHOWN }) });
   }
   if (parts.length === 4 && parts[3] === "hidden" && method === "POST") {
     if (!isAdmin(request, env)) return refused(403, "not allowed");
