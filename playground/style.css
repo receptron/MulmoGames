@@ -155,18 +155,33 @@ body.playing {
 .gs-back:active {
   background: rgba(255, 255, 255, 0.1);
 }
+/* A long title gives way before the shell's buttons go to a row of their own: on a telephone every row above the
+   board is a row the board does not have. */
 .gs-title {
+  flex: 1 1 0;
+  min-width: 5em;
+  overflow: hidden;
   font-size: 17px;
   font-weight: 600;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 /* The shell's corner of the header: the levels and the sound button, kept on one row. */
+/* (On a telephone its buttons stand in the header's own row beside the title, and what the voice is busy with is a
+   line under them while there is something to say — a row that is gone when the voice is ready.) */
 .gs-corner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin-left: auto;
+  display: contents;
+}
+.gs-corner > * {
+  flex: none;
+}
+.gs-corner > .gs-levels {
+  flex: 0 1 auto;
+}
+.gs-corner > .gs-voicing {
+  order: 9;
+  flex: 1 0 100%;
+  text-align: right;
 }
 .gs-corner:empty {
   display: none;
@@ -182,6 +197,42 @@ body.playing {
 }
 .gs-voicing:empty {
   display: none;
+}
+/* The shell's own words on a ground the game's ink cannot be read on (light words kept for a dark box of talk, a
+   pale page round it): an ink that can. Only what is the shell's — a game's read-outs and buttons are as it said. */
+.gs-player[data-ink] .gs-title,
+.gs-player[data-ink] .gs-voicing,
+.gs-player[data-ink] .gs-back,
+.gs-player[data-ink] .gs-sound,
+.gs-player[data-ink] .gs-voice,
+.gs-player[data-ink] .gs-auto,
+.gs-player[data-ink] .gs-levels,
+.gs-player[data-ink] .gs-daily,
+.gs-player[data-ink] .gs-help {
+  color: var(--gs-ink);
+}
+/* On a light ground the shell's lines and buttons are drawn in shade, not in light. */
+.gs-player[data-ground="light"] .gs-header,
+.gs-player[data-ground="light"] .gs-footer {
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.gs-player[data-ground="light"] .gs-sound,
+.gs-player[data-ground="light"] .gs-voice,
+.gs-player[data-ground="light"] .gs-auto,
+.gs-player[data-ground="light"] .gs-levels,
+.gs-player[data-ground="light"] .gs-daily {
+  border-color: rgba(0, 0, 0, 0.22);
+  background-color: rgba(0, 0, 0, 0.08);
+}
+.gs-player[data-ground="light"] .gs-voice.gs-loading {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.26) var(--gs-arrived, 0%), rgba(0, 0, 0, 0.08) var(--gs-arrived, 0%));
+}
+.gs-player[data-ground="light"] .gs-help {
+  color: #565d7e;
+}
+.gs-player[data-ground="light"] .gs-auto.gs-on {
+  border-color: #9a5b00;
+  color: #9a5b00;
 }
 /* The board of the day, on or off: lit while it is the one being played. */
 .gs-daily {
@@ -552,13 +603,23 @@ body.playing {
     padding: 12px 20px;
   }
   .gs-title {
+    flex: 0 1 auto;
     font-size: 18px;
   }
   .gs-levels {
     max-width: none;
   }
   .gs-corner {
-    margin-left: 0;
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .gs-corner > .gs-voicing {
+    order: 0;
+    flex: 0 1 auto;
+    text-align: left;
   }
   .gs-hud {
     flex-basis: auto;
@@ -1233,18 +1294,26 @@ a.gs-top-name:hover {
   width: 28px;
   height: 28px;
 }
+/* The site's name at the top left and who is signed in at the top right, on a telephone too: one row, never two. */
 .hub-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 18px;
 }
+.hub-top > :first-child {
+  flex: 1;
+  min-width: 0;
+}
 .hub-account {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  max-width: 60%;
 }
 .hub-pill {
   padding: 6px 12px;

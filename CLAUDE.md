@@ -227,6 +227,27 @@ Consequences that span files:
 /api/community/games/<id>/hidden`, from `/admin`). That is the one list of shared games there is; a game below it is
   still reached by its address only. Served by vite alone the question gets an empty shelf (`withoutService` in the
   vite config), so a front page with no service behind it asks without failing.
+- **A work's page leads from playing to making to sharing** (`PLAY_MAKE_SHARE_PLAN.md` is the brief; Phase 1 is built).
+  A like and a comment are for somebody who played: the page that played it says so (`POST /api/games/<id>/played`,
+  `plays` in `migrations/0009_plays.sql` — a novel read to an outcome; any other game ended, or thirty changes of the
+  state the page saw, forty times that with a clock), which is the page's word and no proof, and `community` refuses
+  both without it (403 with `played: false`; a maker answers on their own work, and a like is always taken back). The
+  browser keeps the same mark, so that somebody who signs in after reading is known to have read. When a play ends the
+  page lays a card under the work (`#end` in `playground/play.ts`): a large like, a link that posts about it on X
+  (`x.com/intent/post`: nothing is sent by the site), and — the main one — making one's own, which lands on
+  `/make?kind=novel|rpg|game`: three steps with ChatGPT, the way by hand folded under them. A like pressed signed out
+  is kept ten minutes in localStorage (`mulmogames.meant`), done once on coming back, and the card is there at once.
+  The bar of such a page is one row (`playground/chrome.ts`: the site's name, who is signed in, a `details` menu);
+  what is not the main way — comments, changing this work, reporting — is under `#more`. `POST …/seen` counts by the
+  day how often a work was opened, ended, shared on and left for making (`path_counts`: no person).
+- **A shared work may have a cover** (`coverOf`, `serveCover` in `share/assets.ts`): the sheet its maker names when
+  sharing (`cover`), or the first attached picture the game uses that is one whole picture (`grid: [1, 1]`, no
+  `cutout`) — never a sheet of cells, which is all the RPG template attaches. `GET /api/games/<id>/cover` gives it to
+  anybody, to be kept a day, because the addresses a play gets are signed for an hour and a card on X is fetched
+  later; `share/ogp.ts` then writes `og:image` and a large card.
+- **The shell's own words are read on any ground** (`src/render/ink.ts`): where a game's ink does not stand out from
+  its page (pale words kept for a dark box of talk, on a pale page), the title, the voice's progress and the header's
+  buttons take a dark or a light ink (`data-ink`, `data-ground` on `.gs-player`); what the game draws is as it said.
 - **A report is somebody signed in's** (`share/moderation.ts`, `migrations/0005_reports.sql`): `POST /api/reports`
   (`{ targetType: game | comment, targetId, reason, detail? }`, one a person a thing, twenty a day), so nobody sends a
   hundred. The keeper's are `GET /api/admin/reports` (gathered by what they are about, the most reported first),

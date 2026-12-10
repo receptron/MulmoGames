@@ -141,6 +141,55 @@ export function referencedAssets(game: unknown, levels: unknown = []): string[] 
   return [...ids];
 }
 
+type Sheet = { src?: unknown; cell?: unknown; grid?: unknown; cutout?: unknown };
+/** One whole picture: not cut into cells, and not a figure cut out of its ground. */
+const whole = (sheet: Sheet): boolean =>
+  sheet.cell === undefined && (sheet.grid === undefined || (Array.isArray(sheet.grid) && sheet.grid[0] === 1 && sheet.grid[1] === 1)) && sheet.cutout !== true;
+
+/**
+ * The picture that stands for a game on a card and in a list (PLAY_MAKE_SHARE_PLAN.md, 3.6): the attached picture of
+ * the sheet its maker names, or — none named — of the first sheet the game uses that is one whole picture. A sheet of
+ * faces, of foes on a plain ground or of a walking figure is never taken by itself, and cannot be named: a quarter of
+ * it would be cut into a card. Gives the picture's id, nothing where there is none, or what is wrong with the name.
+ */
+export function coverOf(game: unknown, levels: unknown, asked?: unknown): { id?: string } | { problem: string } {
+  const sheets = (game as { assets?: { sheets?: Record<string, Sheet> } } | null)?.assets?.sheets;
+  const idOf = (sheet: Sheet | undefined): string | undefined => (typeof sheet?.src === "string" ? ASSET_REF.exec(sheet.src)?.[1] : undefined);
+  if (asked !== undefined && asked !== null && asked !== "") {
+    const sheet = typeof asked === "string" && sheets && Object.hasOwn(sheets, asked) ? sheets[asked] : undefined;
+    const names = sheets ? Object.keys(sheets).filter((name) => idOf(sheets[name]) && whole(sheets[name]!)) : [];
+    const can =
+      names.length > 0 ? `one of: ${names.join(", ")}` : "there is none in this game: attach one with upload_image and give it a sheet with `grid: [1, 1]`";
+    if (!sheet || !idOf(sheet)) return { problem: `"cover" names a sheet in assets.sheets whose src is an attached picture ("asset:…") — ${can}` };
+    if (!whole(sheet)) return { problem: `"cover" is one whole picture: a sheet with grid [1, 1] and no cutout, not one cut into cells — ${can}` };
+    return { id: idOf(sheet)! };
+  }
+  if (!sheets || typeof sheets !== "object") return {};
+  const used = new Set(referencedAssets(game, levels));
+  for (const sheet of Object.values(sheets)) {
+    const id = idOf(sheet);
+    if (id && used.has(id) && whole(sheet)) return { id };
+  }
+  return {};
+}
+
+/** Serves GET /api/games/<gameId>/cover: the one picture that stands for a shared game, for anybody (a card on X asks days later). */
+export async function serveCover(bucket: Bucket | undefined, gameId: string, cover: string | undefined): Promise<Response> {
+  const obj = bucket && cover && /^[A-Za-z0-9]{12}$/.test(cover) ? await bucket.get(`games/${gameId}/${cover}`) : null;
+  if (!obj) return refused(404, "this game has no cover picture");
+  return new Response(await obj.arrayBuffer(), {
+    status: 200,
+    headers: {
+      "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream",
+      "x-content-type-options": "nosniff",
+      "cache-control": "public, max-age=86400",
+      "cross-origin-resource-policy": "cross-origin",
+      "access-control-allow-origin": "*",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
+
 /** Promotes referenced assets from draft/ (or a remixed parent game) into games/<gameId>/<id>. */
 export async function promoteAssets(bucket: Bucket, gameId: string, assetIds: string[], parentGameId?: string): Promise<string[] | string> {
   if (assetIds.length === 0) return [];

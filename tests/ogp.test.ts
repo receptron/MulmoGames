@@ -46,6 +46,14 @@ describe("standalone /p/<id> OGP", () => {
     expect(html).toContain('<meta name="twitter:card" content="summary" />');
   });
 
+  test("a work with a cover is a card with its picture, at the cover's own address", () => {
+    const html = injectOgp(BASE, sample({ cover: "CoVeR1234567" }), "https://games.example/games/satoshi/AbCdEf123456");
+    expect(html).toContain('<meta property="og:image" content="https://games.example/api/games/AbCdEf123456/cover" />');
+    expect(html).toContain('<meta name="twitter:image" content="https://games.example/api/games/AbCdEf123456/cover" />');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(injectOgp(BASE, sample(), "https://games.example/p/AbCdEf123456")).not.toContain("og:image");
+  });
+
   test("escapes HTML special characters in user-chosen title, author and description", () => {
     const hostile = sample({
       title: '"><script>alert(1)</script>',
