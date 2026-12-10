@@ -7,6 +7,7 @@
 import { fromHere, shownHandle, userOf } from "./auth.ts";
 import { drawn, isAdmin, json, refused, type Env, type Shared, type Store } from "./api.ts";
 import type { Database, Statement } from "./leaderboard.ts";
+import { isShown, stand } from "./maker.ts";
 import { NOT_MUCH_REPORTED, resolved } from "./moderation.ts";
 
 export const LIKE_POINTS = 1;
@@ -58,10 +59,7 @@ async function trusted(db: Database, userId: string, now: number): Promise<boole
 async function settle(db: Database, shared: Shared, at: string): Promise<void> {
   const maker = makerOf(shared);
   if (!maker) return;
-  await db
-    .prepare("INSERT INTO game_stats (game_id, owner_id, title, published_at) VALUES (?, ?, ?, ?) ON CONFLICT (game_id) DO NOTHING")
-    .bind(shared.id, maker, shared.title, shared.created)
-    .run();
+  await stand(db, shared);
   await named(
     db,
     `UPDATE game_stats SET
@@ -166,6 +164,8 @@ async function read(db: Database, shared: Shared, mine: string | null, admin: bo
   // How many there are in all: more than are shown, on a game much talked about.
   const said = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE game_id = ? AND deleted_at IS NULL").bind(shared.id).first<{ n: number }>())?.n ?? 0;
   return {
+    // To its maker: that it is theirs, and whether they put it on their page.
+    ...(mine !== null && mine === maker ? { mine: true, shown: await isShown(db, shared.id) } : {}),
     // Whether whoever asks may like it and speak of it: they played it, or it is theirs (section 3.2 of the plan).
     played: mine !== null && (mine === maker || (await hasPlayed(db, shared.id, mine))),
     likeCount: likes,
@@ -340,9 +340,9 @@ type Listed = {
 };
 
 /**
- * The shelf of the front page: games people shared that others liked enough. A shared game is listed nowhere until
- * its points reach what the shelf asks; from then on it is here while they stay there, unless the keeper took it
- * off. `GET /api/community/games` reads it (the keeper, with `?all`, sees what is kept off too), and
+ * The shelf of the front page: games people shared that others liked enough. A shared game is on it only when its
+ * maker put it on their own page (a work is on no list its maker did not ask for) and its points reach what the
+ * shelf asks; from then on it is here while they stay there, unless the keeper took it off. `GET /api/community/games` reads it (the keeper, with `?all`, sees what is kept off too), and
  * `POST /api/community/games/<id>/hidden` with `{ hidden }` is the keeper's way to take one off and put it back.
  */
 export async function shelf(request: Request, env: Env, parts: string[]): Promise<Response> {
@@ -356,7 +356,7 @@ export async function shelf(request: Request, env: Env, parts: string[]): Promis
       db,
       `SELECT s.game_id, s.title, s.points, s.like_count, s.comment_count, s.hidden, s.listed_at, u.handle
          FROM game_stats s JOIN users u ON u.id = s.owner_id
-         WHERE s.listed_at IS NOT NULL AND s.points >= ?1 AND u.blocked = 0 AND ((s.hidden = 0 AND ${NOT_MUCH_REPORTED}) OR ?2 = 1)
+         WHERE s.listed_at IS NOT NULL AND s.shown = 1 AND s.points >= ?1 AND u.blocked = 0 AND ((s.hidden = 0 AND ${NOT_MUCH_REPORTED}) OR ?2 = 1)
          ORDER BY s.points DESC, s.listed_at DESC, s.game_id ASC LIMIT ?3`,
       [HOMEPAGE_MIN_POINTS, all ? 1 : 0, SHELF_SHOWN],
     ).all<Listed>();

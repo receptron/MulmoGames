@@ -96,7 +96,7 @@ export default defineConfig(({ mode }) => {
       outDir: featured ? "../featured/dist" : "dist",
       emptyOutDir: true,
       rollupOptions: {
-        input: Object.fromEntries(["index", "make", "play", "view", "voice", "admin"].map((name) => [name, page(name)])),
+        input: Object.fromEntries(["index", "make", "play", "maker", "view", "voice", "admin"].map((name) => [name, page(name)])),
       },
     },
   };

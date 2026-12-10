@@ -59,7 +59,12 @@ function person(id: string, handleAtX: string, madeAtX = "2015-03-01T00:00:00.00
       }),
       env,
     );
-    return { status: response.status, body: await response.json() };
+    const answer = { status: response.status, body: (await response.json()) as any };
+    // Every work here was put on its maker's page (tests/maker.test.ts is about the ones that were not): only such
+    // a work is on the shelf.
+    if (method === "POST" && path === "/api/games" && answer.status === 201)
+      db.raw.prepare("UPDATE game_stats SET shown = 1 WHERE game_id = ?").run(answer.body.id);
+    return answer;
   };
 }
 const anybody = async (method: string, path: string, body?: unknown, key?: string): Promise<Answer> => {

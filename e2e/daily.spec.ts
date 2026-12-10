@@ -18,25 +18,29 @@ type Summary = {
 };
 const summary = async (page: Page): Promise<Summary> => JSON.parse((await page.locator(".gs-player").getAttribute("data-state")) ?? "null");
 
-/** The centre of a board cell in page pixels: the inverse of the renderer's camera fit. */
-async function cellPoint(page: Page, x: number, y: number): Promise<[number, number]> {
-  const { width, height } = await summary(page);
-  const box = (await page.locator(".gs-canvas").boundingBox())!;
-  const scale = Math.max((width + 1.2) / box.width, (height + 1.2) / box.height);
-  return [box.x + box.width / 2 + (x + 0.5 - width / 2) / scale, box.y + box.height / 2 + (y + 0.5 - height / 2) / scale];
-}
-
 /** Clicks every cell, from the bottom up, until no cluster is left. */
 async function playOut(page: Page): Promise<Summary> {
   const over = async () => (await summary(page)).outcome !== null;
+  // Where each cell's centre is in page pixels, worked out from one look at the board: the inverse of the renderer's camera fit.
   const { width, height } = await summary(page);
-  const points: [number, number][] = [];
-  for (let y = height - 1; y >= 0; y--) for (let x = 0; x < width; x++) points.push(await cellPoint(page, x, y));
+  const box = (await page.locator(".gs-canvas").boundingBox())!;
+  const scale = Math.max((width + 1.2) / box.width, (height + 1.2) / box.height);
+  const rows: [number, number][][] = [];
+  for (let y = height - 1; y >= 0; y--)
+    rows.push(
+      Array.from({ length: width }, (_, x) => [box.x + box.width / 2 + (x + 0.5 - width / 2) / scale, box.y + box.height / 2 + (y + 0.5 - height / 2) / scale]),
+    );
   // The result is laid over the board a moment after the play ended — when the last step has been shown — and a click
   // sent to the board just then pressed what lay there instead: "Play again", and the board was dealt again under the
   // clicks still to come. While the board is played out, nothing of the result takes a click.
   const through = await page.addStyleTag({ content: ".gs-overlay, .gs-overlay * { pointer-events: none !important; }" });
-  for (let pass = 0; pass < 12 && !(await over()); pass++) for (const point of points) if (!(await over())) await page.mouse.click(...point);
+  // (Asked whether it is over once a row, not once a click: a click on a board that has ended does nothing, and the
+  // asking was most of the time this took on a slow machine.)
+  for (let pass = 0; pass < 12 && !(await over()); pass++)
+    for (const row of rows) {
+      if (await over()) break;
+      for (const point of row) await page.mouse.click(...point);
+    }
   await through.evaluate((style) => (style as Element).remove());
   await expect.poll(async () => (await summary(page)).outcome?.result).toBe("end");
   return summary(page);

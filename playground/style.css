@@ -1323,6 +1323,13 @@ a.gs-top-name:hover {
   font-size: 13px;
   color: #e0e6ff;
 }
+a.hub-pill {
+  text-decoration: none;
+}
+a.hub-pill:hover,
+a.hub-pill:focus-visible {
+  border-color: #7aa2f7;
+}
 .hub-signin {
   display: inline-block;
   padding: 7px 14px;

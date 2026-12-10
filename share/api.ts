@@ -8,6 +8,7 @@ import { judge } from "../src/judge.ts";
 import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
 import { coverKept, coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
+import { maker, stand } from "./maker.ts";
 import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
 import { moderation, resolved } from "./moderation.ts";
@@ -253,6 +254,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     }
     if (parts[0] === "games" && parts.length === 2 && method === "DELETE") return await takeDown(request, store, env, parts[1]!);
     if (parts[0] === "games" && parts.length === 3 && parts[2] === "report" && method === "POST") return await report(request, store, parts[1]!);
+    if (parts[0] === "makers" || parts[0] === "me" || (parts[0] === "games" && parts.length === 3 && parts[2] === "shown"))
+      return await maker(request, env, store, parts);
     if (parts[0] === "games" && parts.length >= 3 && ["like", "comments", "played", "seen"].includes(parts[2]!))
       return await community(request, env, store, parts);
     if (parts[0] === "owner" && method === "GET") return await mine(request, store, env);
@@ -371,6 +374,8 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   await store.put(`g:${id}`, JSON.stringify(shared));
   owner.games = [...owner.games, id].slice(-500);
   await store.put(`o:${ownerId}`, JSON.stringify(owner));
+  // What a list says of it is written down now; it is on no list until its maker puts it on their page.
+  await stand(env.SCORES, shared).catch(() => undefined);
   const assetUrls =
     promoted.length > 0 && env.ASSET_SECRET ? await signAssetUrls(new URL(request.url).origin, env.ASSET_SECRET, `g/${id}`, promoted) : undefined;
   // The key is told once, when it is made: whoever holds it owns what was shared with it.

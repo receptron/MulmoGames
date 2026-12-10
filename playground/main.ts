@@ -142,8 +142,13 @@ function renderHub(): void {
   // Header account / streak badge
   hubAccount.replaceChildren();
   if (status.signedIn) {
-    const pill = document.createElement("span");
+    // Who is signed in is the way to their own page: every work of theirs, and what is new of them.
+    const pill = document.createElement(status.handle ? "a" : "span");
     pill.className = "hub-pill";
+    if (pill instanceof HTMLAnchorElement) {
+      pill.id = "hub-mine";
+      pill.href = `/games/${status.handle}`;
+    }
     const parts = [
       status.handle ? `@${status.handle}` : frontWords.signedIn,
       frontWords.points(status.playerPoints),

@@ -1,6 +1,7 @@
 // A work somebody shared, played from its address: the work, who made it, who is signed in — and, when it has been
 // read to its end or played, the three things the site hopes for next: a like, a word about it on X, and a work of
 // one's own (PLAY_MAKE_SHARE_PLAN.md, section 3).
+import { kindOf, type Kind } from "../share/kind.ts";
 import { accountEnd, brand, menu, menuLink, signInAddress, who as whoIsIn, type Who } from "./chrome.ts";
 import { markLanguage } from "./language.ts";
 import { api, el, playBundle, problemsOf, t } from "./share.ts";
@@ -107,16 +108,7 @@ function report(): void {
 }
 
 type Comment = { id: string; handle: string | null; displayName: string; body: string; createdAt: string; canDelete: boolean };
-type Talk = { played: boolean; likeCount: number; likedByMe: boolean; commentCount: number; comments: Comment[] };
-
-/** What kind of work this is, by what its documents hold: the makers' templates keep a story, or maps and foes, in `data`. */
-type Kind = "novel" | "rpg" | "game";
-function kindOf(game: unknown): Kind {
-  const data = (game as { data?: Record<string, unknown> } | null)?.data;
-  if (data && typeof data.story === "object" && data.story !== null) return "novel";
-  if (data && typeof data.maps === "object" && data.maps !== null && typeof data.foes === "object" && data.foes !== null) return "rpg";
-  return "game";
-}
+type Talk = { played: boolean; likeCount: number; likedByMe: boolean; commentCount: number; comments: Comment[]; mine?: boolean; shown?: boolean };
 
 /**
  * Having played (3.2). A novel is played when it was read to an end. Any other game when it ended, or when it was
@@ -373,6 +365,32 @@ async function talk(shown: Shown): Promise<void> {
   small.append(endOpen, remix);
   end.append(fold, ask, three, note, small);
   stage.after(end);
+
+  // To its maker alone: whether the work is on their page (Phase 2). It is on no list until they say so.
+  if (state.mine) {
+    const inMenu = el("button", "sh-menu-item");
+    inMenu.id = "show-mine";
+    const atEnd = el("button", "sh-button sh-quiet");
+    atEnd.id = "end-show-mine";
+    const say = (): void => {
+      for (const button of [inMenu, atEnd]) {
+        button.textContent = t(state.shown ? "hideIt" : "showIt");
+        button.setAttribute("aria-pressed", String(state.shown === true));
+      }
+    };
+    inMenu.onclick = atEnd.onclick = async () => {
+      inMenu.disabled = atEnd.disabled = true;
+      const answer = await api("POST", `/games/${id}/shown`, { shown: !state.shown }).catch(() => null);
+      inMenu.disabled = atEnd.disabled = false;
+      if (answer?.status !== 200) return tell(String(answer?.body.error ?? ""));
+      state = { ...state, shown: answer.body.shown === true };
+      say();
+      tell(t(state.shown ? "shownNow" : "hiddenNow"));
+    };
+    say();
+    open.after(inMenu);
+    small.append(atEnd);
+  }
   document.getElementById("make-own")?.addEventListener("click", () => seen("make"));
 
   const marked = async (level: number): Promise<void> => {

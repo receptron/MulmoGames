@@ -239,3 +239,21 @@ maker; anything for a site without `upload_image`.
     - Not looked at: a real telephone (memory, the address bar's coming and going, the keyboard over the comment box).
   - The words about adding a connector to ChatGPT (3.5) are written without having done it on this account: to be
     read by somebody who has, before they are relied on.
+- 2026-12-10: **Phase 1 is on the site** (#72; `0009` applied). A work shared before it has a cover too, found when
+  asked for (#74). The browser job of CI was halved, and the test that failed by chance mended (#73).
+- 2026-12-10: **Phase 2 built** (not yet on the site; `migrations/0010_maker.sql` is to be applied first).
+  - `/games/<handle>`: who it is, a link to X, the works shown, each with its cover, kind, likes and comments. To its
+    owner the same address is My works: every work with `On my page` / `Not on my page` and Take down, what is new,
+    the works they liked.
+  - Opt-in: `game_stats.shown`, `POST /api/games/<id>/shown`. Offered on one's own work's page (the `⋯` menu and the
+    card of the end), on My works, and in what `share_game` answers. The shelf of the front page asks for it too.
+  - Kind and cover are written down when a work is shared, and for an earlier work the first time My works is read.
+  - News: `users.news_seen_at`, `GET|POST /api/me/news`; a mark on the account's button and beside "My works".
+  - `GET /api/me/liked`; shown on My works, and what Phase 3's pages will read.
+  - The way there: "My works" in the account's menu (the work's page, the make page, the maker's page), and the
+    account's pill on the front page.
+  - Mended on the way: on a telephone a menu of the bar ran off the screen's left edge when somebody was signed in
+    (the button it hung from stood in the middle of the bar); it now opens across the bar.
+  - **Not as the plan said**: a handle given up is not sent on to its new one — no handle's history is kept, so the
+    page says nobody has that name. **Left**: the maker's page is `noindex` like every page of a shared work (a
+    decision: whether a page somebody chose to show may be found by a search); news is two numbers, not which work.
