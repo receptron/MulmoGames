@@ -145,6 +145,7 @@ describe("the site's lists", () => {
       picked: false,
       hidden: false,
       reported: 0,
+      muchReported: false,
       listed: false,
     });
 
@@ -231,6 +232,9 @@ describe("the site's lists", () => {
     expect((await novels()).sort()).toEqual([picked, liked].sort());
     // Off again: picks alone.
     await keeper("POST", `/api/admin/works/${liked}/picked`, { picked: false });
+    // What a keeper chooses from has those not picked first (the most liked at the head), then the picks.
+    const fresh = await shown(hazel, "Shown just now", NOVEL);
+    expect(idsOf(await keeper("GET", "/api/admin/works"))).toEqual([liked, fresh, picked]);
     await keeper("POST", "/api/admin/settings", { listByPoints: "off" });
     expect(await novels()).toEqual([picked]);
   });

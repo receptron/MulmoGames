@@ -6,7 +6,7 @@ import { shownHandle } from "./auth.ts";
 import { isAdmin, json, refused, type Env } from "./api.ts";
 import type { Database } from "./leaderboard.ts";
 import { COLUMNS, workOf, type Row } from "./maker.ts";
-import { NOT_MUCH_REPORTED } from "./moderation.ts";
+import { NOT_MUCH_REPORTED, REPORTS_THAT_HIDE } from "./moderation.ts";
 
 export const KINDS = ["novel", "rpg", "game"] as const;
 export const LIST_SHOWN = 60;
@@ -92,15 +92,22 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
 
   if (parts[1] === "works" && parts.length === 2 && method === "GET") {
     const settings = await settingsOf(db);
-    const rows = await db
-      .prepare(
-        `SELECT ${COLUMNS}, s.points, s.hidden, s.picked_at, u.handle, u.blocked,
-                (SELECT COUNT(*) FROM reports r WHERE r.target_type = 'game' AND r.target_id = s.game_id AND r.status = 'open') AS reported
-           FROM game_stats s JOIN users u ON u.id = s.owner_id WHERE s.shown = 1 ORDER BY ${ORDER} LIMIT ?`,
-      )
-      .bind(CHOICE_SHOWN)
-      .all<Listed>();
-    const on = new Set((await listed(db, { limit: CHOICE_SHOWN })).map((work) => work.id));
+    // Those not picked yet and those picked are asked for apart, each to its own number: however many were picked,
+    // a work newly shown is still there to be chosen.
+    const of = async (picked: boolean): Promise<Listed[]> =>
+      (
+        await db
+          .prepare(
+            `SELECT ${COLUMNS}, s.points, s.hidden, s.picked_at, u.handle, u.blocked,
+                    (SELECT COUNT(*) FROM reports r WHERE r.target_type = 'game' AND r.target_id = s.game_id AND r.status = 'open') AS reported
+               FROM game_stats s JOIN users u ON u.id = s.owner_id WHERE s.shown = 1 AND s.picked_at IS ${picked ? "NOT NULL" : "NULL"}
+               ORDER BY ${picked ? "s.picked_at DESC" : "s.points DESC, s.published_at DESC"}, s.game_id ASC LIMIT ?`,
+          )
+          .bind(CHOICE_SHOWN)
+          .all<Listed>()
+      ).results;
+    const rows = { results: [...(await of(false)), ...(await of(true))] };
+    const on = new Set((await listed(db, { limit: CHOICE_SHOWN * 2 })).map((work) => work.id));
     return json({
       settings,
       works: rows.results.map((row) => ({
@@ -109,6 +116,8 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
         picked: row.picked_at !== null,
         hidden: row.hidden === 1,
         reported: row.reported ?? 0,
+        // So many open reports that it is off every list until a keeper has looked.
+        muchReported: (row.reported ?? 0) >= REPORTS_THAT_HIDE,
         blocked: row.blocked === 1,
         // Whether it is on the site's lists as things are set now.
         listed: on.has(row.game_id),

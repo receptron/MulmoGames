@@ -50,7 +50,7 @@ const linkTo = (words: string, href: string): HTMLAnchorElement => {
 
 // The works to choose from: every work its maker shows. One picked is on the site's lists (/novels, /rpgs, the front
 // page's shelf); listing by points, when it is on, lets in the others that have enough.
-type Choice = Work & { points: number; picked: boolean; hidden: boolean; reported: number; blocked: boolean; listed: boolean };
+type Choice = Work & { points: number; picked: boolean; hidden: boolean; reported: number; muchReported: boolean; blocked: boolean; listed: boolean };
 type Settings = { listByPoints: "off" | "auto" | "approve"; minPoints: number };
 const BY_POINTS: [Settings["listByPoints"], string][] = [
   ["off", "Off: only works a keeper picked are listed"],
@@ -85,7 +85,7 @@ let choices: Choice[] = [];
 /** Which works would be on the lists by their points at the number in the box: said before anything is saved. */
 function sayWould(): void {
   const at = Number(least.value);
-  const reached = choices.filter((one) => !one.picked && !one.hidden && !one.blocked && one.points >= at);
+  const reached = choices.filter((one) => !one.picked && !one.hidden && !one.blocked && !one.muchReported && one.points >= at);
   const names = reached.map((one) => `"${one.title}"`).join(", ");
   would.textContent =
     byPoints.value === "off"
