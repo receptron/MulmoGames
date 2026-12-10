@@ -17,7 +17,7 @@ export const LIKED_READ = 500;
  * Writes down what a list says of a work of somebody signed in — whose it is, its kind, whether it has a cover —
  * where that is not written yet, and brings kind and cover in line where it is. Likes and points are `settle`'s.
  */
-export async function stand(db: Database | undefined, shared: Shared): Promise<void> {
+export async function stand(db: Database | undefined, shared: Shared, store?: Store): Promise<void> {
   if (!db || !shared.owner.startsWith("u:")) return;
   await db
     .prepare(
@@ -26,6 +26,8 @@ export async function stand(db: Database | undefined, shared: Shared): Promise<v
     )
     .bind(shared.id, shared.owner.slice(2), shared.title, shared.created, kindOf(shared.game), coverKept(shared) ? 1 : 0)
     .run();
+  // Written for a work read a moment ago (`store` given): taken down meanwhile, nothing of it is left standing.
+  if (store && !(await store.get(`g:${shared.id}`))) await db.prepare("DELETE FROM game_stats WHERE game_id = ?").bind(shared.id).run();
 }
 
 /** Whether a work is on its maker's page. */
@@ -144,7 +146,7 @@ export async function maker(request: Request, env: Env, store: Store, parts: str
       if (rows.get(id)?.kind) continue;
       const kept = await store.get(`g:${id}`);
       if (!kept) continue;
-      await stand(db, JSON.parse(kept) as Shared);
+      await stand(db, JSON.parse(kept) as Shared, store);
       wrote = true;
     }
     if (wrote) rows = await read();
@@ -153,13 +155,20 @@ export async function maker(request: Request, env: Env, store: Store, parts: str
       .filter((row): row is Row => row !== undefined)
       .map((row) => ({ ...workOf(row, user.handle || null), shown: row.shown === 1 }))
       .reverse();
-    return json({ handle: user.handle, works, news: await newsOf(db, user.id) });
+    // (`at`: the moment the news was counted — what a page hands back to say it was seen, so that what came after
+    // the count is news the next time.)
+    const at = new Date().toISOString();
+    return json({ handle: user.handle, works, news: await newsOf(db, user.id), at });
   }
 
   if (parts[1] === "news" && method === "GET") return json(await newsOf(db, user.id));
   if (parts[1] === "news" && method === "POST") {
-    await db.prepare("UPDATE users SET news_seen_at = ? WHERE id = ?").bind(new Date().toISOString(), user.id).run();
-    return json({ likes: 0, comments: 0 });
+    // Seen up to the moment the page was told of (never later than now, never earlier than was seen before).
+    const now = new Date().toISOString();
+    const told = ((await request.json().catch(() => null)) as { at?: unknown } | null)?.at;
+    const at = typeof told === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(told) && told < now ? told : now;
+    await db.prepare("UPDATE users SET news_seen_at = ? WHERE id = ? AND (news_seen_at IS NULL OR news_seen_at < ?)").bind(at, user.id, at).run();
+    return json(await newsOf(db, user.id));
   }
 
   if (parts[1] === "liked" && method === "GET") {
@@ -190,13 +199,13 @@ export async function maker(request: Request, env: Env, store: Store, parts: str
       const shared = JSON.parse(kept) as Shared;
       // A work liked before kinds and covers were written down: they are written now, and said as they are.
       if (row.written !== null) {
-        await stand(db, shared);
+        await stand(db, shared, store);
         works.push(workOf({ ...row, kind: kindOf(shared.game), cover: coverKept(shared) ? 1 : 0 }, shownHandle(row.handle)));
         continue;
       }
       // (A work of somebody signed in with nothing written of it yet is written down, and listed the next time.)
       if (shared.owner.startsWith("u:")) {
-        await stand(db, shared);
+        await stand(db, shared, store);
         continue;
       }
       works.push({

@@ -79,7 +79,7 @@ async function mine(): Promise<void> {
     line.id = "news";
     box.append(line);
     // Seen now: what comes after this is the news of the next visit.
-    void api("POST", "/me/news").catch(() => null);
+    void api("POST", "/me/news", { at: answer.body.at }).catch(() => null);
   }
   if (works.length === 0) box.append(el("p", "sh-hint", t("mineNone")));
   const list = grid("my-works", works);

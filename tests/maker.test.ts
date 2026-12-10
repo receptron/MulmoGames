@@ -191,6 +191,18 @@ describe("what is one's own", () => {
     later(30);
     await person("fan0000000000002", "fan_two")("POST", `/api/games/${id}/like`, { liked: true });
     expect((await hazel("GET", "/api/me/news")).body).toEqual({ likes: 1, comments: 0 });
+
+    // Seen up to when the page counted: what came between the count and the word that it was seen is still news.
+    const counted = (await hazel("GET", "/api/me/works")).body as { at: string; news: unknown };
+    expect(counted.news).toEqual({ likes: 1, comments: 0 });
+    later(2);
+    await person("fan0000000000003", "fan_three")("POST", `/api/games/${id}/like`, { liked: true });
+    later(2);
+    expect((await hazel("POST", "/api/me/news", { at: counted.at })).body).toEqual({ likes: 1, comments: 0 });
+    // A moment yet to come is not taken, and the date never goes back.
+    expect((await hazel("POST", "/api/me/news", { at: "2999-01-01T00:00:00.000Z" })).body).toEqual({ likes: 0, comments: 0 });
+    await hazel("POST", "/api/me/news", { at: counted.at });
+    expect((await hazel("GET", "/api/me/news")).body).toEqual({ likes: 0, comments: 0 });
   });
 
   test("the works one liked, the last liked first, on a page or not", async () => {
