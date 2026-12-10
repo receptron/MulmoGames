@@ -130,6 +130,7 @@ describe("the site's lists", () => {
     const novel = await shown(hazel, "A Night Read", NOVEL);
     const puzzle = await shown(hazel, "Lantern Night");
     const unshown = ((await hazel("POST", "/api/games", bundle("Kept to myself", NOVEL))).body as { id: string }).id;
+    await hazel("POST", `/api/games/${unshown}/shown`, { shown: false });
 
     expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([]);
     expect((await anybody("GET", "/api/lists/films")).status).toBe(404);
@@ -205,6 +206,7 @@ describe("the site's lists", () => {
     const liked = await shown(hazel, "Much liked", NOVEL);
     const picked = await shown(hazel, "Chosen", NOVEL);
     const unshown = ((await hazel("POST", "/api/games", bundle("Liked, kept to myself", NOVEL))).body as { id: string }).id;
+    await hazel("POST", `/api/games/${unshown}/shown`, { shown: false });
     await likes(liked, 4);
     await likes(unshown, 4);
     await keeper("POST", `/api/admin/works/${picked}/picked`, { picked: true });

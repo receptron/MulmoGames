@@ -388,7 +388,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   await store.put(`g:${id}`, JSON.stringify(shared));
   owner.games = [...owner.games, id].slice(-500);
   await store.put(`o:${ownerId}`, JSON.stringify(owner));
-  // What a list says of it is written down now; it is on no list until its maker puts it on their page.
+  // What a list says of it is written down now; it is on its maker's page from now, and on none of the site's lists.
   await stand(env.SCORES, shared).catch(() => undefined);
   const assetUrls =
     promoted.length > 0 && env.ASSET_SECRET ? await signAssetUrls(new URL(request.url).origin, env.ASSET_SECRET, `g/${id}`, promoted) : undefined;

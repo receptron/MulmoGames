@@ -150,7 +150,7 @@ test("a game is asked for, pasted, mended, played, shared, and played again from
   expect(elsewhere, "nothing is asked of any other site").toEqual([]);
 });
 
-test("a work is on its maker's page only when they put it there; the page is theirs to see whole, with what is new", async ({ page }) => {
+test("a work is on its maker's page until they take it off; the page is theirs to see whole, with what is new", async ({ page }) => {
   // Two people in the database; the browser is one of them (the cookie put on its requests, as the jar would) or nobody.
   const db = database();
   const at = new Date().toISOString();
@@ -201,17 +201,18 @@ test("a work is on its maker's page only when they put it there; the page is the
     route.fulfill({ status: 200, contentType: "text/html", body: await file("/maker.html") }),
   );
 
-  // Nobody in particular: who the maker is, and no work — it was shared, and is on no page.
+  // Nobody in particular: who the maker is, and the work — shared, it is on its maker's page.
   signedIn = false;
   await page.goto("/games/hazel_x?lang=en");
   await expect(page).toHaveTitle("@hazel_x — MulmoGames");
   await expect(page.locator("#maker")).toContainText("Hazel");
   await expect(page.locator("#maker a")).toHaveAttribute("href", "https://x.com/hazel_x");
-  await expect(page.locator("#none")).toHaveText("No work is shown here yet.");
+  await expect(page.locator("#works .mk-card")).toHaveCount(1);
+  await expect(page.locator("#none")).toHaveCount(0);
   await expect(page.locator("#maker-make")).toHaveAttribute("href", "/make?kind=novel");
   await expect(page.locator("#mine")).toHaveCount(0);
 
-  // The maker: the same address is "My works" — the work is there, not shown, and a like is news.
+  // The maker: the same address is "My works" — the work is there, on the page, and a like is news.
   signedIn = true;
   await page.goto("/games/hazel_x?lang=en");
   await expect(page.locator("#mine h2")).toHaveText("My works");
@@ -221,15 +222,19 @@ test("a work is on its maker's page only when they put it there; the page is the
   await expect(mine.locator(".mk-title")).toHaveText("Lantern Keeper");
   await expect(mine.locator(".mk-about")).toHaveText("Game · ♥ 1 · 💬 0");
   await expect(mine.locator(".mk-link")).toHaveAttribute("href", `/games/hazel_x/${id}`);
-  await expect(mine.locator(".mk-shown")).toHaveText("Not on my page");
+  await expect(mine.locator(".mk-shown")).toHaveText("On my page");
   // The account's list leads here from any page, and says there is news until it was seen — which it now was.
   await expect(page.locator("#me-works")).toHaveAttribute("href", "/games/hazel_x");
 
-  // On the work's own page its maker — and nobody else — is offered the way to put it on the page.
+  // On the work's own page its maker — and nobody else — is offered the way to take it off the page, and to put it back.
   await page.goto(`/games/hazel_x/${id}?lang=en`);
   await expect(playing(page)).toHaveCount(1);
   await page.click("#more > summary");
+  await expect(page.locator("#show-mine")).toHaveText("Take off my page");
+  await page.click("#show-mine");
+  await expect(page.locator("#told")).toHaveText("It is off your page. Its address still works.");
   await expect(page.locator("#show-mine")).toHaveText("Show on my page");
+  if (!(await page.locator("#show-mine").isVisible())) await page.click("#more > summary");
   await page.click("#show-mine");
   await expect(page.locator("#told")).toHaveText("It is on your page now.");
   await expect(page.locator("#show-mine")).toHaveText("Take off my page");
@@ -1043,7 +1048,7 @@ test("a game enough people liked is on the front page's shelf, and the keeper ke
   db.raw.prepare("INSERT INTO site_settings (name, value, updated_at) VALUES ('listByPoints', 'auto', ?)").run(at);
   const maker = person("maker00000000001", "hazel_x");
   const { id } = (await (await maker("/api/games", bundle())).json()) as { id: string };
-  // (Its maker put it on their page: a work is on no list its maker did not ask for.)
+  // (Saying so again changes nothing: a work is on its maker's page from the start.)
   await maker(`/api/games/${id}/shown`, { shown: true });
   for (let n = 0; n < 10; n++) {
     // (Each played it, as its page would have said, and then liked it.)

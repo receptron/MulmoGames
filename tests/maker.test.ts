@@ -66,33 +66,13 @@ const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000)
 const idsOf = (answer: Answer): string[] => (answer.body.works as { id: string }[]).map((work) => work.id);
 
 describe("a maker's page", () => {
-  test("a work just shared is on no page; its maker puts it there and takes it off, and nobody else does", async () => {
+  test("a work just shared is on its maker's page; its maker takes it off and puts it back, and nobody else does", async () => {
     const hazel = person("maker00000000001", "Hazel_x");
     const fan = person("fan0000000000001", "fan");
     const { id } = (await hazel("POST", "/api/games", bundle("Lantern Night"))).body as { id: string };
 
-    // Who it is, and nothing shown — under the handle however its letters are written.
-    expect(await anybody("GET", "/api/makers/hazel_x")).toEqual({
-      status: 200,
-      body: { handle: "Hazel_x", name: "Hazel_x the maker", x: "https://x.com/Hazel_x", works: [] },
-    });
-    expect((await anybody("GET", "/api/makers/nobody_here")).status).toBe(404);
-    expect((await anybody("GET", "/api/makers/not%20a%20handle")).status).toBe(404);
-    // Its page says to its maker alone that it is theirs and not shown.
-    expect((await hazel("GET", `/api/games/${id}/comments`)).body).toMatchObject({ mine: true, shown: false });
-    expect((await fan("GET", `/api/games/${id}/comments`)).body).not.toHaveProperty("mine");
-    expect((await anybody("GET", `/api/games/${id}/comments`)).body).not.toHaveProperty("shown");
-
-    // Only its maker, signed in, from a page of this site, saying which.
-    expect((await anybody("POST", `/api/games/${id}/shown`, { shown: true })).status).toBe(401);
-    expect((await fan("POST", `/api/games/${id}/shown`, { shown: true })).status).toBe(403);
-    expect((await hazel("POST", `/api/games/${id}/shown`, { shown: true }, null)).status).toBe(403);
-    expect(await hazel("POST", `/api/games/${id}/shown`, { shown: "yes" })).toMatchObject({ status: 400, body: { field: "shown" } });
-    expect((await hazel("POST", "/api/games/NoSuchGame12/shown", { shown: true })).status).toBe(404);
-    expect(idsOf(await anybody("GET", "/api/makers/Hazel_x"))).toEqual([]);
-
-    expect(await hazel("POST", `/api/games/${id}/shown`, { shown: true })).toEqual({ status: 200, body: { shown: true, page: "/games/Hazel_x" } });
-    expect((await anybody("GET", "/api/makers/Hazel_x")).body.works).toEqual([
+    // Who it is, and the work — under the handle however its letters are written.
+    const listed = [
       {
         id,
         title: "Lantern Night",
@@ -103,7 +83,32 @@ describe("a maker's page", () => {
         commentCount: 0,
         created: new Date(NOW).toISOString(),
       },
-    ]);
+    ];
+    expect(await anybody("GET", "/api/makers/hazel_x")).toEqual({
+      status: 200,
+      body: { handle: "Hazel_x", name: "Hazel_x the maker", x: "https://x.com/Hazel_x", works: listed },
+    });
+    expect((await anybody("GET", "/api/makers/nobody_here")).status).toBe(404);
+    expect((await anybody("GET", "/api/makers/not%20a%20handle")).status).toBe(404);
+    // Its page says to its maker alone that it is theirs, and on their page.
+    expect((await hazel("GET", `/api/games/${id}/comments`)).body).toMatchObject({ mine: true, shown: true });
+    expect((await fan("GET", `/api/games/${id}/comments`)).body).not.toHaveProperty("mine");
+    expect((await anybody("GET", `/api/games/${id}/comments`)).body).not.toHaveProperty("shown");
+
+    // Only its maker, signed in, from a page of this site, saying which.
+    expect((await anybody("POST", `/api/games/${id}/shown`, { shown: false })).status).toBe(401);
+    expect((await fan("POST", `/api/games/${id}/shown`, { shown: false })).status).toBe(403);
+    expect((await hazel("POST", `/api/games/${id}/shown`, { shown: false }, null)).status).toBe(403);
+    expect(await hazel("POST", `/api/games/${id}/shown`, { shown: "yes" })).toMatchObject({ status: 400, body: { field: "shown" } });
+    expect((await hazel("POST", "/api/games/NoSuchGame12/shown", { shown: true })).status).toBe(404);
+    expect(idsOf(await anybody("GET", "/api/makers/Hazel_x"))).toEqual([id]);
+
+    // Taken off, and put back.
+    expect(await hazel("POST", `/api/games/${id}/shown`, { shown: false })).toEqual({ status: 200, body: { shown: false, page: "/games/Hazel_x" } });
+    expect(idsOf(await anybody("GET", "/api/makers/Hazel_x"))).toEqual([]);
+    expect((await hazel("GET", `/api/games/${id}/comments`)).body).toMatchObject({ mine: true, shown: false });
+    expect(await hazel("POST", `/api/games/${id}/shown`, { shown: true })).toEqual({ status: 200, body: { shown: true, page: "/games/Hazel_x" } });
+    expect((await anybody("GET", "/api/makers/Hazel_x")).body.works).toEqual(listed);
     expect((await hazel("GET", `/api/games/${id}/comments`)).body).toMatchObject({ mine: true, shown: true });
     // A like shows there.
     await fan("POST", `/api/games/${id}/like`, { liked: true });
@@ -137,9 +142,10 @@ describe("a maker's page", () => {
     expect((await anybody("GET", "/api/makers/hazel")).status).toBe(404);
   });
 
-  test("the shelf of the front page takes only a work its maker put on their page", async () => {
+  test("the shelf of the front page takes no work its maker took off their page", async () => {
     const hazel = person("maker00000000001", "hazel");
     const { id } = (await hazel("POST", "/api/games", bundle())).body as { id: string };
+    await hazel("POST", `/api/games/${id}/shown`, { shown: false });
     db.raw.prepare("INSERT INTO site_settings (name, value, updated_at) VALUES ('listByPoints', 'auto', ?)").run(new Date(NOW).toISOString());
     for (let n = 0; n < HOMEPAGE_MIN_POINTS; n++)
       await person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`)("POST", `/api/games/${id}/like`, { liked: true });
@@ -155,7 +161,7 @@ describe("what is one's own", () => {
     const first = (await hazel("POST", "/api/games", bundle("First"))).body.id as string;
     later(60);
     const second = (await hazel("POST", "/api/games", bundle("Second", { story: {} }))).body.id as string;
-    await hazel("POST", `/api/games/${second}/shown`, { shown: true });
+    await hazel("POST", `/api/games/${second}/shown`, { shown: false });
     // As a work shared before this was: nothing written of it.
     db.raw.prepare("DELETE FROM game_stats WHERE game_id = ?").run(first);
 
@@ -165,8 +171,8 @@ describe("what is one's own", () => {
       handle: "hazel",
       news: { likes: 0, comments: 0 },
       works: [
-        { id: second, title: "Second", kind: "novel", shown: true, path: `/games/hazel/${second}` },
-        { id: first, title: "First", kind: "game", shown: false, path: `/games/hazel/${first}` },
+        { id: second, title: "Second", kind: "novel", shown: false, path: `/games/hazel/${second}` },
+        { id: first, title: "First", kind: "game", shown: true, path: `/games/hazel/${first}` },
       ],
     });
     // Somebody else's list is their own.

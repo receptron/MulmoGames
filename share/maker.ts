@@ -1,7 +1,8 @@
 // A maker's page, and what is theirs to see and set (PLAY_MAKE_SHARE_PLAN.md, Phase 2).
 //
-// A work just shared is reached by its address alone. It is on its maker's page — the one list a work can be on
-// without a keeper — only when its maker put it there (`game_stats.shown`), and comes off the same way.
+// A work shared by somebody signed in is on its maker's page — the one list a work can be on without a keeper —
+// from the start (`game_stats.shown`): its address has its maker's name in it already, and the page a work's
+// maker is named on leads there. Its maker takes it off, and puts it back.
 import { fromHere, shownHandle, userOf } from "./auth.ts";
 import { json, refused, type Env, type Shared, type Store } from "./api.ts";
 import { coverKept } from "./assets.ts";
@@ -21,7 +22,7 @@ export async function stand(db: Database | undefined, shared: Shared, store?: St
   if (!db || !shared.owner.startsWith("u:")) return;
   await db
     .prepare(
-      `INSERT INTO game_stats (game_id, owner_id, title, published_at, kind, cover) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO game_stats (game_id, owner_id, title, published_at, kind, cover, shown) VALUES (?, ?, ?, ?, ?, ?, 1)
          ON CONFLICT (game_id) DO UPDATE SET kind = excluded.kind, cover = excluded.cover`,
     )
     .bind(shared.id, shared.owner.slice(2), shared.title, shared.created, kindOf(shared.game), coverKept(shared) ? 1 : 0)
