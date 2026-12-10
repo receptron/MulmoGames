@@ -363,6 +363,14 @@ async function talk(shown: Shown): Promise<void> {
   remix.id = "end-remix";
   remix.href = `/make?from=${id}`;
   small.append(endOpen, remix);
+  // The maker's other works: one more thing to play, for somebody who liked this one.
+  const theirs = makerPage(shown.author);
+  if (theirs) {
+    const by = el("a", "sh-button sh-quiet", t("moreBy").replace("{who}", shown.author!));
+    by.id = "end-more-by";
+    by.href = theirs;
+    small.append(by);
+  }
   end.append(fold, ask, three, note, small);
   stage.after(end);
 
@@ -440,6 +448,9 @@ async function talk(shown: Shown): Promise<void> {
   }
 }
 
+/** A maker's page, for a maker who is somebody signed in ("@handle"); nothing for a name somebody chose. */
+const makerPage = (author: string | undefined): string | null => (author && /^@[A-Za-z0-9_]{1,15}$/.test(author) ? `/games/${author.slice(1)}` : null);
+
 /** Where making one's own begins, for a work of this kind. */
 const makeAddress = (kind: Kind): string => `/make?kind=${kind}`;
 
@@ -464,10 +475,26 @@ async function start(): Promise<void> {
   document.title = `${title} — MulmoGames`;
 
   // Everything here is written as text: a name or a title somebody chose is never read as a page.
+  // The work's title and its maker stand together: beside the site's name where there is room, on a row of their
+  // own on a telephone. A maker signed in is the way to their page, where their other works are.
+  const about = el("span", "sh-about");
+  about.id = "about";
+  const name = el("strong", "sh-work", title);
+  name.id = "work-title";
   const who = el("span", "sh-who");
   who.id = "who";
-  who.textContent = author ? `${t("by")} ${author}` : "";
-  if (author) who.title = t("said");
+  const page = makerPage(author);
+  if (author && page) {
+    const link = el("a", "", author);
+    link.id = "maker-link";
+    link.href = page;
+    link.title = t("moreBy").replace("{who}", author);
+    who.append(`${t("by")} `, link);
+  } else {
+    who.textContent = author ? `${t("by")} ${author}` : "";
+    if (author) who.title = t("said");
+  }
+  about.append(name, who);
   // What is not the main way is under one button: what was said, changing this work, reporting it, where it came
   // from, and that a user made it. Making one's own is the first line of it.
   const own = menuLink("make-own", t("makeYours"), makeAddress(kind), true);
@@ -484,7 +511,7 @@ async function start(): Promise<void> {
   notice.id = "notice";
   items.push(notice);
   const more = menu("more", "⋯", t("more"), items);
-  bar.append(who, el("span", "sh-gap"), more);
+  bar.append(about, el("span", "sh-gap"), more);
   if (right) bar.append(right);
 
   const problems = problemsOf({ game, levels });

@@ -356,6 +356,25 @@ body.page > .lang-footer {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The work's title and its maker: beside the site's name, the title first. */
+.sh-bar .sh-about {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sh-bar .sh-work {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #e6ecff;
+  font-size: 14px;
+}
+.sh-bar .sh-who {
+  flex: none;
+  max-width: 50%;
+}
 .sh-gap {
   flex: 1;
   min-width: 0;
@@ -419,6 +438,14 @@ body.page > .lang-footer {
   }
   .sh-bar .sh-menu {
     position: static;
+  }
+  /* On a telephone the title and the maker have the row under the site's name. */
+  .page-play .sh-bar {
+    flex-wrap: wrap;
+  }
+  .sh-bar .sh-about {
+    order: 10;
+    flex-basis: 100%;
   }
   .sh-bar .sh-menu-list {
     top: calc(100% + 4px);

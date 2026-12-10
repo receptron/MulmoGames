@@ -239,7 +239,8 @@ Consequences that span files:
   (`x.com/intent/post`: nothing is sent by the site), and — the main one — making one's own, which lands on
   `/make?kind=novel|rpg|game`: three steps with ChatGPT, the way by hand folded under them. A like pressed signed out
   is kept ten minutes in localStorage (`mulmogames.meant`), done once on coming back, and the card is there at once.
-  The bar of such a page is one row (`playground/chrome.ts`: the site's name, who is signed in, a `details` menu);
+  The bar of such a page (`playground/chrome.ts`: the site's name, who is signed in, a `details` menu) has the work's
+  title and `by @handle` — a link to the maker's page — beside the site's name, and on a row of their own on a telephone;
   what is not the main way — comments, changing this work, reporting — is under `#more`. `POST …/seen` counts by the
   day how often a work was opened, ended, shared on and left for making (`path_counts`: no person).
 - **A shared work may have a cover** (`coverOf`, `serveCover` in `share/assets.ts`): the sheet its maker names when

@@ -257,8 +257,7 @@ maker; anything for a site without `upload_image`.
   - **Not as the plan said**: a handle given up is not sent on to its new one — no handle's history is kept, so the
     page says nobody has that name. **Left**: the maker's page is `noindex` like every page of a shared work (a
     decision: whether a page somebody chose to show may be found by a search); news is two numbers, not which work.
-- 2026-12-10: **Phase 3 built** (not yet on the site; `migrations/0011_keepers.sql` is to be applied first, and
-  `ADMIN_X_IDS` set by the user — `/admin` tells somebody signed in their own number).
+- 2026-12-10: **Phase 3 built, and on the site** (#76; `0011` applied, `ADMIN_X_IDS` set by the user).
   - Keepers: `ADMIN_X_IDS`, `keeperOf`, `Env.keeper`; `/api/auth/me` says `keeper: true`, `/api/auth/keeper` the
     number. The account's menu has "Keeper's pages" for one.
   - `/admin` rebuilt with the common bar: works to choose (Pick / Unpick, Keep off the lists), the three settings of
@@ -270,7 +269,10 @@ maker; anything for a site without `upload_image`.
   - Listing by points: off from the start (`site_settings`), so **the shelf lists only what a keeper picked** until a
     keeper turns it on.
   - **Not as the plan said**: `ADMIN_TOKEN` still works wherever one is set (the plan kept it for a site with no
-    signing in alone); the page asks for it only on such a site, and production has none set. **Left**: where the
-    doors stand on the front page (they are under the daily challenges, a long way down a telephone); whether a work
+    signing in alone); the page asks for it only on such a site, and production has none set. **Left**: whether a work
     a keeper keeps off the lists should leave its maker's own page too (it stays: taking a work down is the way to
     have it seen nowhere); `/novels` and `/rpgs` may be found by a search (the works' own pages are `noindex`).
+- 2026-12-10: the doors to Sound Novels and RPGs are the first thing on the front page, above the day's challenges.
+- 2026-12-10: the work's bar says its title, then `by @handle` as a link to the maker's page (it stood against the
+  site's name, and led nowhere): beside the site's name on a wide screen, on a second row on a telephone (asked for by
+  the user; 3.1 had one row). The card of the end has "More by @handle".
