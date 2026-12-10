@@ -224,8 +224,8 @@ maker; anything for a site without `upload_image`.
     then what was said, changing this one, reporting, where it came from, that a user made it) and who is signed in.
     The make page and the front page have who is signed in at the top right. **Left**: `/admin` (rebuilt in Phase 3),
     and one of the site's own games being played from the front page (it fills the screen, with a way back).
-  - 3.2 `plays`, `POST /api/games/<id>/played`, the refusal of a like and a comment without it; the page counts changes
-    of the state it sees (thirty; forty times that for a game with a clock).
+  - 3.2 `plays`, `POST /api/games/<id>/played`, the refusal of a like and a comment without it; the page goes by the
+    inputs the shell says the play took (`data-inputs`: thirty; forty times that for a game with a clock).
   - 3.3 The card of the end, under the work. 3.4 Back from signing in with the like in. 3.5 `/make?kind=…`.
   - 3.6 `cover` when sharing, `GET /api/games/<id>/cover`, the card's picture.
   - 3.7 The shell's own words take a readable ink (`src/render/ink.ts`). 3.9 `path_counts`, `POST …/seen`.

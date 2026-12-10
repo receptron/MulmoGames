@@ -120,18 +120,20 @@ function kindOf(game: unknown): Kind {
 
 /**
  * Having played (3.2). A novel is played when it was read to an end. Any other game when it ended, or when it was
- * played a while — an RPG is long and its hero cannot lose — counted in changes of the state, never in time (a game
- * with a clock changes by itself once begun, so it is asked for many more).
+ * played a while — an RPG is long and its hero cannot lose — counted in the inputs the play took, never in time (a
+ * game with a clock takes one every tick once begun, so it is asked for many more).
  */
 const PLAYED_AFTER = 30;
 const BY_ITSELF = 40;
 const playedKey = `mulmogames.played.${id}`;
+/** What this page itself saw of the play: it stands whether or not the browser keeps anything. */
+let playedNow = 0;
 /** 0: not played; 1: played a while; 2: to an end. Kept by the browser, so that it is known after signing in. */
 const playedHere = (): number => {
   try {
-    return Number(localStorage.getItem(playedKey)) || 0;
+    return Math.max(playedNow, Number(localStorage.getItem(playedKey)) || 0);
   } catch {
-    return 0;
+    return playedNow;
   }
 };
 
@@ -374,7 +376,8 @@ async function talk(shown: Shown): Promise<void> {
   document.getElementById("make-own")?.addEventListener("click", () => seen("make"));
 
   const marked = async (level: number): Promise<void> => {
-    if (playedHere() < level) {
+    playedNow = Math.max(playedNow, level);
+    if (playedHere() <= level) {
       try {
         localStorage.setItem(playedKey, String(level));
       } catch {
@@ -387,17 +390,14 @@ async function talk(shown: Shown): Promise<void> {
     }
     show();
   };
-  // The play is watched from outside, by what the shell writes of its state: this page knows nothing of the game's rules.
-  let last = "";
-  let changes = 0;
+  // The play is watched from outside, by what the shell writes of it — whether it has an outcome, and how many inputs
+  // it has taken: this page knows nothing of the game's rules.
   let reached = 0;
   const enough = PLAYED_AFTER * (shown.clocked ? BY_ITSELF : 1);
-  const watch = new MutationObserver(() => {
-    const now = stage.querySelector(".gs-player")?.getAttribute("data-state") ?? "";
-    if (now === last) return;
-    last = now;
-    changes += 1;
-    const level = /"outcome":\{/.test(now) ? 2 : shown.kind !== "novel" && changes >= enough ? 1 : 0;
+  const look = (): void => {
+    const player = stage.querySelector(".gs-player");
+    const inputs = Number(player?.getAttribute("data-inputs")) || 0;
+    const level = /"outcome":\{/.test(player?.getAttribute("data-state") ?? "") ? 2 : shown.kind !== "novel" && inputs >= enough ? 1 : 0;
     if (level <= reached) return;
     reached = level;
     void marked(level);
@@ -406,8 +406,10 @@ async function talk(shown: Shown): Promise<void> {
     told.classList.remove("sh-show");
     end.hidden = false;
     like.classList.add("sh-nudge");
-  });
-  watch.observe(stage, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+  };
+  new MutationObserver(look).observe(stage, { subtree: true, attributes: true, attributeFilter: ["data-state", "data-inputs"] });
+  // (The work was playable while the site was being asked what was said of it: what happened meanwhile is seen now.)
+  look();
 
   // Back from signing in, with a like meant before leaving (3.4): the site is told of the play this browser saw, the
   // like is set, and the card of the end is here at once — the play itself is not gone through again.

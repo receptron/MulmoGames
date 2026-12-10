@@ -254,6 +254,13 @@ test("somebody signed in shares with no key, under their handle, at an address o
   // (Nobody is known to have played it here: the heart says what it takes, and asks nothing of the site.)
   await page.click("#like");
   await expect(page.locator("#told")).toHaveText("Play it for a while to like it or comment.");
+  // Played a while — counted in the inputs the play took, which the shell says, whatever the game shows of itself —
+  // the heart is theirs to press.
+  await expect(page.locator("#like")).toHaveAttribute("data-may", "false");
+  for (let step = 0; step < 48; step++) await page.keyboard.press(["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"][step % 4]!);
+  await expect.poll(async () => Number(await playing(page).getAttribute("data-inputs"))).toBeGreaterThanOrEqual(30);
+  await expect(page.locator("#like")).toHaveAttribute("data-may", "true");
+  await expect(page.locator("#like")).not.toHaveClass(/sh-not-yet/);
   await expect(page.locator("#me-sign-in")).toHaveAttribute("href", `/api/auth/x/start?next=${encodeURIComponent(`${new URL(address!).pathname}?lang=en`)}`);
   await page.goto("/make?lang=en");
   // A site with signing in shares for nobody else: a game can be checked and played, and there is nothing to share with.

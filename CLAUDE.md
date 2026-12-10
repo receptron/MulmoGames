@@ -229,8 +229,9 @@ Consequences that span files:
   vite config), so a front page with no service behind it asks without failing.
 - **A work's page leads from playing to making to sharing** (`PLAY_MAKE_SHARE_PLAN.md` is the brief; Phase 1 is built).
   A like and a comment are for somebody who played: the page that played it says so (`POST /api/games/<id>/played`,
-  `plays` in `migrations/0009_plays.sql` — a novel read to an outcome; any other game ended, or thirty changes of the
-  state the page saw, forty times that with a clock), which is the page's word and no proof, and `community` refuses
+  `plays` in `migrations/0009_plays.sql` — a novel read to an outcome; any other game ended, or thirty inputs taken —
+  the shell writes how many to `data-inputs`, since a piece moved changes nothing in `data-state` — forty times that
+  with a clock), which is the page's word and no proof, and `community` refuses
   both without it (403 with `played: false`; a maker answers on their own work, and a like is always taken back). The
   browser keeps the same mark, so that somebody who signs in after reading is known to have read. When a play ends the
   page lays a card under the work (`#end` in `playground/play.ts`): a large like, a link that posts about it on X

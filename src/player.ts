@@ -858,6 +858,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
           }
         : {}),
     });
+    // How many inputs the play has taken: a page round the shell tells by it that something was played, whatever
+    // the summary above happens to show of the game (a piece moved changes nothing there).
+    root.dataset.inputs = String(session.log.length);
     showMessage();
     music();
     const outcome = session.state.outcome;
