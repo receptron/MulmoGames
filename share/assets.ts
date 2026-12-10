@@ -173,6 +173,16 @@ export function coverOf(game: unknown, levels: unknown, asked?: unknown): { id?:
   return {};
 }
 
+/**
+ * The cover of a game as it is kept: the one written down when it was shared, or — a game shared before covers were
+ * written down — the one `coverOf` finds in it now, where that picture is among the game's own.
+ */
+export function coverKept(shared: { game: unknown; levels: unknown; cover?: string; assets?: string[] }): string | undefined {
+  if (shared.cover) return shared.cover;
+  const found = coverOf(shared.game, shared.levels);
+  return "id" in found && found.id && shared.assets?.includes(found.id) ? found.id : undefined;
+}
+
 /** Serves GET /api/games/<gameId>/cover: the one picture that stands for a shared game, for anybody (a card on X asks days later). */
 export async function serveCover(bucket: Bucket | undefined, gameId: string, cover: string | undefined): Promise<Response> {
   const obj = bucket && cover && /^[A-Za-z0-9]{12}$/.test(cover) ? await bucket.get(`games/${gameId}/${cover}`) : null;
