@@ -21,7 +21,7 @@ nothing and gets only what costs nothing extra (the readable title, the phone la
 | 8   | Everywhere on mulmogames.com: **MulmoGames at the top left, who is signed in at the top right**.                                                                                                         |
 | 9   | A way to **one's own works**, from the profile menu.                                                                                                                                                     |
 | 10  | `/games/<handle>` is **the maker's page**, with their works listed.                                                                                                                                      |
-| 11  | Listing is **opt-in**: a work just shared is reached by its address alone and is on no list. Its maker puts it on a list expressly.                                                                      |
+| 11  | A work shared by somebody signed in is **on its maker's page from the start**, and its maker takes it off (opt-out; changed 2026-12-10, it was opt-in). The site's lists are still the keepers'.         |
 | 12  | The front page's list of games has **Sound Novels** (and **RPGs**): behind it, for now, works **the keepers chose**, and — signed in — **the works one liked**.                                          |
 | 13  | Keepers are named by **X's numeric ids, given to the server** (not written in the source). A keeper signed in finds the way to the keeper's pages in the profile menu.                                   |
 | 14  | Agreed additions: a landing page for "make your own"; a card with a picture on X and a quick first minute on a phone; signing in must not lose the end screen; a few plain counts of the path.           |
@@ -154,7 +154,7 @@ the five numbers side by side. Enough to see where the path loses people; not an
 - **`/games/<handle>`** (`functions/games/[user]/index.ts`, `playground/maker.ts`): the handle, a link to X, and the
   works **shown** (decision 11), each with its cover, title, kind, likes. To its owner the same page is _My works_:
   every work, each with `On my page: on / off`, and Take down. A handle given up is sent on, as a work's address is.
-- **Opt-in** (`game_stats.shown`, 0 from the start; `POST /api/games/<id>/shown { shown }`, its maker alone). Offered
+- **Opt-out** (`game_stats.shown`, 1 from the start since 2026-12-10 — it was 0; `POST /api/games/<id>/shown { shown }`, its maker alone). Offered
   where a maker passes: on their own work's page (the end card and the `⋯` menu, to them only), on My works, and in
   what `share_game` answers ("to put it on your page: …"). A work shared with a key has no maker's page.
 - **Kind**: worked out from the documents when a work is shared (`data.story` → novel; the RPG template's tables →
@@ -181,7 +181,7 @@ the five numbers side by side. Enough to see where the path loses people; not an
     is listed when one of them picks it).
   - `minPoints`: the least points asked (ten until changed; `HOMEPAGE_MIN_POINTS` becomes only where it starts).
   - The page shows, before a keeper turns it on, which works would be listed at the number chosen.
-    A work never gets on a list its maker did not ask for: opt-in is asked first in every setting.
+    A work its maker took off their page is on no list: that is asked first in every setting.
 
 ## 6. Data
 
@@ -190,10 +190,11 @@ One migration a phase, each applied to production only on the user's word.
 - `0009` (Phase 1): `plays`; `path_counts`. (`cover` is in the KV record of the game.)
 - `0010` (Phase 2): `game_stats.shown`, `game_stats.kind`, `game_stats.cover`; `users.news_seen_at`.
 - `0011` (Phase 3): `game_stats.picked_at`; `site_settings (name, value)`.
+- `0012`: every work written down so far is on its maker's page (`shown = 1`).
 
 ## 7. Rules that change, and rules that hold
 
-- **Changes**: "no list of shared games anywhere" becomes "a work is on a list only if its maker put it there" (its
+- **Changes**: "no list of shared games anywhere" becomes "a work is on its maker's page unless its maker took it off" (its
   maker's page; a keeper's pick among those). A like needs a play.
 - **Holds**: a work just shared is reached by its address alone. Every word somebody wrote is set as text. The only
   pictures of a stranger's work a page fetches are the ones attached through this site. A cookie does nothing from
@@ -276,3 +277,8 @@ maker; anything for a site without `upload_image`.
 - 2026-12-10: the work's bar says its title, then `by @handle` as a link to the maker's page (it stood against the
   site's name, and led nowhere): beside the site's name on a wide screen, on a second row on a telephone (asked for by
   the user; 3.1 had one row). The card of the end has "More by @handle".
+- 2026-12-11: **a work is on its maker's page from the start** (asked for by the user: the maker's name on a work's
+  page led to a page with nothing on it). `stand` writes `shown = 1`; `0012` sets it for every work written down so
+  far — nobody could tell a work never put there from one taken off, a day after pages began. Its maker takes it off
+  as before, and then it is on no list either. The site's lists are unchanged: a keeper's pick, or points where the
+  keepers turned that on.

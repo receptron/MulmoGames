@@ -374,7 +374,7 @@ async function talk(shown: Shown): Promise<void> {
   end.append(fold, ask, three, note, small);
   stage.after(end);
 
-  // To its maker alone: whether the work is on their page (Phase 2). It is on no list until they say so.
+  // To its maker alone: whether the work is on their page (Phase 2). It is there from the start, and theirs to take off.
   if (state.mine) {
     const inMenu = el("button", "sh-menu-item");
     inMenu.id = "show-mine";

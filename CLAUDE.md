@@ -251,12 +251,13 @@ Consequences that span files:
 - **The shell's own words are read on any ground** (`src/render/ink.ts`): where a game's ink does not stand out from
   its page (pale words kept for a dark box of talk, on a pale page), the title, the voice's progress and the header's
   buttons take a dark or a light ink (`data-ink`, `data-ground` on `.gs-player`); what the game draws is as it said.
-- **A maker has a page, and a work is on it only when its maker put it there** (`share/maker.ts`,
+- **A maker has a page, and a work is on it from the start, until its maker takes it off** (`share/maker.ts`,
   `migrations/0010_maker.sql`; Phase 2 of `PLAY_MAKE_SHARE_PLAN.md`). `/games/<handle>` (`functions/games/[user]/index.ts`,
-  `playground/maker.ts`) shows who it is and the works with `game_stats.shown = 1` — 0 from the start, set by
+  `playground/maker.ts`) shows who it is and the works with `game_stats.shown = 1` — 1 from the start (`migrations/0012`: a work's page names
+  its maker with a link there, and its address has the name already), set by
   `POST /api/games/<id>/shown { shown }`, its maker's alone (offered on the work's own page and on the maker's page,
   which to them is "My works": `GET /api/me/works`, every work, shown or not). The shelf asks for `shown` too: a work
-  is on no list its maker did not ask for. `stand` writes a work's row in `game_stats` when it is shared (its kind —
+  its maker took off is on no list. `stand` writes a work's row in `game_stats` when it is shared (its kind —
   `share/kind.ts`: a story, maps and foes, or neither — and whether it has a cover), and for a work shared earlier
   the first time its maker's list is read. `GET /api/me/news` counts what others liked and said of one's works since
   `users.news_seen_at` (the account's menu says so; reading My works sets the date), `GET /api/me/liked` lists the

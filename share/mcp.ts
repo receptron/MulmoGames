@@ -19,7 +19,7 @@ const VIEW_TYPE = "text/html;profile=mcp-app";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const SHARING =
-  "Call share_game only when the user asks to share or publish: pass the `draft` id returned by play_game (so you do not need to resend `game` and `levels` on a later turn), or `game` and `levels` directly. It publishes the work to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.";
+  "Call share_game only when the user asks to share or publish: pass the `draft` id returned by play_game (so you do not need to resend `game` and `levels` on a later turn), or `game` and `levels` directly. It publishes the work to its own standalone page (/p/<id>), separate from the front page and on none of the site's lists, so anyone given the URL can play it immediately with no sign-in. Give the user the URL and tell them to keep the key — it is the only way to take the work down or publish more under the same creator name.";
 /** The same where the site signs an assistant in for the user (share/oauth.ts): no key, and the address says whose it is. */
 const SHARING_SIGNED_IN =
   "Call share_game only when the user asks to share or publish: pass the `draft` id returned by play_game (so you do not need to resend `game` and `levels` on a later turn), or `game` and `levels` directly. It publishes the work to its own standalone page under the user's own name (/games/<their X handle>/<id>), so anyone given the URL can play it immediately with no sign-in. Attaching a picture (upload_image) and sharing are the two things that need the user signed in to MulmoGames with X — the host asks them to connect when it is needed; every other tool works without. Give the user the URL; they can take the work down from the Make page of the site, signed in.";
@@ -113,7 +113,7 @@ const TOOLS = [
   {
     name: "share_game",
     title: "Share a game as a standalone URL",
-    description: `Publishes a sound novel, RPG or game to its own standalone page (/p/<id>), separate from the front page and listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.`,
+    description: `Publishes a sound novel, RPG or game to its own standalone page (/p/<id>), separate from the front page and on none of the site's lists, so anyone given the URL can play it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -342,7 +342,7 @@ export const NOVEL: Maker = {
     },
     share_game: {
       title: "Share the sound novel as a standalone URL",
-      description: `Publishes the sound novel to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can read it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Name the opening scene's sheet as \`cover\`: it is the picture shown when the address is posted on X. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.`,
+      description: `Publishes the sound novel to its own standalone page (/p/<id>), on none of the site's lists, so anyone given the URL can read it right in their browser. Call only when the user asks to share. ${BY_DRAFT} Name the opening scene's sheet as \`cover\`: it is the picture shown when the address is posted on X. Returns the URL and — the first time — a key to keep for taking it down or sharing more under the same name.`,
     },
     show_game: {
       title: "Open a shared sound novel",
@@ -384,7 +384,7 @@ export const RPG: Maker = {
     },
     share_game: {
       title: "Share the RPG as a standalone URL",
-      description: `Publishes the role-playing game to its own standalone page (/p/<id>), listed nowhere, so anyone given the URL can play it right in their browser. Call only when the user asks to share. ${BY_DRAFT} The template's four pictures are sheets of cells and none can be a cover: for a card with a picture when the address is posted on X, attach one more — a title picture, wider than tall — as a sheet with \`grid: [1, 1]\` and name it as \`cover\` (nothing in the game need show it). Returns the URL and — the first time — a key to keep for taking it down later.`,
+      description: `Publishes the role-playing game to its own standalone page (/p/<id>), on none of the site's lists, so anyone given the URL can play it right in their browser. Call only when the user asks to share. ${BY_DRAFT} The template's four pictures are sheets of cells and none can be a cover: for a card with a picture when the address is posted on X, attach one more — a title picture, wider than tall — as a sheet with \`grid: [1, 1]\` and name it as \`cover\` (nothing in the game need show it). Returns the URL and — the first time — a key to keep for taking it down later.`,
     },
     show_game: {
       title: "Open a shared RPG",
@@ -576,10 +576,10 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     const title = String(made.body.title);
     const key = typeof made.body.key === "string" ? made.body.key : undefined;
     const words = [
-      `"${title}" is shared at ${address} — anybody with that address can play it; it is listed nowhere.`,
+      `"${title}" is shared at ${address} — anybody with that address can play it; it is on none of the site's lists.`,
       made.body.author ? `It is shown as made by ${String(made.body.author)}.` : "No maker's name is shown.",
       env.asUser
-        ? `It is the user's own, signed in with X: they can take it down from ${origin}/make, signed in there. It is on no list, not even their own page of works (${address.slice(0, address.lastIndexOf("/"))}), until they put it there: on the work's page, signed in, the "⋯" menu has "Show on my page".`
+        ? `It is the user's own, signed in with X: they can take it down from ${origin}/make, signed in there. It is on their own page of works (${address.slice(0, address.lastIndexOf("/"))}) with the others they shared: to take it off that page and keep it to its address alone, on the work's page, signed in, the "⋯" menu has "Take off my page".`
         : key
           ? `Tell the user to keep this key — it is told only now, and it alone can take the game down or share more under the same name: ${key} (also kept by opening ${origin}/make#key=${key} once in their browser).`
           : "It was shared with the key the user already has.",
