@@ -5,7 +5,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { handle, type Env } from "../share/api.ts";
 import { database } from "../tests/sqlite.ts";
 
-const TOKEN = "keeper-of-the-site";
 const DAY = 86_400_000;
 const session = "s".repeat(40);
 
@@ -24,7 +23,11 @@ async function site(page: Page, rewards?: string) {
   );
   earn.run("row1", "like:1", 120, new Date(Date.now() - 30 * DAY).toISOString());
   earn.run("row2", "like:2", 30, new Date(Date.now() - DAY).toISOString());
-  const env: Env = { SCORES: db, X_CLIENT_ID: "client-id", ADMIN_TOKEN: TOKEN, ...(rewards ? { REDEEM_REWARDS: rewards } : {}) };
+  // (Whoever is signed in here is also one of the site's keepers: the account X numbers 9001.)
+  db.raw
+    .prepare("INSERT INTO identities (provider, provider_sub, provider_created_at, user_id, created_at) VALUES ('x', '9001', '2015-01-01T00:00:00.000Z', ?, ?)")
+    .run("user000000000001", at);
+  const env: Env = { SCORES: db, X_CLIENT_ID: "client-id", ADMIN_X_IDS: "9001", ...(rewards ? { REDEEM_REWARDS: rewards } : {}) };
   await page.route(/\/api\//, async (route) => {
     const request = route.request();
     const body = request.postData();
@@ -68,8 +71,6 @@ test("somebody asks for something with points that have waited, and the keeper s
 
   // The keeper's page: it is there to be seen to, and is refused with a word.
   await page.goto("/admin");
-  await page.fill("#token", TOKEN);
-  await page.click("#load-redemptions");
   const waiting = page.locator("#asked li");
   await expect(waiting).toHaveCount(1);
   await expect(waiting).toContainText("@hazel_x · Gift card, small — 100 points · requested");

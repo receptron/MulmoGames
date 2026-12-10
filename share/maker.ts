@@ -34,7 +34,7 @@ export async function stand(db: Database | undefined, shared: Shared, store?: St
 export const isShown = async (db: Database, id: string): Promise<boolean> =>
   (await db.prepare("SELECT shown FROM game_stats WHERE game_id = ?").bind(id).first<{ shown: number }>())?.shown === 1;
 
-type Row = {
+export type Row = {
   game_id: string;
   title: string;
   kind: string | null;
@@ -45,10 +45,10 @@ type Row = {
   published_at: string;
   handle?: string;
 };
-const COLUMNS = "s.game_id, s.title, s.kind, s.cover, s.shown, s.like_count, s.comment_count, s.published_at";
+export const COLUMNS = "s.game_id, s.title, s.kind, s.cover, s.shown, s.like_count, s.comment_count, s.published_at";
 
 /** A work as a list shows it, under the handle its maker has now. */
-const workOf = (row: Row, handle: string | null): Record<string, unknown> => ({
+export const workOf = (row: Row, handle: string | null): Record<string, unknown> => ({
   id: row.game_id,
   title: row.title,
   kind: row.kind ?? "game",

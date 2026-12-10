@@ -2,8 +2,8 @@
 // home; who is signed in at the right, with what is theirs to do. A site with no signing in has the left end alone.
 import { api, el, t, type Account } from "./share.ts";
 
-/** Who is signed in (nobody: null), and whether the site has a way in at all. */
-export type Who = { user: Account | null; signIn: boolean };
+/** Who is signed in (nobody: null), whether the site has a way in at all, and whether they are one of its keepers. */
+export type Who = { user: Account | null; signIn: boolean; keeper?: boolean };
 
 /** The way to sign in with X and come back to this very page. */
 export const signInAddress = (): string => `/api/auth/x/start?next=${encodeURIComponent(location.pathname + location.search)}`;
@@ -11,7 +11,7 @@ export const signInAddress = (): string => `/api/auth/x/start?next=${encodeURICo
 export async function who(): Promise<Who> {
   const answer = await api("GET", "/auth/me").catch(() => null);
   if (answer?.status !== 200 || answer.body.signIn === false) return { user: null, signIn: false };
-  return { user: (answer.body.user as Account | null) ?? null, signIn: true };
+  return { user: (answer.body.user as Account | null) ?? null, signIn: true, ...(answer.body.keeper === true ? { keeper: true } : {}) };
 }
 
 /** The site's name: where every page of it begins. */
@@ -67,7 +67,9 @@ export function accountEnd(state: Who, items: HTMLElement[] = []): HTMLElement |
   const name = state.user.handle ? `@${state.user.handle}` : state.user.displayName;
   // Their own page: every work of theirs, and what was liked and said of them since they last looked.
   const works = state.user.handle ? [menuLink("me-works", t("myWorks"), `/games/${state.user.handle}`)] : [];
-  const box = menu("me", name, name, [...works, ...items, out]);
+  // A keeper's way to the keeper's pages.
+  const keeper = state.keeper ? [menuLink("me-keeper", t("keeperPages"), "/admin")] : [];
+  const box = menu("me", name, name, [...works, ...items, ...keeper, out]);
   box.classList.add("sh-me");
   if (works[0]) void news(box, works[0]);
   return box;

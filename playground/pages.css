@@ -759,3 +759,48 @@ body.page > .lang-footer {
   background: #f7768e;
   vertical-align: middle;
 }
+
+/* A list of works (/novels, /rpgs): the way to make one's own stands apart under the works. */
+.ls-make {
+  margin: 28px 0 8px;
+  padding: 16px;
+  border: 1px solid #292e42;
+  border-radius: 14px;
+  background: #1f2335;
+}
+.ls-make .sh-lead {
+  margin-top: 0;
+}
+/* The keeper's pages: what listing by points is set to. */
+.kp-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 8px 0 12px;
+}
+.kp-settings[hidden] {
+  display: none;
+}
+.kp-settings select,
+.kp-settings input {
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid #414868;
+  background: #16161e;
+  color: inherit;
+}
+.kp-settings select {
+  max-width: 100%;
+}
+.kp-settings label {
+  max-width: 100%;
+}
+.kp-settings input {
+  width: 6em;
+}
+.kp-settings .sh-hint {
+  flex-basis: 100%;
+  margin: 0;
+}

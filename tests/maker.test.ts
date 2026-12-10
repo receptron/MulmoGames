@@ -140,6 +140,7 @@ describe("a maker's page", () => {
   test("the shelf of the front page takes only a work its maker put on their page", async () => {
     const hazel = person("maker00000000001", "hazel");
     const { id } = (await hazel("POST", "/api/games", bundle())).body as { id: string };
+    db.raw.prepare("INSERT INTO site_settings (name, value, updated_at) VALUES ('listByPoints', 'auto', ?)").run(new Date(NOW).toISOString());
     for (let n = 0; n < HOMEPAGE_MIN_POINTS; n++)
       await person(`fan${String(n).padStart(13, "0")}`, `fan_${n}`)("POST", `/api/games/${id}/like`, { liked: true });
     expect((await anybody("GET", "/api/community/games")).body.games).toEqual([]);

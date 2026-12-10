@@ -12,6 +12,11 @@ const SAYINGS: [keyof FrontWords, (words: FrontWords) => string, string][] = [
   ["scoreChallenge", (w) => w.scoreChallenge, "Score Challenge"],
   ["allGames", (w) => w.allGames, "All Games"],
   ["community", (w) => w.community, "Community"],
+  ["madeByPeople", (w) => w.madeByPeople, "Made by people"],
+  ["soundNovels", (w) => w.soundNovels, "Sound Novels"],
+  ["soundNovelsSub", (w) => w.soundNovelsSub, "Stories with pictures, music and a voice — read one, then make your own"],
+  ["rpgs", (w) => w.rpgs, "RPGs"],
+  ["rpgsSub", (w) => w.rpgsSub, "Small role-playing games — play one, then make your own"],
   ["scriptOfGame", (w) => w.scriptOfGame, "MulmoGameScript of this game"],
   ["dailySubtitles", (w) => w.dailySubtitles["letter-loom"]!, "Word of the day · 1 attempt"],
   ["dailySubtitles", (w) => w.dailySubtitles["pebble-pop"]!, "Beat today's target score"],
@@ -41,7 +46,7 @@ const SAYINGS: [keyof FrontWords, (words: FrontWords) => string, string][] = [
 ];
 
 // Words that read the same in Japanese: a count of points is written `pt` in both.
-const SAME_IN_JAPANESE = new Set<keyof FrontWords>(["points"]);
+const SAME_IN_JAPANESE = new Set<keyof FrontWords>(["points", "rpgs"]);
 const JAPANESE = /[぀-ヿ一-鿿]/;
 
 describe("the front page's English is what it always said", () => {

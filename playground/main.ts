@@ -164,6 +164,9 @@ function renderHub(): void {
     hubAccount.append(link);
   }
 
+  // What people made: the lists of sound novels and RPGs, on a site where people sign in and share.
+  document.getElementById("made-hub")!.hidden = !(status.signIn || status.signedIn);
+
   // Today's Challenges (4 daily games)
   const dailyEntries = DAILY_ORDER.map((id) => byId.get(id)).filter((e): e is Entry => Boolean(e));
   dailyHub.hidden = dailyEntries.length === 0;
@@ -403,10 +406,11 @@ void refreshStatus();
 const asked = entries.find((e) => e.game.id === location.hash.slice(1));
 if (asked) open(asked);
 
-// The shelf: games people made that others liked enough (share/community.ts).
+// The shelf: games people made that are on the site's lists (share/lists.ts). Sound novels and RPGs have pages of
+// their own (/novels, /rpgs); what is neither is listed here.
 type Shelved = { title: string; author?: string; path: string; likeCount: number };
 void (async () => {
-  const response = await fetch("/api/community/games").catch(() => null);
+  const response = await fetch("/api/community/games?kind=game").catch(() => null);
   if (!response?.ok || !(response.headers.get("content-type") ?? "").includes("json")) return;
   const shelved = ((await response.json().catch(() => null)) as { games?: Shelved[] } | null)?.games ?? [];
   if (shelved.length === 0) return;

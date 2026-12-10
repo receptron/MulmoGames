@@ -1404,6 +1404,21 @@ a.hub-pill:focus-visible {
 .hub-card:hover {
   border-color: #414868;
 }
+/* A door to a list of what people made. */
+a.hub-door {
+  gap: 4px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+a.hub-door strong {
+  font-size: 16px;
+  color: #e6ecff;
+}
+a.hub-door span {
+  font-size: 13px;
+  color: #9aa5ce;
+}
 .hub-card.is-cleared {
   border-color: rgba(47, 163, 107, 0.5);
 }

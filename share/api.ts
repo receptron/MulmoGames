@@ -5,9 +5,10 @@
 // in, so the tests run it with a Map and the site runs it as a Pages Function (functions/). What it keeps is JSON; a
 // game is data, and the page that plays it checks it again — nothing here needs to trust what it stores.
 import { judge } from "../src/judge.ts";
-import { auth, fromHere, handleOf, userOf, type Member } from "./auth.ts";
+import { auth, fromHere, handleOf, keeperOf, userOf, type Member } from "./auth.ts";
 import { coverKept, coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
+import { lists } from "./lists.ts";
 import { maker, stand } from "./maker.ts";
 import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
@@ -29,7 +30,15 @@ export type Store = {
  */
 export type Env = {
   GAMES?: Store;
+  /** A keeper's word on a site with no signing in (a machine of one's own, the tests): sent as a bearer token. */
   ADMIN_TOKEN?: string;
+  /** Who the keepers are where people sign in: the numbers X gives their accounts, with commas between (share/auth.ts). */
+  ADMIN_X_IDS?: string;
+  /**
+   * Whether this request is a keeper's by who is signed in. Set by `handle` alone, from the cookie it checked;
+   * nothing a request carries sets it.
+   */
+  keeper?: boolean;
   SCORES?: Database;
   ranked?: Record<string, Bundle>;
   /** The games whose day the site holds itself (share/held.ts), and the secret their days' secrets are chosen with. */
@@ -215,7 +224,9 @@ const written = (part: string): string => {
 };
 
 /** Answers one request under /api/. */
-export async function handle(request: Request, env: Env): Promise<Response> {
+export async function handle(request: Request, given: Env): Promise<Response> {
+  // Whether a keeper asks is found out once, here: whatever was handed in under that name counts for nothing.
+  const env: Env = { ...given, keeper: await keeperOf(request, given).catch(() => false) };
   const url = new URL(request.url);
   const parts = url.pathname
     .replace(/^\/api\/?/, "")
@@ -231,6 +242,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (parts[0] === "daily" && parts.length === 3 && parts[2] === "clear" && method === "POST") return await dailyClear(request, env, parts[1]!);
     if (parts[0] === "daily") return await held(request, env, parts);
     if (parts[0] === "community" && parts[1] === "games") return await shelf(request, env, parts);
+    if (parts[0] === "lists" || (parts[0] === "admin" && ["works", "settings", "counts"].includes(parts[1] ?? ""))) return await lists(request, env, parts);
     if (parts[0] === "points" || parts[0] === "redemptions" || (parts[0] === "admin" && parts[1] === "redemptions")) return await redeem(request, env, parts);
     if ((parts[0] === "reports" && parts.length === 1 && method === "POST") || parts[0] === "admin") return await moderation(request, env, parts);
     const store = env.GAMES;
@@ -280,7 +292,9 @@ function same(one: string, other: string): boolean {
   for (let at = 0; at < one.length; at++) differs |= one.charCodeAt(at) ^ other.charCodeAt(at % Math.max(1, other.length));
   return differs === 0;
 }
-export const isAdmin = (request: Request, env: Env): boolean => Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!);
+/** Whether a request is a keeper's: somebody signed in who is one (`Env.keeper`), or whoever holds the site's token. */
+export const isAdmin = (request: Request, env: Env): boolean =>
+  env.keeper === true || (Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!));
 
 async function share(request: Request, store: Store, env: Env): Promise<Response> {
   const body = (await read(request)) as { name?: unknown; from?: unknown; cover?: unknown };

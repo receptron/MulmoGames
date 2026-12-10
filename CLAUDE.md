@@ -222,11 +222,11 @@ Consequences that span files:
   it is nobody's (`BACKED`). The keeper's `GET /api/admin/redemptions` and `POST …/<id>` (`approved`, `fulfilled`,
   `rejected`: decided once; refused gives the points back by a `redeem_refund` row the ledger lets in once). Nothing
   here pays anything out. The make page shows the purses and what was asked (`playground/points.ts`); `/admin` the list.
-- **A shared game is listed nowhere until enough people liked it** — then it is on the shelf of the front page
-  (`shelf` in `share/community.ts`; `GET /api/community/games`, `#community` filled by `playground/main.ts`): while its
-  points are at least `HOMEPAGE_MIN_POINTS`, its maker is not set aside, and the keeper has not kept it off (`POST
-/api/community/games/<id>/hidden`, from `/admin`). That is the one list of shared games there is; a game below it is
-  still reached by its address only. Served by vite alone the question gets an empty shelf (`withoutService` in the
+- **A shared game is listed nowhere until a keeper picked it** (or, where the keepers turned listing by points on,
+  enough people liked it; see the keepers below) — then it is on the shelf of the front page (`shelf` in
+  `share/community.ts`; `GET /api/community/games`, `#community` filled by `playground/main.ts`): while its maker
+  shows it and is not set aside, and the keeper has not kept it off (`POST /api/community/games/<id>/hidden`, from
+  `/admin`). A game on no list is still reached by its address only. Served by vite alone the question gets an empty shelf (`withoutService` in the
   vite config), so a front page with no service behind it asks without failing.
 - **A work's page leads from playing to making to sharing** (`PLAY_MAKE_SHARE_PLAN.md` is the brief; Phase 1 is built).
   A like and a comment are for somebody who played: the page that played it says so (`POST /api/games/<id>/played`,
@@ -260,6 +260,19 @@ Consequences that span files:
   the first time its maker's list is read. `GET /api/me/news` counts what others liked and said of one's works since
   `users.news_seen_at` (the account's menu says so; reading My works sets the date), `GET /api/me/liked` lists the
   works one liked. A handle nobody has now is a page that says so: no handle's history is kept to send one on by.
+- **The keepers are people signed in, and the site's lists are what they pick** (`share/lists.ts`,
+  `migrations/0011_keepers.sql`; Phase 3 of `PLAY_MAKE_SHARE_PLAN.md`). `ADMIN_X_IDS` — the numbers X gives the
+  keepers' accounts, with commas, set on the server — makes somebody signed in a keeper (`keeperOf` in
+  `share/auth.ts`: asked from this site's own page; `handle` works it out once a request and puts it in `Env.keeper`,
+  which `isAdmin` reads, so everything the token did a keeper does). `GET /api/auth/me` says `keeper: true` to one,
+  and `GET /api/auth/keeper` tells anybody signed in their own number. `ADMIN_TOKEN` is for a site with no signing in
+  (the page asks for it only there). A work is on a list when its maker shows it, it is not kept off or much reported,
+  and a keeper picked it (`game_stats.picked_at`, `POST /api/admin/works/<id>/picked`) — or listing by points lets it
+  in: `site_settings` holds `listByPoints` (`off` as the site begins, `auto`, `approve`) and `minPoints`
+  (`GET|POST /api/admin/settings`). `GET /api/lists/<novel|rpg|game>` is the list of a kind (`/novels`, `/rpgs`:
+  `playground/list.ts` — the picks, what one liked, the way to make one's own); the front page's shelf
+  (`GET /api/community/games?kind=game`) is the same list of what is neither. `GET /api/admin/counts` adds up
+  `path_counts`. `/admin` (`playground/admin.ts`) shows a keeper all of it at once.
 - **A report is somebody signed in's** (`share/moderation.ts`, `migrations/0005_reports.sql`): `POST /api/reports`
   (`{ targetType: game | comment, targetId, reason, detail? }`, one a person a thing, twenty a day), so nobody sends a
   hundred. The keeper's are `GET /api/admin/reports` (gathered by what they are about, the most reported first),
