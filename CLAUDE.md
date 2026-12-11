@@ -261,7 +261,8 @@ Consequences that span files:
   `share/kind.ts`: a story, maps and foes, or neither — and whether it has a cover), and for a work shared earlier
   the first time its maker's list is read. `GET /api/me/news` counts what others liked and said of one's works since
   `users.news_seen_at` (the account's menu says so; reading My works sets the date), `GET /api/me/liked` lists the
-  works one liked. A handle nobody has now is a page that says so: no handle's history is kept to send one on by.
+  works one liked. The works of one title stand together on that page (`gathered` in `playground/works.ts`: the page's doing, nothing
+  written): a row of their own, the first shared first, each saying which it is and when. A handle nobody has now is a page that says so: no handle's history is kept to send one on by.
 - **The keepers are people signed in, and the site's lists are what they pick** (`share/lists.ts`,
   `migrations/0011_keepers.sql`; Phase 3 of `PLAY_MAKE_SHARE_PLAN.md`). `ADMIN_X_IDS` — the numbers X gives the
   keepers' accounts, with commas, set on the server — makes somebody signed in a keeper (`keeperOf` in

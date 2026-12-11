@@ -4,7 +4,7 @@
 import { accountEnd, who as whoIsIn } from "./chrome.ts";
 import { markLanguage } from "./language.ts";
 import { api, el, t } from "./share.ts";
-import { grid, type Work } from "./works.ts";
+import { grid, numbered, type Work } from "./works.ts";
 
 markLanguage();
 
@@ -42,7 +42,7 @@ async function mine(): Promise<void> {
     void api("POST", "/me/news", { at: answer.body.at }).catch(() => null);
   }
   if (works.length === 0) box.append(el("p", "sh-hint", t("mineNone")));
-  const list = grid("my-works", works);
+  const list = grid("my-works", works, false, true);
   for (const work of works) {
     const item = list.querySelector<HTMLElement>(`[data-id="${work.id}"]`)!;
     const toggle = el("button", "sh-button sh-small mk-shown");
@@ -64,7 +64,11 @@ async function mine(): Promise<void> {
     down.onclick = async () => {
       if (!window.confirm(t("sure"))) return;
       const gone = await api("DELETE", `/games/${work.id}`).catch(() => null);
-      if (gone?.status === 200) item.remove();
+      if (gone?.status !== 200) return;
+      // (One of several of a title: the ones left say again which each is.)
+      const group = item.closest<HTMLElement>(".mk-group");
+      item.remove();
+      if (group) numbered(group);
     };
     const row = el("div", "mk-own");
     row.append(toggle, down);
@@ -110,7 +114,7 @@ async function start(): Promise<void> {
     const none = el("p", "sh-hint", t("makerNone"));
     none.id = "none";
     page.append(none);
-  } else page.append(grid("works", maker.works));
+  } else page.append(grid("works", maker.works, false, true));
   page.append(makeOne());
 }
 

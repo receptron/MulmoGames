@@ -294,3 +294,8 @@ maker; anything for a site without `upload_image`.
   - **Left**: no earlier version is kept; a like and a comment stay though the work changed; the make page (by hand)
     cannot update yet and asks nothing about a second copy; works already shared twice are not gathered on My works
     (item 3 of what was proposed); a work listed by points alone is updated with no keeper looking.
+- 2026-12-11: **the works of one title stand together on their maker's page** (asked for by the user, with the order
+  they were made in to be seen): a row of their own on My works and on the page anybody sees, the first shared first,
+  each saying "2 of 3" and when it was shared, to the minute. The page's doing alone: nothing is written, and a
+  work taken down leaves the others saying again which each is. **Left**: works made from one another under
+  different titles are not gathered (what a work was made from is not written where a list reads).
