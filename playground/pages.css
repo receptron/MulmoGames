@@ -718,6 +718,34 @@ body.page > .lang-footer {
   gap: 4px;
   min-width: 0;
 }
+/* Several works of one title: a row of their own, the first shared first, each saying which it is. */
+.mk-group {
+  grid-column: 1 / -1;
+  padding: 10px 12px 12px;
+  border: 1px solid #292e42;
+  border-radius: 12px;
+}
+.mk-group > .mk-grid {
+  margin: 8px 0 0;
+}
+.mk-same {
+  margin: 0;
+  color: #9aa5ce;
+  font-size: 13px;
+}
+.mk-order {
+  color: #e0af68;
+  font-size: 12px;
+  font-weight: 600;
+}
+/* One left of a title is a work like any other. */
+.mk-alone {
+  padding: 0;
+  border: 0;
+}
+.mk-alone > .mk-grid {
+  margin: 0;
+}
 .mk-link {
   display: flex;
   flex-direction: column;

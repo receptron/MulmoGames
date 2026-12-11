@@ -269,6 +269,39 @@ test("a work is on its maker's page until they take it off; the page is theirs t
   await page.goto(`/games/hazel_x/${id}?lang=en`);
   await expect(playing(page)).toHaveCount(1);
 
+  // Shared twice more under the same title, and once under another: the works of one title stand together, the
+  // first shared first, each saying which it is.
+  const second = (await as(tokens.hazel, "/api/games", bundle())).id;
+  const third = (await as(tokens.hazel, "/api/games", bundle())).id;
+  const other = bundle();
+  other.game.title = "Harbour Lights";
+  await as(tokens.hazel, "/api/games", other);
+  await page.goto("/games/hazel_x?lang=en");
+  // (To anybody: the two of them that are on the page, and the other beside them.)
+  await expect(page.locator("#works > .mk-card .mk-title")).toHaveText("Harbour Lights");
+  await expect(page.locator("#works > .mk-group .mk-same")).toHaveText("2 works with this title, in the order they were shared");
+  await expect(page.locator("#works > .mk-group .mk-card")).toHaveCount(2);
+  signedIn = true;
+  await page.goto("/games/hazel_x?lang=en");
+  const group = page.locator("#my-works > .mk-group");
+  await expect(page.locator("#my-works > .mk-card .mk-title")).toHaveText("Harbour Lights");
+  await expect(group.locator(".mk-same")).toHaveText("3 works with this title, in the order they were shared");
+  const which = async (): Promise<(string | undefined)[]> =>
+    group.locator(".mk-card").evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.id));
+  expect(await which()).toEqual([id, second, third]);
+  await expect(group.locator(".mk-order")).toHaveText([/^1 of 3 · /, /^2 of 3 · /, /^3 of 3 · /]);
+  // One of them taken down: the ones left say again which each is, and one left alone is a work like any other.
+  page.once("dialog", (dialog) => void dialog.accept());
+  await group.locator(`[data-id="${second}"] .mk-own button`).last().click();
+  await expect(group.locator(".mk-order")).toHaveText([/^1 of 2 · /, /^2 of 2 · /]);
+  await expect(group.locator(".mk-same")).toHaveText("2 works with this title, in the order they were shared");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await group.locator(`[data-id="${third}"] .mk-own button`).last().click();
+  await expect(group.locator(".mk-card")).toHaveCount(1);
+  await expect(group.locator(".mk-order")).toHaveText("");
+  await expect(group.locator(".mk-same")).toHaveText("");
+  signedIn = false;
+
   expect(problems, "the pages reported problems").toEqual([]);
 
   // A name nobody has: the site says so (which the browser notes), and so does the page.
