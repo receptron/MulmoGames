@@ -174,7 +174,7 @@ export async function countedToday(store: Store, request: Request, what: string)
 }
 
 export const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-const titleOf = (game: unknown): string => {
+export const titleOf = (game: unknown): string => {
   const title = (game as { title?: unknown } | null)?.title;
   return typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : "A game";
 };
@@ -425,6 +425,8 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     if (!written) return refused(503, "the work could not be updated just now: try again");
   }
   await store.put(`g:${id}`, JSON.stringify(shared));
+  // (And again now that they are: a pick made while they were being written was of what the work was.)
+  if (old && env.SCORES) await replaced(env.SCORES, shared, now, true).catch(() => undefined);
   if (!old) owner.games = [...owner.games, id].slice(-500);
   await store.put(`o:${ownerId}`, JSON.stringify(owner));
   // Pictures the update before this one left are kept no longer (unless this one took them up again).

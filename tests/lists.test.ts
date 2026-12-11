@@ -198,6 +198,9 @@ describe("a work updated by its maker", () => {
     await keeper("POST", "/api/admin/settings", { listByPoints: "auto", minPoints: 3 });
     expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([other]);
 
+    // Nor does anybody pick it in its first minute: what they read may still be what it was.
+    expect(await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen })).toMatchObject({ status: 409, body: { updated: true } });
+    vi.setSystemTime(Date.now() + 61_000);
     expect((await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen })).status).toBe(200);
     expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id, other]);
     expect((await keeper("GET", "/api/admin/works")).body.works.find((work: { id: string }) => work.id === id)).toMatchObject({ picked: true, repick: false });

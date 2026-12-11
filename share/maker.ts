@@ -40,8 +40,8 @@ export const isPicked = async (db: Database, id: string): Promise<boolean> =>
  * what it is now — its pick taken away, marked as waiting to be looked at again. Done before the documents are
  * kept: a work is never on a list with documents no keeper saw.
  */
-export async function replaced(db: Database, shared: Shared, at: string): Promise<void> {
-  await stand(db, shared);
+export async function replaced(db: Database, shared: Shared, at: string, again = false): Promise<void> {
+  if (!again) await stand(db, shared);
   await db
     .prepare("UPDATE game_stats SET title = ?, updated_at = ?, repick = CASE WHEN picked_at IS NULL THEN repick ELSE 1 END, picked_at = NULL WHERE game_id = ?")
     .bind(shared.title, at, shared.id)

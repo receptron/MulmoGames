@@ -4,7 +4,7 @@
 //
 // Stateless JSON-RPC over HTTP: one POST, one JSON answer, no session. Written out by hand — there is little to it —
 // so that it runs anywhere a Request can be answered.
-import { check, countedToday, handle, MOST_BYTES, shares, type Env, type Shared } from "./api.ts";
+import { check, countedToday, handle, MOST_BYTES, shares, titleOf as keptTitle, type Env, type Shared } from "./api.ts";
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
 import { alike } from "./maker.ts";
@@ -582,7 +582,7 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     // Shared again, a work somebody mended is a second work beside the first, and nobody can tell which is the
     // newer: asked, before one is made. (Of somebody signed in, whose works are written down.)
     if (!updating && args.fresh !== true && env.asUser && env.SCORES) {
-      const same = await alike(env.SCORES, env.asUser.id, titleOf(shareGame), typeof shareFrom === "string" ? shareFrom : undefined).catch(() => []);
+      const same = await alike(env.SCORES, env.asUser.id, keptTitle(shareGame), typeof shareFrom === "string" ? shareFrom : undefined).catch(() => []);
       if (same.length > 0)
         return failed(
           `Not shared yet: the user already shared ${same.length === 1 ? "a work this may be a newer writing of" : "works this may be a newer writing of"} — ${same

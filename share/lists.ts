@@ -29,6 +29,9 @@ export async function settingsOf(db: Database): Promise<Settings> {
   return { listByPoints: by, minPoints: Number.isInteger(least) && least >= 1 ? least : MIN_POINTS_AT_FIRST };
 }
 
+/** How long after an update a work cannot be picked: the time its new documents take to be read everywhere. */
+export const SETTLES_IN = 60_000;
+
 type Listed = Row & { points: number; hidden: number; picked_at: string | null; handle: string; blocked?: number; reported?: number; repick?: number };
 const ORDER = "(s.picked_at IS NULL) ASC, s.picked_at DESC, s.points DESC, s.published_at DESC, s.game_id ASC";
 
@@ -139,15 +142,18 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
       ? await db
           .prepare(
             `UPDATE game_stats SET picked_at = COALESCE(picked_at, ?), repick = 0
-               WHERE game_id = ? AND shown = 1 AND (? = '' OR COALESCE(updated_at, published_at) = ?) RETURNING game_id`,
+               WHERE game_id = ? AND shown = 1 AND (? = '' OR COALESCE(updated_at, published_at) = ?)
+                 AND (updated_at IS NULL OR updated_at <= ?) RETURNING game_id`,
           )
-          .bind(new Date().toISOString(), parts[2], seen, seen)
+          // (A work updated within the last minute is not picked yet: its new documents may not have reached the
+          // place the keeper read it from, and what they looked at may be what it was.)
+          .bind(new Date().toISOString(), parts[2], seen, seen, new Date(Date.now() - SETTLES_IN).toISOString())
           .first()
       : await db.prepare("UPDATE game_stats SET picked_at = NULL WHERE game_id = ? RETURNING game_id").bind(parts[2]).first();
     if (changed) return json({ ok: true, picked });
-    const there = picked && seen ? await db.prepare("SELECT game_id FROM game_stats WHERE game_id = ? AND shown = 1").bind(parts[2]).first() : null;
+    const there = picked ? await db.prepare("SELECT game_id FROM game_stats WHERE game_id = ? AND shown = 1").bind(parts[2]).first() : null;
     return there
-      ? refused(409, "its maker updated this work since the list was read: look at it again", { updated: true })
+      ? refused(409, "its maker updated this work since the list was read, or a moment ago: look at it again in a minute", { updated: true })
       : refused(404, "no such work is shown by its maker");
   }
 
