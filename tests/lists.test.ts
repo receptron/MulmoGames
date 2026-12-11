@@ -2,7 +2,8 @@
 // what is on a list because of it. Run as the site runs it, with SQLite in memory and the store of games as a Map.
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { handle, type Env, type Store } from "../share/api.ts";
+import { handle, type Env, type Shared, type Store } from "../share/api.ts";
+import { stand } from "../share/maker.ts";
 import { game, levels } from "./helpers.ts";
 import { database } from "./sqlite.ts";
 
@@ -153,6 +154,29 @@ describe("a work updated by its maker", () => {
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ id, title: "A Night Read, mended", likeCount: 1, commentCount: 1, created: new Date(NOW).toISOString(), updated: later });
     expect((await anybody("GET", "/api/makers/hazel")).body.works[0]).toMatchObject({ id, updated: later });
+  });
+
+  test("what is written down of a work follows its documents: not older ones read late, nor ones that could not be kept", async () => {
+    const hazel = person("maker00000000001", "hazel");
+    const id = await shown(hazel, "A Night Read", NOVEL);
+    const before = JSON.parse(kept.get(`g:${id}`)!) as Shared;
+    const row = () => db.raw.prepare("SELECT title, kind, updated_at FROM game_stats WHERE game_id = ?").get(id);
+    vi.setSystemTime(NOW + 3_600_000);
+    const later = new Date(NOW + 3_600_000).toISOString();
+
+    // The documents cannot be kept: nothing is replaced, and nothing says it was.
+    const put = env.GAMES!.put;
+    env.GAMES!.put = async (key, value, options) => (key.startsWith("g:") ? Promise.reject(new Error("no room")) : put(key, value, options));
+    expect((await hazel("POST", "/api/games", { ...bundle("Now a puzzle"), update: id })).status).toBe(503);
+    env.GAMES!.put = put;
+    expect(row()).toEqual({ title: "A Night Read", kind: "novel", updated_at: null });
+    expect((await anybody("GET", `/api/games/${id}`)).body).toMatchObject({ title: "A Night Read" });
+
+    // Updated to a work of another kind — and the documents from before it, read late, change nothing back.
+    expect((await hazel("POST", "/api/games", { ...bundle("Now a puzzle"), update: id })).status).toBe(200);
+    expect(row()).toEqual({ title: "Now a puzzle", kind: "game", updated_at: later });
+    await stand(db, before);
+    expect(row()).toEqual({ title: "Now a puzzle", kind: "game", updated_at: later });
   });
 
   test("one a keeper picked says so first; updated, it is off the lists until a keeper has looked again", async () => {

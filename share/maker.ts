@@ -23,9 +23,11 @@ export async function stand(db: Database | undefined, shared: Shared, store?: St
   await db
     .prepare(
       `INSERT INTO game_stats (game_id, owner_id, title, published_at, kind, cover, shown) VALUES (?, ?, ?, ?, ?, ?, 1)
-         ON CONFLICT (game_id) DO UPDATE SET kind = excluded.kind, cover = excluded.cover`,
+         ON CONFLICT (game_id) DO UPDATE SET kind = excluded.kind, cover = excluded.cover
+           WHERE game_stats.updated_at IS NULL OR game_stats.updated_at <= ?`,
     )
-    .bind(shared.id, shared.owner.slice(2), shared.title, shared.created, kindOf(shared.game), coverKept(shared) ? 1 : 0)
+    // (Documents read a moment after an update may be the ones before it: they say nothing of what the work is now.)
+    .bind(shared.id, shared.owner.slice(2), shared.title, shared.created, kindOf(shared.game), coverKept(shared) ? 1 : 0, shared.updated ?? "")
     .run();
   // Written for a work read a moment ago (`store` given): taken down meanwhile, nothing of it is left standing.
   if (store && !(await store.get(`g:${shared.id}`))) await db.prepare("DELETE FROM game_stats WHERE game_id = ?").bind(shared.id).run();
@@ -45,6 +47,17 @@ export async function replaced(db: Database, shared: Shared, at: string, again =
   await db
     .prepare("UPDATE game_stats SET title = ?, updated_at = ?, repick = CASE WHEN picked_at IS NULL THEN repick ELSE 1 END, picked_at = NULL WHERE game_id = ?")
     .bind(shared.title, at, shared.id)
+    .run();
+}
+
+/**
+ * Takes back what `replaced` wrote, where the new documents could then not be kept: the work is what it was. (Its
+ * pick stays taken away: that it waits for a keeper again is the lesser wrong.)
+ */
+export async function unreplaced(db: Database, old: Shared): Promise<void> {
+  await db
+    .prepare("UPDATE game_stats SET title = ?, updated_at = ?, kind = ?, cover = ? WHERE game_id = ?")
+    .bind(old.title, old.updated ?? null, kindOf(old.game), coverKept(old) ? 1 : 0, old.id)
     .run();
 }
 

@@ -9,7 +9,7 @@ import { auth, fromHere, handleOf, keeperOf, userOf, type Member } from "./auth.
 import { coverKept, coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
 import { lists } from "./lists.ts";
-import { isPicked, maker, replaced, stand } from "./maker.ts";
+import { isPicked, maker, replaced, stand, unreplaced } from "./maker.ts";
 import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
 import { moderation, resolved } from "./moderation.ts";
@@ -424,7 +424,15 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     );
     if (!written) return refused(503, "the work could not be updated just now: try again");
   }
-  await store.put(`g:${id}`, JSON.stringify(shared));
+  const saved = await store.put(`g:${id}`, JSON.stringify(shared)).then(
+    () => true,
+    () => false,
+  );
+  if (!saved) {
+    // Nothing was replaced: what was written down of the update is taken back.
+    if (old && env.SCORES) await unreplaced(env.SCORES, old).catch(() => undefined);
+    return refused(503, `the work could not be ${old ? "updated" : "shared"} just now: try again`);
+  }
   // (And again now that they are: a pick made while they were being written was of what the work was.)
   if (old && env.SCORES) await replaced(env.SCORES, shared, now, true).catch(() => undefined);
   if (!old) owner.games = [...owner.games, id].slice(-500);
