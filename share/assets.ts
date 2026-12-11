@@ -200,14 +200,18 @@ export async function serveCover(bucket: Bucket | undefined, gameId: string, cov
   });
 }
 
-/** Promotes referenced assets from draft/ (or a remixed parent game) into games/<gameId>/<id>. */
-export async function promoteAssets(bucket: Bucket, gameId: string, assetIds: string[], parentGameId?: string): Promise<string[] | string> {
+/**
+ * Promotes referenced assets from draft/ (or a game they are already kept for: the one remixed, the one updated)
+ * into games/<gameId>/<id>.
+ */
+export async function promoteAssets(bucket: Bucket, gameId: string, assetIds: string[], ...parents: (string | undefined)[]): Promise<string[] | string> {
   if (assetIds.length === 0) return [];
   if (assetIds.length > MOST_GAME_ASSETS) return `a shared game may include at most ${MOST_GAME_ASSETS} images; this one references ${assetIds.length}`;
   let totalBytes = 0;
   const loaded: { id: string; bytes: ArrayBuffer; contentType: string }[] = [];
   for (const id of assetIds) {
-    const obj = (await bucket.get(`draft/${id}`)) ?? (parentGameId ? await bucket.get(`games/${parentGameId}/${id}`) : null);
+    let obj = await bucket.get(`draft/${id}`);
+    for (const parent of parents) if (!obj && parent) obj = await bucket.get(`games/${parent}/${id}`);
     if (!obj) return `referenced image "asset:${id}" was not found or has expired: upload it again with upload_image`;
     totalBytes += obj.size;
     if (totalBytes > MOST_GAME_ASSET_BYTES) return `all images together are at most ${MOST_GAME_ASSET_BYTES} bytes (6 MB)`;

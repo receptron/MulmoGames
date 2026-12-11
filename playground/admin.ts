@@ -50,7 +50,16 @@ const linkTo = (words: string, href: string): HTMLAnchorElement => {
 
 // The works to choose from: every work its maker shows. One picked is on the site's lists (/novels, /rpgs, the front
 // page's shelf); listing by points, when it is on, lets in the others that have enough.
-type Choice = Work & { points: number; picked: boolean; hidden: boolean; reported: number; muchReported: boolean; blocked: boolean; listed: boolean };
+type Choice = Work & {
+  points: number;
+  picked: boolean;
+  repick?: boolean;
+  hidden: boolean;
+  reported: number;
+  muchReported: boolean;
+  blocked: boolean;
+  listed: boolean;
+};
 type Settings = { listByPoints: "off" | "auto" | "approve"; minPoints: number };
 const BY_POINTS: [Settings["listByPoints"], string][] = [
   ["off", "Off: only works a keeper picked are listed"],
@@ -85,7 +94,7 @@ let choices: Choice[] = [];
 /** Which works would be on the lists by their points at the number in the box: said before anything is saved. */
 function sayWould(): void {
   const at = Number(least.value);
-  const reached = choices.filter((one) => !one.picked && !one.hidden && !one.blocked && !one.muchReported && one.points >= at);
+  const reached = choices.filter((one) => !one.picked && !one.repick && !one.hidden && !one.blocked && !one.muchReported && one.points >= at);
   const names = reached.map((one) => `"${one.title}"`).join(", ");
   would.textContent =
     byPoints.value === "off"
@@ -128,13 +137,25 @@ part(
         about.append(
           linkTo(one.title, one.path),
           ` ${one.author ? `by ${one.author} ` : ""}· ${kindWord(one.kind)} · ${one.points} points · ♥ ${one.likeCount}`,
-          `${one.picked ? " · picked" : ""}${one.listed ? " · on the lists" : ""}${waits ? " · reached the points" : ""}`,
+          `${one.picked ? " · picked" : ""}${one.repick ? " · updated since it was picked: look again" : ""}${one.listed ? " · on the lists" : ""}${waits ? " · reached the points" : ""}`,
           `${one.hidden ? " · kept off" : ""}${one.reported > 0 ? ` · ${one.reported} open ${one.reported === 1 ? "report" : "reports"}` : ""}${one.blocked ? " · maker set aside" : ""}`,
         );
+        const refusal = el("p", "sh-hint");
+        refusal.dataset.says = "refused";
+        refusal.hidden = true;
         const pick = el("button", `sh-button sh-small${one.picked ? " sh-quiet" : " sh-main"}`, one.picked ? "Unpick" : "Pick");
         pick.dataset.does = "pick";
         pick.onclick = async () => {
-          await api("POST", `/admin/works/${one.id}/picked`, { picked: !one.picked }, token.value);
+          // (What was looked at is said: a work its maker updated meanwhile is not picked unseen, and the list is read again.)
+          const answer = await api("POST", `/admin/works/${one.id}/picked`, { picked: !one.picked, seen: one.updated ?? one.created }, token.value).catch(
+            () => null,
+          );
+          // Refused — updated since the list was read, or a moment ago: said, and left on the page to be read.
+          if (answer?.status !== 200) {
+            refusal.textContent = String(answer?.body.error ?? "It could not be done: try again.");
+            refusal.hidden = false;
+            return;
+          }
           again();
         };
         const keep = el("button", "sh-button sh-small sh-quiet", one.hidden ? "Put back" : "Keep off the lists");
@@ -143,7 +164,7 @@ part(
           await api("POST", `/community/games/${one.id}/hidden`, { hidden: !one.hidden }, token.value);
           again();
         };
-        item.append(about, pick, keep);
+        item.append(about, pick, keep, refusal);
         return item;
       }),
     );

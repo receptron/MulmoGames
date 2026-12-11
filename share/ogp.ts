@@ -27,7 +27,9 @@ export function injectOgp(html: string, shared: Shared, url: string): string {
   const ogTitle = shared.author ? `${title} — by ${shared.author}` : title;
   const pageTitle = `${title} — MulmoGames`;
   const description = summaryOf(shared);
-  const image = coverKept(shared) ? `${new URL(url).origin}/api/games/${shared.id}/cover` : undefined;
+  const image = coverKept(shared)
+    ? `${new URL(url).origin}/api/games/${shared.id}/cover${shared.updated ? `?v=${Date.parse(shared.updated)}` : ""}`
+    : undefined;
   const tags = [
     `    <meta name="description" content="${escapeHtml(description)}" />`,
     `    <meta property="og:type" content="website" />`,

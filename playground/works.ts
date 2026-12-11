@@ -11,12 +11,19 @@ export type Work = {
   cover?: string;
   likeCount: number;
   commentCount: number;
+  created?: string;
+  /** When its maker last replaced its documents, if they did. */
+  updated?: string;
   shown?: boolean;
 };
 
 const KIND: Record<string, Word> = { novel: "isNovel", rpg: "isRpg", game: "isGame" };
 /** What kind of work it is, in the reader's words. */
 export const kindWord = (kind: string): string => t(KIND[kind] ?? "isGame");
+
+/** "Updated 11 Dec": the day a work's maker last replaced it, in the reader's language. */
+export const updatedOn = (at: string): string =>
+  t("updatedOn").replace("{date}", new Date(at).toLocaleDateString(document.documentElement.lang || "en", { month: "short", day: "numeric" }));
 
 /** One work as a card; `by` says whose it is (a list of several makers' works). */
 export function card(work: Work, by: boolean): HTMLElement {
@@ -33,7 +40,14 @@ export function card(work: Work, by: boolean): HTMLElement {
     link.append(picture);
   } else link.append(el("span", "mk-cover mk-blank", kind));
   link.append(el("span", "mk-title", work.title));
-  const about = el("span", "mk-about", [kind, ...(by && work.author ? [work.author] : []), `♥ ${work.likeCount}`, `💬 ${work.commentCount}`].join(" · "));
+  const said = [
+    kind,
+    ...(by && work.author ? [work.author] : []),
+    `♥ ${work.likeCount}`,
+    `💬 ${work.commentCount}`,
+    ...(work.updated ? [updatedOn(work.updated)] : []),
+  ];
+  const about = el("span", "mk-about", said.join(" · "));
   item.append(link, about);
   return item;
 }

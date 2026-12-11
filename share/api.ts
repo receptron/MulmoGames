@@ -9,7 +9,7 @@ import { auth, fromHere, handleOf, keeperOf, userOf, type Member } from "./auth.
 import { coverKept, coverOf, deleteGameAssets, promoteAssets, referencedAssets, serveAsset, serveCover, signAssetUrls, type Bucket } from "./assets.ts";
 import { community, forget, shelf } from "./community.ts";
 import { lists } from "./lists.ts";
-import { maker, stand } from "./maker.ts";
+import { isPicked, maker, replaced, stand, unreplaced } from "./maker.ts";
 import { dailyClear, dailyStatus } from "./daily-api.ts";
 import { held } from "./held.ts";
 import { moderation, resolved } from "./moderation.ts";
@@ -89,9 +89,16 @@ export type Shared = {
   from?: { id: string; title: string; author?: string };
   /** Promoted R2 image asset IDs owned by this shared game. */
   assets?: string[];
+  /**
+   * Pictures its last update left: kept until the update after, since a page that read the work a moment before
+   * (a copy of its documents not yet replaced everywhere, addresses signed for an hour) still asks for them.
+   */
+  dropped?: string[];
   /** The one of them that stands for the game on a card and in a list. */
   cover?: string;
   created: string;
+  /** When its documents were last replaced by its maker (an update: the same address). */
+  updated?: string;
   /** Whose it is: the hash of their key. Never sent to a page. */
   owner: string;
 };
@@ -167,7 +174,7 @@ export async function countedToday(store: Store, request: Request, what: string)
 }
 
 export const keyOf = (request: Request): string | undefined => /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-const titleOf = (game: unknown): string => {
+export const titleOf = (game: unknown): string => {
   const title = (game as { title?: unknown } | null)?.title;
   return typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : "A game";
 };
@@ -297,7 +304,7 @@ export const isAdmin = (request: Request, env: Env): boolean =>
   env.keeper === true || (Boolean(env.ADMIN_TOKEN) && same(keyOf(request) ?? "", env.ADMIN_TOKEN!));
 
 async function share(request: Request, store: Store, env: Env): Promise<Response> {
-  const body = (await read(request)) as { name?: unknown; from?: unknown; cover?: unknown };
+  const body = (await read(request)) as { name?: unknown; from?: unknown; cover?: unknown; update?: unknown; unlist?: unknown };
   const bundle = bundleOf(body);
   if (typeof bundle === "string") return refused(400, bundle);
   // A game that does not load is not kept: the address would only show its problems.
@@ -354,8 +361,25 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     owner.name = name;
   }
 
-  let from: Shared["from"];
-  if (typeof body.from === "string") {
+  // An update: the work at an address already theirs gets these documents, and keeps its address, its likes and
+  // what was said of it. One a keeper picked comes off the site's lists until a keeper has looked at it again —
+  // which its maker must have been told (`unlist`).
+  let old: Shared | undefined;
+  if (body.update !== undefined) {
+    const there = typeof body.update === "string" ? await store.get(`g:${body.update}`) : null;
+    if (!there) return refused(404, "there is no work at that id to update", { field: "update" });
+    old = JSON.parse(there) as Shared;
+    if (old.owner !== ownerId) return refused(403, "only whoever shared a work can update it", { field: "update" });
+    if (env.SCORES && body.unlist !== true && (await isPicked(env.SCORES, old.id)))
+      return refused(
+        409,
+        "this work is on the site's lists, chosen by the keepers as it is now: updated, it comes off them until a keeper has looked at it again (its address, likes and comments stay). To go on, send `unlist: true`",
+        { picked: true },
+      );
+  }
+
+  let from: Shared["from"] = old?.from;
+  if (!old && typeof body.from === "string") {
     const source = await store.get(`g:${body.from}`);
     if (source) {
       const parent = JSON.parse(source) as Shared;
@@ -363,16 +387,19 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     }
   }
 
-  const id = drawn(12);
+  const id = old?.id ?? drawn(12);
   // (A cover its maker named is kept though nothing in the game shows it: a picture made for the card.)
   const refs = [...new Set([...referencedAssets(bundle.game, bundle.levels), ...(cover.id ? [cover.id] : [])])];
   let promoted: string[] = [];
   if (refs.length > 0) {
     if (!env.ASSETS_BUCKET) return refused(503, "image assets are not set up on this site yet");
-    const result = await promoteAssets(env.ASSETS_BUCKET, id, refs, from?.id);
+    const result = await promoteAssets(env.ASSETS_BUCKET, id, refs, old?.id, from?.id);
     if (typeof result === "string") return refused(422, result);
     promoted = result;
   }
+  const now = new Date().toISOString();
+  // What this update leaves of the pictures the work had.
+  const left = (old?.assets ?? []).filter((asset) => !promoted.includes(asset));
   const shared: Shared = {
     id,
     game: bundle.game,
@@ -382,14 +409,39 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     ...(from ? { from } : {}),
     ...(promoted.length > 0 ? { assets: promoted } : {}),
     ...(cover.id && promoted.includes(cover.id) ? { cover: cover.id } : {}),
-    created: new Date().toISOString(),
+    created: old?.created ?? now,
+    ...(old ? { updated: now } : {}),
+    ...(left.length > 0 ? { dropped: left } : {}),
     owner: ownerId,
   };
-  await store.put(`g:${id}`, JSON.stringify(shared));
-  owner.games = [...owner.games, id].slice(-500);
+  // (Its pick is taken away before its new documents are kept, and nothing is kept if that could not be written.)
+  let unlisted = false;
+  if (old && env.SCORES) {
+    unlisted = await isPicked(env.SCORES, id).catch(() => true);
+    const written = await replaced(env.SCORES, shared, now).then(
+      () => true,
+      () => false,
+    );
+    if (!written) return refused(503, "the work could not be updated just now: try again");
+  }
+  const saved = await store.put(`g:${id}`, JSON.stringify(shared)).then(
+    () => true,
+    () => false,
+  );
+  if (!saved) {
+    // Nothing was replaced: what was written down of the update is taken back.
+    if (old && env.SCORES) await unreplaced(env.SCORES, old).catch(() => undefined);
+    return refused(503, `the work could not be ${old ? "updated" : "shared"} just now: try again`);
+  }
+  // (And again now that they are: a pick made while they were being written was of what the work was.)
+  if (old && env.SCORES) await replaced(env.SCORES, shared, now, true).catch(() => undefined);
+  if (!old) owner.games = [...owner.games, id].slice(-500);
   await store.put(`o:${ownerId}`, JSON.stringify(owner));
+  // Pictures the update before this one left are kept no longer (unless this one took them up again).
+  const gone = (old?.dropped ?? []).filter((asset) => !promoted.includes(asset));
+  if (env.ASSETS_BUCKET && gone.length > 0) await deleteGameAssets(env.ASSETS_BUCKET, id, gone).catch(() => undefined);
   // What a list says of it is written down now; it is on its maker's page from now, and on none of the site's lists.
-  await stand(env.SCORES, shared).catch(() => undefined);
+  if (!old) await stand(env.SCORES, shared).catch(() => undefined);
   const assetUrls =
     promoted.length > 0 && env.ASSET_SECRET ? await signAssetUrls(new URL(request.url).origin, env.ASSET_SECRET, `g/${id}`, promoted) : undefined;
   // The key is told once, when it is made: whoever holds it owns what was shared with it.
@@ -403,8 +455,9 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
       ...(shared.cover ? { cover: `/api/games/${id}/cover` } : {}),
       // Somebody signed in needs no key: what they share is theirs by who they are.
       ...(given || user ? {} : { key }),
+      ...(old ? { updated: true, unlisted } : {}),
     },
-    201,
+    old ? 200 : 201,
   );
 }
 
@@ -417,7 +470,7 @@ async function takeDown(request: Request, store: Store, env: Env, id: string): P
   const theirs = key !== undefined ? (await hashed(key)) === shared.owner : user !== null && shared.owner === `u:${user.id}`;
   if (!theirs && !isAdmin(request, env)) return refused(403, "only whoever shared a game can take it down");
   await store.delete(`g:${id}`);
-  if (env.ASSETS_BUCKET) await deleteGameAssets(env.ASSETS_BUCKET, id, shared.assets);
+  if (env.ASSETS_BUCKET) await deleteGameAssets(env.ASSETS_BUCKET, id, [...(shared.assets ?? []), ...(shared.dropped ?? [])]);
   const owner = await store.get(`o:${shared.owner}`);
   if (owner) {
     const record = JSON.parse(owner) as Owner;

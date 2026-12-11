@@ -2,7 +2,8 @@
 // what is on a list because of it. Run as the site runs it, with SQLite in memory and the store of games as a Map.
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { handle, type Env, type Store } from "../share/api.ts";
+import { handle, type Env, type Shared, type Store } from "../share/api.ts";
+import { stand } from "../share/maker.ts";
 import { game, levels } from "./helpers.ts";
 import { database } from "./sqlite.ts";
 
@@ -120,6 +121,113 @@ describe("who a keeper is", () => {
     expect((await fan("DELETE", `/api/games/${id}`)).status).toBe(403);
     expect((await keeper("DELETE", `/api/games/${id}`)).status).toBe(200);
     expect((await anybody("GET", `/api/games/${id}`)).status).toBe(404);
+  });
+});
+
+describe("a work updated by its maker", () => {
+  test("keeps its address, likes and comments with new documents; nobody else updates it", async () => {
+    const hazel = person("maker00000000001", "hazel");
+    const fan = person("fan0000000000001", "fan");
+    const id = await shown(hazel, "A Night Read", NOVEL);
+    await fan("POST", `/api/games/${id}/like`, { liked: true });
+    await fan("POST", `/api/games/${id}/comments`, { body: "lovely" });
+    vi.setSystemTime(NOW + 3_600_000);
+    const later = new Date(NOW + 3_600_000).toISOString();
+
+    expect((await anybody("POST", "/api/games", { ...bundle("Mine now", NOVEL), update: id })).status).toBe(401);
+    expect(await fan("POST", "/api/games", { ...bundle("Mine now", NOVEL), update: id })).toMatchObject({ status: 403, body: { field: "update" } });
+    expect(await hazel("POST", "/api/games", { ...bundle("A Night Read", NOVEL), update: "NoSuchGame12" })).toMatchObject({ status: 404 });
+    // A work that does not load replaces nothing.
+    expect((await hazel("POST", "/api/games", { game: { title: "broken" }, levels: [{}], update: id })).status).toBe(422);
+    expect((await anybody("GET", `/api/games/${id}`)).body).toMatchObject({ title: "A Night Read" });
+
+    const updated = await hazel("POST", "/api/games", { ...bundle("A Night Read, mended", { story: { start: { text: "Twice." } } }), update: id });
+    expect(updated).toEqual({
+      status: 200,
+      body: { id, path: `/games/hazel/${id}`, title: "A Night Read, mended", author: "@hazel", updated: true, unlisted: false },
+    });
+    const now = (await anybody("GET", `/api/games/${id}`)).body;
+    expect(now).toMatchObject({ id, title: "A Night Read, mended", created: new Date(NOW).toISOString(), updated: later });
+    expect(now.game.data.story.start.text).toBe("Twice.");
+    // One work, as before, with what people gave it.
+    const mine = (await hazel("GET", "/api/me/works")).body.works;
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ id, title: "A Night Read, mended", likeCount: 1, commentCount: 1, created: new Date(NOW).toISOString(), updated: later });
+    expect((await anybody("GET", "/api/makers/hazel")).body.works[0]).toMatchObject({ id, updated: later });
+  });
+
+  test("what is written down of a work follows its documents: not older ones read late, nor ones that could not be kept", async () => {
+    const hazel = person("maker00000000001", "hazel");
+    const id = await shown(hazel, "A Night Read", NOVEL);
+    const before = JSON.parse(kept.get(`g:${id}`)!) as Shared;
+    const row = () => db.raw.prepare("SELECT title, kind, updated_at FROM game_stats WHERE game_id = ?").get(id);
+    vi.setSystemTime(NOW + 3_600_000);
+    const later = new Date(NOW + 3_600_000).toISOString();
+
+    // The documents cannot be kept: nothing is replaced, and nothing says it was.
+    const put = env.GAMES!.put;
+    env.GAMES!.put = async (key, value, options) => (key.startsWith("g:") ? Promise.reject(new Error("no room")) : put(key, value, options));
+    expect((await hazel("POST", "/api/games", { ...bundle("Now a puzzle"), update: id })).status).toBe(503);
+    env.GAMES!.put = put;
+    expect(row()).toEqual({ title: "A Night Read", kind: "novel", updated_at: null });
+    expect((await anybody("GET", `/api/games/${id}`)).body).toMatchObject({ title: "A Night Read" });
+
+    // Updated to a work of another kind — and the documents from before it, read late, change nothing back.
+    expect((await hazel("POST", "/api/games", { ...bundle("Now a puzzle"), update: id })).status).toBe(200);
+    expect(row()).toEqual({ title: "Now a puzzle", kind: "game", updated_at: later });
+    await stand(db, before);
+    expect(row()).toEqual({ title: "Now a puzzle", kind: "game", updated_at: later });
+  });
+
+  test("one a keeper picked says so first; updated, it is off the lists until a keeper has looked again", async () => {
+    const keeper = person("keeper0000000001", "keeper", "9001");
+    const hazel = person("maker00000000001", "hazel");
+    const id = await shown(hazel, "A Night Read", NOVEL);
+    const other = await shown(hazel, "Another", NOVEL);
+    await likes(other, 3);
+    vi.setSystemTime(NOW + 3_600_000);
+    await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true });
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id]);
+
+    // Its maker is told what updating does, and nothing is changed.
+    const mended = { ...bundle("A Night Read", { story: { start: { text: "Twice." } } }), update: id };
+    expect(await hazel("POST", "/api/games", mended)).toMatchObject({ status: 409, body: { picked: true } });
+    expect((await anybody("GET", `/api/games/${id}`)).body.game.data.story.start.text).toBe("Once.");
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id]);
+
+    expect((await hazel("POST", "/api/games", { ...mended, unlist: true })).body).toMatchObject({ id, updated: true, unlisted: true });
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([]);
+    // Still on its maker's page, and at its address.
+    expect(idsOf(await anybody("GET", "/api/makers/hazel"))).toContain(id);
+    // The keepers see it first among what is not picked, marked — whatever the others' points.
+    const waiting = (await keeper("GET", "/api/admin/works")).body.works as { id: string; picked: boolean; repick: boolean }[];
+    expect(waiting.map((work) => [work.id, work.picked, work.repick])).toEqual([
+      [id, false, true],
+      [other, false, false],
+    ]);
+    // Updated again while it waits, it says nothing more and waits on.
+    expect((await hazel("POST", "/api/games", mended)).body).toMatchObject({ updated: true, unlisted: false });
+    expect((await keeper("GET", "/api/admin/works")).body.works[0]).toMatchObject({ id, repick: true });
+
+    // A keeper who read the list before the update and picks now picks nothing: nobody saw what it is.
+    expect(await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen: new Date(NOW).toISOString() })).toMatchObject({
+      status: 409,
+      body: { updated: true },
+    });
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([]);
+    const seen = (await keeper("GET", "/api/admin/works")).body.works[0].updated as string;
+
+    // Its points do not list it while it waits, where points list a work by themselves: a keeper chose what it was.
+    await likes(id, 3);
+    await keeper("POST", "/api/admin/settings", { listByPoints: "auto", minPoints: 3 });
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([other]);
+
+    // Nor does anybody pick it in its first minute: what they read may still be what it was.
+    expect(await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen })).toMatchObject({ status: 409, body: { updated: true } });
+    vi.setSystemTime(Date.now() + 61_000);
+    expect((await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen })).status).toBe(200);
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id, other]);
+    expect((await keeper("GET", "/api/admin/works")).body.works.find((work: { id: string }) => work.id === id)).toMatchObject({ picked: true, repick: false });
   });
 });
 

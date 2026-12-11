@@ -29,7 +29,10 @@ export async function settingsOf(db: Database): Promise<Settings> {
   return { listByPoints: by, minPoints: Number.isInteger(least) && least >= 1 ? least : MIN_POINTS_AT_FIRST };
 }
 
-type Listed = Row & { points: number; hidden: number; picked_at: string | null; handle: string; blocked?: number; reported?: number };
+/** How long after an update a work cannot be picked: the time its new documents take to be read everywhere. */
+export const SETTLES_IN = 60_000;
+
+type Listed = Row & { points: number; hidden: number; picked_at: string | null; handle: string; blocked?: number; reported?: number; repick?: number };
 const ORDER = "(s.picked_at IS NULL) ASC, s.picked_at DESC, s.points DESC, s.published_at DESC, s.game_id ASC";
 
 /**
@@ -41,7 +44,7 @@ export async function listed(db: Database, options: { kind?: string; all?: boole
   const rows = await db
     .prepare(
       `SELECT ${COLUMNS}, s.points, s.hidden, s.picked_at, u.handle FROM game_stats s JOIN users u ON u.id = s.owner_id
-         WHERE s.shown = 1 AND u.blocked = 0 AND (s.picked_at IS NOT NULL OR (? = 1 AND s.points >= ?))
+         WHERE s.shown = 1 AND u.blocked = 0 AND (s.picked_at IS NOT NULL OR (? = 1 AND s.points >= ? AND s.repick = 0))
            AND ((s.hidden = 0 AND ${NOT_MUCH_REPORTED}) OR ? = 1) AND (? = '' OR COALESCE(s.kind, 'game') = ?)
          ORDER BY ${ORDER} LIMIT ?`,
     )
@@ -98,10 +101,10 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
       (
         await db
           .prepare(
-            `SELECT ${COLUMNS}, s.points, s.hidden, s.picked_at, u.handle, u.blocked,
+            `SELECT ${COLUMNS}, s.points, s.hidden, s.picked_at, s.repick, u.handle, u.blocked,
                     (SELECT COUNT(*) FROM reports r WHERE r.target_type = 'game' AND r.target_id = s.game_id AND r.status = 'open') AS reported
                FROM game_stats s JOIN users u ON u.id = s.owner_id WHERE s.shown = 1 AND s.picked_at IS ${picked ? "NOT NULL" : "NULL"}
-               ORDER BY ${picked ? "s.picked_at DESC" : "s.points DESC, s.published_at DESC"}, s.game_id ASC LIMIT ?`,
+               ORDER BY ${picked ? "s.picked_at DESC" : "s.repick DESC, s.points DESC, s.published_at DESC"}, s.game_id ASC LIMIT ?`,
           )
           .bind(CHOICE_SHOWN)
           .all<Listed>()
@@ -114,6 +117,8 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
         ...workOf(row, shownHandle(row.handle)),
         points: row.points,
         picked: row.picked_at !== null,
+        // Picked once, and updated by its maker since: it waits to be looked at again.
+        repick: row.repick === 1,
         hidden: row.hidden === 1,
         reported: row.reported ?? 0,
         // So many open reports that it is off every list until a keeper has looked.
@@ -126,16 +131,30 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
   }
 
   if (parts[1] === "works" && parts.length === 4 && parts[3] === "picked" && method === "POST") {
-    const picked = ((await request.json().catch(() => null)) as { picked?: unknown } | null)?.picked;
+    const said = (await request.json().catch(() => null)) as { picked?: unknown; seen?: unknown } | null;
+    const picked = said?.picked;
+    // What the keeper looked at: when the work was last written, as the list they chose from said. A work updated
+    // since is not picked by it — nobody saw what it is now.
+    const seen = typeof said?.seen === "string" ? said.seen : "";
     if (typeof picked !== "boolean") return refused(400, '"picked" says whether the work is chosen for the lists: true or false', { field: "picked" });
     // Only a work its maker shows can be chosen: nothing is on a list its maker did not ask for.
     const changed = picked
       ? await db
-          .prepare("UPDATE game_stats SET picked_at = COALESCE(picked_at, ?) WHERE game_id = ? AND shown = 1 RETURNING game_id")
-          .bind(new Date().toISOString(), parts[2])
+          .prepare(
+            `UPDATE game_stats SET picked_at = COALESCE(picked_at, ?), repick = 0
+               WHERE game_id = ? AND shown = 1 AND (? = '' OR COALESCE(updated_at, published_at) = ?)
+                 AND (updated_at IS NULL OR updated_at <= ?) RETURNING game_id`,
+          )
+          // (A work updated within the last minute is not picked yet: its new documents may not have reached the
+          // place the keeper read it from, and what they looked at may be what it was.)
+          .bind(new Date().toISOString(), parts[2], seen, seen, new Date(Date.now() - SETTLES_IN).toISOString())
           .first()
       : await db.prepare("UPDATE game_stats SET picked_at = NULL WHERE game_id = ? RETURNING game_id").bind(parts[2]).first();
-    return changed ? json({ ok: true, picked }) : refused(404, "no such work is shown by its maker");
+    if (changed) return json({ ok: true, picked });
+    const there = picked ? await db.prepare("SELECT game_id FROM game_stats WHERE game_id = ? AND shown = 1").bind(parts[2]).first() : null;
+    return there
+      ? refused(409, "its maker updated this work since the list was read, or a moment ago: look at it again in a minute", { updated: true })
+      : refused(404, "no such work is shown by its maker");
   }
 
   if (parts[1] === "settings" && parts.length === 2 && method === "GET") return json(await settingsOf(db));

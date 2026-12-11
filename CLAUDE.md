@@ -275,6 +275,20 @@ Consequences that span files:
   `playground/list.ts` — the picks, what one liked, the way to make one's own); the front page's shelf
   (`GET /api/community/games?kind=game`) is the same list of what is neither. `GET /api/admin/counts` adds up
   `path_counts`. `/admin` (`playground/admin.ts`) shows a keeper all of it at once.
+- **A work is updated in place, and a second copy is asked about first** (`share` in `share/api.ts`,
+  `migrations/0013_updates.sql`). `POST /api/games` with `update: <id>` replaces a work's documents for whoever shared
+  it: the same id and address, its likes, comments and place on its maker's page kept, `Shared.updated` and
+  `game_stats.updated_at` written (a card says "Updated …", and asks for the cover anew). Its pictures come from the
+  drafts or from what it already keeps, and the ones it left are deleted by the update after (`Shared.dropped`: a page that read the
+  work a moment before still asks for them). A keeper's pick says what was looked at (`seen`), and picks nothing
+  of a work updated since, or within the last minute (409). One a keeper picked is refused first (409
+  with `picked: true`) and, sent again with `unlist: true`, loses its pick before its new documents are kept
+  (`replaced` in `share/maker.ts`: `repick = 1`, first among what `/admin` offers to pick, cleared by the next pick) —
+  a list never holds documents no keeper saw. `share_game` takes `update`, `unlist` and `fresh`: asked to share for
+  somebody signed in who already has a work of that title, or the one this was made from (`alike`), it shares
+  nothing and tells the assistant to ask the user whether it is an update or a separate work. A work listed by
+  points alone (`auto`) is updated without anybody looking: that is what the keepers chose with that setting — but
+  one that waits to be looked at again is not let in by its points.
 - **A report is somebody signed in's** (`share/moderation.ts`, `migrations/0005_reports.sql`): `POST /api/reports`
   (`{ targetType: game | comment, targetId, reason, detail? }`, one a person a thing, twenty a day), so nobody sends a
   hundred. The keeper's are `GET /api/admin/reports` (gathered by what they are about, the most reported first),

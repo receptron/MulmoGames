@@ -23,12 +23,57 @@ export async function stand(db: Database | undefined, shared: Shared, store?: St
   await db
     .prepare(
       `INSERT INTO game_stats (game_id, owner_id, title, published_at, kind, cover, shown) VALUES (?, ?, ?, ?, ?, ?, 1)
-         ON CONFLICT (game_id) DO UPDATE SET kind = excluded.kind, cover = excluded.cover`,
+         ON CONFLICT (game_id) DO UPDATE SET kind = excluded.kind, cover = excluded.cover
+           WHERE game_stats.updated_at IS NULL OR game_stats.updated_at <= ?`,
     )
-    .bind(shared.id, shared.owner.slice(2), shared.title, shared.created, kindOf(shared.game), coverKept(shared) ? 1 : 0)
+    // (Documents read a moment after an update may be the ones before it: they say nothing of what the work is now.)
+    .bind(shared.id, shared.owner.slice(2), shared.title, shared.created, kindOf(shared.game), coverKept(shared) ? 1 : 0, shared.updated ?? "")
     .run();
   // Written for a work read a moment ago (`store` given): taken down meanwhile, nothing of it is left standing.
   if (store && !(await store.get(`g:${shared.id}`))) await db.prepare("DELETE FROM game_stats WHERE game_id = ?").bind(shared.id).run();
+}
+
+/** Whether a keeper picked a work for the site's lists. */
+export const isPicked = async (db: Database, id: string): Promise<boolean> =>
+  ((await db.prepare("SELECT picked_at FROM game_stats WHERE game_id = ?").bind(id).first<{ picked_at: string | null }>())?.picked_at ?? null) !== null;
+
+/**
+ * Writes down that a work's documents are being replaced: its new title, when, and — a keeper chose what it was, not
+ * what it is now — its pick taken away, marked as waiting to be looked at again. Done before the documents are
+ * kept: a work is never on a list with documents no keeper saw.
+ */
+export async function replaced(db: Database, shared: Shared, at: string, again = false): Promise<void> {
+  if (!again) await stand(db, shared);
+  await db
+    .prepare("UPDATE game_stats SET title = ?, updated_at = ?, repick = CASE WHEN picked_at IS NULL THEN repick ELSE 1 END, picked_at = NULL WHERE game_id = ?")
+    .bind(shared.title, at, shared.id)
+    .run();
+}
+
+/**
+ * Takes back what `replaced` wrote, where the new documents could then not be kept: the work is what it was. (Its
+ * pick stays taken away: that it waits for a keeper again is the lesser wrong.)
+ */
+export async function unreplaced(db: Database, old: Shared): Promise<void> {
+  await db
+    .prepare("UPDATE game_stats SET title = ?, updated_at = ?, kind = ?, cover = ? WHERE game_id = ?")
+    .bind(old.title, old.updated ?? null, kindOf(old.game), coverKept(old) ? 1 : 0, old.id)
+    .run();
+}
+
+/**
+ * The works somebody shared that a work about to be shared may be a newer writing of: those with its title, and the
+ * one it was made from if that is theirs. The newest first.
+ */
+export async function alike(db: Database, userId: string, title: string, from?: string): Promise<{ id: string; title: string; at: string }[]> {
+  const rows = await db
+    .prepare(
+      `SELECT game_id, title, COALESCE(updated_at, published_at) AS at FROM game_stats
+         WHERE owner_id = ? AND (LOWER(TRIM(title)) = LOWER(TRIM(?)) OR game_id = ?) ORDER BY at DESC, game_id ASC LIMIT 5`,
+    )
+    .bind(userId, title, from ?? "")
+    .all<{ game_id: string; title: string; at: string }>();
+  return rows.results.map((row) => ({ id: row.game_id, title: row.title, at: row.at }));
 }
 
 /** Whether a work is on its maker's page. */
@@ -37,6 +82,7 @@ export const isShown = async (db: Database, id: string): Promise<boolean> =>
 
 export type Row = {
   game_id: string;
+  updated_at?: string | null;
   title: string;
   kind: string | null;
   cover: number;
@@ -46,7 +92,7 @@ export type Row = {
   published_at: string;
   handle?: string;
 };
-export const COLUMNS = "s.game_id, s.title, s.kind, s.cover, s.shown, s.like_count, s.comment_count, s.published_at";
+export const COLUMNS = "s.game_id, s.title, s.kind, s.cover, s.shown, s.like_count, s.comment_count, s.published_at, s.updated_at";
 
 /** A work as a list shows it, under the handle its maker has now. */
 export const workOf = (row: Row, handle: string | null): Record<string, unknown> => ({
@@ -55,10 +101,12 @@ export const workOf = (row: Row, handle: string | null): Record<string, unknown>
   kind: row.kind ?? "game",
   path: handle ? `/games/${handle}/${row.game_id}` : `/p/${row.game_id}`,
   ...(handle ? { author: `@${handle}` } : {}),
-  ...(row.cover === 1 ? { cover: `/api/games/${row.game_id}/cover` } : {}),
+  // (A cover is kept a day by whoever fetched it: an updated work's is asked for anew.)
+  ...(row.cover === 1 ? { cover: `/api/games/${row.game_id}/cover${row.updated_at ? `?v=${Date.parse(row.updated_at)}` : ""}` } : {}),
   likeCount: row.like_count,
   commentCount: row.comment_count,
   created: row.published_at,
+  ...(row.updated_at ? { updated: row.updated_at } : {}),
 });
 
 type Found = { id: string; handle: string; display_name: string; blocked: number };
