@@ -1,6 +1,6 @@
 // The site that shows only what is finished is built from a list (playground/featured.json): its build holds the
 // files of the games named there and of no other.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { gameIds, gamesModule } from "../playground/games-plugin.ts";
@@ -83,5 +83,26 @@ describe("sharing on the finished site", () => {
     const bound = (toml: string) => /\[\[kv_namespaces\]\]\s*binding = "GAMES"\s*id = "([0-9a-f]{32})"/.exec(toml)?.[1];
     expect(bound(text("../featured/wrangler.toml"))).toBeDefined();
     expect(bound(text("../featured/wrangler.toml"))).toBe(bound(text("../wrangler.toml")));
+  });
+
+  test("staging mirrors every featured function route and never reuses production storage bindings", () => {
+    const walk = (root: string, prefix = ""): string[] =>
+      readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        return entry.isDirectory() ? walk(`${root}/${entry.name}`, rel) : [rel];
+      });
+    const featuredRoutes = walk(fileURLToPath(new URL("../featured/functions", import.meta.url))).sort();
+    const stagingRoutes = walk(fileURLToPath(new URL("../staging/functions", import.meta.url)))
+      .filter((path) => path !== "_middleware.ts")
+      .sort();
+    expect(stagingRoutes).toEqual(featuredRoutes);
+
+    const prod = text("../featured/wrangler.toml");
+    const staging = text("../staging/wrangler.toml");
+    const valueOf = (toml: string, key: string) => new RegExp(`${key}\\s*=\\s*"([^"]+)"`).exec(toml)?.[1];
+    expect(valueOf(staging, "database_id")).not.toBe(valueOf(prod, "database_id"));
+    expect(valueOf(staging, "database_name")).not.toBe(valueOf(prod, "database_name"));
+    expect(valueOf(staging, "id")).not.toBe(valueOf(prod, "id"));
+    expect(valueOf(staging, "bucket_name")).not.toBe(valueOf(prod, "bucket_name"));
   });
 });

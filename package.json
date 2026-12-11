@@ -13,6 +13,8 @@
     "dev": "vite playground",
     "build:playground": "vite build playground",
     "build:featured": "vite build playground --mode featured",
+    "migrate:staging": "cd staging && wrangler d1 migrations apply mulmogames-scores-staging --remote",
+    "deploy:staging": "yarn build:featured && (cd staging && wrangler pages deploy ../featured/dist --branch main)",
     "test": "vitest run",
     "e2e": "playwright test",
     "docs": "node scripts/make-docs.ts",
