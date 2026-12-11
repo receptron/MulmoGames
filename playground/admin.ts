@@ -143,7 +143,8 @@ part(
         const pick = el("button", `sh-button sh-small${one.picked ? " sh-quiet" : " sh-main"}`, one.picked ? "Unpick" : "Pick");
         pick.dataset.does = "pick";
         pick.onclick = async () => {
-          await api("POST", `/admin/works/${one.id}/picked`, { picked: !one.picked }, token.value);
+          // (What was looked at is said: a work its maker updated meanwhile is not picked unseen, and the list is read again.)
+          await api("POST", `/admin/works/${one.id}/picked`, { picked: !one.picked, seen: one.updated ?? one.created }, token.value);
           again();
         };
         const keep = el("button", "sh-button sh-small sh-quiet", one.hidden ? "Put back" : "Keep off the lists");

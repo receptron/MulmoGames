@@ -89,6 +89,11 @@ export type Shared = {
   from?: { id: string; title: string; author?: string };
   /** Promoted R2 image asset IDs owned by this shared game. */
   assets?: string[];
+  /**
+   * Pictures its last update left: kept until the update after, since a page that read the work a moment before
+   * (a copy of its documents not yet replaced everywhere, addresses signed for an hour) still asks for them.
+   */
+  dropped?: string[];
   /** The one of them that stands for the game on a card and in a list. */
   cover?: string;
   created: string;
@@ -393,6 +398,8 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     promoted = result;
   }
   const now = new Date().toISOString();
+  // What this update leaves of the pictures the work had.
+  const left = (old?.assets ?? []).filter((asset) => !promoted.includes(asset));
   const shared: Shared = {
     id,
     game: bundle.game,
@@ -404,6 +411,7 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
     ...(cover.id && promoted.includes(cover.id) ? { cover: cover.id } : {}),
     created: old?.created ?? now,
     ...(old ? { updated: now } : {}),
+    ...(left.length > 0 ? { dropped: left } : {}),
     owner: ownerId,
   };
   // (Its pick is taken away before its new documents are kept, and nothing is kept if that could not be written.)
@@ -419,8 +427,8 @@ async function share(request: Request, store: Store, env: Env): Promise<Response
   await store.put(`g:${id}`, JSON.stringify(shared));
   if (!old) owner.games = [...owner.games, id].slice(-500);
   await store.put(`o:${ownerId}`, JSON.stringify(owner));
-  // Pictures the work no longer uses are not kept.
-  const gone = (old?.assets ?? []).filter((asset) => !promoted.includes(asset));
+  // Pictures the update before this one left are kept no longer (unless this one took them up again).
+  const gone = (old?.dropped ?? []).filter((asset) => !promoted.includes(asset));
   if (env.ASSETS_BUCKET && gone.length > 0) await deleteGameAssets(env.ASSETS_BUCKET, id, gone).catch(() => undefined);
   // What a list says of it is written down now; it is on its maker's page from now, and on none of the site's lists.
   if (!old) await stand(env.SCORES, shared).catch(() => undefined);
@@ -452,7 +460,7 @@ async function takeDown(request: Request, store: Store, env: Env, id: string): P
   const theirs = key !== undefined ? (await hashed(key)) === shared.owner : user !== null && shared.owner === `u:${user.id}`;
   if (!theirs && !isAdmin(request, env)) return refused(403, "only whoever shared a game can take it down");
   await store.delete(`g:${id}`);
-  if (env.ASSETS_BUCKET) await deleteGameAssets(env.ASSETS_BUCKET, id, shared.assets);
+  if (env.ASSETS_BUCKET) await deleteGameAssets(env.ASSETS_BUCKET, id, [...(shared.assets ?? []), ...(shared.dropped ?? [])]);
   const owner = await store.get(`o:${shared.owner}`);
   if (owner) {
     const record = JSON.parse(owner) as Owner;

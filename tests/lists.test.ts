@@ -161,6 +161,7 @@ describe("a work updated by its maker", () => {
     const id = await shown(hazel, "A Night Read", NOVEL);
     const other = await shown(hazel, "Another", NOVEL);
     await likes(other, 3);
+    vi.setSystemTime(NOW + 3_600_000);
     await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true });
     expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id]);
 
@@ -184,12 +185,20 @@ describe("a work updated by its maker", () => {
     expect((await hazel("POST", "/api/games", mended)).body).toMatchObject({ updated: true, unlisted: false });
     expect((await keeper("GET", "/api/admin/works")).body.works[0]).toMatchObject({ id, repick: true });
 
+    // A keeper who read the list before the update and picks now picks nothing: nobody saw what it is.
+    expect(await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen: new Date(NOW).toISOString() })).toMatchObject({
+      status: 409,
+      body: { updated: true },
+    });
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([]);
+    const seen = (await keeper("GET", "/api/admin/works")).body.works[0].updated as string;
+
     // Its points do not list it while it waits, where points list a work by themselves: a keeper chose what it was.
     await likes(id, 3);
     await keeper("POST", "/api/admin/settings", { listByPoints: "auto", minPoints: 3 });
     expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([other]);
 
-    await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true });
+    expect((await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true, seen })).status).toBe(200);
     expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id, other]);
     expect((await keeper("GET", "/api/admin/works")).body.works.find((work: { id: string }) => work.id === id)).toMatchObject({ picked: true, repick: false });
   });

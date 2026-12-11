@@ -199,12 +199,22 @@ describe("game sharing promotes only referenced assets and cleans them up on tak
     await bucket.delete(`draft/${first.id}`);
     expect((await send({ ...withSheets(first.asset, second.asset), update: id }, key)).status).toBe(200);
     expect(keys()).toEqual(expect.arrayContaining([`games/${id}/${first.id}`, `games/${id}/${second.id}`]));
-    // Updated to use the second alone, the first is kept no longer.
+    // Updated to use the second alone, the first is still there for a page that read the work a moment before —
+    // and gone with the update after that.
+    expect((await send({ ...withSheets(second.asset), update: id }, key)).status).toBe(200);
+    expect(keys()).toEqual(expect.arrayContaining([`games/${id}/${first.id}`, `games/${id}/${second.id}`]));
     expect((await send({ ...withSheets(second.asset), update: id }, key)).status).toBe(200);
     expect(keys()).toContain(`games/${id}/${second.id}`);
     expect(keys()).not.toContain(`games/${id}/${first.id}`);
     // Whoever holds no key of it updates nothing.
     expect((await send({ ...withSheets(second.asset), update: id })).status).toBe(403);
+    // Taken down, nothing of it is kept: what it uses and what its last update left.
+    const third = await uploadFromUrl(bucket, "https://cdn.oaiusercontent.com/c.png", png);
+    if (typeof third === "string") throw new Error("upload failed");
+    expect((await send({ ...withSheets(third.asset), update: id }, key)).status).toBe(200);
+    expect(keys()).toEqual(expect.arrayContaining([`games/${id}/${second.id}`, `games/${id}/${third.id}`]));
+    await handle(new Request(`https://games.example/api/games/${id}`, { method: "DELETE", headers: { authorization: `Bearer ${key}` } }), env);
+    expect(keys().filter((name) => name.startsWith("games/"))).toEqual([]);
   });
 
   test("rejects promoting missing or expired draft assets", async () => {

@@ -279,7 +279,9 @@ Consequences that span files:
   `migrations/0013_updates.sql`). `POST /api/games` with `update: <id>` replaces a work's documents for whoever shared
   it: the same id and address, its likes, comments and place on its maker's page kept, `Shared.updated` and
   `game_stats.updated_at` written (a card says "Updated …", and asks for the cover anew). Its pictures come from the
-  drafts or from what it already keeps, and the ones it left are deleted. One a keeper picked is refused first (409
+  drafts or from what it already keeps, and the ones it left are deleted by the update after (`Shared.dropped`: a page that read the
+  work a moment before still asks for them). A keeper's pick says what was looked at (`seen`), and picks nothing
+  of a work updated since (409). One a keeper picked is refused first (409
   with `picked: true`) and, sent again with `unlist: true`, loses its pick before its new documents are kept
   (`replaced` in `share/maker.ts`: `repick = 1`, first among what `/admin` offers to pick, cleared by the next pick) —
   a list never holds documents no keeper saw. `share_game` takes `update`, `unlist` and `fresh`: asked to share for

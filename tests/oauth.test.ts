@@ -407,7 +407,9 @@ describe("the MCP server, with somebody signed in through the host", () => {
     expect(byDraft.structuredContent).toMatchObject({ shared: true, author: "@Sato_K" });
     expect(byDraft.structuredContent.id).not.toBe(first);
     // An update: the first work, at its address.
-    const updated = await result(await mcp("tools/call", { name: "share_game", arguments: { draft, update: first } }, token));
+    const updated = await result(
+      await mcp("tools/call", { name: "share_game", arguments: { draft, update: `${shared.structuredContent.address}?lang=ja` } }, token),
+    );
     expect(updated.isError).toBeUndefined();
     expect(updated.structuredContent).toMatchObject({ shared: true, id: first, address: shared.structuredContent.address });
     expect(updated.content[0].text).toMatch(

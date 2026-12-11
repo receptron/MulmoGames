@@ -128,16 +128,27 @@ export async function lists(request: Request, env: Env, parts: string[]): Promis
   }
 
   if (parts[1] === "works" && parts.length === 4 && parts[3] === "picked" && method === "POST") {
-    const picked = ((await request.json().catch(() => null)) as { picked?: unknown } | null)?.picked;
+    const said = (await request.json().catch(() => null)) as { picked?: unknown; seen?: unknown } | null;
+    const picked = said?.picked;
+    // What the keeper looked at: when the work was last written, as the list they chose from said. A work updated
+    // since is not picked by it — nobody saw what it is now.
+    const seen = typeof said?.seen === "string" ? said.seen : "";
     if (typeof picked !== "boolean") return refused(400, '"picked" says whether the work is chosen for the lists: true or false', { field: "picked" });
     // Only a work its maker shows can be chosen: nothing is on a list its maker did not ask for.
     const changed = picked
       ? await db
-          .prepare("UPDATE game_stats SET picked_at = COALESCE(picked_at, ?), repick = 0 WHERE game_id = ? AND shown = 1 RETURNING game_id")
-          .bind(new Date().toISOString(), parts[2])
+          .prepare(
+            `UPDATE game_stats SET picked_at = COALESCE(picked_at, ?), repick = 0
+               WHERE game_id = ? AND shown = 1 AND (? = '' OR COALESCE(updated_at, published_at) = ?) RETURNING game_id`,
+          )
+          .bind(new Date().toISOString(), parts[2], seen, seen)
           .first()
       : await db.prepare("UPDATE game_stats SET picked_at = NULL WHERE game_id = ? RETURNING game_id").bind(parts[2]).first();
-    return changed ? json({ ok: true, picked }) : refused(404, "no such work is shown by its maker");
+    if (changed) return json({ ok: true, picked });
+    const there = picked && seen ? await db.prepare("SELECT game_id FROM game_stats WHERE game_id = ? AND shown = 1").bind(parts[2]).first() : null;
+    return there
+      ? refused(409, "its maker updated this work since the list was read: look at it again", { updated: true })
+      : refused(404, "no such work is shown by its maker");
   }
 
   if (parts[1] === "settings" && parts.length === 2 && method === "GET") return json(await settingsOf(db));

@@ -576,7 +576,9 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     } else if (shareGame === undefined || shareLevels === undefined) {
       return failed("The game was not shared: pass either `draft` (the id returned by play_game) or both `game` and `levels`.");
     }
-    const updating = typeof args.update === "string" && args.update ? args.update : undefined;
+    // (A whole address is taken as its id: what a user pastes when they say "update this one".)
+    const updating =
+      typeof args.update === "string" && args.update.trim() ? (/([A-Za-z0-9]+)\/?(?:[?#].*)?$/.exec(args.update.trim())?.[1] ?? args.update) : undefined;
     // Shared again, a work somebody mended is a second work beside the first, and nobody can tell which is the
     // newer: asked, before one is made. (Of somebody signed in, whose works are written down.)
     if (!updating && args.fresh !== true && env.asUser && env.SCORES) {

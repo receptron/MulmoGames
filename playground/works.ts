@@ -11,6 +11,7 @@ export type Work = {
   cover?: string;
   likeCount: number;
   commentCount: number;
+  created?: string;
   /** When its maker last replaced its documents, if they did. */
   updated?: string;
   shown?: boolean;
