@@ -94,7 +94,7 @@ let choices: Choice[] = [];
 /** Which works would be on the lists by their points at the number in the box: said before anything is saved. */
 function sayWould(): void {
   const at = Number(least.value);
-  const reached = choices.filter((one) => !one.picked && !one.hidden && !one.blocked && !one.muchReported && one.points >= at);
+  const reached = choices.filter((one) => !one.picked && !one.repick && !one.hidden && !one.blocked && !one.muchReported && one.points >= at);
   const names = reached.map((one) => `"${one.title}"`).join(", ");
   would.textContent =
     byPoints.value === "off"

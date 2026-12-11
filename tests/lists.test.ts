@@ -184,8 +184,13 @@ describe("a work updated by its maker", () => {
     expect((await hazel("POST", "/api/games", mended)).body).toMatchObject({ updated: true, unlisted: false });
     expect((await keeper("GET", "/api/admin/works")).body.works[0]).toMatchObject({ id, repick: true });
 
+    // Its points do not list it while it waits, where points list a work by themselves: a keeper chose what it was.
+    await likes(id, 3);
+    await keeper("POST", "/api/admin/settings", { listByPoints: "auto", minPoints: 3 });
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([other]);
+
     await keeper("POST", `/api/admin/works/${id}/picked`, { picked: true });
-    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id]);
+    expect(idsOf(await anybody("GET", "/api/lists/novel"))).toEqual([id, other]);
     expect((await keeper("GET", "/api/admin/works")).body.works.find((work: { id: string }) => work.id === id)).toMatchObject({ picked: true, repick: false });
   });
 });

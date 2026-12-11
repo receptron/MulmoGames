@@ -285,7 +285,8 @@ Consequences that span files:
   a list never holds documents no keeper saw. `share_game` takes `update`, `unlist` and `fresh`: asked to share for
   somebody signed in who already has a work of that title, or the one this was made from (`alike`), it shares
   nothing and tells the assistant to ask the user whether it is an update or a separate work. A work listed by
-  points alone (`auto`) is updated without anybody looking: that is what the keepers chose with that setting.
+  points alone (`auto`) is updated without anybody looking: that is what the keepers chose with that setting — but
+  one that waits to be looked at again is not let in by its points.
 - **A report is somebody signed in's** (`share/moderation.ts`, `migrations/0005_reports.sql`): `POST /api/reports`
   (`{ targetType: game | comment, targetId, reason, detail? }`, one a person a thing, twenty a day), so nobody sends a
   hundred. The keeper's are `GET /api/admin/reports` (gathered by what they are about, the most reported first),

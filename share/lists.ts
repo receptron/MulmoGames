@@ -41,7 +41,7 @@ export async function listed(db: Database, options: { kind?: string; all?: boole
   const rows = await db
     .prepare(
       `SELECT ${COLUMNS}, s.points, s.hidden, s.picked_at, u.handle FROM game_stats s JOIN users u ON u.id = s.owner_id
-         WHERE s.shown = 1 AND u.blocked = 0 AND (s.picked_at IS NOT NULL OR (? = 1 AND s.points >= ?))
+         WHERE s.shown = 1 AND u.blocked = 0 AND (s.picked_at IS NOT NULL OR (? = 1 AND s.points >= ? AND s.repick = 0))
            AND ((s.hidden = 0 AND ${NOT_MUCH_REPORTED}) OR ? = 1) AND (? = '' OR COALESCE(s.kind, 'game') = ?)
          ORDER BY ${ORDER} LIMIT ?`,
     )
