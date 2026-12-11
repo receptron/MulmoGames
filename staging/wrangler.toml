@@ -15,14 +15,14 @@ compatibility_date = "2025-09-01"
 [[d1_databases]]
 binding = "SCORES"
 database_name = "mulmogames-scores-staging"
-database_id = "REPLACE_WITH_STAGING_D1_ID"
+database_id = "0838a021-0d8b-4220-8a37-60716f1f14d9"
 migrations_dir = "../migrations"
 
 # Separate KV namespace for staging (`wrangler kv namespace create mulmogames-games-staging`).
 # Replace id with the ID printed by `wrangler kv namespace create`.
 [[kv_namespaces]]
 binding = "GAMES"
-id = "REPLACE_WITH_STAGING_KV_ID"
+id = "3e5660fa93f242959760d9ce00951104"
 
 # Separate R2 bucket for staging (`wrangler r2 bucket create mulmogames-assets-staging`).
 # Configure a 24h lifecycle rule on the `draft/` prefix, matching production.
