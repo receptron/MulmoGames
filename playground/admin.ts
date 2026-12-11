@@ -50,7 +50,16 @@ const linkTo = (words: string, href: string): HTMLAnchorElement => {
 
 // The works to choose from: every work its maker shows. One picked is on the site's lists (/novels, /rpgs, the front
 // page's shelf); listing by points, when it is on, lets in the others that have enough.
-type Choice = Work & { points: number; picked: boolean; hidden: boolean; reported: number; muchReported: boolean; blocked: boolean; listed: boolean };
+type Choice = Work & {
+  points: number;
+  picked: boolean;
+  repick?: boolean;
+  hidden: boolean;
+  reported: number;
+  muchReported: boolean;
+  blocked: boolean;
+  listed: boolean;
+};
 type Settings = { listByPoints: "off" | "auto" | "approve"; minPoints: number };
 const BY_POINTS: [Settings["listByPoints"], string][] = [
   ["off", "Off: only works a keeper picked are listed"],
@@ -128,7 +137,7 @@ part(
         about.append(
           linkTo(one.title, one.path),
           ` ${one.author ? `by ${one.author} ` : ""}· ${kindWord(one.kind)} · ${one.points} points · ♥ ${one.likeCount}`,
-          `${one.picked ? " · picked" : ""}${one.listed ? " · on the lists" : ""}${waits ? " · reached the points" : ""}`,
+          `${one.picked ? " · picked" : ""}${one.repick ? " · updated since it was picked: look again" : ""}${one.listed ? " · on the lists" : ""}${waits ? " · reached the points" : ""}`,
           `${one.hidden ? " · kept off" : ""}${one.reported > 0 ? ` · ${one.reported} open ${one.reported === 1 ? "report" : "reports"}` : ""}${one.blocked ? " · maker set aside" : ""}`,
         );
         const pick = el("button", `sh-button sh-small${one.picked ? " sh-quiet" : " sh-main"}`, one.picked ? "Unpick" : "Pick");

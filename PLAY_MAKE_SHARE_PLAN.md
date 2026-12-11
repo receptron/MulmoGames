@@ -191,6 +191,7 @@ One migration a phase, each applied to production only on the user's word.
 - `0010` (Phase 2): `game_stats.shown`, `game_stats.kind`, `game_stats.cover`; `users.news_seen_at`.
 - `0011` (Phase 3): `game_stats.picked_at`; `site_settings (name, value)`.
 - `0012`: every work written down so far is on its maker's page (`shown = 1`).
+- `0013`: `game_stats.updated_at`, `game_stats.repick`.
 
 ## 7. Rules that change, and rules that hold
 
@@ -282,3 +283,14 @@ maker; anything for a site without `upload_image`.
   far — nobody could tell a work never put there from one taken off, a day after pages began. Its maker takes it off
   as before, and then it is on no list either. The site's lists are unchanged: a keeper's pick, or points where the
   keepers turned that on.
+- 2026-12-11: **a work is updated in place** (asked for by the user: the same story shared several times left
+  nobody knowing which was the newest, and there was no way just to update one).
+  - `share_game` (and `POST /api/games`) with `update: <id>`: the same address, likes and comments, new documents;
+    cards say "Updated …".
+  - Shared again without it, a work with the title of one its maker already shared (or made from one of theirs) is
+    not shared: the assistant is told to ask the user — `update`, or `fresh: true` for a separate work.
+  - A work a keeper picked can be updated, and **loses its pick until a keeper has looked again** (the user's
+    decision): its maker is told first (`unlist: true` to go on), and `/admin` puts it first, marked.
+  - **Left**: no earlier version is kept; a like and a comment stay though the work changed; the make page (by hand)
+    cannot update yet and asks nothing about a second copy; works already shared twice are not gathered on My works
+    (item 3 of what was proposed); a work listed by points alone is updated with no keeper looking.

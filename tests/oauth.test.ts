@@ -342,7 +342,7 @@ describe("the MCP server, with somebody signed in through the host", () => {
       expect(tool._meta.securitySchemes, tool.name).toEqual(schemes);
     }
     const share = tools.find((tool) => tool.name === "share_game");
-    expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["cover", "draft", "from", "game", "levels"]);
+    expect(Object.keys(share.inputSchema.properties).sort()).toEqual(["cover", "draft", "fresh", "from", "game", "levels", "unlist", "update"]);
     expect(share.description).toContain("draft");
     expect(share._meta.ui).toBeDefined();
     expect((await result(await mcp("initialize", {}))).instructions).toMatch(/signed in to MulmoGames with X/);
@@ -393,9 +393,40 @@ describe("the MCP server, with somebody signed in through the host", () => {
     const anonPlay = await result(await mcp("tools/call", { name: "play_game", arguments: { draft } }));
     expect(anonPlay.isError).toBe(true);
     expect(anonPlay.content[0].text).toContain("belongs to another account");
-    const byDraft = await result(await mcp("tools/call", { name: "share_game", arguments: { draft } }, token));
+    // Shared again as it is, it would be a second work beside the first: the assistant is told to ask which is meant.
+    const first = shared.structuredContent.id as string;
+    const asks = await result(await mcp("tools/call", { name: "share_game", arguments: { draft } }, token));
+    expect(asks.isError).toBe(true);
+    expect(asks.content[0].text).toMatch(/^Not shared yet: the user already shared a work this may be a newer writing of — "Lantern Keeper" \(id /);
+    expect(asks.content[0].text).toContain(`add \`update: "${first}"\``);
+    expect(asks.content[0].text).toContain("add `fresh: true`");
+    expect((await env.GAMES!.list({ prefix: "g:" })).keys).toHaveLength(1);
+    // A separate work, said to be one.
+    const byDraft = await result(await mcp("tools/call", { name: "share_game", arguments: { draft, fresh: true } }, token));
     expect(byDraft.isError).toBeUndefined();
     expect(byDraft.structuredContent).toMatchObject({ shared: true, author: "@Sato_K" });
+    expect(byDraft.structuredContent.id).not.toBe(first);
+    // An update: the first work, at its address.
+    const updated = await result(await mcp("tools/call", { name: "share_game", arguments: { draft, update: first } }, token));
+    expect(updated.isError).toBeUndefined();
+    expect(updated.structuredContent).toMatchObject({ shared: true, id: first, address: shared.structuredContent.address });
+    expect(updated.content[0].text).toMatch(
+      /^"Lantern Keeper" is updated at https:\/\/example\.test\/games\/Sato_K\/[A-Za-z0-9]{12} — the same address as before/,
+    );
+    expect((await env.GAMES!.list({ prefix: "g:" })).keys).toHaveLength(2);
+    // One the keepers picked: the user is asked first, and then it is off the lists.
+    db.raw.prepare("UPDATE game_stats SET picked_at = ? WHERE game_id = ?").run(new Date(NOW).toISOString(), first);
+    const picked = await result(await mcp("tools/call", { name: "share_game", arguments: { draft, update: first } }, token));
+    expect(picked.isError).toBe(true);
+    expect(picked.content[0].text).toMatch(/^Not updated yet: this work is on the site's lists.*`unlist: true`/);
+    const unlisted = await result(await mcp("tools/call", { name: "share_game", arguments: { draft, update: first, unlist: true } }, token));
+    expect(unlisted.isError).toBeUndefined();
+    expect(unlisted.content[0].text).toContain("It is off the site's lists until a keeper has looked at it again.");
+    expect(db.raw.prepare("SELECT picked_at, repick FROM game_stats WHERE game_id = ?").get(first)).toEqual({ picked_at: null, repick: 1 });
+    // Somebody else's work is not theirs to update.
+    const others = await result(await mcp("tools/call", { name: "share_game", arguments: { draft, update: "NoSuchGame12" } }, token));
+    expect(others.isError).toBe(true);
+    expect(others.content[0].text).toMatch(/^The game was not updated: there is no work at that id/);
     expect(shared.content[0].text).toContain(`${SITE}/make`);
     const kept = JSON.parse((await env.GAMES!.get(`g:${shared.structuredContent.id}`))!) as { owner: string };
     expect(kept.owner).toBe("u:sato000000000001");

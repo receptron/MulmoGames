@@ -7,6 +7,7 @@
 import { check, countedToday, handle, MOST_BYTES, shares, type Env, type Shared } from "./api.ts";
 import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
+import { alike } from "./maker.ts";
 import { spokenProblems } from "./spoken.ts";
 import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
 import { RPG_INSTRUCTIONS, rpgGuide, rpgNotes, rpgProblems } from "./rpg.ts";
@@ -48,7 +49,8 @@ const shows = { ui: { resourceUri: VIEW, visibility: ["model", "app"] }, "openai
 /** What every maker says of a game shown, and of sharing one: a draft is how a long work is published without being sent twice. */
 const DRAFTED =
   "Nothing is published. Where the work can be shared, the answer carries a `draft` id, kept for a day: share_game (or play_game again) takes `{ draft }` in place of `game` and `levels`.";
-const BY_DRAFT = "Pass either `draft` (the id play_game answered with) or `game` and `levels`.";
+const BY_DRAFT =
+  "Pass either `draft` (the id play_game answered with) or `game` and `levels`. A work the user already shared is changed with `update` (its id): the same address, its likes and comments kept — never share a second copy of it unless the user wants a separate work.";
 // (Showing a game changes nothing the user has: the draft it may keep is a copy of what was sent, gone in a day.)
 const reads = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true };
 
@@ -125,6 +127,21 @@ const TOOLS = [
         name: { type: "string", description: "The name the user wants shown as its maker (2 to 24 letters). Optional. Chosen once for a key." },
         key: { type: "string", description: "The key told when the user first shared, if they have one." },
         from: { type: "string", description: "The id of the shared game this one was made from, if any." },
+        update: {
+          type: "string",
+          description:
+            "The id of a work the user shared before, to replace its documents with these: it keeps its address, likes and comments. Use it whenever the user changes or mends a work they already shared.",
+        },
+        fresh: {
+          type: "boolean",
+          description:
+            "true to publish as a separate new work although the user already shared one with the same title (or the one this was made from). Only after the user said they want a separate work, not an update.",
+        },
+        unlist: {
+          type: "boolean",
+          description:
+            "With `update`, for a work the site's keepers chose for its lists: true once the user agreed that updating takes it off those lists until a keeper has looked at it again.",
+        },
         cover: {
           type: "string",
           description:
@@ -559,24 +576,51 @@ async function call(name: string, args: Record<string, unknown>, env: McpEnv, re
     } else if (shareGame === undefined || shareLevels === undefined) {
       return failed("The game was not shared: pass either `draft` (the id returned by play_game) or both `game` and `levels`.");
     }
+    const updating = typeof args.update === "string" && args.update ? args.update : undefined;
+    // Shared again, a work somebody mended is a second work beside the first, and nobody can tell which is the
+    // newer: asked, before one is made. (Of somebody signed in, whose works are written down.)
+    if (!updating && args.fresh !== true && env.asUser && env.SCORES) {
+      const same = await alike(env.SCORES, env.asUser.id, titleOf(shareGame), typeof shareFrom === "string" ? shareFrom : undefined).catch(() => []);
+      if (same.length > 0)
+        return failed(
+          `Not shared yet: the user already shared ${same.length === 1 ? "a work this may be a newer writing of" : "works this may be a newer writing of"} — ${same
+            .map((one) => `"${one.title}" (id ${one.id}, ${one.at.slice(0, 10)})`)
+            .join(
+              "; ",
+            )}. Ask the user which they mean, then call share_game again with the same ${args.draft !== undefined ? "`draft`" : "`game` and `levels`"}: to replace that work (the same address, its likes and comments kept) add \`update: "${same[0]!.id}"\`; to publish this as a separate work add \`fresh: true\`.`,
+        );
+    }
     const made = await api(
       env,
       origin,
       request,
       "POST",
       "/api/games",
-      { game: shareGame, levels: shareLevels, name: args.name, from: shareFrom, ...(args.cover === undefined ? {} : { cover: args.cover }) },
+      {
+        game: shareGame,
+        levels: shareLevels,
+        name: args.name,
+        from: shareFrom,
+        ...(args.cover === undefined ? {} : { cover: args.cover }),
+        ...(updating ? { update: updating, ...(args.unlist === true ? { unlist: true } : {}) } : {}),
+      },
       !env.asUser && typeof args.key === "string" && args.key ? args.key : undefined,
     );
-    if (made.status !== 201) {
+    if (made.status === 409 && made.body.picked === true)
+      return failed(
+        `Not updated yet: this work is on the site's lists, chosen by its keepers as it is now. Updated, it comes off those lists until a keeper has looked at it again; its address, likes and comments stay, and it stays on the user's own page. Tell the user so and ask whether to go on; if they agree, call share_game again with the same arguments and \`unlist: true\`.`,
+      );
+    if (made.status !== 201 && made.status !== 200) {
       const problems = Array.isArray(made.body.problems) ? `\n${listed(made.body.problems as string[])}` : "";
-      return failed(`The game was not shared: ${String(made.body.error)}${problems}`);
+      return failed(`The game was not ${updating ? "updated" : "shared"}: ${String(made.body.error)}${problems}`);
     }
     const address = `${origin}${String(made.body.path)}`;
     const title = String(made.body.title);
     const key = typeof made.body.key === "string" ? made.body.key : undefined;
     const words = [
-      `"${title}" is shared at ${address} — anybody with that address can play it; it is on none of the site's lists.`,
+      made.body.updated === true
+        ? `"${title}" is updated at ${address} — the same address as before, with its likes and comments; whoever opens it now gets this version.${made.body.unlisted === true ? " It is off the site's lists until a keeper has looked at it again." : ""}`
+        : `"${title}" is shared at ${address} — anybody with that address can play it; it is on none of the site's lists.`,
       made.body.author ? `It is shown as made by ${String(made.body.author)}.` : "No maker's name is shown.",
       env.asUser
         ? `It is the user's own, signed in with X: they can take it down from ${origin}/make, signed in there. It is on their own page of works (${address.slice(0, address.lastIndexOf("/"))}) with the others they shared: to take it off that page and keep it to its address alone, on the work's page, signed in, the "⋯" menu has "Take off my page".`
