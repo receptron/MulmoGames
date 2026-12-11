@@ -140,11 +140,22 @@ part(
           `${one.picked ? " · picked" : ""}${one.repick ? " · updated since it was picked: look again" : ""}${one.listed ? " · on the lists" : ""}${waits ? " · reached the points" : ""}`,
           `${one.hidden ? " · kept off" : ""}${one.reported > 0 ? ` · ${one.reported} open ${one.reported === 1 ? "report" : "reports"}` : ""}${one.blocked ? " · maker set aside" : ""}`,
         );
+        const refusal = el("p", "sh-hint");
+        refusal.dataset.says = "refused";
+        refusal.hidden = true;
         const pick = el("button", `sh-button sh-small${one.picked ? " sh-quiet" : " sh-main"}`, one.picked ? "Unpick" : "Pick");
         pick.dataset.does = "pick";
         pick.onclick = async () => {
           // (What was looked at is said: a work its maker updated meanwhile is not picked unseen, and the list is read again.)
-          await api("POST", `/admin/works/${one.id}/picked`, { picked: !one.picked, seen: one.updated ?? one.created }, token.value);
+          const answer = await api("POST", `/admin/works/${one.id}/picked`, { picked: !one.picked, seen: one.updated ?? one.created }, token.value).catch(
+            () => null,
+          );
+          // Refused — updated since the list was read, or a moment ago: said, and left on the page to be read.
+          if (answer?.status !== 200) {
+            refusal.textContent = String(answer?.body.error ?? "It could not be done: try again.");
+            refusal.hidden = false;
+            return;
+          }
           again();
         };
         const keep = el("button", "sh-button sh-small sh-quiet", one.hidden ? "Put back" : "Keep off the lists");
@@ -153,7 +164,7 @@ part(
           await api("POST", `/community/games/${one.id}/hidden`, { hidden: !one.hidden }, token.value);
           again();
         };
-        item.append(about, pick, keep);
+        item.append(about, pick, keep, refusal);
         return item;
       }),
     );

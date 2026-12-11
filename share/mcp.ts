@@ -150,7 +150,8 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+    // (With `update` it replaces what a work was, for good: a host that asks before such a thing should ask.)
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true, idempotentHint: false },
     _meta: { ...shows, "openai/toolInvocation/invoking": "Sharing the game", "openai/toolInvocation/invoked": "Game shared" },
   },
   {
