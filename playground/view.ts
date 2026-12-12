@@ -14,6 +14,13 @@ const stage = document.getElementById("stage")!;
 const app = new App({ name: "mulmogames-play", version: "1.0.0" }, {}, { autoResize: true });
 let player: Player | undefined;
 let shownFor = "";
+/** How the game on screen came to the view, for whoever asks why its pictures are not seen (said with its data). */
+const trail: string[] = [];
+const note = (what: string): void => {
+  trail.push(`${(performance.now() / 1000) | 0}s ${what}`);
+  if (trail.length > 24) trail.shift();
+  document.body.dataset.trail = trail.join(" | ");
+};
 
 const say = (words: string, list: string[] = []): void => {
   player?.dispose();
@@ -59,8 +66,14 @@ function source(play: Play): void {
   const panel = el("div", "sh-data");
   panel.id = "data";
   const text = el("pre", "", written);
+  // What the view was handed and when: a game shown without its pictures says here which part never came.
+  const refs = (JSON.stringify((play.game as { assets?: unknown }).assets ?? null).match(/"asset:[A-Za-z0-9]+"/g) ?? []).length;
+  const got = Object.keys(play.assets ?? {}).length;
+  const how = el("p", "sh-hint", `pictures: ${refs} referred, ${got} addresses · ${trail.join(" | ")}`);
+  how.id = "trail";
   panel.append(
-    copier(t("copyData"), () => written, "sh-button sh-quiet"),
+    copier(t("copyData"), () => `${written}\n\n${how.textContent}`, "sh-button sh-quiet"),
+    how,
     text,
   );
   stage.append(panel);
@@ -137,6 +150,7 @@ function answered(result?: { _meta?: unknown; structuredContent?: unknown }): Pl
   return held && assets ? { ...held, assets } : null;
 }
 function settle(play: Play, without = false): void {
+  note(`shown${without ? " bare" : ""} with ${Object.keys(play.assets ?? {}).length} addresses`);
   held = null;
   bare = without;
   window.clearInterval(waited);
@@ -166,6 +180,7 @@ function wait(): void {
 
 app.addEventListener("toolinput", (params) => {
   const play = playIn(params.arguments);
+  note(`input ${play ? "with a game" : `without (${Object.keys(params.arguments ?? {}).join(",")})`}`);
   if (!play) return;
   // (Attached pictures are written "asset:…": only such a game has anything to wait for.)
   if (!JSON.stringify((play.game as { assets?: unknown }).assets ?? null).includes('"asset:')) return settle(play);
@@ -173,6 +188,11 @@ app.addEventListener("toolinput", (params) => {
   wait();
 });
 app.addEventListener("toolresult", (result) => {
+  const meta = (result._meta ?? {}) as { play?: { assets?: unknown } };
+  const structured = (result.structuredContent ?? {}) as { assets?: unknown };
+  note(
+    `result${result.isError ? " error" : ""}: meta.play ${meta.play ? "yes" : "no"}, its assets ${Object.keys((meta.play?.assets as object) ?? {}).length}, structured assets ${Object.keys((structured.assets as object) ?? {}).length}`,
+  );
   const play = answered(result);
   if (play) return settle(play);
   if (result.isError) {
@@ -187,6 +207,7 @@ app.addEventListener("toolresult", (result) => {
 });
 window.addEventListener("openai:set_globals", () => {
   const play = answered();
+  note(`globals: ${play ? `a game with ${Object.keys(play.assets ?? {}).length} addresses` : "nothing yet"}`);
   if (play && (held || !player || bare)) settle(play);
 });
 app.addEventListener("hostcontextchanged", fit);
