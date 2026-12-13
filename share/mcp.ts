@@ -356,7 +356,7 @@ export const NOVEL: Maker = {
     },
     play_game: {
       title: "Read the sound novel here",
-      description: `Shows the sound novel to the user, ready to read and hear in the conversation. ${DRAFTED} A novel with problems is not shown: they are returned instead.`,
+      description: `Shows the sound novel to the user, ready to read and hear in the conversation — made from the story the user agreed to as a manuscript in words (the server's instructions tell how), not before. ${DRAFTED} A novel with problems is not shown: they are returned instead.`,
     },
     share_game: {
       title: "Share the sound novel as a standalone URL",

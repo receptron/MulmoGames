@@ -56,6 +56,8 @@ describe("the sound novel maker", () => {
     const said = await rpc(env(), "initialize", { protocolVersion: "2025-06-18" });
     expect(said.serverInfo).toMatchObject({ name: "mulmogames-novel", title: "MulmoGames Sound Novel Maker" });
     expect(said.instructions).toMatch(/Sound Novel Maker[\s\S]*get_authoring_guide[\s\S]*upload_image[\s\S]*2×2[\s\S]*check_game[\s\S]*play_game/);
+    // The story is agreed in words first: nothing is made of it until the user says so.
+    expect(said.instructions).toMatch(/agreed in words before anything is made[\s\S]*manuscript[\s\S]*only when the user says so[\s\S]*get_authoring_guide/);
     expect(said.instructions).toMatch(/share_game only when the user asks/);
     expect(said.instructions).not.toMatch(/RPG/);
     const { tools } = await rpc(env(), "tools/list");
