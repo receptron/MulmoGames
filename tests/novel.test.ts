@@ -69,8 +69,20 @@ describe("the sound novel maker", () => {
     expect(MAKERS.map((maker) => maker.path)).toEqual(["/mcp", "/mcp/novel", "/mcp/rpg"]);
   });
 
+  test("the guide is not to be had before the user agreed to the story in words", async () => {
+    // An assistant that reads no instructions still meets the rule: in what the tools say, and in what the first one answers.
+    const { tools } = await rpc(env(), "tools/list");
+    expect(tools[0].description).toMatch(/NOT the first step[\s\S]*manuscript[\s\S]*`agreed`/);
+    expect(tools[0].inputSchema.required).toEqual(["agreed"]);
+    for (const args of [{}, { agreed: "" }, { agreed: "  " }, { agreed: 1 }]) {
+      const said = (await tool(env(), "get_authoring_guide", args)).content[0].text as string;
+      expect(said).toMatch(/^Not yet[\s\S]*agreed in words before anything is made[\s\S]*again with `agreed`/);
+      expect(said).not.toContain(JSON.stringify(TEMPLATE.game));
+    }
+  });
+
   test("its guide is a novel to copy and the parts of the whole guide a novel draws on, and nothing of other games", async () => {
-    const guide = (await tool(env(), "get_authoring_guide", {})).content[0].text as string;
+    const guide = (await tool(env(), "get_authoring_guide", { agreed: "That reads well. Make it." })).content[0].text as string;
     expect(guide).toBe(novelGuide(WHOLE));
     expect(guide).toMatch(/^# Writing a sound novel/);
     expect(guide).toContain(JSON.stringify(TEMPLATE.game));

@@ -373,7 +373,7 @@ Consequences that span files:
   `storyProblems` reads the story's table (`data.story`) for what playing a few steps cannot find: a way to no scene, a
   scene never reached, no ending, a picture, voice or sound that is not there. Its instructions have an assistant write the
   story as a manuscript in the conversation first — every line, in words alone, no tool called — and make the novel only
-  when the user says so (a whole novel at once is too much to review; `NOVEL_INSTRUCTIONS`): told, not enforced. A new maker is a `Maker`, a function
+  when the user says so (a whole novel at once is too much to review; `NOVEL_INSTRUCTIONS`). ChatGPT made one outright all the same, so the rule is also in what the tools say, and the guide's tool takes `agreed` — the user's words that said so — and answers with the rule in place of the guide without it (`Maker.before`): an assistant can still make the words up, nothing checks them. A new maker is a `Maker`, a function
   under `functions/mcp/` (and `featured/functions/mcp/`) and a door in `share/oauth.ts` (`DOORS`: a host is told the
   resource is the address it is connected to; the token is the site's, good at every door).
 - **A game shown is kept a day as a draft, so that it is shared by an id** (`saveDraft`, `loadDraft` in `share/mcp.ts`): a

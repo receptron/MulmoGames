@@ -9,7 +9,7 @@ import { bearer, challenge, SCOPE, signsIn } from "./oauth.ts";
 import { ASSET_REF, MOST_UPLOADS_A_DAY, referencedAssets, signPreviewUrls, uploadFromUrl } from "./assets.ts";
 import { alike } from "./maker.ts";
 import { spokenProblems } from "./spoken.ts";
-import { NOVEL_INSTRUCTIONS, novelGuide, storyNotes, storyProblems } from "./novel.ts";
+import { NOVEL_INSTRUCTIONS, NOVEL_MANUSCRIPT, novelGuide, storyNotes, storyProblems } from "./novel.ts";
 import { RPG_INSTRUCTIONS, rpgGuide, rpgNotes, rpgProblems } from "./rpg.ts";
 
 /** What this needs beyond the store: the guide a model writes games from, and the page that plays one in a conversation. */
@@ -184,7 +184,16 @@ export type Maker = {
   work: string;
   instructions: string;
   /** What each tool says of itself here, where that is not what it says for any game. */
-  tools: Record<string, { title?: string; description?: string }>;
+  tools: Record<
+    string,
+    {
+      title?: string;
+      description?: string;
+      inputSchema?: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
+    }
+  >;
+  /** What the guide's tool answers in place of the guide, if the guide is not to be had yet (null: here it is). */
+  before?: (args: Record<string, unknown>) => string | null;
   /** The guide an assistant writes from, made of the whole one. */
   guide: (whole: string) => string;
   /** What is wrong with a work of this kind that the general check does not find. */
@@ -342,12 +351,24 @@ export const NOVEL: Maker = {
     get_authoring_guide: {
       title: "Read how a sound novel is written",
       description:
-        "Returns the sound novel guide: a complete, working sound novel to copy (its story is a table of scenes, lines, choices and endings), how the pictures are generated and attached, how each line is given a voice (`voices` + YomiScript `yomi`), and how music and sound effects are written. Call this once before writing a novel.",
+        "Returns the sound novel guide: a complete, working sound novel to copy, how the pictures are generated and attached, how each line is given a voice and how music and sound effects are written. NOT the first step. First write the whole story to the user as a manuscript in the conversation — plain text, every line as it will be read, calling no tool and generating no picture — and change it with them until they say, in their own words, to make it. Only then call this, once, with `agreed`: the user's words that said so.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          agreed: {
+            type: "string",
+            description:
+              'The user\'s own words, quoted from the conversation, that agreed to the manuscript you showed them ("that\'s good, make it") — or that asked outright for no manuscript ("just make it"). Never words of yours, and never the request for a story itself.',
+          },
+        },
+        required: ["agreed"],
+        additionalProperties: false,
+      },
     },
     upload_image: {
       title: "Attach a generated picture",
       description:
-        'Attaches a generated picture for a sound novel — a place (one landscape picture) or the faces (one square picture of four portraits in a 2×2 grid) — as PNG, JPEG or WebP, up to 1 MB. Returns a reference (e.g. "asset:AbCdEf123456") to put in `assets.sheets.<name>.src` with `"grid": [1, 1]` (a place) or `[2, 2]` (the faces). A picture not used by a novel that is shared is gone after 24 hours.',
+        'Attaches a generated picture for a sound novel — a place (one landscape picture) or the faces (one square picture of four portraits in a 2×2 grid) — as PNG, JPEG or WebP, up to 1 MB. Only after the user agreed to the manuscript of the story: no picture is generated before. Returns a reference (e.g. "asset:AbCdEf123456") to put in `assets.sheets.<name>.src` with `"grid": [1, 1]` (a place) or `[2, 2]` (the faces). A picture not used by a novel that is shared is gone after 24 hours.',
     },
     check_game: {
       title: "Check a sound novel",
@@ -356,7 +377,7 @@ export const NOVEL: Maker = {
     },
     play_game: {
       title: "Read the sound novel here",
-      description: `Shows the sound novel to the user, ready to read and hear in the conversation — made from the story the user agreed to as a manuscript in words (the server's instructions tell how), not before. ${DRAFTED} A novel with problems is not shown: they are returned instead.`,
+      description: `Shows the sound novel to the user, ready to read and hear in the conversation — made from the story the user agreed to as a manuscript in words (get_authoring_guide tells how), never before they have read the story as text and said to make it. ${DRAFTED} A novel with problems is not shown: they are returned instead.`,
     },
     share_game: {
       title: "Share the sound novel as a standalone URL",
@@ -369,6 +390,10 @@ export const NOVEL: Maker = {
     },
   },
   guide: novelGuide,
+  before: (args) =>
+    typeof args.agreed === "string" && args.agreed.trim()
+      ? null
+      : `Not yet — the guide comes after the manuscript. Call no tool and generate no picture now; do this instead:\n${NOVEL_MANUSCRIPT.join("\n")}\nThen call get_authoring_guide again with \`agreed\`: the user's own words that said to make it.`,
   problems: (game) => storyProblems(game),
   notes: (game, levels) => `${picturesOf(game, levels)}${storyNotes(game)}${musicOf(game)}`,
   view: "A sound novel, shown ready to read: the user taps to read on, hears the lines, and chooses where the story goes.",
@@ -468,7 +493,7 @@ async function loadDraft(env: McpEnv, raw: unknown): Promise<PlayDraft | string>
 async function call(name: string, args: Record<string, unknown>, env: McpEnv, request: Request, maker: Maker): Promise<ToolResult> {
   const origin = new URL(request.url).origin;
   const { game, levels } = args;
-  if (name === "get_authoring_guide") return text(maker.guide(await env.guide()));
+  if (name === "get_authoring_guide") return text(maker.before?.(args) ?? maker.guide(await env.guide()));
   if (name === "upload_image") {
     // A picture kept here is somebody's, as a game shared is: nobody attaches one without being signed in.
     if (!shares(env))
