@@ -93,7 +93,7 @@ const WORDS = {
     startStep3: "Say what you want",
     startStep3Hint: "In a new conversation with the connector turned on. Change the words to your own idea.",
     askNovel:
-      "With MulmoGames, make a sound novel: a lighthouse keeper finds a letter in a bottle, and must choose whether to answer it. Show it to me when it is ready, and share it when I say so.",
+      "With MulmoGames, make a sound novel: a lighthouse keeper finds a letter in a bottle, and must choose whether to answer it. Show me the story in words first; make it when I say it is fine, and share it when I say so.",
     askRpg:
       "With MulmoGames, make a small role-playing game: a village whose well has run dry, a cave in the hills, and something living in it. Show it to me when it is ready, and share it when I say so.",
     askGame: "With MulmoGames, make a small puzzle game: a keeper lights lanterns in a cellar. Show it to me when it is ready, and share it when I say so.",
@@ -259,7 +259,7 @@ const WORDS = {
     startStep3: "作りたいものを伝える",
     startStep3Hint: "コネクタをオンにした新しい会話で。文面は自分のアイデアに書き換えてください。",
     askNovel:
-      "MulmoGames でサウンドノベルを作ってください。灯台守が瓶に入った手紙を見つけ、返事を書くかどうか迷う話です。できたら見せてください。共有は私が言ってからにしてください。",
+      "MulmoGames でサウンドノベルを作ってください。灯台守が瓶に入った手紙を見つけ、返事を書くかどうか迷う話です。まず文章だけの下書きを見せてください。私がよいと言ったら作り、共有は私が言ってからにしてください。",
     askRpg:
       "MulmoGames で小さな RPG を作ってください。井戸が涸れた村と、丘の洞窟と、そこに棲む何かの話です。できたら見せてください。共有は私が言ってからにしてください。",
     askGame:
