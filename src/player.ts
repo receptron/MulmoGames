@@ -18,7 +18,7 @@ import {
   type Place,
 } from "./engine.ts";
 import { madeOf, play, prepare, quiet, setQuiet, watchers, type Playing } from "./audio.ts";
-import { drop, hush, setVoiceOff, speak, voiceFell, voiceOff, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
+import { drop, hush, setVoiceOff, speak, voiceFell, voiceOff, voiceOffered, voiceWatchers, voicing, warm, warmAll } from "./speech.ts";
 import { linesAhead, speaks, voiceOf } from "./voice.ts";
 import type { Frame, Tuned } from "./registry.ts";
 import { GridRenderer, STEP_SECONDS, VANISH_SECONDS, type AssetUrl } from "./render/three.ts";
@@ -1422,8 +1422,9 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     shown();
     corner.append(sound);
   }
-  // Voice on or off: only a game with spoken lines has it. On unless the player turned it off; the model that
-  // speaks is fetched when the game is opened, and the button shows how far that is.
+  // Voice on or off: only a game with spoken lines has it, on a page that offers the voice (`voiceOffered`: off, with
+  // no button, anywhere else). There it is on unless the player turned it off; the model that speaks is fetched when
+  // the game is opened, and the button shows how far that is.
   const heard = () => {
     const { state, progress, said, left, of, by, via } = voicing();
     // For an automated check: how the voice stands, what makes it, and how many lines it has said.
@@ -1433,7 +1434,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     root.dataset.said = String(said);
     return { state, progress, left, of, by };
   };
-  if (voiced) {
+  if (voiced) heard();
+  if (voiced && voiceOffered()) {
     const voice = el("button", "gs-voice");
     voice.textContent = "🗣";
     // What the voice is busy with, said in words beside the button: the model on its way, then the lines being made.
@@ -1480,6 +1482,8 @@ export function mountGame(container: HTMLElement, game: Game, levels: Level[], s
     shown();
     corner.prepend(busy);
     corner.append(voice);
+  }
+  if (voiced) {
     // Reading on by itself, on or off: off unless the reader asked for it, here or in another story.
     const autoButton = el("button", "gs-auto", shellWords.auto);
     const autoShown = () => {
