@@ -377,7 +377,7 @@ export const NOVEL: Maker = {
     },
     play_game: {
       title: "Read the sound novel here",
-      description: `Shows the sound novel to the user, ready to read and hear in the conversation — made from the story the user agreed to as a manuscript in words (get_authoring_guide tells how), never before they have read the story as text and said to make it. ${DRAFTED} A novel with problems is not shown: they are returned instead.`,
+      description: `Shows the sound novel to the user, ready to read in the conversation — made from the story the user agreed to as a manuscript in words (get_authoring_guide tells how), never before they have read the story as text and said to make it. ${DRAFTED} A novel with problems is not shown: they are returned instead.`,
     },
     share_game: {
       title: "Share the sound novel as a standalone URL",
@@ -396,7 +396,7 @@ export const NOVEL: Maker = {
       : `Not yet — the guide comes after the manuscript. Call no tool and generate no picture now; do this instead:\n${NOVEL_MANUSCRIPT.join("\n")}\nThen call get_authoring_guide again with \`agreed\`: the user's own words that said to make it.`,
   problems: (game) => storyProblems(game),
   notes: (game, levels) => `${picturesOf(game, levels)}${storyNotes(game)}${musicOf(game)}`,
-  view: "A sound novel, shown ready to read: the user taps to read on, hears the lines, and chooses where the story goes.",
+  view: "A sound novel, shown ready to read: the user taps to read on and chooses where the story goes.",
 };
 
 /** The RPG maker (share/rpg.ts): one kind of work, one template, and a check of its tables against its maps. */

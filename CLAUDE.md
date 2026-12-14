@@ -422,6 +422,11 @@ Consequences that span files:
   times faster again; `data-voice-by` says `webgpu` or `wasm`), and that runtime's file is over the host's 25 MiB limit,
   so the build packs it (`playground/vite.config.ts`) and the worker unpacks it. Browser tests reach no other host (`playwright.config.ts`), so none fetches the model. A
   role-playing game and a story speak by default.
+- **The voice is off, and a page has no button for it** (`voiceOffered` in `src/speech.ts`): what the synthesizer makes is
+  not good enough yet. Everything that makes it is as it was behind `?voice` in a page's address — there it is on unless
+  turned off, with its button, and the browser tests of the voice go there. The makers still have `yomi` written, so a
+  work made now is spoken once the voice is back, and tell an assistant not to promise voices. Reading on by itself
+  (`.gs-auto`) is still offered, each line given the time it takes to read.
 - **English stress is checked where a work is made** (`share/spoken.ts`; `spokenProblems`, in `check_game` and `play_game` of
   every maker). An assistant that puts `ˈ` at the head of every word writes "today" as `ˈtədeɪ`, and the voice says exactly
   that. A stressed syllable of English never has the weak vowel (`ə`, `ɚ`), so a mark before one is refused, with the words

@@ -34,8 +34,21 @@ const had = (key: string): boolean => {
 };
 let off: boolean | null = null;
 let fell = false;
-/** Whether the player has turned the voice off (kept by the browser from one visit to the next). */
+/**
+ * Whether this page offers the voice at all. It does not, unless its address asks (`?voice`): what the synthesizer
+ * makes is not good enough yet to be what a story is met with, so a page has the voice off and no button for it.
+ * Everything that makes the voice is as it was, behind that word in the address.
+ */
+export function voiceOffered(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).has("voice");
+  } catch {
+    return false;
+  }
+}
+/** Whether the voice is off: on a page that does not offer it, always; else whether the player turned it off (kept by the browser from one visit to the next). */
 export function voiceOff(): boolean {
+  if (!voiceOffered()) return true;
   if (off === null) {
     if (had(BUSY)) {
       keep(BUSY, null);

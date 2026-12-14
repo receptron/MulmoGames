@@ -614,9 +614,9 @@ test("a story reads on by itself when asked to: line after line, as far as the n
   const { path } = (await made.json()) as { path: string };
   await page.goto(`${path}?lang=en`);
   const vars = async () => JSON.parse((await playing(page).getAttribute("data-state"))!).vars as { scene: string; line: number };
-  // The voice is turned off: a line waits for its speech while that is on its way, and how long a model takes to
-  // come is the machine's, not the page's. Off, each line is given the time it takes to read.
-  await page.locator(".gs-voice").click();
+  // The voice is off, and the page has no button for it (it is offered only by an address that asks: `?voice`).
+  // Each line is given the time it takes to read.
+  await expect(page.locator(".gs-voice")).toHaveCount(0);
   await expect(playing(page)).toHaveAttribute("data-voice", "off");
   // Off until asked for; and a question is the reader's to answer.
   await expect(playing(page)).toHaveAttribute("data-auto", "false");
@@ -889,7 +889,8 @@ test("inside an assistant's conversation a story's voice is made in a frame of t
   expect(resource._meta.ui.csp.frameDomains).toEqual([baseURL]);
   expect(resource._meta["openai/widgetCSP"].frame_domains).toEqual([baseURL]);
   const elsewhereOrigin = baseURL!.replace("localhost", "127.0.0.1");
-  await page.route(`${elsewhereOrigin}/__view`, (route) =>
+  // (The voice is offered only by an address that asks for it: the view is stood up at one that does.)
+  await page.route(`${elsewhereOrigin}/__view?voice`, (route) =>
     route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": policyOf(resource._meta.ui.csp) }, body: resource.text }),
   );
   await page.route(`${baseURL}/voice`, async (route) => route.fulfill({ status: 200, contentType: "text/html", body: await file("/voice.html") }));
@@ -904,7 +905,7 @@ test("inside an assistant's conversation a story's voice is made in a frame of t
   const args = JSON.parse(JSON.stringify({ game: TEMPLATE.game, levels: TEMPLATE.levels }));
   const result = await rpc("tools/call", { name: "play_game", arguments: args });
   expect(result.isError).toBeUndefined();
-  await hosted(page, args, result, `${elsewhereOrigin}/__view`);
+  await hosted(page, args, result, `${elsewhereOrigin}/__view?voice`);
 
   const view = page.frameLocator("#view");
   const player = view.locator(".gs-player[data-state]");
